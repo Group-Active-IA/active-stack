@@ -10,7 +10,7 @@ Estas reglas aplican a todo el trabajo de la interfaz visual de Active Stack. La
 - **`main-UI`** es la rama de integración de la UI. Sale de `main` y reúne todo el trabajo de la interfaz hasta que esté terminado.
 - **Cada cambio tiene su propia rama**, creada desde `main-UI`, con el sufijo `-UI` al final del nombre.
 - **Cada cambio nuevo necesita una rama nueva.** No se reutiliza la rama de un cambio anterior, aunque esté mergeada.
-- **Excepción (2026-11-30, Juan Cruz):** los documentos de seguimiento (índice de la interfaz, `CHANGES.md`, fichas, reparto de tareas y estas reglas) se publican en `main` con ramas `docs/gui-NN-<tema>`, para que quien clone el repo los vea. `main-UI` los recibe en la sincronización. Es la única excepción: el código de la interfaz, sus changes de OpenSpec y `ARCHITECTURE.md` van a `main-UI`.
+- **Excepción (2026-11-30, Juan Cruz):** los documentos de seguimiento (índice de la interfaz, `CHANGES.md`, fichas, reparto de tareas, estas reglas y la configuración de ClickUp en `.active-stack/`) se publican en `main` con ramas `docs/gui-NN-<tema>`, para que quien clone el repo los vea. `main-UI` los recibe en la sincronización. Es la única excepción: el código de la interfaz, sus changes de OpenSpec y `ARCHITECTURE.md` van a `main-UI`.
 
 ```mermaid
 gitGraph
