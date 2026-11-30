@@ -1,7 +1,7 @@
 # GUI-00 · Decisiones, pruebas y reparto de tareas de la interfaz
 
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F0 · [índice](../../docs/gui/index.md) · [CHANGES.md](../../CHANGES.md)
-- Estado: pendiente. Antes se integra la preparación del repo.
+- Estado: ficha actual, sin empezar. La preparación del repo se integró con [PR #97](https://github.com/Group-Active-IA/active-stack/pull/97).
 - Modo: `(TBD)`. Recomendado SDD (decisión D7).
 - Change de OpenSpec sugerido: `gui-decisiones-y-pruebas`, todavía sin crear.
 
@@ -24,7 +24,7 @@
 6. Registrar en `ARCHITECTURE.md` que la interfaz amplía el alcance del producto.
 7. **Dividir las tareas:** fichas con resultado, dependencias, zona, modo, responsable y criterios, en `CHANGES.md`.
 8. Publicar las fichas en ClickUp con vista previa y confirmación.
-9. Crear `main-UI`, la etiqueta `UI`, el workflow de CI y la protección de ramas.
+9. Crear la etiqueta `UI`, el workflow de CI y la protección de ramas. `main-UI` se creó al cerrar la preparación.
 
 No incluye código de producto de la interfaz.
 
@@ -54,12 +54,13 @@ Está lista cuando cada decisión está tomada, cada prueba tiene comando, salid
 ## Trabajo y contexto de Git
 
 - Rama de la preparación: `docs/gui-preparacion`, desde `main` en `aac414d`.
-- Inicio del trabajo de preparación: 2026-11-30T14:36:01Z.
+- Inicio del trabajo de preparación: 2026-11-30T14:36:01Z. Cierre previo al merge: 2026-11-30T14:47:27Z.
+- [PR #97](https://github.com/Group-Active-IA/active-stack/pull/97) hacia `main`, con los commits `c8acedf` (archivo y limpieza) y `5813ed1` (documentos de la interfaz).
 - Quedan abiertos en OpenSpec: `v0-9-2-delivery` (completo, sin archivar por falta de métricas finales), `opsx-baseline` (10/16) y `opsx-model-cache-pilots` (8/12).
 
 ## Verificación
 
-Preparación del repo, 2026-11-30, en Windows, sobre la rama sin commitear:
+Preparación del repo, 2026-11-30, en Windows, sobre la rama antes de commitear:
 
 - `go test ./...`: 61 paquetes aprobados, sin fallos.
 - `openspec validate --all --strict`: 34 de 34.

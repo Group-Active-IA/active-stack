@@ -6,14 +6,14 @@ Punto de entrada para cualquier persona o agente que quiera trabajar en la inter
 
 | Ficha | Qué resuelve | Responsable | Estado |
 |---|---|---|---|
-| Preparación del repo | Ordenar el repo y dejar propuesta y método | Juan Cruz Robledo | En revisión |
-| [GUI-00](../../knowledge-base/entrega/GUI-00.md) | Decisiones, términos de uso, pruebas técnicas y **división de las tareas** | Juan Cruz Robledo | Pendiente |
+| Preparación del repo | Ordenar el repo y dejar propuesta y método | Juan Cruz Robledo | Integrada ([PR #97](https://github.com/Group-Active-IA/active-stack/pull/97)) |
+| [GUI-00](../../knowledge-base/entrega/GUI-00.md) | Decisiones, términos de uso, pruebas técnicas y **división de las tareas** | Juan Cruz Robledo | **Ficha actual**, sin empezar |
 
 **Todavía no hay otras fichas para tomar.** Las define GUI-00 y se publican en [CHANGES.md](../../CHANGES.md) y en ClickUp. Tampoco se escribe código de producto de la interfaz hasta entonces.
 
 ```mermaid
 flowchart LR
-  P["Preparación del repo"] --> G["GUI-00: decidir, probar y repartir"]
+  P["Preparación del repo (hecha)"] --> G["GUI-00: decidir, probar y repartir"]
   G --> A["Hito A: ver y administrar"]
   A --> B["Hito B: trabajar desde el panel"]
   B --> C["Hito C: dirigir agentes"]
@@ -31,7 +31,7 @@ La propuesta **no está aprobada**: sus decisiones D1 a D16 se confirman en GUI-
 
 1. Cloná el repositorio y leé los tres documentos de arriba.
 2. Mirá la tabla de este índice y [CHANGES.md](../../CHANGES.md) para saber qué fichas hay.
-3. Cuando haya una ficha tuya, creá la rama desde `main-UI` como indican las reglas. La rama `main-UI` **todavía no existe**.
+3. Cuando haya una ficha tuya, creá la rama desde `main-UI` como indican las reglas. La rama `main-UI` ya existe y todavía no tiene protección configurada.
 4. Abrí el pull request con la [plantilla de la interfaz](../../.github/PULL_REQUEST_TEMPLATE/ui.md). Se elige agregando `?template=ui.md` a la dirección de comparación en GitHub, o con `gh pr create --template ui.md`.
 
 ## Diseño
