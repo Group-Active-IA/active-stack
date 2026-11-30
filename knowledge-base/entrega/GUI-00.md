@@ -59,7 +59,7 @@ Antes de crear una rama desde `main-UI`, sincronizala: quedó atrás de `main` d
 
 ## ClickUp
 
-Hecho el 2026-11-30. Lista: [Active Stack - Interfaz visual](https://app.clickup.com/1600300000005032/v/l/li/1600300000050818). La lista anterior «Active Stack GUI» no se usa. El destino se guardó en `.active-stack/`, sin versionar `(TBD: decidir si se versiona, el repo es público)`. No se cargaron dependencias nativas de ClickUp: figuran en cada descripción.
+Hecho el 2026-11-30. Lista: [Active Stack - Interfaz visual](https://app.clickup.com/1600300000005032/v/l/li/1600300000050818). La lista anterior «Active Stack GUI» no se usa. El destino y los vínculos de las 27 tareas se versionan en `.active-stack/` (decisión del responsable, 2026-11-30): son identificadores, sin credenciales. No se cargaron dependencias nativas de ClickUp: figuran en cada descripción.
 
 El reparto se registra con la skill `active-roadmap`, que lee `CHANGES.md`, muestra una vista previa y escribe solo con confirmación.
 
