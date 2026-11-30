@@ -1,9 +1,9 @@
 # GUI-00 · Decisiones, pruebas y reparto de tareas de la interfaz
 
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F0 · [índice](../../docs/gui/index.md) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
-- Estado: ficha actual, sin empezar. La preparación del repo se integró con [PR #97](https://github.com/Group-Active-IA/active-stack/pull/97).
-- Modo: `(TBD)`. Recomendado SDD (decisión D7).
-- Change de OpenSpec sugerido: `gui-decisiones-y-pruebas`, todavía sin crear.
+- Estado: ficha actual, en curso desde el 2026-11-30. La preparación del repo se integró con [PR #97](https://github.com/Group-Active-IA/active-stack/pull/97).
+- Modo: SDD (confirmado por Juan Cruz Robledo el 2026-11-30).
+- Change de OpenSpec sugerido: `gui-decisiones-y-pruebas`, todavía sin crear. Va en una rama desde `main-UI`, después de mergear el [PR #99](https://github.com/Group-Active-IA/active-stack/pull/99).
 
 ## Cómo retomar
 
@@ -22,24 +22,26 @@ Al recibirla, el agente:
 - **Depende de:** preparación del repo integrada (cumplido).
 - **Zona:** `docs/gui/`, `docs/reglas-para-trabajar-en-la-ui.md`, `knowledge-base/entrega/`, `CHANGES.md`.
 - **Requiere:** permisos de administrador del repositorio, conexión de ClickUp autorizada y cuentas de los agentes para las pruebas.
-- **Modo:** `(TBD)`
+- **Modo:** SDD
 - **Responsable:** Juan Cruz Robledo (`JuanCruzRobledo`)
 
 ## Pendientes, en orden
 
 Marcá cada uno al cerrarlo, con fecha y enlace a la evidencia.
 
-- [ ] **1. Modo y rama.** Confirmar ODD o SDD y abrir la rama.
-- [ ] **2. Choques que frenan el reparto.** Resolver los choques 1, 2, 3 y 7 de la tabla y actualizar las reglas.
-- [ ] **3. Consulta de términos.** El agente redacta el borrador para Anthropic y OpenAI; **lo envía el responsable**.
-- [ ] **4. Decisiones D1 a D16** de la propuesta (sección 11).
-- [ ] **5. Pruebas 1 a 6** de la fase F0, cada una con tope de gasto aprobado antes, comando, salida y conclusión.
-- [ ] **6. Sistema de diseño.** Definir la política antes del primer cambio visual.
+- [x] **1. Modo y rama.** Confirmar ODD o SDD y abrir la rama. 2026-11-30: SDD; rama `docs/gui-00-decisiones` desde `main` en `fcc6fb0`.
+- [x] **2. Choques que frenan el reparto.** Resolver los choques 1, 2, 3 y 7 de la tabla y actualizar las reglas. 2026-11-30: ver [choques resueltos](#choques-resueltos) y las [reglas](../../docs/reglas-para-trabajar-en-la-ui.md).
+- [ ] **3. Consulta de términos.** El agente redacta el borrador para Anthropic y OpenAI; **lo envía el responsable**. 2026-11-30: borrador listo en `output/gui/consulta-terminos.md` (local, sin versionar); falta enviarlo.
+- [x] **4. Decisiones D1 a D16** de la propuesta (sección 11). 2026-11-30: aprobadas las recomendaciones ([decisiones aprobadas](#decisiones-aprobadas)).
+- [x] **5. Pruebas 1 a 6** de la fase F0. 2026-11-30: pasan a ser el primer paso de la ficha que las usa; no se corrieron. Cada una sigue exigiendo tope de gasto aprobado antes, comando, salida y conclusión: 1 en [GUI-20](GUI-20.md), 2 en [GUI-22](GUI-22.md), 3 en [GUI-15](GUI-15.md), 4 en [GUI-04](GUI-04.md), 5 en [GUI-23](GUI-23.md) y 6 en [GUI-21](GUI-21.md).
+- [x] **6. Sistema de diseño.** Definir la política antes del primer cambio visual. 2026-11-30: `system-and-mockups`, con Figma como base. Los archivos se crean en [GUI-04](GUI-04.md).
 - [ ] **7. Alcance del producto.** Registrar en `ARCHITECTURE.md` que la interfaz lo amplía.
-- [ ] **8. Dividir las tareas** en `CHANGES.md`: id, resultado, dependencias, zona, modo, responsable y criterios.
+- [x] **8. Dividir las tareas** en `CHANGES.md`: id, resultado, dependencias, zona, modo, responsable y criterios. 2026-11-30: GUI-01 a GUI-27 aprobadas.
 - [ ] **9. Publicar el reparto** en `main`.
 - [ ] **10. Registrar el reparto en ClickUp** (ver «ClickUp»).
 - [ ] **11. Repositorio.** Etiqueta `UI`, workflow de CI, protección de ramas y primera sincronización de `main-UI`.
+
+**Repositorio (punto 11), al 2026-11-30:** protección de ramas activa; etiqueta `UI` creada; el workflow de CI pasa a [GUI-01](GUI-01.md); la primera sincronización espera aprobación en el [PR #99](https://github.com/Group-Active-IA/active-stack/pull/99).
 
 La respuesta de la consulta de términos puede demorar. Condiciona la fase F6; no hace falta esperarla para repartir el hito A.
 
@@ -49,7 +51,8 @@ No incluye código de producto de la interfaz. Está lista cuando cada punto est
 
 | Contenido | Rama | PR hacia |
 |---|---|---|
-| Documentos de seguimiento: decisiones, reparto, índice, `CHANGES.md` y fichas | `docs/gui-00-<tema>` desde `main` | `main` |
+| Documentos de seguimiento: decisiones, reparto, índice, `CHANGES.md`, fichas y reglas | `docs/gui-00-<tema>` desde `main` | `main` |
+| Change de OpenSpec y `ARCHITECTURE.md` | `ui00-gui-decisiones-y-pruebas-UI` desde `main-UI` | `main-UI` |
 | Código de las pruebas, si se guarda | `ui00-gui-pruebas-UI` desde `main-UI` | `main-UI` |
 
 Antes de crear una rama desde `main-UI`, sincronizala: quedó atrás de `main` desde la preparación.
@@ -87,11 +90,61 @@ Hace falta, en este orden:
 - 2026-11-30: se guarda en el repo la versión 2 de la propuesta, sin las referencias a propuestas de otras personas. La versión se confirma junto con las decisiones D1 a D16 `(TBD)`.
 - 2026-11-30: la preparación se entrega a `main`, porque es documentación y quien clona el repo la necesita. No incluye código de la interfaz.
 - 2026-11-30, responsable: **el reparto de tareas se publica y se registra en ClickUp.** Los documentos de seguimiento van a `main`, que es la rama que recibe quien clona; el código de la interfaz sigue yendo a `main-UI`.
+- 2026-11-30, responsable: los documentos de seguimiento son **la única excepción**. Todo lo demás de la interfaz, incluidos el change de OpenSpec y `ARCHITECTURE.md`, va a `main-UI`. A `main` solo entra, además, un cambio que `main` necesite.
+- 2026-11-30, con autorización del responsable: limpieza de ramas (quedan `main`, `main-UI`, `propose/opsx-shadow-review` y las dos `wip/*-rescate`), borrado automático al mergear y protección de `main` y `main-UI` (PR obligatorio, sin force-push ni borrado, también para administradores; una aprobación en `main-UI`). Todavía no se exige la aprobación de Juan Cruz en el PR de `main-UI` a `main`.
+
+### Choques resueltos
+
+Responsable, 2026-11-30. Incorporados a las reglas, que desde hoy entran en la excepción de documentos de seguimiento. Falta corregir la propuesta, en `main-UI`: todavía describe la publicación por hitos.
+
+- **Choque 1:** `main-UI` se integra en `main` **solo con la interfaz terminada**, como dicen las reglas. Los hitos de la propuesta no se integran por separado.
+- **Choque 2:** un cambio del motor que también sirve a `main` va a `main`; uno exclusivo de la interfaz va a `main-UI`. Siempre en un PR propio.
+- **Choque 3:** rutas de la propuesta: `cmd/active-stack/gui.go`, `internal/gui/`, `web/` y la capa compartida `internal/app/` en PR propio.
+- **Choque 7:** Juan Cruz Robledo sincroniza `main` con `main-UI`, al menos una vez por semana y cuando entre algo grande en `main`. El equipo es el de la tabla siguiente.
+
+| Integrante | GitHub | Rol |
+|---|---|---|
+| Juan Cruz Robledo | `JuanCruzRobledo` | Hace GUI-00, organiza y se encarga de los PR de sincronización. **No recibe tareas del reparto** |
+| Gianfranco Canciani | `Gianfranco05` | Toma tareas |
+| Emiliano Caceres | `cachi001` | Toma tareas |
+| Giuliano Espejo Mezzabotta | `Giuliano-Espejo` | Toma tareas |
+| Matías Torres | `MatyAlts` | Toma tareas |
+
+Neyén Bianchi y Juani Sarmiento no participan.
+
+### Decisiones aprobadas
+
+Responsable, 2026-11-30.
+
+| ID | Decisión |
+|---|---|
+| D1 | Diseño oficial: Fusión, más v2 y Documentos |
+| D2 | Web embebida |
+| D3 | Terminal antes que chat |
+| D4 | El primer chat se decide con la respuesta sobre términos: Claude Code si están cubiertos; OpenCode si quedan en duda |
+| D5 | Modelos editables recién en F8 |
+| D6 | Documentos en el proyecto; Uso en Esta máquina |
+| D7 | SDD |
+| D8 | El instalador de Windows se mantiene en los hitos A y B y se reevalúa |
+| D9 | Windows, Linux amd64 y macOS; Termux según la prueba 3 |
+| D10 | Español e inglés desde F1 |
+| D11 | La interfaz no toca credenciales |
+| D12 | Solo metadatos; contenido opcional por proyecto |
+| D13 | Sin instalar agentes desde el panel en la primera versión |
+| D14 | Sin PWA instalable al principio |
+| D15 | ACP para OpenCode si pasa la prueba 5 |
+| D16 | Governance exigida con reglas de permiso si pasa la prueba 6; si no, informativa o sin etiqueta |
+
+- Choque 4: el CI es la primera ficha después de GUI-00.
+- Choque 5: se la llama «interfaz visual», no PWA.
+- Choque 6: se exigen juntos el código de un solo uso y la cookie.
+- Choque 10: la ficha y la rama usan el mismo número.
 
 ## Trabajo y contexto de Git
 
 - Preparación: rama `docs/gui-preparacion`, desde `main` en `aac414d`. [PR #97](https://github.com/Group-Active-IA/active-stack/pull/97), commits `c8acedf`, `5813ed1` y `3f90c80`, merge `f2a3196` el 2026-11-30T14:47:40Z.
-- `main-UI` se creó desde `f2a3196`. Sin protección configurada.
+- `main-UI` se creó desde `f2a3196`. Protegida desde el 2026-11-30.
+- Primera sincronización: [PR #99](https://github.com/Group-Active-IA/active-stack/pull/99) (`sync-main-UI-20261130`, `1f77642`), abierto a la espera de una aprobación. `go vet ./...` y `go test ./...` aprobados en Windows; Linux sin ejecutar.
 - Inicio del trabajo de preparación: 2026-11-30T14:36:01Z. Cierre previo al merge: 2026-11-30T14:47:27Z.
 - Salidas locales ignoradas (binarios y salidas del instalador) borradas el 2026-11-30 en la máquina del responsable.
 - Quedan abiertos en OpenSpec, fuera de la interfaz: `v0-9-2-delivery` (completo, sin archivar por falta de métricas finales), `opsx-baseline` (10/16) y `opsx-model-cache-pilots` (8/12).
@@ -110,3 +163,6 @@ Preparación del repo, 2026-11-30, en Windows, sobre la rama antes de commitear:
 ## Uso y cierre
 
 Evidencia de tiempo, tokens y costo: pendiente, incluida la de la preparación (sesión de Claude Code `de0b4548`).
+
+- Inicio de GUI-00: 2026-11-30T20:14:08Z.
+- Falta: la telemetría de Claude Code (`CLAUDE_CODE_ENABLE_TELEMETRY`) no estaba habilitada al empezar, así que todavía no hay una captura de tokens utilizable.

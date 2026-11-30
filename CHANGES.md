@@ -7,9 +7,75 @@ Empezá por el [índice de la interfaz](docs/gui/index.md). [Propuesta](docs/gui
 | Ficha | Resultado | Depende de | Responsable | Estado |
 |---|---|---|---|---|
 | Preparación del repo | Repo ordenado, propuesta y método versionados | Ninguna | Juan Cruz Robledo | integrada ([PR #97](https://github.com/Group-Active-IA/active-stack/pull/97)) |
-| [GUI-00](knowledge-base/entrega/GUI-00.md) | Decisiones, pruebas técnicas y división de tareas | Preparación del repo | Juan Cruz Robledo | ficha actual, sin empezar |
+| [GUI-00](knowledge-base/entrega/GUI-00.md) | Decisiones, pruebas técnicas y división de tareas | Preparación del repo | Juan Cruz Robledo | ficha actual, en curso |
+| [GUI-01](knowledge-base/entrega/GUI-01.md) | Los PR corren pruebas automáticas (`ci-pr`) | GUI-00 | Matías Torres | pendiente |
+| [GUI-02](knowledge-base/entrega/GUI-02.md) | `active-stack gui` levanta un servidor local seguro (`gui-servidor-seguro`) | GUI-00 | Gianfranco Canciani | pendiente |
+| [GUI-03](knowledge-base/entrega/GUI-03.md) | Capa de aplicación común extraída de `headless` (`gui-capa-compartida`) | GUI-00 | Giuliano Espejo Mezzabotta | pendiente |
+| [GUI-04](knowledge-base/entrega/GUI-04.md) | Aplicación web embebida, navegación y componentes base (`gui-frontend-base`) | GUI-00 | Emiliano Caceres | pendiente |
+| [GUI-05](knowledge-base/entrega/GUI-05.md) | Catálogo completo y registro de componentes (`gui-catalogo-y-registro`) | GUI-02, GUI-03, GUI-04 | Giuliano Espejo Mezzabotta | pendiente |
+| [GUI-06](knowledge-base/entrega/GUI-06.md) | Esta máquina en lectura: agentes, dependencias y backups (`gui-maquina-lectura`) | GUI-05 | Matías Torres | pendiente |
+| [GUI-07](knowledge-base/entrega/GUI-07.md) | Tres estados por agente (`gui-estado-de-agentes`) | GUI-06 | Emiliano Caceres | pendiente |
+| [GUI-08](knowledge-base/entrega/GUI-08.md) | Vista previa estructurada del motor (`motor-plan-estructurado`) | GUI-03 | Giuliano Espejo Mezzabotta | pendiente |
+| [GUI-09](knowledge-base/entrega/GUI-09.md) | Backup manual, backup previo a restaurar y registro de operaciones (`motor-backup-manual-y-previo`) | GUI-03 | Gianfranco Canciani | pendiente |
+| [GUI-10](knowledge-base/entrega/GUI-10.md) | Instalar, reinstalar, desinstalar y permisos desde la interfaz (`gui-maquina-acciones`) | GUI-07, GUI-08, GUI-09 | Giuliano Espejo Mezzabotta | pendiente |
+| [GUI-11](knowledge-base/entrega/GUI-11.md) | Verificar y actualizar desde la interfaz (`gui-verificacion-y-actualizacion`) | GUI-10 | Gianfranco Canciani | pendiente |
+| [GUI-12](knowledge-base/entrega/GUI-12.md) | Agregar, crear y clonar proyectos (`gui-registro-de-proyectos`) | GUI-05 | Matías Torres | pendiente |
+| [GUI-13](knowledge-base/entrega/GUI-13.md) | Resumen y arneses de un proyecto (`gui-resumen-y-arneses`) | GUI-12 | Emiliano Caceres | pendiente |
+| [GUI-14](knowledge-base/entrega/GUI-14.md) | Documentos del proyecto en lectura (`gui-documentos`) | GUI-12 | Matías Torres | pendiente |
+| [GUI-15](knowledge-base/entrega/GUI-15.md) | Sesiones en terminal embebida (`gui-sesiones-terminal`) | GUI-13 | Emiliano Caceres | pendiente |
+| [GUI-16](knowledge-base/entrega/GUI-16.md) | Reconexión, eventos y guardado (`gui-eventos-y-guardado`) | GUI-15 | Matías Torres | pendiente |
+| [GUI-17](knowledge-base/entrega/GUI-17.md) | Una carpeta de trabajo por sesión (`gui-worktrees`) | GUI-15 | Gianfranco Canciani | pendiente |
+| [GUI-18](knowledge-base/entrega/GUI-18.md) | Mis fichas y revisiones (`gui-trabajo`) | GUI-16 | Matías Torres | pendiente |
+| [GUI-19](knowledge-base/entrega/GUI-19.md) | Fases de fundación y pedido al agente (`gui-fundacion`) | GUI-16 | Emiliano Caceres | pendiente |
+| [GUI-20](knowledge-base/entrega/GUI-20.md) | Chat con Claude Code (`gui-driver-claude`) | GUI-16, GUI-17 | Gianfranco Canciani | pendiente |
+| [GUI-21](knowledge-base/entrega/GUI-21.md) | Aprobar y rechazar viendo el cambio (`gui-autorizaciones`) | GUI-20 | Gianfranco Canciani | pendiente |
+| [GUI-22](knowledge-base/entrega/GUI-22.md) | Chat con Codex (`gui-driver-codex`) | GUI-21 | Emiliano Caceres | pendiente |
+| [GUI-23](knowledge-base/entrega/GUI-23.md) | Driver común ACP (`gui-driver-acp`) | GUI-21 | Giuliano Espejo Mezzabotta | pendiente |
+| [GUI-24](knowledge-base/entrega/GUI-24.md) | Chat con OpenCode (`gui-driver-opencode`) | GUI-23 | Giuliano Espejo Mezzabotta | pendiente |
+| [GUI-25](knowledge-base/entrega/GUI-25.md) | Consumo y evidencia de uso (`gui-uso-y-evidencia`) | GUI-22, GUI-24 | Matías Torres | pendiente |
+| [GUI-26](knowledge-base/entrega/GUI-26.md) | Elegir modelos por fase sin perderlos al reinstalar (`motor-modelos-por-fase`) | GUI-11 | Giuliano Espejo Mezzabotta | pendiente |
+| [GUI-27](knowledge-base/entrega/GUI-27.md) | Entrada por problema y configuración (`gui-configuracion-e-intencion`) | GUI-21, GUI-26 | Emiliano Caceres | pendiente |
 
-El resto de las fichas se definen en GUI-00, que publica el reparto en esta tabla y lo registra en ClickUp.
+Reparto **aprobado** por Juan Cruz Robledo el 2026-11-30. Cada ficha tiene su detalle y sus criterios en `knowledge-base/entrega/`. Revisa cada PR la persona siguiente en esta ronda: Gianfranco → Giuliano → Emiliano → Matías → Gianfranco (el trabajo de cada uno lo revisa quien le sigue). Todavía no está registrado en ClickUp.
+
+### Hito A: ver y administrar
+
+```mermaid
+flowchart LR
+  G00["GUI-00"]
+  G01["GUI-01 ci-pr"]
+  G02["GUI-02 gui-servidor-seguro"]
+  G03["GUI-03 gui-capa-compartida"]
+  G04["GUI-04 gui-frontend-base"]
+  G05["GUI-05 gui-catalogo-y-registro"]
+  G06["GUI-06 gui-maquina-lectura"]
+  G07["GUI-07 gui-estado-de-agentes"]
+  G08["GUI-08 motor-plan-estructurado"]
+  G09["GUI-09 motor-backup-manual-y-previo"]
+  G10["GUI-10 gui-maquina-acciones"]
+  G11["GUI-11 gui-verificacion-y-actualizacion"]
+  G12["GUI-12 gui-registro-de-proyectos"]
+  G13["GUI-13 gui-resumen-y-arneses"]
+  G14["GUI-14 gui-documentos"]
+  G00 --> G01
+  G00 --> G02
+  G00 --> G03
+  G00 --> G04
+  G02 --> G05
+  G03 --> G05
+  G04 --> G05
+  G05 --> G06
+  G06 --> G07
+  G03 --> G08
+  G03 --> G09
+  G07 --> G10
+  G08 --> G10
+  G09 --> G10
+  G10 --> G11
+  G05 --> G12
+  G12 --> G13
+  G12 --> G14
+```
 
 ## Cambios de OpenSpec abiertos
 
