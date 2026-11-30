@@ -7,9 +7,9 @@ Punto de entrada para cualquier persona o agente que quiera trabajar en la inter
 | Ficha | Qué resuelve | Responsable | Estado |
 |---|---|---|---|
 | Preparación del repo | Ordenar el repo y dejar propuesta y método | Juan Cruz Robledo | Integrada ([PR #97](https://github.com/Group-Active-IA/active-stack/pull/97)) |
-| [GUI-00](../../knowledge-base/entrega/GUI-00.md) | Decisiones, términos de uso, pruebas técnicas y **división de las tareas** | Juan Cruz Robledo | **Ficha actual**, en curso |
+| [GUI-00](../../knowledge-base/entrega/GUI-00.md) | Decisiones, términos de uso, pruebas técnicas y **división de las tareas** | Juan Cruz Robledo | Cerrada para el desarrollo; consulta y archivo pendientes |
 
-**El reparto está aprobado:** 27 fichas, GUI-01 a GUI-27, en [CHANGES.md](../../CHANGES.md). Las primeras (GUI-01 a GUI-04) se pueden tomar cuando GUI-00 esté cerrada; hasta entonces no se escribe código de producto de la interfaz.
+**El reparto está aprobado:** 27 fichas, GUI-01 a GUI-27, en [CHANGES.md](../../CHANGES.md). **Ya se pueden tomar GUI-01 a GUI-04, en paralelo.** Las demás esperan sus dependencias.
 
 ```mermaid
 flowchart LR
@@ -29,7 +29,7 @@ Abrí una sesión en el repo y decí: **«Soy <tu nombre>, quiero continuar con 
 2. [Las reglas de trabajo](../reglas-para-trabajar-en-la-ui.md): ramas, pull requests, revisión e integración.
 3. [La ficha GUI-00](../../knowledge-base/entrega/GUI-00.md): lo que falta decidir.
 
-La propuesta **no está aprobada**: sus decisiones D1 a D16 se confirman en GUI-00.
+Las decisiones D1 a D16 se aprobaron en [GUI-00](../../knowledge-base/entrega/GUI-00.md#decisiones-aprobadas). Donde la propuesta diga otra cosa, valen las reglas y GUI-00.
 
 ## Cómo sumarte
 
