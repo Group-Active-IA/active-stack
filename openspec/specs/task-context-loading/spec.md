@@ -4,7 +4,6 @@
 
 Define qué instrucciones del orquestador recibe un agente en función de la acción activa y del rol que ocupa, de modo que una sesión no cargue módulos que su acción no usa y que la ausencia de un módulo obligatorio sea visible en lugar de silenciosa. En esta capacidad, "el sistema" es el agente siguiendo los módulos de instrucción más lo declarado en el catálogo (`design.md` — D17).
 
-
 ## Requirements
 
 ### Requirement: Núcleo obligatorio en toda sesión
@@ -182,3 +181,17 @@ Una misma acción SHALL poder ejecutarse con y sin cada módulo, conservando la 
 - **WHEN** se ejecuta la misma acción con un módulo cargado y luego sin él
 - **THEN** la definición de aceptación es idéntica en ambas corridas
 - **AND** la diferencia de contexto efectivo y de aceptación queda atribuida a ese módulo
+
+### Requirement: Carga de delegación según modalidad de verify
+
+Durante verify el módulo de delegación SHALL ser obligatorio para una revisión delegada. La verificación directa y la revisión humana documentada SHALL poder operar en superficies sin subagentes.
+
+#### Scenario: Superficie sin subagentes
+
+- **WHEN** se verifica directamente un change que admite revisión directa
+- **THEN** la ausencia de subagentes no detiene verify
+
+#### Scenario: Revisión delegada sin módulo
+
+- **WHEN** verify intenta una revisión delegada y falta el módulo
+- **THEN** el coordinador informa la revisión pendiente

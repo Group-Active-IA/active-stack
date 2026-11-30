@@ -1,5 +1,14 @@
 # Documentación activa
 
+## Interfaz visual (en preparación)
+
+- [Índice de la interfaz](gui/index.md): empezá acá
+- [Propuesta](gui/propuesta.md) · [Reglas de trabajo](reglas-para-trabajar-en-la-ui.md) · [Ficha GUI-00](../knowledge-base/entrega/GUI-00.md)
+
+## Instalador
+
+Historial y decisiones cerradas en [archive/](archive/).
+
 [Trabajo en equipo e incorporación guiada en Active Stack](research/trabajo-en-equipo-active-stack-2026-11-18.md)
 
 ## Implementación en equipo (modo equipo + Engram Cloud)

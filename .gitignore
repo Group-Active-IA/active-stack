@@ -33,3 +33,13 @@ dist/
 # Generated local agent configuration. OpenSpec artifacts are versioned.
 .claude/
 .opencode/
+
+# Salidas, temporales y herramientas locales
+__pycache__/
+*.pyc
+/tmp/
+/output/
+/.agents/
+/.playwright-mcp/
+/%TEMP%/
+/.active-stack/backups/

@@ -1,0 +1,1115 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0}img{max-width:100%}</style>
+<title>Propuesta Active Stack GUI</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: índice lateral fijo + columna de lectura; en angosto el índice pasa arriba */
+:root{
+  --bg:#f5f5f9;--surface:#ffffff;--fg:#191a23;--muted:#5a5d70;--line:#dcdde7;
+  --accent:#4a31b8;--accent-soft:#ece8fb;--code:#efeff5;
+  --ok:#0f6b46;--ok-bg:#ddf3e8;--build:#7a5600;--build-bg:#fcefc7;
+  --change:#9a3d0a;--change-bg:#fde3d3;--no:#9c1c2e;--no-bg:#fbdde1;
+  --sans:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#121319;--surface:#1a1c25;--fg:#e9e9f2;--muted:#a2a5b8;--line:#30323f;
+  --accent:#a995ff;--accent-soft:#2a2547;--code:#22242f;
+  --ok:#7fdcb0;--ok-bg:#133a2b;--build:#f0cb6a;--build-bg:#3b3012;
+  --change:#ffab7d;--change-bg:#42240f;--no:#ff9aa8;--no-bg:#44161e;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#121319;--surface:#1a1c25;--fg:#e9e9f2;--muted:#a2a5b8;--line:#30323f;
+  --accent:#a995ff;--accent-soft:#2a2547;--code:#22242f;
+  --ok:#7fdcb0;--ok-bg:#133a2b;--build:#f0cb6a;--build-bg:#3b3012;
+  --change:#ffab7d;--change-bg:#42240f;--no:#ff9aa8;--no-bg:#44161e;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.6 var(--sans)}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 64px;display:grid;grid-template-columns:210px minmax(0,1fr);gap:36px}
+nav{position:sticky;top:calc(env(safe-area-inset-top,0px) + 20px);align-self:start;display:flex;flex-direction:column;gap:2px;font-size:13px}
+nav a{color:var(--muted);text-decoration:none;padding:5px 10px;border-radius:6px}
+nav a:hover{background:var(--accent-soft);color:var(--fg)}
+a{color:var(--accent)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{min-width:0;display:flex;flex-direction:column;gap:52px}
+section{display:flex;flex-direction:column;gap:16px;scroll-margin-top:20px}
+h1{font-size:34px;line-height:1.15;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h2{font-size:23px;letter-spacing:-.01em;margin:0;padding-top:18px;border-top:2px solid var(--fg);text-wrap:balance}
+h3{font-size:17px;margin:12px 0 0;text-wrap:balance}
+h4{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:6px 0 0}
+p,ul,ol{margin:0;max-width:70ch}
+ul,ol{padding-left:20px}
+code{font:12.5px var(--mono);background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre.code{font:12.5px/1.55 var(--mono);background:var(--code);padding:14px;border-radius:8px;overflow-x:auto;margin:0}
+.lead{font-size:17px;color:var(--muted)}
+.goal{background:var(--accent-soft);border-radius:10px;padding:18px 20px;font-size:18px;line-height:1.5;font-weight:500}
+.note{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:12px 14px;font-size:14px}
+.scroll{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:520px}
+th,td{text-align:left;vertical-align:top;padding:8px 11px;border-bottom:1px solid var(--line)}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+tr:last-child td{border-bottom:0}
+figure{margin:0;display:flex;flex-direction:column;gap:8px;min-width:0}
+figcaption{font-size:13px;color:var(--muted);max-width:70ch}
+.dia{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto}
+.dia pre{margin:0}
+.shot{max-width:620px}
+.shot img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.pill{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.ok{color:var(--ok);background:var(--ok-bg)}.bu{color:var(--build);background:var(--build-bg)}
+.ch{color:var(--change);background:var(--change-bg)}.no{color:var(--no);background:var(--no-bg)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--muted)}
+.phase{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.phase h3{margin:0;font-size:19px}
+.phase .obj{font-size:16px;font-weight:600;color:var(--accent)}
+dl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 14px;margin:0;font-size:14px}
+dt{font-weight:600;color:var(--muted)}
+dd{margin:0;min-width:0}
+dd ul{padding-left:18px}
+.miles{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.mile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:6px}
+.mile b{font-size:16px}
+.mile span{font:12px var(--mono);color:var(--accent)}
+.meta{font-size:13.5px;color:var(--muted)}
+.new{color:var(--accent);background:var(--accent-soft);vertical-align:middle}
+@media (max-width:860px){
+  .wrap{grid-template-columns:minmax(0,1fr);gap:20px}
+  nav{position:static;flex-direction:row;flex-wrap:wrap}
+  nav a{border:1px solid var(--line);background:var(--surface)}
+  dl{grid-template-columns:minmax(0,1fr);gap:2px}
+  dd{margin-bottom:8px}
+  h1{font-size:27px}
+}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="Índice">
+  <a href="#objetivo">1. Objetivo final</a>
+  <a href="#cambios">Qué cambió en v2</a>
+  <a href="#terminos">Términos y credenciales</a>
+  <a href="#hitos">2. Hitos y alcance</a>
+  <a href="#arquitectura">3. Arquitectura</a>
+  <a href="#flujos">4. Cómo funciona</a>
+  <a href="#fases">5. Plan por fases</a>
+  <a href="#pantallas">6. Pantalla por pantalla</a>
+  <a href="#figma">7. Cambios al diseño</a>
+  <a href="#seguridad">8. Seguridad</a>
+  <a href="#contratos">9. Contratos técnicos</a>
+  <a href="#calidad">10. Pruebas y riesgos</a>
+  <a href="#decisiones">11. Decisiones</a>
+  <a href="#implementar">12. Cómo implementarlo</a>
+  <a href="#descartes">13. Ideas descartadas</a>
+</nav>
+
+<main>
+
+<section id="objetivo">
+  <h1>Active Stack GUI, versión 2</h1>
+  <p class="meta">30 de noviembre de 2026 · base <code>main</code> en <code>aac414d</code> (v0.9.3) · estado: <b>propuesta sin aprobar</b>. Amplía la versión 1, que se conserva sin cambios. No se implementó código y no se modificó ninguna pantalla de Figma.</p>
+  <div class="goal">Que una persona vea el estado de sus proyectos, administre Active Stack sin miedo a romper su configuración y dirija a sus agentes de IA con aprobaciones informadas, desde una sola interfaz local, sin memorizar comandos ni editar archivos a mano. Y que sumar o quitar un arnés no obligue a rehacer la interfaz.</div>
+
+  <h3>Qué podrá hacer la persona cuando esté completo</h3>
+  <ol>
+    <li><b>Administrar su máquina:</b> instalar, reinstalar, desinstalar, cambiar permisos, actualizar, verificar y restaurar backups.</li>
+    <li><b>Entender un proyecto de un vistazo:</b> en qué fase de fundación está, qué arneses tiene, qué documentos y qué tareas.</li>
+    <li><b>Saber qué le toca:</b> sus fichas, revisiones pedidas y aprobaciones pendientes.</li>
+    <li><b>Trabajar con sus agentes:</b> en terminal con cualquiera que tenga CLI, y en chat con los que tengan driver.</li>
+    <li><b>Aprobar con información:</b> ver el cambio propuesto antes de autorizarlo.</li>
+    <li><b>Empezar por su problema:</b> escribir qué quiere resolver y abrir una sesión desde ahí.</li>
+  </ol>
+
+  <h3>Cómo sabremos que se cumplió</h3>
+  <div class="scroll"><table>
+    <tr><th>Criterio comprobable</th><th>Se verifica en</th></tr>
+    <tr><td>Instalar, desinstalar y restaurar se completan desde la GUI, siempre con vista previa y backup.</td><td>F2</td></tr>
+    <tr><td>Un arnés nuevo en el catálogo aparece en la interfaz sin cambiar el frontend. Lo prueba un test.</td><td>F1</td></tr>
+    <tr><td>Abrir un proyecto no escribe nada dentro de él.</td><td>F3</td></tr>
+    <tr><td>Se aprueba y se rechaza una escritura real del agente desde la GUI.</td><td>F6</td></tr>
+    <tr><td>Sumar un agente es escribir un driver, sin rehacer pantallas.</td><td>F7</td></tr>
+    <tr><td>Ningún dato se muestra si no tiene una fuente real. Si falta, dice "No disponible".</td><td>Todas</td></tr>
+    <tr><td>La GUI no lee, guarda ni transmite credenciales de ningún agente. Lo prueba un test.</td><td>F1 en adelante</td></tr>
+    <tr><td>Recargar el navegador a mitad de un turno no pierde ni duplica eventos.</td><td>F4, F6</td></tr>
+  </table></div>
+
+  <h3>Qué no es</h3>
+  <ul>
+    <li>No reemplaza a la TUI ni al instalador de Windows en esta propuesta.</li>
+    <li>No es un editor de código. Documentos es de solo lectura.</li>
+    <li>No levanta ni despliega las aplicaciones que el agente crea.</li>
+    <li>No ejecuta fases de fundación por su cuenta. Las pide a un agente.</li>
+    <li>No es un servicio en la nube. Corre en la máquina de la persona.</li>
+    <li>No es Claude Code ni se presenta como el producto de ningún proveedor.</li>
+    <li>No administra credenciales ni tiene pantalla de inicio de sesión propia.</li>
+    <li>En la primera versión no instala los agentes; enlaza su guía oficial.</li>
+  </ul>
+
+  <figure>
+    <div class="dia"><pre class="mermaid">
+flowchart LR
+  P["Persona"] --&gt;|usa| G["Active Stack GUI"]
+  G --&gt;|instala y verifica| M["Motor de Active Stack"]
+  G --&gt;|lee estado| R["Proyectos en disco"]
+  G --&gt;|abre sesiones y aprueba| A["Agentes de IA"]
+  M --&gt;|configura| A
+  A --&gt;|escriben| R
+  A --&gt;|envían contenido| N["Proveedor del modelo"]
+    </pre></div>
+    <figcaption>La GUI es un panel local sobre lo que ya existe. El último enlace importa: los agentes envían contenido a su proveedor, así que la interfaz no puede dar a entender que todo queda en la máquina.</figcaption>
+  </figure>
+</section>
+
+<section id="cambios">
+  <h2>Qué cambió en la versión 2</h2>
+  <p>Temas sumados después de la primera versión. Lo verificable se comprobó y el resto queda marcado como pendiente.</p>
+<div class="scroll"><table>
+<tr><th>Tema nuevo o revisado</th><th>Dónde está</th><th>Fase</th></tr>
+<tr><td>Términos de uso y credenciales</td><td><a href="#terminos">Sección propia</a></td><td>F0</td></tr>
+<tr><td>Tres estados por agente</td><td>Fases y pantalla P5</td><td>F1</td></tr>
+<tr><td>Cómo se abre y autentica el panel</td><td>Arquitectura y seguridad</td><td>F1</td></tr>
+<tr><td>Eventos, reconexión y envíos duplicados</td><td>Cómo funciona</td><td>F4, F6</td></tr>
+<tr><td>Qué se guarda de cada sesión</td><td>Cómo funciona</td><td>F4</td></tr>
+<tr><td>Un worktree por sesión</td><td>Cómo funciona</td><td>F4</td></tr>
+<tr><td>Protocolo común ACP</td><td>Arquitectura</td><td>F0, F7</td></tr>
+<tr><td>Registro de aprobaciones, comandos no disponibles, tope de gasto</td><td>F6 y P13</td><td>F6</td></tr>
+<tr><td>Fallos provocados y estados de conexión</td><td>Estados y pruebas</td><td>F4, F6</td></tr>
+<tr><td>Presupuesto de pruebas, lectores de consumo y glosario</td><td>F0, F6, F3</td><td>Varias</td></tr>
+<tr><td>Revisados: primer chat, cupo de Claude, governance, sesiones externas, Antigravity</td><td>Decisiones</td><td>Varias</td></tr>
+</table></div>
+</section>
+
+<section id="terminos">
+  <h2>Términos de uso y credenciales <span class="pill new">Nuevo en v2</span></h2>
+  <p>Esto se resuelve antes que cualquier decisión técnica sobre el chat, porque condiciona las fases F6 y F7.</p>
+<div class="scroll"><table>
+<tr><th>Qué dice la documentación oficial</th><th>Fuente</th></tr>
+<tr><td>Un tercero no puede ofrecer en su producto el inicio de sesión de claude.ai ni sus límites, salvo aprobación previa. Se indica usar API key.</td><td><a href="https://code.claude.com/docs/en/agent-sdk/overview">Agent SDK</a></td></tr>
+<tr><td>El producto no puede llamarse ni aparentar ser Claude Code.</td><td><a href="https://code.claude.com/docs/en/agent-sdk/overview">Agent SDK</a></td></tr>
+<tr><td>Un tercero no puede recolectar, guardar ni intermediar credenciales o tokens. El binario no se modifica.</td><td><a href="https://code.claude.com/docs/en/legal-and-compliance">Legal y cumplimiento</a></td></tr>
+<tr><td>Una persona puede iniciar sesión en el binario de Claude Code sin modificar con su propia suscripción.</td><td><a href="https://code.claude.com/docs/en/legal-and-compliance">Legal y cumplimiento</a></td></tr>
+</table></div>
+  <div class="note"><b>Sin resolver:</b> si conducir ese binario por <code>stream-json</code> con una suscripción está cubierto. También falta confirmar si hay límites para usar la autenticación de <code>codex app-server</code> en servicios comerciales u hospedados; no se encontró una prohibición en la <a href="https://learn.chatgpt.com/docs/app-server">página de app-server</a>. Hay que consultarlo por escrito con ambos proveedores. Este documento no es asesoramiento legal.</div>
+<figure>
+<div class="dia"><pre class="mermaid">
+flowchart LR
+  P["Persona"] --&gt;|inicia sesión| CLI["Agente oficial en la terminal embebida"]
+  CLI --&gt;|guarda| CR["Credenciales del agente"]
+  CLI --&gt;|habla con| PROV["Proveedor"]
+  GUI["Active Stack GUI"] --&gt;|abre sin modificar| CLI
+  GUI --&gt;|pregunta solo el estado| CLI
+</pre></div>
+<figcaption>La GUI abre el agente y le pregunta si hay sesión. Ningún camino llega desde la GUI hasta las credenciales.</figcaption>
+</figure>
+  <h4>Reglas propuestas</h4>
+  <ol>
+    <li>Ejecutar solo el binario oficial, sin modificar, en la máquina de la persona.</li>
+    <li>Nunca leer, guardar, copiar ni reenviar credenciales. El inicio de sesión ocurre dentro del agente.</li>
+    <li>No usar el Claude Agent SDK, ni adaptadores basados en él, con una suscripción.</li>
+    <li>Marca propia. Los nombres de agentes solo identifican qué herramienta se está usando.</li>
+    <li>No mostrar el cupo de Claude hasta tener autorización.</li>
+    <li>Si la respuesta es negativa, el chat de Claude queda con API key o se mantiene solo la terminal.</li>
+  </ol>
+</section>
+
+<section id="hitos">
+  <h2>2. Hitos y alcance</h2>
+  <p>Las nueve fases se agrupan en tres hitos. Cada hito es una versión que se puede publicar y usar, aunque el siguiente nunca se haga.</p>
+  <div class="miles">
+    <div class="mile"><span>F1 a F3</span><b>Hito A · Ver y administrar</b><p>Catálogo, máquina y proyectos. Reemplaza consultar archivos y recordar comandos. Es el producto mínimo.</p></div>
+    <div class="mile"><span>F4 y F5</span><b>Hito B · Trabajar desde el panel</b><p>Sesiones en terminal, mis fichas y fundación. La persona ya no sale de la GUI para trabajar.</p></div>
+    <div class="mile"><span>F6 a F8</span><b>Hito C · Dirigir agentes</b><p>Chat, aprobaciones, más agentes, uso y entrada por intención.</p></div>
+  </div>
+  <figure>
+    <div class="dia"><pre class="mermaid">
+flowchart LR
+  F0["F0 Acordar"] --&gt; F1["F1 Cimiento"]
+  subgraph A["Hito A"]
+    F1 --&gt; F2["F2 Máquina"]
+    F1 --&gt; F3["F3 Proyectos"]
+  end
+  subgraph B["Hito B"]
+    F4["F4 Terminal"] --&gt; F5["F5 Trabajo y fundación"]
+  end
+  subgraph C["Hito C"]
+    F6["F6 Chat Claude"] --&gt; F7["F7 Más agentes"]
+    F6 --&gt; F8["F8 Intención y ajustes"]
+  end
+  F3 --&gt; F4
+  F4 --&gt; F6
+  F2 --&gt; F8
+  T{"Términos resueltos"} --&gt;|condiciona| F6
+  F0 --&gt; T
+    </pre></div>
+    <figcaption>Dependencias entre fases. F2 y F3 pueden hacerse en paralelo. El chat espera además la respuesta sobre términos.</figcaption>
+  </figure>
+</section>
+
+<section id="arquitectura">
+  <h2>3. Arquitectura</h2>
+  <p>El mismo binario levanta un servidor local (<code>active-stack gui</code>) y sirve una aplicación web embebida. Se conserva el binario único y se reutilizan los paquetes Go actuales.</p>
+  <figure>
+    <div class="dia"><pre class="mermaid">
+flowchart TB
+  subgraph NAV["Navegador"]
+    UI["Pantallas y registro de componentes"]
+  end
+  subgraph BIN["Binario active-stack"]
+    API["Servidor local con token"]
+    APP["Capa de aplicación"]
+    HP["Proveedores por arnés"]
+    AD["Drivers por agente"]
+    EV["Registro de eventos"]
+    TUI["TUI e instalador Windows"]
+    CORE["Motor actual"]
+  end
+  UI &lt;--&gt;|JSON y eventos| API
+  API --&gt; APP
+  TUI --&gt; CORE
+  APP --&gt;|instala, respalda, verifica| CORE
+  APP --&gt;|pide estado| HP
+  APP --&gt;|abre sesiones| AD
+  HP --&gt;|lee| DISK["Archivos del proyecto"]
+  HP --&gt;|consulta| TOOLS["git, gh, openspec"]
+  AD --&gt;|publica eventos| EV
+  EV --&gt;|reenvía con secuencia| API
+  AD --&gt;|nativo| AGENTS["claude, codex"]
+  AD --&gt;|ACP| ACPA["opencode y otros"]
+    </pre></div>
+    <figcaption>Lo nuevo es el servidor, la capa de aplicación, los proveedores y los drivers. El motor se reutiliza y la TUI sigue funcionando igual.</figcaption>
+  </figure>
+
+  <h3>Reutilizar, construir y no prometer</h3>
+  <div class="scroll"><table>
+    <tr><th>Área</th><th>Ya existe</th><th>Hay que construir</th></tr>
+    <tr><td>Catálogo</td><td><code>catalog.Load()</code>, descripciones ES y EN, 5 starters</td><td>Salida completa para la GUI</td></tr>
+    <tr><td>Instalación</td><td>Contrato <code>active-stack windows</code> con eventos NDJSON</td><td>Vista previa estructurada (hoy <code>--dry-run</code> es texto)</td></tr>
+    <tr><td>Backups</td><td>Listar, restaurar, renombrar, borrar</td><td>Crear a mano y guardar estado antes de restaurar</td></tr>
+    <tr><td>Verificación</td><td>Motor <code>internal/verify</code></td><td>Comando independiente con salida JSON y registro de operaciones</td></tr>
+    <tr><td>Proyectos</td><td>Archivos de estado en cada repo</td><td>Registro de proyectos y lectores</td></tr>
+    <tr><td>Equipo</td><td><code>delivery.py</code>, <code>team.py</code>, campos de ficha</td><td>Salida estable de fichas</td></tr>
+    <tr><td>Sesiones</td><td>Interfaces de las CLI de cada agente</td><td>Gestor, terminal y drivers</td></tr>
+  </table></div>
+
+  <h3>Un protocolo común para sumar agentes <span class="pill new">Nuevo en v2</span></h3>
+  <p><a href="https://agentclientprotocol.com/overview/agents">Agent Client Protocol (ACP)</a> estandariza la comunicación entre un cliente y un agente de código por JSON-RPC. Un driver ACP puede servir a varios agentes.</p>
+<div class="scroll"><table>
+<tr><th>Agente</th><th>Soporte ACP</th><th>Propuesta</th></tr>
+<tr><td>OpenCode</td><td>Nativo, con <code>opencode acp</code>. Verificado en la versión instalada</td><td>Primer uso del driver ACP</td></tr>
+<tr><td>Gemini CLI</td><td>Figura en la lista</td><td>Posible más adelante; hoy no hay adapter en Active Stack</td></tr>
+<tr><td>Codex</td><td>Mediante adaptador</td><td>Driver nativo con <code>app-server</code></td></tr>
+<tr><td>Claude</td><td>Mediante adaptador basado en el SDK</td><td>Driver nativo sobre la CLI, por la restricción de términos</td></tr>
+<tr><td>Antigravity</td><td>No figura en la lista</td><td>Solo configuración hasta probar su CLI</td></tr>
+</table></div>
+  <p><code>AgentDriver</code> no cambia: ACP es una implementación más de esa interfaz.</p>
+
+  <h3>Cómo se abre y se autentica el panel <span class="pill new">Nuevo en v2</span></h3>
+<figure>
+<div class="dia"><pre class="mermaid">
+sequenceDiagram
+  actor P as Persona
+  participant C as Comando
+  participant S as Servidor
+  participant N as Navegador
+  P-&gt;&gt;C: active-stack gui
+  C-&gt;&gt;S: Escucha en 127.0.0.1 en un puerto fijo
+  C-&gt;&gt;N: Abre con código de un solo uso
+  N-&gt;&gt;S: Canjea el código
+  S--&gt;&gt;N: Cookie HttpOnly y SameSite estricto
+  N-&gt;&gt;S: Pedidos con la cookie
+  S--&gt;&gt;N: Código usado o vencido se rechaza
+</pre></div>
+<figcaption>El código sirve una vez. Si el puerto está ocupado se avisa y se ofrece otro. Si el servidor no corre, la página indica cómo iniciarlo.</figcaption>
+</figure>
+  <p>No se propone una PWA instalable en la primera versión: suma un service worker y el arranque del servidor sin mejorar el uso. Puede evaluarse después, porque el puerto fijo ya la permite.</p>
+
+  <h3>Desacople: un componente solo donde aporta</h3>
+  <p>Con 22 arneses globales y 4 agentes con adapter, hacer un componente por cada cruce daría hasta 88. La propuesta separa responsabilidades.</p>
+  <div class="scroll"><table>
+    <tr><th>Eje</th><th>Es dueño de</th><th>Código</th></tr>
+    <tr><td><b>Arnés</b></td><td>Sus datos y paneles</td><td>Proveedor en Go y, si hace falta, componente propio</td></tr>
+    <tr><td><b>Agente</b></td><td>Conversación: compositor, permisos, subagentes, contexto</td><td>Driver en Go y pocas variantes visuales</td></tr>
+    <tr><td><b>Genérico</b></td><td>Todo lo demás</td><td>Un componente por tipo y ranura</td></tr>
+  </table></div>
+  <figure>
+    <div class="dia"><pre class="mermaid">
+flowchart TD
+  C["Catálogo embebido"] --&gt; Q1{"¿El arnés tiene proveedor?"}
+  Q1 --&gt;|no| T["Datos básicos del catálogo"]
+  Q1 --&gt;|sí| P["Proveedor devuelve contribuciones"]
+  T --&gt; Q2{"¿Hay componente propio para esa ranura?"}
+  P --&gt; Q2
+  Q2 --&gt;|no| GEN["Componente genérico"]
+  Q2 --&gt;|sí| CUS["Componente del arnés"]
+  GEN --&gt; S["Pantalla"]
+  CUS --&gt; S
+    </pre></div>
+    <figcaption>Camino de un arnés hasta la pantalla. Un arnés nuevo recorre la rama genérica sin que nadie toque el frontend.</figcaption>
+  </figure>
+
+  <h4>Reglas del desacople</h4>
+  <ol>
+    <li>Un arnés no conoce al agente y un agente no conoce al arnés. El backend resuelve el cruce con <code>SupportsAgent</code> y capacidades.</li>
+    <li>Las pantallas no preguntan por nombres de agente o de arnés. Solo el registro conoce IDs.</li>
+    <li>Un arnés eliminado desaparece solo. Un test falla si queda un proveedor apuntando a un ID inexistente.</li>
+    <li>Si un agente no tiene una capacidad, el control se oculta o explica el motivo. No se simula.</li>
+    <li>Los datos de arneses y agentes salen del catálogo. La interfaz nunca los escribe a mano.</li>
+  </ol>
+
+  <h3>Qué arneses necesitan componente propio</h3>
+  <div class="scroll"><table>
+    <tr><th>Arnés</th><th>Pantallas</th><th>Fuente de datos</th></tr>
+    <tr><td><code>active-orchestrator</code></td><td>Agregar, Resumen, Fundación</td><td><code>.active-orchestrator-state.json</code></td></tr>
+    <tr><td><code>active-delivery</code></td><td>Proyectos, Trabajo, Resumen, Sesiones</td><td><code>team.json</code>, <code>delivery.py</code>, <code>knowledge-base/entrega/</code>, <code>usage.py</code></td></tr>
+    <tr><td><code>openspec</code></td><td>Agregar, Resumen, Sesiones, Documentos</td><td><code>openspec list</code> y <code>status</code> en JSON</td></tr>
+    <tr><td><code>sdd-orchestrator</code></td><td>Sesiones, Configuración, Verificación</td><td>Configuración inyectada en el agente</td></tr>
+    <tr><td><code>permissions</code></td><td>Agentes, Sesiones, Verificación</td><td><code>installation.json</code> y config del agente</td></tr>
+    <tr><td><code>active-roadmap</code></td><td>Arneses, Sesiones</td><td><code>.active-stack/roadmap*.json</code></td></tr>
+    <tr><td><code>engram</code></td><td>Resumen, Documentos, Verificación</td><td><code>.engram/*.json</code>; lectura de memorias por definir</td></tr>
+    <tr><td><code>design-system</code></td><td>Resumen, Fundación</td><td><code>design-system/README.md</code></td></tr>
+  </table></div>
+  <p>El resto usa componentes genéricos. Las skills de fundación (<code>discovery-research</code>, <code>kb-creator</code>, <code>roadmap-generator</code>, <code>find-skill</code>, <code>skill-registry</code>, <code>agent-instruction</code>) comparten una fila de fase.</p>
+</section>
+
+<section id="flujos">
+  <h2>4. Cómo funciona</h2>
+
+  <h3>Navegación propuesta</h3>
+  <figure>
+    <div class="dia"><pre class="mermaid">
+flowchart LR
+  H["Active Stack"] --&gt; PR["Proyectos"]
+  H --&gt; CA["Catálogo"]
+  H --&gt; MA["Esta máquina"]
+  PR --&gt; ADD["Agregar o crear"]
+  PR --&gt; ONE["Un proyecto"]
+  ONE --&gt; RE["Resumen"]
+  ONE --&gt; TR["Trabajo"]
+  ONE --&gt; SE["Sesiones"]
+  ONE --&gt; FU["Fundación"]
+  ONE --&gt; AR["Arneses"]
+  ONE --&gt; DO["Documentos"]
+  MA --&gt; AG["Agentes"]
+  MA --&gt; AC["Actualizaciones"]
+  MA --&gt; BA["Backups"]
+  MA --&gt; CO["Configuración"]
+  MA --&gt; US["Uso"]
+    </pre></div>
+    <figcaption>Parte de la sección Fusión de Figma. Documentos y Uso se suman porque hoy no tienen lugar en esa navegación.</figcaption>
+  </figure>
+
+  <h3>Toda escritura sigue el mismo camino</h3>
+  <figure>
+    <div class="dia"><pre class="mermaid">
+sequenceDiagram
+  actor P as Persona
+  participant G as GUI
+  participant S as Servidor
+  participant M as Motor
+  P-&gt;&gt;G: Elige instalar
+  G-&gt;&gt;S: Pide plan
+  S-&gt;&gt;M: Simula sin escribir
+  M--&gt;&gt;G: Archivos y pasos previstos
+  P-&gt;&gt;G: Confirma
+  G-&gt;&gt;S: Aplica ese plan
+  S-&gt;&gt;M: Ejecuta
+  M-&gt;&gt;M: Backup previo
+  M--&gt;&gt;G: Progreso paso a paso
+  alt Falla un paso
+    M-&gt;&gt;M: Rollback
+    M--&gt;&gt;G: Qué falló y qué se restauró
+  else Todo bien
+    M-&gt;&gt;M: Verificación
+    M--&gt;&gt;G: Resultado
+  end
+    </pre></div>
+    <figcaption>Cancelar antes de confirmar no deja efectos. El plan aplicado es el mismo que se mostró.</figcaption>
+  </figure>
+
+  <h3>Una sesión con aprobación</h3>
+  <figure>
+    <div class="dia"><pre class="mermaid">
+sequenceDiagram
+  actor P as Persona
+  participant G as GUI
+  participant D as Driver
+  participant A as Agente
+  P-&gt;&gt;G: Nueva sesión en una ficha
+  G-&gt;&gt;D: Carpeta, rama, modo y modelo
+  D-&gt;&gt;A: Inicia
+  P-&gt;&gt;G: Pedido
+  G-&gt;&gt;D: Envía
+  D-&gt;&gt;A: Mensaje
+  A--&gt;&gt;D: Pide permiso para escribir
+  D--&gt;&gt;G: Archivo y diff
+  P-&gt;&gt;G: Aprueba o rechaza
+  G-&gt;&gt;D: Decisión
+  D-&gt;&gt;A: Respuesta
+  A--&gt;&gt;G: Resultado y consumo
+    </pre></div>
+    <figcaption>La aprobación existe solo si el agente pide permiso. Con permisos amplios no hay pedido que interceptar, y la interfaz tiene que decirlo.</figcaption>
+  </figure>
+  <figure>
+    <div class="dia"><pre class="mermaid">
+stateDiagram-v2
+  state "Sin conexión" as SinConexion
+  [*] --&gt; Iniciando
+  Iniciando --&gt; Lista
+  Lista --&gt; Trabajando: pedido
+  Trabajando --&gt; Esperando: pide permiso
+  Esperando --&gt; Trabajando: decisión
+  Trabajando --&gt; Lista: respuesta
+  Trabajando --&gt; Interrumpida: cancelar
+  Interrumpida --&gt; Lista
+  Lista --&gt; Cerrada
+  Trabajando --&gt; SinConexion: se corta la conexión
+  SinConexion --&gt; Trabajando: reconecta
+  Esperando --&gt; Interrumpida: aprobación vencida
+  Trabajando --&gt; Error: proceso caído
+  Error --&gt; Iniciando: retomar
+  Cerrada --&gt; [*]
+    </pre></div>
+    <figcaption>Estados que muestran las pestañas de Sesiones. En modo terminal solo se conocen iniciando, activa y cerrada. Una sesión cuyo historial llegó incompleto se rotula como captura parcial.</figcaption>
+  </figure>
+
+  <h3>Eventos, reconexión y envíos duplicados <span class="pill new">Nuevo en v2</span></h3>
+<figure>
+<div class="dia"><pre class="mermaid">
+sequenceDiagram
+  participant N as Navegador
+  participant S as Servidor
+  participant A as Agente
+  N-&gt;&gt;S: Pedido con clave única
+  S-&gt;&gt;A: Entrega una sola vez
+  A--&gt;&gt;S: Eventos
+  S--&gt;&gt;N: Evento 17 y 18
+  Note over N,S: Se recarga la página
+  N-&gt;&gt;S: Reconecta desde el 18
+  S--&gt;&gt;N: Evento 19 en adelante
+  N-&gt;&gt;S: Reintenta con la misma clave
+  S--&gt;&gt;N: Ya recibido, no se reenvía
+</pre></div>
+<figcaption>Cada evento lleva versión y número de secuencia. Hay un turno activo por sesión. Si no se sabe si un pedido llegó, se comprueba antes de reenviar.</figcaption>
+</figure>
+  <h3>Qué se guarda de cada sesión <span class="pill new">Nuevo en v2</span></h3>
+<div class="scroll"><table>
+<tr><th>Dato</th><th>Dónde</th><th>Por defecto</th></tr>
+<tr><td>Agente, carpeta, rama, ficha, modo e identificador nativo</td><td>Disco, en <code>~/.active-stack/gui/</code></td><td>Siempre</td></tr>
+<tr><td>Eventos recientes para reconectar</td><td>Memoria del servidor</td><td>Siempre; se pierden al cerrar</td></tr>
+<tr><td>Conversación completa</td><td>La conserva el agente; se retoma con su identificador</td><td>La GUI no la duplica</td></tr>
+<tr><td>Copia del contenido</td><td>Un archivo JSONL de solo agregado por sesión</td><td>Apagado; se activa por proyecto y se puede borrar</td></tr>
+<tr><td>Aprobaciones: qué se pidió, decisión, hora y archivo, sin contenido</td><td>Disco</td><td>Siempre, desde F6</td></tr>
+</table></div>
+  <p>Si más adelante hace falta buscar en el historial, SQLite tiene que ser una implementación en Go puro, porque <code>release.yml</code> compila con <code>CGO_ENABLED=0</code>.</p>
+
+  <h3>Dos sesiones no pisan la misma carpeta <span class="pill new">Nuevo en v2</span></h3>
+<figure>
+<div class="dia"><pre class="mermaid">
+flowchart TD
+  N["Nueva sesión"] --&gt; Q1{"¿Hay otra activa en la carpeta?"}
+  Q1 --&gt;|no| U["Usa la carpeta"]
+  Q1 --&gt;|sí| Q2{"¿Modo equipo?"}
+  Q2 --&gt;|sí| W["delivery.py workspace: vista previa y creación"]
+  Q2 --&gt;|no| O["Ofrece crear un worktree o compartir con aviso"]
+</pre></div>
+<figcaption>En modo equipo ya existe la herramienta. Un worktree con cambios sin commitear nunca se borra solo.</figcaption>
+</figure>
+  <h3>Capacidades por agente</h3>
+  <p class="meta">"Interfaz" indica que la CLI ofrece el mecanismo. Ninguna integración está construida ni probada.</p>
+  <div class="scroll"><table>
+    <tr><th>Capacidad</th><th>Claude Code 2.1.327</th><th>Codex 0.166.0</th><th>OpenCode 1.18.32</th><th>Antigravity</th></tr>
+    <tr><td>Terminal embebida</td><td><span class="pill bu">Construible</span></td><td><span class="pill bu">Construible</span></td><td><span class="pill bu">Construible</span></td><td><span class="pill no">No instalado en la máquina revisada</span></td></tr>
+    <tr><td>Chat programático</td><td>Interfaz <code>stream-json</code></td><td><code>app-server</code>, experimental</td><td><code>serve</code>, sin examinar</td><td>Sin dato</td></tr>
+    <tr><td>Aprobar desde la GUI</td><td><code>--permission-prompts host</code></td><td><code>requestApproval</code></td><td>Por comprobar</td><td>Sin dato</td></tr>
+    <tr><td>Diff en vivo</td><td>Desde la herramienta o Git</td><td><code>turn/diff/updated</code></td><td>Por comprobar</td><td>Sin dato</td></tr>
+    <tr><td>Modelo y esfuerzo</td><td><code>--model</code>, <code>--effort</code></td><td><code>model/list</code></td><td>Por comprobar</td><td>Sin dato</td></tr>
+    <tr><td>Retomar</td><td><code>--resume</code></td><td><code>thread/resume</code></td><td>Por comprobar</td><td>Sin dato</td></tr>
+    <tr><td>Cupo restante</td><td>No se muestra sin autorización</td><td><code>account/rateLimits/read</code></td><td>Depende del proveedor</td><td>Sin dato</td></tr>
+    <tr><td>ACP</td><td>Adaptador, no se usa</td><td>Adaptador</td><td>Nativo</td><td>No figura</td></tr>
+    <tr><td>Tope de gasto</td><td><code>--max-budget-usd</code>, para API</td><td>Por comprobar</td><td>Por comprobar</td><td>Sin dato</td></tr>
+  </table></div>
+</section>
+
+<section id="fases">
+  <h2>5. Plan por fases</h2>
+  <p>Cada fase tiene un objetivo, un resultado que se puede mostrar y criterios para darla por terminada. El tamaño es relativo (chico, mediano, grande); no hay estimación en tiempo.</p>
+
+  <article class="phase">
+    <h3>F0 · Acordar y reducir riesgo</h3>
+    <p class="obj">Objetivo: decidir lo pendiente y probar las incógnitas técnicas antes de escribir producto.</p>
+    <dl>
+      <dt>Al terminar</dt><dd>Hay un documento de decisión aprobado, un diseño base fijado y un resultado "se puede / no se puede" por cada prueba.</dd>
+      <dt>Trabajo</dt><dd><ul><li>Resolver las decisiones de la sección 11.</li><li>Actualizar <code>ARCHITECTURE.md</code>: la GUI amplía el alcance del producto.</li><li>Prueba 1: pedido de permiso de ida y vuelta con Claude Code usando la cuenta real, y qué informa de cupo.</li><li>Prueba 2: estabilidad de <code>codex app-server</code> entre versiones.</li><li>Prueba 3: terminal embebida en Windows, Linux, macOS y Termux.</li><li>Prueba 4: compilar y embeber el frontend dentro de <code>release.yml</code>.</li><li><b>Nuevo:</b> consultar por escrito los términos de Anthropic y OpenAI.</li><li><b>Nuevo:</b> prueba 5, sesión de OpenCode por ACP con permiso y diff.</li><li><b>Nuevo:</b> prueba 6, exigir aprobación por ruta con reglas de permiso, incluido el modo sin preguntas.</li><li><b>Nuevo:</b> fijar tope de corridas y aprobar el gasto antes de cada prueba.</li></ul></dd>
+      <dt>No incluye</dt><dd>Código de producto.</dd>
+      <dt>Listo cuando</dt><dd>Cada prueba tiene comando, salida y decisión escrita. Si una falla, la fase afectada se redefine acá.</dd>
+      <dt>Tamaño y riesgo</dt><dd>Chico. Governance: análisis.</dd>
+    </dl>
+  </article>
+
+  <article class="phase">
+    <h3>F1 · Cimiento visible</h3>
+    <p class="obj">Objetivo: tener <code>active-stack gui</code> segura y demostrar el desacople con datos reales de solo lectura.</p>
+    <dl>
+      <dt>La persona puede</dt><dd>Abrir el panel, recorrer el catálogo completo y ver agentes detectados, dependencias y backups existentes.</dd>
+      <dt>Pantallas</dt><dd>Catálogo. Esta máquina: Agentes y Backups en lectura.</dd>
+      <dt>Trabajo</dt><dd><ul><li>Servidor local con token y validaciones de la sección 8.</li><li>Extraer la capa de aplicación desde <code>headless</code> sin cambiar comportamiento.</li><li>Registro de componentes y los genéricos de tarjeta y fila.</li><li>Salida completa del catálogo.</li><li><b>Nuevo:</b> tres estados por agente (programa instalado, sesión iniciada, configurado con Active Stack). Hoy <code>windows detect</code> solo mira carpetas de configuración.</li><li><b>Nuevo:</b> acceso con código de un solo uso y cookie.</li></ul></dd>
+      <dt>No incluye</dt><dd>Ninguna escritura.</dd>
+      <dt>Listo cuando</dt><dd><ul><li>Un arnés de prueba agregado al catálogo aparece sin tocar el frontend.</li><li>Se rechazan pedidos sin token o con <code>Host</code> ajeno.</li><li>Una carpeta de configuración huérfana no aparece como agente instalado.</li><li>Las pruebas actuales de TUI y contrato Windows siguen en verde.</li></ul></dd>
+      <dt>Riesgo</dt><dd>Diseñar un contrato demasiado grande. Se crean solo las ranuras que se usan.</dd>
+      <dt>Tamaño y control</dt><dd>Mediano. Governance medio.</dd>
+    </dl>
+  </article>
+
+  <article class="phase">
+    <h3>F2 · Administrar sin romper nada</h3>
+    <p class="obj">Objetivo: operar la máquina desde la GUI con las garantías de la TUI, más vista previa y backup.</p>
+    <dl>
+      <dt>La persona puede</dt><dd>Instalar, reinstalar, desinstalar, cambiar el nivel de permisos, actualizar, verificar, crear y restaurar backups. En el primer uso ve qué está listo, qué falta y un solo paso siguiente.</dd>
+      <dt>Pantallas</dt><dd>Agentes, Actualizaciones y Backups completas. Nuevas: primer uso, vista previa, progreso y rollback, selector custom, estrategia de desinstalación.</dd>
+      <dt>Cambios en el motor</dt><dd><ul><li>Plan previo en formato estructurado.</li><li>Verificación independiente con salida JSON.</li><li>Crear backup a mano.</li><li>Guardar el estado actual antes de restaurar.</li><li>Registro de operaciones.</li></ul></dd>
+      <dt>Arneses</dt><dd><code>permissions</code>, <code>sdd-orchestrator</code>, <code>openspec</code>, <code>engram</code>.</dd>
+      <dt>Listo cuando</dt><dd><ul><li>Cancelar una vista previa no cambia ningún archivo.</li><li>Un fallo provocado a mitad de instalación deja todo restaurado.</li><li>Restaurar crea antes un backup.</li><li>La GUI y la TUI producen el mismo <code>installation.json</code>.</li><li>Actualizar reinicia la GUI en Windows sin procesos huérfanos.</li></ul></dd>
+      <dt>Riesgo</dt><dd>Destruir configuración de la persona.</dd>
+      <dt>Tamaño y control</dt><dd>Mediano. Governance <b>alto</b>: toca backup y pipeline.</dd>
+    </dl>
+  </article>
+
+  <article class="phase">
+    <h3>F3 · Entender un proyecto</h3>
+    <p class="obj">Objetivo: agregar una carpeta y comprender su estado sin abrir archivos.</p>
+    <dl>
+      <dt>La persona puede</dt><dd>Abrir, crear o clonar un proyecto, ver su inspección, resumen, arneses y documentos.</dd>
+      <dt>Pantallas</dt><dd>Proyectos, Agregar, Resumen, Arneses, Documentos.</dd>
+      <dt>Trabajo</dt><dd><ul><li>Registro de proyectos en <code>~/.active-stack/gui/</code>.</li><li>Navegador de carpetas servido por el backend.</li><li>Proveedores de lectura para Git, fundación, roadmap, OpenSpec, handoffs, diseño y memoria.</li><li>Lector Markdown con progreso de tareas y diagramas.</li><li><b>Nuevo:</b> explicaciones en contexto de arnés, governance, SDD, ODD y worktree, a partir de <code>long_description</code> y un glosario corto.</li></ul></dd>
+      <dt>No incluye</dt><dd>Contadores de sesiones ni aprobaciones: se ocultan hasta que tengan fuente.</dd>
+      <dt>Listo cuando</dt><dd><ul><li>Los valores coinciden con los de las CLI sobre este mismo repo.</li><li>El árbol del proyecto no cambia al abrirlo.</li><li>No se puede leer fuera de las carpetas registradas.</li><li>Una versión de estado no soportada se informa como tal.</li></ul></dd>
+      <dt>Tamaño y control</dt><dd>Mediano. Governance bajo, con pruebas de seguridad sobre lectura de rutas.</dd>
+    </dl>
+  </article>
+
+  <article class="phase">
+    <h3>F4 · Trabajar desde el panel</h3>
+    <p class="obj">Objetivo: abrir el agente real dentro de la GUI, para cualquier agente con CLI, sin integrar su protocolo.</p>
+    <dl>
+      <dt>La persona puede</dt><dd>Abrir varias sesiones en terminal por proyecto o ficha, con carpeta, rama y cambios sin commitear a la vista.</dd>
+      <dt>Pantallas</dt><dd>Sesiones en modo terminal. Nueva: crear sesión.</dd>
+      <dt>Trabajo</dt><dd><ul><li>Gestor de sesiones y terminal embebida.</li><li>Datos por sesión: agente, carpeta, rama, ficha y modo elegido.</li><li>Paneles de lectura según los arneses activos.</li><li><b>Nuevo:</b> eventos con secuencia y reconexión.</li><li><b>Nuevo:</b> política de guardado y borrado.</li><li><b>Nuevo:</b> worktree por sesión.</li></ul></dd>
+      <dt>Por qué antes que el chat</dt><dd>Sirve para todos los agentes con una sola implementación y queda como respaldo cuando un driver falle.</dd>
+      <dt>Listo cuando</dt><dd><ul><li>Funciona en Windows, Linux y macOS, y se declara el soporte de Termux.</li><li>Recargar la página recupera la sesión.</li><li>Cerrar la GUI no deja procesos sin control.</li><li>Una ficha ODD no muestra panel SDD.</li><li>Cortar la conexión o matar el proceso deja un estado visible y recuperable.</li><li>Dos sesiones en la misma carpeta generan aviso.</li></ul></dd>
+      <dt>Tamaño y control</dt><dd>Mediano. Governance <b>alto</b>: ejecuta comandos.</dd>
+    </dl>
+  </article>
+
+  <article class="phase">
+    <h3>F5 · Saber qué toca</h3>
+    <p class="obj">Objetivo: mostrar fichas, revisiones y fundación, y lanzar el pedido correcto en una sesión.</p>
+    <dl>
+      <dt>La persona puede</dt><dd>Confirmar quién es, ver sus fichas y revisiones, abrir una sesión desde una ficha y pedir una fase de fundación.</dd>
+      <dt>Pantallas</dt><dd>Trabajo, Fundación, bandeja "Te necesitan" (identidad y revisiones). Nueva: proyecto sin modo equipo.</dd>
+      <dt>Trabajo</dt><dd><ul><li>Salida JSON estable para fichas, sin duplicar las reglas de <code>team.py</code>.</li><li>Publicar el catálogo de fases como dato en la skill <code>active-orchestrator</code> (repo externo y nuevo pin en el catálogo).</li><li>Revisiones mediante <code>gh</code>.</li></ul></dd>
+      <dt>No incluye</dt><dd>Escribir el estado del orquestador desde la GUI. Estado de ClickUp en vivo.</dd>
+      <dt>Listo cuando</dt><dd><ul><li>La identidad coincide con <code>delivery.py</code>.</li><li>Las fases coinciden con el archivo de estado, incluidas <code>team-mode</code> y <code>memory-policy</code>.</li><li>"Pedir fase" usa la sintaxis correcta de cada agente.</li><li>Sin <code>gh</code> o sin Python, se explica qué falta.</li></ul></dd>
+      <dt>Tamaño y control</dt><dd>Mediano. Governance medio.</dd>
+    </dl>
+  </article>
+
+  <article class="phase">
+    <h3>F6 · Aprobar con información</h3>
+    <p class="obj">Objetivo: chat con Claude Code donde la persona ve qué va a cambiar antes de autorizarlo.</p>
+    <dl>
+      <dt>La persona puede</dt><dd>Conversar, ver subagentes y diffs, aprobar o rechazar, elegir modelo y esfuerzo, y ver aprobaciones pendientes de todos sus proyectos.</dd>
+      <dt>Pantallas</dt><dd>Sesiones v2 con paneles Acción y Detalles. "Te necesitan" completa.</dd>
+      <dt>Trabajo</dt><dd><ul><li>Contrato <code>AgentDriver</code> y driver de Claude Code.</li><li>Cola de autorizaciones.</li><li>Aviso de qué datos salen de la máquina.</li><li>Definir el mapa de governance por ruta según la prueba 6, o quitar la etiqueta.</li><li><b>Nuevo:</b> registro de aprobaciones.</li><li><b>Nuevo:</b> el compositor lista solo comandos que el driver declara y ofrece "Abrir en terminal" para el resto.</li><li><b>Nuevo:</b> tope de gasto, visible solo con API key.</li><li><b>Nuevo:</b> mover los lectores de <code>eval/baseline/capture</code> a un paquete interno.</li></ul></dd>
+      <dt>Condición de entrada</dt><dd>Respuesta sobre términos. Si es negativa, el chat sale con API key o la fase se hace primero con OpenCode.</dd>
+      <dt>Arneses</dt><dd><code>sdd-orchestrator</code>, <code>openspec</code>, <code>active-delivery</code>, <code>permissions</code>, <code>active-roadmap</code>.</dd>
+      <dt>Listo cuando</dt><dd><ul><li>Rechazar deja el archivo intacto.</li><li>Con permisos amplios se avisa que habrá escrituras sin preguntar.</li><li>Si el driver falla, se puede seguir en terminal.</li><li>Aprobación vencida, evento repetido y proceso caído tienen prueba automática.</li></ul></dd>
+      <dt>Tamaño y control</dt><dd>Grande. Governance <b>alto</b>.</dd>
+    </dl>
+  </article>
+
+  <article class="phase">
+    <h3>F7 · El mismo panel con más agentes</h3>
+    <p class="obj">Objetivo: comprobar que sumar un agente es sumar un driver, y mostrar consumo con datos reales.</p>
+    <dl>
+      <dt>La persona puede</dt><dd>Usar chat con Codex y OpenCode, ver cupo cuando exista fuente y reunir evidencia de tiempo y tokens para cerrar una ficha.</dd>
+      <dt>Pantallas</dt><dd>Sesiones y Uso de agentes.</dd>
+      <dt>Trabajo</dt><dd><ul><li>Un driver por agente, entregado por separado. OpenCode usa ACP.</li><li>Capacidad <code>quota</code>, sin Claude hasta tener autorización.</li><li>Generar la evidencia que valida <code>usage.py</code>, con tarifas fechadas.</li></ul></dd>
+      <dt>Listo cuando</dt><dd><ul><li>Ninguna pantalla cambia por nombre de agente.</li><li>Sin fuente de cupo se lee "No disponible".</li><li>La evidencia generada pasa el validador.</li><li>El costo con suscripción se rotula como equivalente de API.</li></ul></dd>
+      <dt>Tamaño y control</dt><dd>Grande. Governance medio.</dd>
+    </dl>
+  </article>
+
+  <article class="phase">
+    <h3>F8 · Entrada simple y ajustes</h3>
+    <p class="obj">Objetivo: que se pueda empezar escribiendo el problema y ajustar modelos sin perder la elección al reinstalar.</p>
+    <dl>
+      <dt>La persona puede</dt><dd>Escribir qué quiere resolver, elegir un ejemplo, fijar agente y modelo predeterminados y, donde el agente lo admita, modelos por fase.</dd>
+      <dt>Pantallas</dt><dd>¿Qué querés resolver? y Configuración.</dd>
+      <dt>Trabajo</dt><dd><ul><li>Override de modelos que la composición del orquestador respete.</li><li>Preferencias de la GUI.</li><li>Plantillas de ejemplo con datos ficticios.</li></ul></dd>
+      <dt>No incluye</dt><dd>Vista previa automática de la aplicación creada.</dd>
+      <dt>Listo cuando</dt><dd><ul><li>Reinstalar conserva la elección.</li><li>Donde no se admite, la pantalla lo dice.</li><li>Crear la carpeta pide confirmación.</li></ul></dd>
+      <dt>Tamaño y control</dt><dd>Mediano. Governance <b>alto</b>: cambia lo que se inyecta en la config.</dd>
+    </dl>
+  </article>
+</section>
+
+<section id="pantallas">
+  <h2>6. Pantalla por pantalla</h2>
+  <p>Las imágenes son capturas del Figma tomadas el 30 de noviembre de 2026, con sus datos de ejemplo.</p>
+  <div class="legend">
+    <span><span class="pill ok">Existe</span> el motor ya lo hace</span>
+    <span><span class="pill bu">Construible</span> el dato está, falta adaptarlo</span>
+    <span><span class="pill ch">Cambio</span> hay que modificar motor, arnés o formato</span>
+    <span><span class="pill no">No prometer</span> sin interfaz comprobada o sin garantía</span>
+  </div>
+
+  <h3>P1 · Proyectos <span class="meta">F3, completa en F6</span></h3>
+  <p><b>Para qué:</b> elegir en qué trabajar y ver qué espera atención. <b>Arneses:</b> <code>active-orchestrator</code>, <code>active-delivery</code>, <code>permissions</code>.</p>
+  <div class="shots">
+    <figure><div class="shot"><img src="img/p01b.jpg" alt="Pantalla Proyectos con contadores, tarjetas y bandeja Te necesitan"></div><figcaption>Con proyectos</figcaption></figure>
+    <figure><div class="shot"><img src="img/p01.jpg" alt="Pantalla Proyectos vacía con invitación a crear uno"></div><figcaption>Primera vez</figcaption></figure>
+  </div>
+  <div class="scroll"><table>
+    <tr><th>Elemento</th><th>Estado</th><th>Fuente o cambio</th></tr>
+    <tr><td>Lista de proyectos</td><td><span class="pill ch">Cambio</span></td><td>No hay registro. <code>installation.json</code> solo anota destinos de starters.</td></tr>
+    <tr><td>Etiquetas equipo, fundación, sin Git</td><td><span class="pill bu">Construible</span></td><td><code>team.json</code>, estado de fundación, Git</td></tr>
+    <tr><td>Agentes instalados</td><td><span class="pill ok">Existe</span></td><td><code>windows detect</code></td></tr>
+    <tr><td>Sesiones abiertas desde la GUI</td><td><span class="pill ch">Cambio</span></td><td>Gestor de sesiones (F4)</td></tr>
+    <tr><td>Sesiones abiertas por fuera</td><td><span class="pill ch">Cambio</span></td><td>Primera etapa: solo las iniciadas con un comando voluntario. Hooks por evaluar; ya existe <code>memory hook</code>. Sin probar</td></tr>
+
+    <tr><td>Aprobaciones pendientes</td><td><span class="pill ch">Cambio</span></td><td>Cola de autorizaciones (F6)</td></tr>
+    <tr><td>Identidad y revisiones</td><td><span class="pill bu">Construible</span></td><td><code>delivery.py identity</code> y <code>gh</code> (F5)</td></tr>
+  </table></div>
+
+  <h3>P2 · Agregar proyecto <span class="meta">F3</span></h3>
+  <p><b>Para qué:</b> sumar una carpeta entendiendo qué ya tiene. <b>Arneses:</b> <code>active-orchestrator</code>, <code>roadmap-generator</code>, <code>openspec</code>, <code>agent-instruction</code>.</p>
+  <figure><div class="shot"><img src="img/p02.jpg" alt="Pantalla Agregar proyecto con tres orígenes e inspección en solo lectura"></div></figure>
+  <div class="scroll"><table>
+    <tr><th>Elemento</th><th>Estado</th><th>Fuente o cambio</th></tr>
+    <tr><td>Inspección en solo lectura</td><td><span class="pill bu">Construible</span></td><td>Existencia y lectura de archivos, una fila por arnés</td></tr>
+    <tr><td>Elegir carpeta</td><td><span class="pill bu">Construible</span></td><td>El navegador no entrega rutas absolutas: el backend lista carpetas</td></tr>
+    <tr><td>Crear o clonar</td><td><span class="pill bu">Construible</span></td><td><code>git init</code> y <code>git clone</code>, con errores de acceso visibles</td></tr>
+    <tr><td>Registrar sin escribir en la carpeta</td><td><span class="pill bu">Construible</span></td><td>El registro vive fuera del proyecto</td></tr>
+  </table></div>
+
+  <h3>P3 · ¿Qué querés resolver? <span class="meta">F8</span></h3>
+  <p><b>Para qué:</b> empezar por el problema y dejar lo técnico como opción avanzada. <b>Arneses:</b> <code>active-orchestrator</code>.</p>
+  <figure><div class="shot"><img src="img/p03.jpg" alt="Pantalla con campo de texto libre, tres ejemplos y opciones avanzadas"></div></figure>
+  <div class="scroll"><table>
+    <tr><th>Elemento</th><th>Estado</th><th>Fuente o cambio</th></tr>
+    <tr><td>Texto libre que abre una sesión</td><td><span class="pill ch">Cambio</span></td><td>Crear carpeta y lanzar el agente con ese pedido</td></tr>
+    <tr><td>Ejemplos</td><td><span class="pill bu">Construible</span></td><td>Plantillas que hay que redactar y mantener</td></tr>
+    <tr><td>Preguntas previas</td><td><span class="pill bu">Construible</span></td><td>Depende del comportamiento del orquestador</td></tr>
+    <tr><td>Probar la app sin configurar</td><td><span class="pill no">No prometer</span></td><td>Active Stack no levanta aplicaciones</td></tr>
+  </table></div>
+
+  <h3>P4 · Catálogo <span class="meta">F1</span></h3>
+  <p><b>Para qué:</b> conocer qué arneses existen. Es la prueba del desacople. <b>Arneses:</b> las 55 entradas (22 globales, 33 solo de starter) y 5 starters.</p>
+  <figure><div class="shot"><img src="img/p04.jpg" alt="Catálogo con filtros por tipo y tarjetas de arneses"></div></figure>
+  <div class="scroll"><table>
+    <tr><th>Elemento</th><th>Estado</th><th>Fuente o cambio</th></tr>
+    <tr><td>Tarjetas, tipos, agentes, descripciones</td><td><span class="pill ok">Existe</span></td><td><code>catalog.Load()</code></td></tr>
+    <tr><td>Filtro Starters</td><td><span class="pill ok">Existe</span></td><td><code>windows starters list</code></td></tr>
+    <tr><td>Salida completa para la GUI</td><td><span class="pill bu">Construible</span></td><td><code>windows options</code> solo devuelve lo seleccionable</td></tr>
+    <tr><td>Marca de instalado</td><td><span class="pill bu">Construible</span></td><td><code>installation.json</code> y disco</td></tr>
+  </table></div>
+
+  <h3>P5 · Esta máquina: Agentes <span class="meta">F1 lectura, F2 acciones</span></h3>
+  <p><b>Para qué:</b> ver cada agente con su modo y permisos, y cambiarlo. <b>Arneses:</b> <code>permissions</code>, <code>sdd-orchestrator</code>.</p>
+  <figure><div class="shot"><img src="img/p05.jpg" alt="Lista de agentes con acciones y panel de modo y permisos"></div></figure>
+  <div class="scroll"><table>
+    <tr><th>Elemento</th><th>Estado</th><th>Fuente o cambio</th></tr>
+    <tr><td>Detección y dependencias</td><td><span class="pill ok">Existe</span></td><td><code>windows detect</code></td></tr>
+    <tr><td>Modo y permisos por agente</td><td><span class="pill bu">Construible</span></td><td>Agregar el estado "detectado, no instalado por Active Stack"</td></tr>
+    <tr><td>Instalar y desinstalar con progreso</td><td><span class="pill ok">Existe</span></td><td>Eventos NDJSON</td></tr>
+    <tr><td>Selector custom y estrategia de desinstalación</td><td><span class="pill ok">Existe</span></td><td>Falta diseñar sus pantallas</td></tr>
+    <tr><td>Niveles de permisos</td><td><span class="pill ok">Existe</span></td><td><code>--tier</code>. Distinguen niveles Claude, Codex y OpenCode; <code>permissions</code> no aplica a Antigravity</td></tr>
+    <tr><td>Agente predeterminado</td><td><span class="pill bu">Construible</span></td><td>Preferencia de la GUI</td></tr>
+<tr><td>Programa instalado y versión <span class="pill new">Nuevo en v2</span></td><td><span class="pill bu">Construible</span></td><td>Sondear el binario</td></tr>
+<tr><td>Sesión iniciada <span class="pill new">Nuevo en v2</span></td><td><span class="pill bu">Construible</span></td><td><code>claude auth status</code> y <code>codex login status</code></td></tr>
+<tr><td>Instalar el agente desde la GUI <span class="pill new">Nuevo en v2</span></td><td><span class="pill no">No prometer</span></td><td>Se enlaza la guía oficial; no se ejecutan scripts remotos</td></tr>
+
+  </table></div>
+
+  <h3>P6 · Esta máquina: Actualizaciones <span class="meta">F2</span></h3>
+  <p><b>Para qué:</b> mantener la instalación al día y sana. <b>Arneses:</b> <code>permissions</code>, <code>sdd-orchestrator</code>, <code>openspec</code>, <code>engram</code>.</p>
+  <figure><div class="shot"><img src="img/p06.jpg" alt="Buscador de actualizaciones, registro y verificación"></div></figure>
+  <div class="scroll"><table>
+    <tr><th>Elemento</th><th>Estado</th><th>Fuente o cambio</th></tr>
+    <tr><td>Buscar y aplicar</td><td><span class="pill ok">Existe</span></td><td><code>update --check</code> y <code>update</code>; falta salida JSON</td></tr>
+    <tr><td>Reinicio tras actualizar</td><td><span class="pill ch">Cambio</span></td><td>El binario se reemplaza a sí mismo</td></tr>
+    <tr><td>Registro</td><td><span class="pill ch">Cambio</span></td><td>No hay log consultable</td></tr>
+    <tr><td>Verificar ahora</td><td><span class="pill bu">Construible</span></td><td><code>internal/verify</code> hoy corre al instalar</td></tr>
+  </table></div>
+
+  <h3>P7 · Esta máquina: Backups <span class="meta">F1 lista, F2 acciones</span></h3>
+  <p><b>Para qué:</b> volver atrás con seguridad. <b>Motor:</b> <code>internal/backup</code>.</p>
+  <figure><div class="shot"><img src="img/p07.jpg" alt="Lista de backups con renombrar, borrar y restaurar"></div></figure>
+  <div class="scroll"><table>
+    <tr><th>Elemento</th><th>Estado</th><th>Fuente o cambio</th></tr>
+    <tr><td>Listar, renombrar, borrar, restaurar</td><td><span class="pill ok">Existe</span></td><td><code>windows backups</code></td></tr>
+    <tr><td>Crear backup ahora</td><td><span class="pill ch">Cambio</span></td><td>Falta el comando y definir qué archivos entran</td></tr>
+    <tr><td>Backup previo a restaurar</td><td><span class="pill ch">Cambio</span></td><td>Hoy no ocurre, aunque el texto del diseño lo afirma</td></tr>
+  </table></div>
+
+  <h3>P8 · Esta máquina: Configuración <span class="meta">F8</span></h3>
+  <p><b>Para qué:</b> fijar valores por defecto. <b>Arneses:</b> <code>sdd-orchestrator</code>.</p>
+  <figure><div class="shot"><img src="img/p08.jpg" alt="Valores de sesiones nuevas y tabla de modelos por fase"></div></figure>
+  <div class="scroll"><table>
+    <tr><th>Elemento</th><th>Estado</th><th>Fuente o cambio</th></tr>
+    <tr><td>Agente y modelo iniciales</td><td><span class="pill bu">Construible</span></td><td>Preferencias aplicadas al abrir sesión</td></tr>
+    <tr><td>Idioma de respuestas</td><td><span class="pill ch">Cambio</span></td><td><code>--lang</code> cambia el instalador, no al agente</td></tr>
+    <tr><td>Ver modelos por fase</td><td><span class="pill bu">Construible</span></td><td>Tabla de texto en los assets</td></tr>
+    <tr><td>Editar modelos por fase</td><td><span class="pill ch">Cambio</span></td><td>Falta un override persistente</td></tr>
+    <tr><td>Garantizar el modelo usado en todos los agentes</td><td><span class="pill no">No prometer</span></td><td>Es una instrucción; la entrega nativa de Codex omite la tabla</td></tr>
+  </table></div>
+
+  <h3>P9 · Proyecto: Resumen <span class="meta">F3, sesiones en F4</span></h3>
+  <p><b>Para qué:</b> saber dónde está parado el proyecto. <b>Arneses:</b> <code>active-orchestrator</code>, <code>openspec</code>, <code>active-delivery</code>, <code>design-system</code>, <code>engram</code>, <code>roadmap-generator</code>.</p>
+  <figure><div class="shot"><img src="img/p09.jpg" alt="Resumen con sesiones, fundación, estado en la carpeta y memoria"></div></figure>
+  <div class="scroll"><table>
+    <tr><th>Elemento</th><th>Estado</th><th>Fuente o cambio</th></tr>
+    <tr><td>Rama y worktrees</td><td><span class="pill bu">Construible</span></td><td><code>git worktree list --porcelain</code></td></tr>
+    <tr><td>Fases de fundación</td><td><span class="pill bu">Construible</span></td><td>Estado versiones 2 a 5; sumar <code>team-mode</code> y <code>memory-policy</code></td></tr>
+    <tr><td>Estado en la carpeta</td><td><span class="pill bu">Construible</span></td><td>Git, estado, <code>CHANGES.md</code>, <code>openspec/</code>, equipo, identidad, handoffs, diseño</td></tr>
+    <tr><td>Cambiar la memoria</td><td><span class="pill bu">Construible</span></td><td><code>memory init</code> propone el commit y no lo ejecuta</td></tr>
+    <tr><td>Sesiones</td><td><span class="pill ch">Cambio</span></td><td>Gestor de sesiones</td></tr>
+  </table></div>
+
+  <h3>P10 · Proyecto: Trabajo <span class="meta">F5</span></h3>
+  <p><b>Para qué:</b> ver qué le toca a cada integrante. <b>Arneses:</b> <code>active-delivery</code>, <code>active-roadmap</code>.</p>
+  <figure><div class="shot"><img src="img/p10.jpg" alt="Confirmación de identidad, mis fichas y revisiones pedidas"></div></figure>
+  <div class="scroll"><table>
+    <tr><th>Elemento</th><th>Estado</th><th>Fuente o cambio</th></tr>
+    <tr><td>Identidad y consulta</td><td><span class="pill ok">Existe</span></td><td><code>delivery.py identity</code>, requiere Python</td></tr>
+    <tr><td>Fichas</td><td><span class="pill bu">Construible</span></td><td>Campos definidos en <code>CHANGES.md</code>, incluido Modo</td></tr>
+    <tr><td>En curso, esperando, bloqueada</td><td><span class="pill ch">Cambio</span></td><td>Derivar de Git, PR y handoffs</td></tr>
+    <tr><td>Modo en proyectos individuales</td><td><span class="pill ch">Cambio</span></td><td>En el handoff es texto libre</td></tr>
+    <tr><td>Revisiones pedidas</td><td><span class="pill bu">Construible</span></td><td><code>gh</code></td></tr>
+    <tr><td>ClickUp en vivo</td><td><span class="pill ch">Cambio</span></td><td>Hoy lo accede el agente por MCP</td></tr>
+  </table></div>
+
+  <h3>P11 · Proyecto: Fundación <span class="meta">F5</span></h3>
+  <p><b>Para qué:</b> ver el avance y pedir la fase siguiente. <b>Arneses:</b> los de fundación.</p>
+  <figure><div class="shot"><img src="img/p11.jpg" alt="Lista de fases con casillas, variantes, estado y botón de ejecución"></div></figure>
+  <div class="scroll"><table>
+    <tr><th>Elemento</th><th>Estado</th><th>Fuente o cambio</th></tr>
+    <tr><td>Estado, variante y salidas</td><td><span class="pill bu">Construible</span></td><td>Archivo de estado</td></tr>
+    <tr><td>Catálogo de fases</td><td><span class="pill ch">Cambio</span></td><td>Hoy es una tabla dentro del <code>SKILL.md</code></td></tr>
+    <tr><td>Elegir fases y variantes</td><td><span class="pill bu">Construible</span></td><td>Arma el pedido al agente</td></tr>
+    <tr><td>Ejecutar fase</td><td><span class="pill ch">Cambio</span></td><td>Abre sesión; el agente pregunta y pide aprobación</td></tr>
+    <tr><td>Ejecutar sin agente</td><td><span class="pill no">No prometer</span></td><td>El orquestador es dueño del estado</td></tr>
+  </table></div>
+
+  <h3>P12 · Proyecto: Arneses <span class="meta">F3</span></h3>
+  <p><b>Para qué:</b> distinguir lo propio del proyecto de lo heredado. <b>Arneses:</b> los aplicables.</p>
+  <figure><div class="shot"><img src="img/p12.jpg" alt="Arneses propios del proyecto y heredados de la máquina"></div></figure>
+  <div class="scroll"><table>
+    <tr><th>Elemento</th><th>Estado</th><th>Fuente o cambio</th></tr>
+    <tr><td>Heredados</td><td><span class="pill ok">Existe</span></td><td>Catálogo e instalación</td></tr>
+    <tr><td>Skills del proyecto</td><td><span class="pill bu">Construible</span></td><td>Ruta resuelta por el adapter del agente</td></tr>
+    <tr><td>OpenSpec y roadmap como propios</td><td><span class="pill bu">Construible</span></td><td>Son artefactos, no instalaciones: nombrarlos distinto</td></tr>
+    <tr><td>Instalar un starter</td><td><span class="pill ok">Existe</span></td><td>Falta el botón en el diseño</td></tr>
+    <tr><td>Activo en la sesión</td><td><span class="pill ch">Cambio</span></td><td>Lo informa cada driver</td></tr>
+  </table></div>
+
+  <h3>P13 · Sesiones SDD y ODD <span class="meta">F4 terminal, F6 chat, F7 más agentes</span></h3>
+  <p><b>Para qué:</b> dirigir al agente y decidir. <b>Arneses:</b> <code>sdd-orchestrator</code>, <code>openspec</code>, <code>active-delivery</code>, <code>permissions</code>, <code>active-roadmap</code>. Regla acordada: el panel muestra solo arneses activos y nunca SDD en una ficha ODD.</p>
+  <div class="shots">
+    <figure><div class="shot"><img src="img/p13a.jpg" alt="Sesión SDD con conversación y panel Acción"></div><figcaption>v2, modo SDD</figcaption></figure>
+    <figure><div class="shot"><img src="img/p13b.jpg" alt="Sesión ODD con siguiente paso y aceptación acordada"></div><figcaption>v2, modo ODD</figcaption></figure>
+  </div>
+  <div class="scroll"><table>
+    <tr><th>Elemento</th><th>Estado</th><th>Fuente o cambio</th></tr>
+    <tr><td>Carpeta, rama, sin commitear</td><td><span class="pill bu">Construible</span></td><td><code>git status</code></td></tr>
+    <tr><td>Pestañas y nueva sesión</td><td><span class="pill ch">Cambio</span></td><td>Gestor de sesiones</td></tr>
+    <tr><td>Aprobar escritura</td><td><span class="pill ch">Cambio</span></td><td>Driver; solo si el agente pregunta</td></tr>
+    <tr><td>Etiqueta de governance</td><td><span class="pill ch">Cambio</span></td><td>Falta un mapa ruta y nivel; es informativa</td></tr>
+    <tr><td>Artefactos y progreso</td><td><span class="pill ok">Existe</span></td><td><code>openspec</code></td></tr>
+    <tr><td>Fase actual</td><td><span class="pill ch">Cambio</span></td><td>Se infiere solo en parte</td></tr>
+    <tr><td>Botones OPSX</td><td><span class="pill bu">Construible</span></td><td>El driver traduce a la sintaxis del agente</td></tr>
+    <tr><td>Commit, push, PR</td><td><span class="pill bu">Construible</span></td><td>Pedido al agente</td></tr>
+    <tr><td>Estado en ClickUp</td><td><span class="pill ch">Cambio</span></td><td>Vista previa de <code>active-roadmap</code> vía agente</td></tr>
+    <tr><td>ODD: aceptación, handoff, promover</td><td><span class="pill ch">Cambio</span></td><td>Aceptación en formato estable; promover pasa por el agente</td></tr>
+    <tr><td>Tiempo y tokens</td><td><span class="pill bu">Construible</span></td><td>Eventos de la sesión</td></tr>
+    <tr><td>Costo</td><td><span class="pill ch">Cambio</span></td><td>Tarifas fechadas; no equivale al cargo real</td></tr>
+    <tr><td>Archivar y cerrar ficha</td><td><span class="pill ch">Cambio</span></td><td>Requiere PR mergeado y evidencia válida</td></tr>
+<tr><td>Reconexión sin pérdidas <span class="pill new">Nuevo en v2</span></td><td><span class="pill ch">Cambio</span></td><td>Secuencia y cursor</td></tr>
+<tr><td>Conexión caída y captura parcial <span class="pill new">Nuevo en v2</span></td><td><span class="pill ch">Cambio</span></td><td>Estados propios con sus acciones</td></tr>
+<tr><td>Worktree por sesión <span class="pill new">Nuevo en v2</span></td><td><span class="pill bu">Construible</span></td><td><code>delivery.py workspace</code> en equipo</td></tr>
+<tr><td>Comandos de cuenta en el chat <span class="pill new">Nuevo en v2</span></td><td><span class="pill no">No prometer</span></td><td>Abrir en terminal. La falta de esos comandos está sin comprobar</td></tr>
+<tr><td>Tope de gasto <span class="pill new">Nuevo en v2</span></td><td><span class="pill bu">Construible</span></td><td>Solo con API key</td></tr>
+<tr><td>Registro de aprobaciones <span class="pill new">Nuevo en v2</span></td><td><span class="pill ch">Cambio</span></td><td>Sin guardar contenido</td></tr>
+
+  </table></div>
+
+  <h3>P14 · Documentos <span class="meta">F3</span></h3>
+  <p><b>Para qué:</b> leer propuesta, tareas y reglas sin abrir un editor. <b>Arneses:</b> <code>openspec</code>, <code>agent-instruction</code>, <code>active-roadmap</code>, <code>engram</code>.</p>
+  <figure><div class="shot"><img src="img/p14.jpg" alt="Árbol de documentos y lector Markdown con tareas"></div></figure>
+  <div class="scroll"><table>
+    <tr><th>Elemento</th><th>Estado</th><th>Fuente o cambio</th></tr>
+    <tr><td>Árbol, lectura y diagramas</td><td><span class="pill bu">Construible</span></td><td>Archivos del proyecto, sin interpretar HTML crudo</td></tr>
+    <tr><td>Progreso de tareas</td><td><span class="pill ok">Existe</span></td><td><code>openspec</code></td></tr>
+    <tr><td>Memoria del equipo</td><td><span class="pill ch">Cambio</span></td><td>Vive en la base de Engram</td></tr>
+    <tr><td>Enviar selección al agente</td><td><span class="pill ch">Cambio</span></td><td>Requiere sesiones</td></tr>
+  </table></div>
+
+  <h3>P15 · Uso de agentes <span class="meta">F7</span></h3>
+  <p><b>Para qué:</b> saber cuánto cupo queda y cómo seguir. Es una imagen de referencia, falta diseñarla.</p>
+  <figure><div class="shot"><img src="img/p15.jpg" alt="Referencia con porcentaje de uso restante por agente"></div></figure>
+  <div class="scroll"><table>
+    <tr><th>Agente</th><th>Estado</th><th>Detalle</th></tr>
+    <tr><td>Codex</td><td><span class="pill bu">Construible</span></td><td>El método figura en el esquema; sin probar</td></tr>
+    <tr><td>Claude Code</td><td><span class="pill no">No prometer</span></td><td>No se muestra sin autorización de Anthropic</td></tr>
+
+    <tr><td>OpenCode</td><td><span class="pill no">No prometer</span></td><td>El cupo depende del proveedor</td></tr>
+    <tr><td>Gemini</td><td><span class="pill no">No prometer</span></td><td>No hay adapter registrado</td></tr>
+  </table></div>
+</section>
+
+<section id="figma">
+  <h2>7. Cambios pendientes en el diseño</h2>
+  <p>Ninguno está hecho. Conviene resolver cada bloque antes de la fase que lo usa.</p>
+  <div class="scroll"><table>
+    <tr><th>Antes de</th><th>Cambio</th></tr>
+    <tr><td>F1</td><td>Fijar una sola versión como base. Unificar la barra lateral (texto en Fusión, íconos en v2) y la navegación.</td></tr>
+    <tr><td>F1</td><td>Corregir datos de ejemplo: <code>sdd-orchestrator</code> y <code>active-orchestrator</code> también soportan Antigravity; <code>permissions</code> soporta Claude, Codex, OpenCode, Gemini y VS Code.</td></tr>
+    <tr><td>F1</td><td>Tres estados por agente y un solo paso siguiente. Revisar cómo se usan nombres de agentes como marca.</td></tr>
+<tr><td>F4</td><td>Aviso de carpeta compartida, interruptor de guardado de contenido y estados de conexión.</td></tr>
+<tr><td>F6</td><td>Botón "Abrir en terminal" y registro de aprobaciones.</td></tr>
+<tr><td>F2</td><td>Diseñar primer uso, vista previa, progreso y rollback, selector custom, desinstalación. Explicar cada nivel de permisos, por ejemplo "Preguntar antes de cambiar archivos".</td></tr>
+    <tr><td>F3</td><td>Ubicar Documentos como pestaña del proyecto. Definir estados vacíos y de carga. Quitar contadores sin fuente.</td></tr>
+    <tr><td>F4</td><td>Diseñar nueva sesión y selector chat o terminal. Reemplazar "Solo en esta máquina" por un texto que aclare qué se envía al proveedor.</td></tr>
+    <tr><td>F5</td><td>Sumar fases de equipo y memoria. Cambiar "Ejecutar fase" por "Pedir fase al agente". Diseñar proyecto sin modo equipo.</td></tr>
+    <tr><td>F6</td><td>Adoptar Sesiones v2. Diseñar rechazo, error del driver y aviso de permisos amplios.</td></tr>
+    <tr><td>F7</td><td>Diseñar Uso con estado "No disponible". Quitar Gemini.</td></tr>
+    <tr><td>F8</td><td>Ajustar la promesa de "¿Qué querés resolver?" y elegir entre esa pantalla y "Agregar proyecto" como entrada.</td></tr>
+  </table></div>
+</section>
+
+<section id="seguridad">
+  <h2>8. Seguridad</h2>
+  <p>Un servidor local que escribe configuración y abre terminales permite ejecutar comandos si queda expuesto. Estas reglas entran en F1 y no se negocian.</p>
+  <div class="scroll"><table>
+    <tr><th>Amenaza</th><th>Control</th></tr>
+    <tr><td>Acceso desde la red</td><td>Escuchar solo en <code>127.0.0.1</code></td></tr>
+    <tr><td>Otro proceso o pestaña llama a la API</td><td>Código de un solo uso canjeado por cookie <code>HttpOnly</code> y <code>SameSite</code> estricto</td></tr>
+<tr><td>El acceso queda en el historial del navegador <span class="pill new">Nuevo en v2</span></td><td>El código vence al usarse y no sirve de nuevo</td></tr>
+<tr><td>Exposición de credenciales <span class="pill new">Nuevo en v2</span></td><td>La GUI no las lee ni las guarda</td></tr>
+<tr><td>Ejecución de instaladores remotos <span class="pill new">Nuevo en v2</span></td><td>No se ejecutan desde el panel</td></tr>
+<tr><td>Historial con datos sensibles <span class="pill new">Nuevo en v2</span></td><td>Contenido apagado por defecto y borrable</td></tr>
+
+    <tr><td>DNS rebinding y pedidos cruzados</td><td>Validar <code>Host</code> y <code>Origin</code>; sin CORS</td></tr>
+    <tr><td>Lectura de archivos ajenos</td><td>Rutas resueltas y limitadas a proyectos registrados</td></tr>
+    <tr><td>Fuga de secretos</td><td>Nunca servir <code>.env</code> ni credenciales; no guardar la salida de terminal sin consentimiento</td></tr>
+    <tr><td>Contenido malicioso en Markdown o en respuestas</td><td>Sin HTML crudo; los enlaces se muestran antes de abrir</td></tr>
+    <tr><td>Escritura no deseada</td><td>Plan, confirmación y backup</td></tr>
+    <tr><td>Datos que salen de la máquina</td><td>Aviso visible antes de adjuntar o enviar</td></tr>
+  </table></div>
+</section>
+
+<section id="contratos">
+  <h2>9. Contratos técnicos</h2>
+  <p>Borrador para discutir en F0 y F1. Los nombres no son definitivos.</p>
+  <h3>Interfaces en Go</h3>
+  <pre class="code">// Opcional por arnés. El ID tiene que existir en el catálogo.
+type HarnessProvider interface {
+    ID() string
+    Probe(ctx context.Context, s Scope) ([]Contribution, error) // solo lectura
+    Run(ctx context.Context, action string, in Input) (&lt;-chan Event, error)
+}
+
+// Opcional por agente. Sin driver, el agente funciona en modo terminal.
+type AgentDriver interface {
+    Agent() model.Agent
+    Capabilities() Capabilities // chat, approvals, diff, usage, quota, subagents, effort, resume
+    Start(ctx context.Context, spec SessionSpec) (Session, error)
+}
+
+type Session interface {
+    Events() &lt;-chan Event
+    Send(ctx context.Context, msg Message) error
+    Decide(ctx context.Context, requestID string, d Decision) error
+    Interrupt(ctx context.Context) error
+    Close() error
+}</pre>
+  <p><code>AgentDriver</code> va separado de <code>internal/agents.Adapter</code>, que resuelve rutas de instalación y conviene mantener chico.</p>
+
+  <h3>Una contribución</h3>
+  <pre class="code">{
+  "harness": "openspec",
+  "slot": "project.state",
+  "version": 1,
+  "status": "ready",
+  "title": "Workspace OpenSpec",
+  "summary": "Inicializado",
+  "source": "openspec/",
+  "actions": [],
+  "data": {}
+}</pre>
+  <p><b>Ranuras:</b> <code>catalog.card</code>, <code>machine.check</code>, <code>project.inspection</code>, <code>project.state</code>, <code>project.attention</code>, <code>foundation.phase</code>, <code>session.panel</code>, <code>session.authorization</code>, <code>document.source</code>. El estado es <code>ready</code>, <code>missing</code>, <code>review</code>, <code>unsupported</code> o <code>error</code>.</p>
+
+  <h3>Un evento de sesión <span class="pill new">Nuevo en v2</span></h3>
+  <pre class="code">{
+  "schemaVersion": 1,
+  "sessionId": "s_01",
+  "turnId": "t_04",
+  "sequence": 18,
+  "occurredAt": "2026-11-30T13:00:01Z",
+  "agent": "codex",
+  "nativeId": null,
+  "type": "approval.requested",
+  "payload": {}
+}</pre>
+  <p><b>Tipos iniciales:</b> <code>user.message</code>, <code>turn.started</code>, <code>assistant.delta</code>, <code>assistant.completed</code>, <code>tool.started</code>, <code>tool.completed</code>, <code>approval.requested</code>, <code>approval.resolved</code>, <code>usage.reported</code>, <code>turn.completed</code>, <code>turn.failed</code>, <code>turn.cancelled</code>. Un dato de uso ausente se informa como desconocido.</p>
+
+  <h3>API local</h3>
+  <div class="scroll"><table>
+    <tr><th>Ruta bajo <code>/api/v1</code></th><th>Uso</th><th>Fase</th></tr>
+    <tr><td><code>GET /meta</code>, <code>GET /catalog</code>, <code>GET /machine</code></td><td>Versión, catálogo, agentes y dependencias</td><td>F1</td></tr>
+    <tr><td><code>POST /machine/plan</code>, <code>POST /machine/apply</code></td><td>Plan y ejecución del mismo plan, con eventos</td><td>F2</td></tr>
+    <tr><td><code>GET</code> y <code>POST /backups</code></td><td>Lista y acciones</td><td>F1, F2</td></tr>
+    <tr><td><code>GET</code> y <code>POST /projects</code></td><td>Registro de proyectos</td><td>F3</td></tr>
+    <tr><td><code>GET /projects/{id}/contributions</code></td><td>Estado por ranura</td><td>F3</td></tr>
+    <tr><td><code>GET /projects/{id}/documents</code></td><td>Árbol y contenido</td><td>F3</td></tr>
+    <tr><td><code>POST /auth/exchange</code></td><td>Canje del código de acceso</td><td>F1</td></tr>
+<tr><td><code>POST /sessions</code>, <code>WS /sessions/{id}?after=18</code></td><td>Terminal y chat, con cursor</td><td>F4, F6</td></tr>
+<tr><td><code>POST /sessions/{id}/turns</code></td><td>Pedido con clave única</td><td>F6</td></tr>
+<tr><td><code>POST /sessions/{id}/requests/{rid}</code></td><td>Decisión de una aprobación</td><td>F6</td></tr>
+
+  </table></div>
+
+  <h3>Estructura de carpetas</h3>
+  <pre class="code">cmd/active-stack/gui.go
+internal/app/                 capa compartida
+internal/gui/server/          HTTP, eventos, seguridad
+internal/gui/providers/&lt;id&gt;/  un paquete por arnés con datos propios
+internal/gui/drivers/&lt;agent&gt;/ un paquete por agente
+internal/gui/session/         terminal, eventos y registro de sesiones
+internal/gui/drivers/acp/      driver común ACP
+internal/consumption/         lectores de consumo
+web/src/shell/                navegación
+web/src/screens/              pantallas
+web/src/generic/              componentes por tipo y ranura
+web/src/harnesses/&lt;id&gt;/       componentes propios
+web/src/agents/&lt;agent&gt;/       variantes por agente</pre>
+  <p><b>Frontend propuesto:</b> React, TypeScript y Vite, embebido con <code>go:embed</code>. Suma Node al pipeline de release.</p>
+</section>
+
+<section id="calidad">
+  <h2>10. Pruebas y riesgos</h2>
+  <div class="scroll"><table>
+    <tr><th>Nivel</th><th>Qué cubre</th></tr>
+    <tr><td>Unitarias en Go</td><td>Proveedores y drivers con archivos y eventos de ejemplo</td></tr>
+    <tr><td>Contrato</td><td>Todo proveedor apunta a un ID del catálogo; esquema JSON fijado; tipos web generados desde Go</td></tr>
+    <tr><td>Componentes</td><td>Genéricos ante arneses desconocidos y capacidades ausentes</td></tr>
+    <tr><td>De punta a punta</td><td>Navegador contra una carpeta de usuario temporal</td></tr>
+    <tr><td>Seguridad</td><td>Token, <code>Host</code>, <code>Origin</code>, rutas fuera de alcance, ninguna lectura de credenciales</td></tr>
+<tr><td>Fallos provocados <span class="pill new">Nuevo en v2</span></td><td>Corte del flujo, evento repetido, doble envío, proceso caído, aprobación vencida, dato ausente</td></tr>
+<tr><td>Muestras grabadas <span class="pill new">Nuevo en v2</span></td><td>Salidas reales sin datos sensibles, una serie por versión de agente</td></tr>
+
+    <tr><td>Plataformas</td><td>Windows, Linux, macOS, WSL y Termux según lo que se declare</td></tr>
+  </table></div>
+  <h3>Riesgos</h3>
+  <div class="scroll"><table>
+    <tr><th>Riesgo</th><th>Impacto</th><th>Respuesta</th></tr>
+    <tr><td>Los términos no permiten el chat con suscripción <span class="pill new">Nuevo en v2</span></td><td>Cae parte del hito C</td><td>Resolver en F0; salida con API key, OpenCode o solo terminal</td></tr>
+<tr><td>ACP no cubre lo que pide la pantalla <span class="pill new">Nuevo en v2</span></td><td>Driver incompleto</td><td>Prueba 5 antes de adoptarlo</td></tr>
+<tr><td>Las pruebas consumen cupo o dinero <span class="pill new">Nuevo en v2</span></td><td>Costo no previsto</td><td>Tope y aprobación por prueba</td></tr>
+<tr><td>Cambia el protocolo de un agente</td><td>Se rompe el chat</td><td>Fijar versiones probadas, detectar la versión y caer a terminal</td></tr>
+    <tr><td>La GUI duplica reglas de las skills</td><td>Dos verdades</td><td>Leer salidas estables, no reimplementar validadores</td></tr>
+    <tr><td>Cambia el formato de estado</td><td>Datos erróneos</td><td>Verificar versión y mostrar "no soportado"</td></tr>
+    <tr><td>Release publica Windows, Linux amd64 y macOS</td><td>Termux en ARM no recibe binario publicado</td><td>Agregar <code>linux/arm64</code> o declararlo fuera</td></tr>
+    <tr><td>El instalador Windows y la GUI se superponen</td><td>Doble mantenimiento</td><td>Capa de aplicación común y decisión D8</td></tr>
+    <tr><td>El diseño sigue cambiando</td><td>Retrabajo</td><td>Congelar por fase y registrar la fecha de la versión usada</td></tr>
+  </table></div>
+</section>
+
+<section id="decisiones">
+  <h2>11. Decisiones abiertas</h2>
+  <p>Cada una tiene una recomendación. Se cierran en F0. D11 a D16 son nuevas en esta versión.</p>
+  <div class="scroll"><table>
+    <tr><th>ID</th><th>Decisión</th><th>Recomendación y motivo</th></tr>
+    <tr><td>D1</td><td>Diseño oficial</td><td>Fusión, más v2 y Documentos. Son las más completas y recientes.</td></tr>
+    <tr><td>D2</td><td>Web embebida o escritorio</td><td>Web. Conserva el binario único y funciona sin entorno gráfico propio.</td></tr>
+    <tr><td>D3</td><td>Terminal o chat primero</td><td>Terminal. Una implementación para todos.</td></tr>
+    <tr><td>D4</td><td>Primer chat</td><td>Revisada: decidir después de los términos. Claude Code si están cubiertos; OpenCode si quedan en duda.</td></tr>
+
+    <tr><td>D5</td><td>Modelos editables</td><td>Recién en F8; antes solo lectura.</td></tr>
+    <tr><td>D6</td><td>Lugar de Documentos y Uso</td><td>Documentos en el proyecto; Uso en Esta máquina.</td></tr>
+    <tr><td>D7</td><td>ODD o SDD</td><td>SDD. Contrato público nuevo, varios componentes y seguridad.</td></tr>
+    <tr><td>D8</td><td>Instalador Windows actual</td><td>Mantenerlo en los hitos A y B y reevaluar.</td></tr>
+    <tr><td>D9</td><td>Plataformas de la primera versión</td><td>Windows, Linux amd64 y macOS; Termux según la prueba 3.</td></tr>
+    <tr><td>D10</td><td>Idiomas</td><td>Español e inglés desde F1, porque el motor ya los maneja.</td></tr>
+<tr><td>D11 <span class="pill new">Nuevo en v2</span></td><td>Credenciales</td><td>La GUI no las toca. Condición no negociable.</td></tr>
+<tr><td>D12 <span class="pill new">Nuevo en v2</span></td><td>Guardado de conversaciones</td><td>Solo metadatos; contenido opcional por proyecto.</td></tr>
+<tr><td>D13 <span class="pill new">Nuevo en v2</span></td><td>Instalar agentes desde el panel</td><td>No en la primera versión.</td></tr>
+<tr><td>D14 <span class="pill new">Nuevo en v2</span></td><td>PWA instalable</td><td>No al principio; el puerto fijo deja la puerta abierta.</td></tr>
+<tr><td>D15 <span class="pill new">Nuevo en v2</span></td><td>ACP</td><td>Usarlo para OpenCode si pasa la prueba 5.</td></tr>
+<tr><td>D16 <span class="pill new">Nuevo en v2</span></td><td>Governance</td><td>Exigirla con reglas de permiso si pasa la prueba 6; si no, informativa o sin etiqueta.</td></tr>
+
+  </table></div>
+</section>
+
+<section id="implementar">
+  <h2>12. Cómo pasar a implementarlo</h2>
+  <p>Cada fila es un change de OpenSpec con su propuesta, especificación, diseño y tareas. Se propone uno por vez, o en paralelo cuando no comparten archivos.</p>
+  <div class="scroll"><table>
+    <tr><th>Orden</th><th>Change sugerido</th><th>Depende de</th></tr>
+    <tr><td>F0</td><td><code>gui-decisiones-y-pruebas</code></td><td>Nada</td></tr>
+    <tr><td>F0</td><td><code>gui-terminos-y-credenciales</code> (decisión, sin código)</td><td>Nada</td></tr>
+<tr><td>F1</td><td><code>gui-servidor-seguro</code>, con acceso por código</td><td>F0</td></tr>
+
+    <tr><td>F1</td><td><code>gui-catalogo-y-registro</code></td><td>servidor</td></tr>
+    <tr><td>F1</td><td><code>gui-maquina-lectura</code></td><td>registro</td></tr>
+<tr><td>F1</td><td><code>gui-estado-de-agentes</code></td><td>lectura de máquina</td></tr>
+
+    <tr><td>F2</td><td><code>motor-plan-estructurado</code></td><td>F1</td></tr>
+    <tr><td>F2</td><td><code>motor-backup-manual-y-previo</code></td><td>F1</td></tr>
+    <tr><td>F2</td><td><code>gui-maquina-acciones</code></td><td>los dos anteriores</td></tr>
+    <tr><td>F2</td><td><code>gui-verificacion-y-actualizacion</code></td><td>acciones</td></tr>
+    <tr><td>F3</td><td><code>gui-registro-de-proyectos</code></td><td>F1</td></tr>
+    <tr><td>F3</td><td><code>gui-resumen-y-arneses</code></td><td>registro de proyectos</td></tr>
+    <tr><td>F3</td><td><code>gui-documentos</code></td><td>registro de proyectos</td></tr>
+    <tr><td>F4</td><td><code>gui-sesiones-terminal</code></td><td>F3</td></tr>
+    <tr><td>F4</td><td><code>gui-eventos-y-guardado</code></td><td>sesiones en terminal</td></tr>
+<tr><td>F4</td><td><code>gui-worktrees</code></td><td>sesiones en terminal</td></tr>
+<tr><td>F5</td><td><code>gui-trabajo</code></td><td>F4</td></tr>
+
+    <tr><td>F5</td><td><code>gui-fundacion</code></td><td>F4</td></tr>
+    <tr><td>F6</td><td><code>gui-driver-claude</code></td><td>F4</td></tr>
+    <tr><td>F6</td><td><code>gui-autorizaciones</code></td><td>driver de Claude</td></tr>
+    <tr><td>F7</td><td><code>gui-driver-codex</code>, <code>gui-driver-opencode</code></td><td>F6</td></tr>
+    <tr><td>F7</td><td><code>gui-driver-acp</code></td><td>F6 y prueba 5</td></tr>
+<tr><td>F7</td><td><code>gui-uso-y-evidencia</code></td><td>drivers</td></tr>
+
+    <tr><td>F8</td><td><code>motor-modelos-por-fase</code></td><td>F2</td></tr>
+    <tr><td>F8</td><td><code>gui-configuracion-e-intencion</code></td><td>F6 y modelos</td></tr>
+  </table></div>
+  <div class="note"><b>Primer paso concreto:</b> enviar la consulta de términos y aprobar o corregir las decisiones D1 a D16 y proponer el change <code>gui-decisiones-y-pruebas</code>. Hasta entonces no se escribe código de producto.</div>
+  <p class="meta">Alcance de la verificación: se leyó el código, la ayuda de las CLI, el esquema de <code>codex app-server</code> y el Figma en el navegador. No se ejecutó ningún flujo de punta a punta.</p>
+</section>
+
+<section id="descartes">
+  <h2>13. Ideas descartadas</h2>
+<div class="scroll"><table>
+<tr><th>Idea</th><th>Motivo</th></tr>
+<tr><td>Backend en TypeScript</td><td>Se pierde la reutilización directa del motor en Go</td></tr>
+<tr><td>Claude Agent SDK</td><td>Suma un proceso en Node y queda bajo la restricción de términos</td></tr>
+<tr><td>OpenCode como pasarela única</td><td>Se pierde la experiencia de Claude Code y Codex, y el costo pasa a ser por token</td></tr>
+<tr><td>Instalar agentes desde el panel</td><td>Riesgo alto para la primera versión</td></tr>
+<tr><td>Envolver en una ventana nativa más adelante</td><td>No resuelve un problema actual</td></tr>
+<tr><td>Dar por validada la aprobación de escrituras</td><td>Se apoya en documentación y falta la prueba</td></tr>
+</table></div>
+</section>
+
+</main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.4.1/mermaid.min.js"></script>
+<script>mermaid.initialize({startOnLoad:true,theme:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'default'});</script>
+</body>
+</html>
