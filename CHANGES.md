@@ -1,12 +1,25 @@
 # Roadmap activo
 
+## Interfaz visual (GUI)
+
+Empezá por el [índice de la interfaz](docs/gui/index.md). [Propuesta](docs/gui/propuesta.md) · [Reglas de trabajo](docs/reglas-para-trabajar-en-la-ui.md).
+
+| Ficha | Resultado | Depende de | Responsable | Estado |
+|---|---|---|---|---|
+| Preparación del repo | Repo ordenado, propuesta y método versionados | Ninguna | Juan Cruz Robledo | en revisión |
+| [GUI-00](knowledge-base/entrega/GUI-00.md) | Decisiones, pruebas técnicas y división de tareas | Preparación del repo | Juan Cruz Robledo | pendiente |
+
+El resto de las fichas se definen en GUI-00.
+
+## Cambios de OpenSpec abiertos
+
+- [Fundación y cierre de cambios](openspec/changes/v0-9-2-delivery/proposal.md) (0.9.2): publicado; falta la evidencia final de tiempo, tokens y costo para archivar.
+- [Línea base OPSX](openspec/changes/opsx-baseline/proposal.md): 10 de 16 tareas.
+- [Pilotos de modelo y caché](openspec/changes/opsx-model-cache-pilots/proposal.md): 8 de 12 tareas.
+
+## Modo equipo + Engram Cloud
+
 [Trabajo en equipo e incorporación guiada en Active Stack](docs/research/trabajo-en-equipo-active-stack-2026-11-18.md)
-
-## Versión 0.9.2
-
-- [Fundación y cierre de cambios](openspec/changes/v0-9-2-delivery/proposal.md). Incluye elección de ClickUp, revisión por el integrante del siguiente cambio y evidencia de tiempo, tokens y costo al archivar.
-
-## Implementación en curso: modo equipo + Engram Cloud
 
 - [Guía de implementación en equipo](docs/guia-implementacion-equipo.md): frase de inicio «Soy <nombre>, quiero implementar lo mío».
 - [Roadmap integrado](docs/roadmap-implementacion-equipo.md): fichas R-01 a R-25, responsables, dependencias y decisiones abiertas.
