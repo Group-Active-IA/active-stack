@@ -1,0 +1,9 @@
+{"type":"phase_started","phase":"install","message":"Starting installation.","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"Dependencies:","details":"Dependencies:","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"node: x NOT FOUND (required)","details":"node: x NOT FOUND (required)","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"npm: x NOT FOUND (required)","details":"npm: x NOT FOUND (required)","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"Missing required: node, npm","details":"Missing required: node, npm","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"install hint for node: Install Node.js from https://nodejs.org","details":"install hint for node: Install Node.js from https://nodejs.org","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"install hint for npm: npm ships with Node.js","details":"install hint for npm: npm ships with Node.js","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"Installation aborted: install the missing dependencies above and retry.","details":"Installation aborted: install the missing dependencies above and retry.","timestamp":"<TS>"}
+{"type":"install_finished","phase":"install","message":"Installation failed.","timestamp":"<TS>"}

@@ -1,0 +1,10 @@
+{"type":"phase_started","phase":"uninstall","message":"Iniciando desinstalación.","timestamp":"<TS>"}
+{"type":"phase_started","phase":"prepare","message":"Preparando desinstalación.","timestamp":"<TS>"}
+{"type":"step_started","phase":"prepare","step_id":"uninstall-snapshot","message":"Paso iniciado.","timestamp":"<TS>"}
+{"type":"step_succeeded","phase":"prepare","step_id":"uninstall-snapshot","message":"Paso completado.","timestamp":"<TS>"}
+{"type":"phase_started","phase":"apply","message":"Eliminando elementos instalados.","timestamp":"<TS>"}
+{"type":"step_started","phase":"apply","step_id":"marker:sdd-orchestrator","message":"Paso iniciado.","timestamp":"<TS>"}
+{"type":"step_succeeded","phase":"apply","step_id":"marker:sdd-orchestrator","message":"Paso completado.","timestamp":"<TS>"}
+{"type":"step_started","phase":"apply","step_id":"marker:engram","message":"Paso iniciado.","timestamp":"<TS>"}
+{"type":"step_succeeded","phase":"apply","step_id":"marker:engram","message":"Paso completado.","timestamp":"<TS>"}
+{"type":"uninstall_finished","phase":"uninstall","message":"Desinstalación finalizada con éxito.","success":true,"timestamp":"<TS>"}

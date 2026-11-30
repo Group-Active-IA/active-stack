@@ -1,0 +1,12 @@
+  → snapshot running...
+  ✓ snapshot
+  → skill:best-effort-h running...
+  ⚠ skill:best-effort-h (degraded, best-effort): [best-effort] skill "best-effort-h" install failed (continuing): source.path not found
+  ✓ skill:best-effort-h
+  → external:ext-ok running...
+  ✓ external:ext-ok
+Verification checks: 0 passed, 0 failed, 0 warnings, 0 skipped
+Installation verified. You're ready to start building.
+
+Degraded (best-effort) harnesses:
+  ⚠ skill:best-effort-h: [best-effort] skill "best-effort-h" install failed (continuing): source.path not found

@@ -1,0 +1,1 @@
+{"success":false,"message":"list backups: unmarshal manifest \"<HOME>/.active-stack/backups/install/manifest.json\": unexpected end of JSON input","id":"install"}

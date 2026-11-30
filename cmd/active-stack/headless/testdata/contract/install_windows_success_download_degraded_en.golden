@@ -1,0 +1,25 @@
+{"type":"phase_started","phase":"install","message":"Starting installation.","timestamp":"<TS>"}
+{"type":"phase_started","phase":"prepare","message":"Preparing installation.","timestamp":"<TS>"}
+{"type":"step_started","phase":"prepare","step_id":"snapshot","message":"Step started.","timestamp":"<TS>"}
+{"type":"step_succeeded","phase":"prepare","step_id":"snapshot","message":"Step completed.","timestamp":"<TS>"}
+{"type":"phase_started","phase":"apply","message":"Applying installation steps.","timestamp":"<TS>"}
+{"type":"step_started","phase":"apply","step_id":"skill:best-effort-h","message":"Step started.","timestamp":"<TS>"}
+{"type":"step_degraded","phase":"apply","step_id":"skill:best-effort-h","message":"Step completed with warnings.","details":"[best-effort] skill \"best-effort-h\" install failed (continuing): source.path not found","timestamp":"<TS>"}
+{"type":"step_succeeded","phase":"apply","step_id":"skill:best-effort-h","message":"Step completed.","timestamp":"<TS>"}
+{"type":"step_started","phase":"apply","step_id":"external:ext-ok","message":"Step started.","timestamp":"<TS>"}
+{"type":"download_started","phase":"apply","step_id":"external:ext-ok","message":"starting \u003cdownload\u003e \u0026 unpack","details":"https://example.invalid/ext-ok.tar.gz","timestamp":"<TS>"}
+{"type":"download_progress","phase":"apply","step_id":"external:ext-ok","message":"50%","details":"https://example.invalid/ext-ok.tar.gz","timestamp":"<TS>"}
+{"type":"download_finished","phase":"apply","step_id":"external:ext-ok","message":"done","details":"https://example.invalid/ext-ok.tar.gz","timestamp":"<TS>"}
+{"type":"step_succeeded","phase":"apply","step_id":"external:ext-ok","message":"Step completed.","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"→ snapshot running...","details":"→ snapshot running...","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"✓ snapshot","details":"✓ snapshot","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"→ skill:best-effort-h running...","details":"→ skill:best-effort-h running...","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"⚠ skill:best-effort-h (degraded, best-effort): [best-effort] skill \"best-effort-h\" install failed (continuing): source.path not found","details":"⚠ skill:best-effort-h (degraded, best-effort): [best-effort] skill \"best-effort-h\" install failed (continuing): source.path not found","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"✓ skill:best-effort-h","details":"✓ skill:best-effort-h","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"→ external:ext-ok running...","details":"→ external:ext-ok running...","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"✓ external:ext-ok","details":"✓ external:ext-ok","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"Verification checks: 0 passed, 0 failed, 0 warnings, 0 skipped","details":"Verification checks: 0 passed, 0 failed, 0 warnings, 0 skipped","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"Installation verified. You're ready to start building.","details":"Installation verified. You're ready to start building.","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"Degraded (best-effort) harnesses:","details":"Degraded (best-effort) harnesses:","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"⚠ skill:best-effort-h: [best-effort] skill \"best-effort-h\" install failed (continuing): source.path not found","details":"⚠ skill:best-effort-h: [best-effort] skill \"best-effort-h\" install failed (continuing): source.path not found","timestamp":"<TS>"}
+{"type":"install_finished","phase":"install","message":"Installation finished successfully.","success":true,"timestamp":"<TS>"}

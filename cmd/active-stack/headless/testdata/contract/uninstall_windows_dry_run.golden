@@ -1,0 +1,8 @@
+{"type":"phase_started","phase":"uninstall","message":"Starting uninstall.","timestamp":"<TS>"}
+{"type":"step_started","phase":"prepare","step_id":"uninstall-snapshot","message":"Dry-run step planned.","timestamp":"<TS>"}
+{"type":"step_succeeded","phase":"prepare","step_id":"uninstall-snapshot","message":"Dry-run step listed.","timestamp":"<TS>"}
+{"type":"step_started","phase":"apply","step_id":"marker:sdd-orchestrator","message":"Dry-run step planned.","timestamp":"<TS>"}
+{"type":"step_succeeded","phase":"apply","step_id":"marker:sdd-orchestrator","message":"Dry-run step listed.","timestamp":"<TS>"}
+{"type":"step_started","phase":"apply","step_id":"marker:engram","message":"Dry-run step planned.","timestamp":"<TS>"}
+{"type":"step_succeeded","phase":"apply","step_id":"marker:engram","message":"Dry-run step listed.","timestamp":"<TS>"}
+{"type":"uninstall_finished","phase":"uninstall","message":"Uninstall finished successfully.","success":true,"timestamp":"<TS>"}

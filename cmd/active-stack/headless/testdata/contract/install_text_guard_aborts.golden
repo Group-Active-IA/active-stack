@@ -1,0 +1,8 @@
+Dependencies:
+  node: x NOT FOUND (required)
+  npm: x NOT FOUND (required)
+Missing required: node, npm
+  install hint for node: Install Node.js from https://nodejs.org
+  install hint for npm: npm ships with Node.js
+
+Installation aborted: install the missing dependencies above and retry.

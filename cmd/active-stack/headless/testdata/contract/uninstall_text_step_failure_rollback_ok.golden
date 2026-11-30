@@ -1,0 +1,9 @@
+  → uninstall-snapshot running...
+  ✓ uninstall-snapshot
+  → marker:sdd-orchestrator running...
+  ✓ marker:sdd-orchestrator
+  → marker:engram running...
+  ✗ marker:engram: marker removal for harness "engram" on agent "claude": simulated marker removal failure
+
+Uninstall failed: marker removal for harness "engram" on agent "claude": simulated marker removal failure
+Rollback: succeeded

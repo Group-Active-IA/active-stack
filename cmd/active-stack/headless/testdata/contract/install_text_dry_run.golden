@@ -1,0 +1,4 @@
+Dry-run: plan steps (not executed):
+  [prepare] snapshot
+  [apply]   skill:best-effort-h
+  [apply]   external:ext-ok

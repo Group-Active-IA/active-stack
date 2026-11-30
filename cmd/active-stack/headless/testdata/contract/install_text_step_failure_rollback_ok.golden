@@ -1,0 +1,9 @@
+  → snapshot running...
+  ✓ snapshot
+  → external:ext-a-ok running...
+  ✓ external:ext-a-ok
+  → external:ext-z-fail running...
+  ✗ external:ext-z-fail: install failed
+
+Installation failed: install failed
+Rollback: succeeded
