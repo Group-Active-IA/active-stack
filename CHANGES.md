@@ -36,7 +36,7 @@ Empezá por el [índice de la interfaz](docs/gui/index.md). [Propuesta](docs/gui
 | [GUI-26](knowledge-base/entrega/GUI-26.md) | Elegir modelos por fase sin perderlos al reinstalar (`motor-modelos-por-fase`) | GUI-11 | Giuliano Espejo Mezzabotta | pendiente |
 | [GUI-27](knowledge-base/entrega/GUI-27.md) | Entrada por problema y configuración (`gui-configuracion-e-intencion`) | GUI-21, GUI-26 | Emiliano Caceres | pendiente |
 
-Reparto **aprobado** por Juan Cruz Robledo el 2026-11-30. Cada ficha tiene su detalle y sus criterios en `knowledge-base/entrega/`. Revisa cada PR la persona siguiente en esta ronda: Gianfranco → Giuliano → Emiliano → Matías → Gianfranco (el trabajo de cada uno lo revisa quien le sigue). Todavía no está registrado en ClickUp.
+Reparto **aprobado** por Juan Cruz Robledo el 2026-11-30. Cada ficha tiene su detalle y sus criterios en `knowledge-base/entrega/`. Revisa cada PR la persona siguiente en esta ronda: Gianfranco → Giuliano → Emiliano → Matías → Gianfranco (el trabajo de cada uno lo revisa quien le sigue). Estado y responsables se siguen en [ClickUp](https://app.clickup.com/1600300000005032/v/l/li/1600300000050818).
 
 ### Hito A: ver y administrar
 
