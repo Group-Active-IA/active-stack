@@ -7,7 +7,7 @@ Empezá por el [índice de la interfaz](docs/gui/index.md). [Propuesta](docs/gui
 | Ficha | Resultado | Depende de | Responsable | Estado |
 |---|---|---|---|---|
 | Preparación del repo | Repo ordenado, propuesta y método versionados | Ninguna | Juan Cruz Robledo | integrada ([PR #97](https://github.com/Group-Active-IA/active-stack/pull/97)) |
-| [GUI-00](knowledge-base/entrega/GUI-00.md) | Decisiones, pruebas técnicas y división de tareas | Preparación del repo | Juan Cruz Robledo | ficha actual, en curso |
+| [GUI-00](knowledge-base/entrega/GUI-00.md) | Decisiones, pruebas técnicas y división de tareas | Preparación del repo | Juan Cruz Robledo | cerrada para el desarrollo; consulta y archivo pendientes |
 | [GUI-01](knowledge-base/entrega/GUI-01.md) | Los PR corren pruebas automáticas (`ci-pr`) | GUI-00 | Matías Torres | pendiente |
 | [GUI-02](knowledge-base/entrega/GUI-02.md) | `active-stack gui` levanta un servidor local seguro (`gui-servidor-seguro`) | GUI-00 | Gianfranco Canciani | pendiente |
 | [GUI-03](knowledge-base/entrega/GUI-03.md) | Capa de aplicación común extraída de `headless` (`gui-capa-compartida`) | GUI-00 | Giuliano Espejo Mezzabotta | pendiente |
