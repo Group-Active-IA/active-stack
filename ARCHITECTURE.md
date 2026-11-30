@@ -43,6 +43,33 @@ El repo es nuevo por el volumen de cambios, pero NO se tira todo. Buckets:
 > harnesses (§3). El uninstall se mantiene pero debe entender harnesses, no
 > componentes viejos.
 
+### 1.2 Interfaz visual: ampliación del alcance
+
+Aprobada el 2026-11-30 (ficha [GUI-00](knowledge-base/entrega/GUI-00.md)). El producto suma una
+**interfaz visual local** sobre el mismo motor: ver el estado de los proyectos, administrar la
+máquina sin romper la configuración y dirigir agentes con aprobaciones informadas. Se levanta
+con `active-stack gui` desde el mismo binario. Todavía no está construida.
+
+| Hito | Qué suma |
+|------|----------|
+| A | Ver y administrar: catálogo, máquina y proyectos |
+| B | Trabajar desde el panel: sesiones en terminal, fichas y fundación |
+| C | Dirigir agentes: chat, aprobaciones, más agentes y consumo |
+
+Límites decididos:
+
+- Corre en la máquina de la persona y escucha solo en `127.0.0.1`; no es un servicio en la nube.
+- No lee, guarda ni transmite credenciales de ningún agente; el inicio de sesión ocurre en el
+  agente oficial.
+- No reemplaza a la TUI ni al instalador de Windows (este se reevalúa después del hito B).
+- No es un editor de código ni se presenta como el producto de un proveedor.
+- Las pantallas no preguntan por nombres de agente ni de harness: los datos salen del catálogo.
+
+Rutas: `cmd/active-stack/gui.go`, `internal/gui/`, `web/` y la capa compartida `internal/app/`.
+El chat con agentes de la fase F6 depende de la respuesta sobre términos de uso `(TBD)`. Detalle:
+[propuesta](docs/gui/propuesta.md) (donde difiera de las
+[reglas](docs/reglas-para-trabajar-en-la-ui.md) o de GUI-00, valen estas).
+
 ---
 
 ## 2. Definición de Harness
