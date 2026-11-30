@@ -44,4 +44,4 @@ El diseño está en Figma, en el archivo "Interfaz Active Stack" del equipo. Las
 
 ## Seguimiento
 
-El tablero es ClickUp. El reparto se publica en [CHANGES.md](../../CHANGES.md) y se registra ahí al cerrar GUI-00. La lista está `(TBD)`.
+El tablero es la lista [Active Stack - Interfaz visual](https://app.clickup.com/1600300000005032/v/l/li/1600300000050818) de ClickUp. El alcance y las dependencias están en [CHANGES.md](../../CHANGES.md).
