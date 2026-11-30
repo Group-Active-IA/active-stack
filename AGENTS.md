@@ -104,7 +104,7 @@ Violarlas invalida el trabajo.
 - **SIEMPRE inyectar con markers idempotentes** → `internal/filemerge`; reinstalar no duplica bloques.
 - **NUNCA hardcodear paths de agente** → resolver vía el adapter (`internal/agents`).
 - **Cerrá cada objetivo de implementación autorizado con commits, PR y merge a `main` una vez verificado.** La autorización del responsable para completar el objetivo incluye estos pasos, salvo que pida una entrega diferente. Verificá el estado del PR y la integración antes de cerrar. Fuera de un objetivo autorizado, pedí autorización antes de commitear. Usá *conventional commits* y omití atribución de coautoría a la IA.
-  - **Excepción, interfaz visual:** el código de la UI se entrega con un PR a `main-UI` y **nunca se mergea a `main`**. Un agente nunca abre ni mergea el PR de `main-UI` a `main`. Los documentos de seguimiento (índice, `CHANGES.md`, fichas y reparto) sí se publican en `main`.
+  - **Excepción, interfaz visual:** el código de la UI se entrega con un PR a `main-UI` y **nunca se mergea a `main`**. Un agente nunca abre ni mergea el PR de `main-UI` a `main`. Los documentos de seguimiento (índice, `CHANGES.md`, fichas, reparto y reglas de la interfaz) sí se publican en `main`.
 - **NUNCA meter en el repo lo que se saca** → GGA, theme, statusline, keybindings, persona-marketing y el framing "supercharge any agent" NO van. La persona puede sobrevivir solo como harness `config` opcional.
 - **SIEMPRE limpiar leftovers `gentle-ai` / `gentle-stack` / `Gentleman.Dots`** al portar código.
 - **NUNCA instalar "repos"** → se instalan **harnesses**, y cada uno sabe cómo se materializa.

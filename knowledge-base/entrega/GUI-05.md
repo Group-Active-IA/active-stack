@@ -1,0 +1,31 @@
+# GUI-05 · Catálogo completo y registro de componentes
+
+- Referencia: [propuesta](../../docs/gui/propuesta.md), fase F1 (hito A) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
+- Estado: pendiente. Reparto aprobado el 2026-11-30.
+- Change de OpenSpec: `gui-catalogo-y-registro`, todavía sin crear.
+- Rama: `ui05-gui-catalogo-y-registro-UI` desde `main-UI`, PR a `main-UI`.
+
+## Campos de equipo
+
+- **Resultado:** Catálogo completo y registro de componentes.
+- **Depende de:** GUI-02, GUI-03, GUI-04.
+- **Zona:** `internal/gui/providers/`, `web/src/generic/`, `web/src/screens/`.
+- **Modo:** SDD
+- **Responsable:** Giuliano Espejo Mezzabotta (`Giuliano-Espejo`)
+- **Revisa:** Emiliano Caceres (`cachi001`)
+- **Governance:** medio.
+
+## Criterios de aceptación
+
+- [ ] Un arnés de prueba agregado al catálogo aparece sin tocar el frontend.
+- [ ] El esquema JSON de la salida queda fijado por pruebas.
+
+## Cómo retomar
+
+1. Leé esta ficha, el [índice](../../docs/gui/index.md) y las [reglas](../../docs/reglas-para-trabajar-en-la-ui.md). Compará con `git` antes de dar algo por hecho.
+2. Confirmá que las dependencias estén fusionadas.
+3. Creá la rama indicada arriba y proponé el change `gui-catalogo-y-registro`.
+
+## Uso y cierre
+
+Evidencia de tiempo, tokens y costo: pendiente.
