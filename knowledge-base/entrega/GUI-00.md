@@ -3,7 +3,7 @@
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F0 · [índice](../../docs/gui/index.md) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
 - Estado: ficha actual, en curso desde el 2026-11-30. La preparación del repo se integró con [PR #97](https://github.com/Group-Active-IA/active-stack/pull/97).
 - Modo: SDD (confirmado por Juan Cruz Robledo el 2026-11-30).
-- Change de OpenSpec sugerido: `gui-decisiones-y-pruebas`, todavía sin crear. Va en una rama desde `main-UI`, después de mergear el [PR #99](https://github.com/Group-Active-IA/active-stack/pull/99).
+- Change de OpenSpec: `gui-decisiones-y-pruebas`, en la rama `ui00-gui-decisiones-y-pruebas-UI` ([PR #102](https://github.com/Group-Active-IA/active-stack/pull/102)).
 
 ## Cómo retomar
 
@@ -35,7 +35,7 @@ Marcá cada uno al cerrarlo, con fecha y enlace a la evidencia.
 - [x] **4. Decisiones D1 a D16** de la propuesta (sección 11). 2026-11-30: aprobadas las recomendaciones ([decisiones aprobadas](#decisiones-aprobadas)).
 - [x] **5. Pruebas 1 a 6** de la fase F0. 2026-11-30: pasan a ser el primer paso de la ficha que las usa; no se corrieron. Cada una sigue exigiendo tope de gasto aprobado antes, comando, salida y conclusión: 1 en [GUI-20](GUI-20.md), 2 en [GUI-22](GUI-22.md), 3 en [GUI-15](GUI-15.md), 4 en [GUI-04](GUI-04.md), 5 en [GUI-23](GUI-23.md) y 6 en [GUI-21](GUI-21.md).
 - [x] **6. Sistema de diseño.** Definir la política antes del primer cambio visual. 2026-11-30: `system-and-mockups`, con Figma como base. Los archivos se crean en [GUI-04](GUI-04.md).
-- [ ] **7. Alcance del producto.** Registrar en `ARCHITECTURE.md` que la interfaz lo amplía.
+- [ ] **7. Alcance del producto.** Registrar en `ARCHITECTURE.md` que la interfaz lo amplía. 2026-11-30: escrito en el [PR #102](https://github.com/Group-Active-IA/active-stack/pull/102) (change `gui-decisiones-y-pruebas`, en borrador hasta fusionar el PR #99).
 - [x] **8. Dividir las tareas** en `CHANGES.md`: id, resultado, dependencias, zona, modo, responsable y criterios. 2026-11-30: GUI-01 a GUI-27 aprobadas.
 - [x] **9. Publicar el reparto** en `main`. 2026-11-30: [PR #100](https://github.com/Group-Active-IA/active-stack/pull/100), merge `00cc0b1`.
 - [x] **10. Registrar el reparto en ClickUp** (ver «ClickUp»). 2026-11-30: 27 tareas asignadas en la lista [Active Stack - Interfaz visual](https://app.clickup.com/1600300000005032/v/l/li/1600300000050818), con los seis estados; las 27 descripciones coinciden con la vista previa.
@@ -150,6 +150,15 @@ Responsable, 2026-11-30.
 - Inicio del trabajo de preparación: 2026-11-30T14:36:01Z. Cierre previo al merge: 2026-11-30T14:47:27Z.
 - Salidas locales ignoradas (binarios y salidas del instalador) borradas el 2026-11-30 en la máquina del responsable.
 - Quedan abiertos en OpenSpec, fuera de la interfaz: `v0-9-2-delivery` (completo, sin archivar por falta de métricas finales), `opsx-baseline` (10/16) y `opsx-model-cache-pilots` (8/12).
+
+## Lo que falta para cerrar (al 2026-11-30)
+
+1. El responsable envía la consulta de términos (punto 3).
+2. Gianfranco Canciani revisa el [PR #99](https://github.com/Group-Active-IA/active-stack/pull/99); se fusiona con «Create a merge commit».
+3. El [PR #102](https://github.com/Group-Active-IA/active-stack/pull/102) pasa a listo, lo aprueba otra persona y se fusiona en `main-UI` (punto 7).
+4. Marcar el punto 11, reunir la evidencia de uso, archivar el change y cerrar la ficha. Recién ahí arrancan GUI-01 a GUI-04.
+
+Sin resolver, fuera de la lista: exigir la aprobación del responsable en el PR de `main-UI` a `main`. Con CODEOWNERS la exigencia alcanzaría a todos los PR a `main`, incluidos los propios del responsable.
 
 ## Verificación
 
