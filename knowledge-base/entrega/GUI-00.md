@@ -37,8 +37,8 @@ Marcá cada uno al cerrarlo, con fecha y enlace a la evidencia.
 - [x] **6. Sistema de diseño.** Definir la política antes del primer cambio visual. 2026-11-30: `system-and-mockups`, con Figma como base. Los archivos se crean en [GUI-04](GUI-04.md).
 - [ ] **7. Alcance del producto.** Registrar en `ARCHITECTURE.md` que la interfaz lo amplía.
 - [x] **8. Dividir las tareas** en `CHANGES.md`: id, resultado, dependencias, zona, modo, responsable y criterios. 2026-11-30: GUI-01 a GUI-27 aprobadas.
-- [ ] **9. Publicar el reparto** en `main`.
-- [ ] **10. Registrar el reparto en ClickUp** (ver «ClickUp»).
+- [x] **9. Publicar el reparto** en `main`. 2026-11-30: [PR #100](https://github.com/Group-Active-IA/active-stack/pull/100), merge `00cc0b1`.
+- [x] **10. Registrar el reparto en ClickUp** (ver «ClickUp»). 2026-11-30: 27 tareas asignadas en la lista [Active Stack - Interfaz visual](https://app.clickup.com/1600300000005032/v/l/li/1600300000050818), con los seis estados; las 27 descripciones coinciden con la vista previa.
 - [ ] **11. Repositorio.** Etiqueta `UI`, workflow de CI, protección de ramas y primera sincronización de `main-UI`.
 
 **Repositorio (punto 11), al 2026-11-30:** protección de ramas activa; etiqueta `UI` creada; el workflow de CI pasa a [GUI-01](GUI-01.md); la primera sincronización espera aprobación en el [PR #99](https://github.com/Group-Active-IA/active-stack/pull/99).
@@ -58,6 +58,8 @@ No incluye código de producto de la interfaz. Está lista cuando cada punto est
 Antes de crear una rama desde `main-UI`, sincronizala: quedó atrás de `main` desde la preparación.
 
 ## ClickUp
+
+Hecho el 2026-11-30. Lista: [Active Stack - Interfaz visual](https://app.clickup.com/1600300000005032/v/l/li/1600300000050818). La lista anterior «Active Stack GUI» no se usa. El destino se guardó en `.active-stack/`, sin versionar `(TBD: decidir si se versiona, el repo es público)`. No se cargaron dependencias nativas de ClickUp: figuran en cada descripción.
 
 El reparto se registra con la skill `active-roadmap`, que lee `CHANGES.md`, muestra una vista previa y escribe solo con confirmación.
 
@@ -81,7 +83,7 @@ Hace falta, en este orden:
 | 6 | Token por arranque (reglas) y código de un solo uso con cookie (propuesta) | Mantener ambos requisitos y redactarlos igual |
 | 7 | Equipo, usuarios de GitHub y quién sincroniza `main-UI` | `(TBD)` |
 | 8 | Quién configura la protección de ramas y CODEOWNERS | `(TBD)` |
-| 9 | Lista de ClickUp y conexión autorizada | `(TBD)` |
+| 9 | Lista de ClickUp y conexión autorizada | Resuelto: ver «ClickUp» |
 | 10 | Numeración: fichas `GUI-NN` y ramas `uiNN-descripcion-UI` | Usar el mismo número en ficha y rama |
 
 ## Decisiones

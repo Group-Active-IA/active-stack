@@ -147,4 +147,3 @@ git push -u origin ui03-pantalla-agentes-UI
 ## Pendiente de acordar (TBD)
 
 - Quién configura CODEOWNERS.
-- La lista de ClickUp (GUI-00).
