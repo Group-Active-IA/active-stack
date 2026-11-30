@@ -14,6 +14,8 @@ El trabajo activo es la **interfaz visual (GUI)** de Active Stack. Antes de toca
 2. [Propuesta](docs/gui/propuesta.md): qué se construye, en qué fases y con qué criterios.
 3. [Reglas para trabajar en la UI](docs/reglas-para-trabajar-en-la-ui.md): ramas, PR y revisión.
 
+**Para retomar:** si alguien dice «soy <nombre>, quiero continuar con lo que me queda», buscá en [CHANGES.md](CHANGES.md) las fichas de la interfaz a su nombre sin cerrar, abrí `knowledge-base/entrega/<id>.md` y seguí su sección «Cómo retomar». Contrastá con `git` antes de dar algo por hecho. Si no tiene ninguna ficha, decilo. Si tiene varias, preguntá cuál.
+
 El resto del trabajo sobre el instalador sigue las reglas generales de este archivo.
 
 ---
@@ -102,7 +104,7 @@ Violarlas invalida el trabajo.
 - **SIEMPRE inyectar con markers idempotentes** → `internal/filemerge`; reinstalar no duplica bloques.
 - **NUNCA hardcodear paths de agente** → resolver vía el adapter (`internal/agents`).
 - **Cerrá cada objetivo de implementación autorizado con commits, PR y merge a `main` una vez verificado.** La autorización del responsable para completar el objetivo incluye estos pasos, salvo que pida una entrega diferente. Verificá el estado del PR y la integración antes de cerrar. Fuera de un objetivo autorizado, pedí autorización antes de commitear. Usá *conventional commits* y omití atribución de coautoría a la IA.
-  - **Excepción, interfaz visual:** el trabajo de la UI se entrega con un PR a `main-UI` y **nunca se mergea a `main`**. Un agente nunca abre ni mergea el PR de `main-UI` a `main`.
+  - **Excepción, interfaz visual:** el código de la UI se entrega con un PR a `main-UI` y **nunca se mergea a `main`**. Un agente nunca abre ni mergea el PR de `main-UI` a `main`. Los documentos de seguimiento (índice, `CHANGES.md`, fichas, reparto y reglas de la interfaz) sí se publican en `main`.
 - **NUNCA meter en el repo lo que se saca** → GGA, theme, statusline, keybindings, persona-marketing y el framing "supercharge any agent" NO van. La persona puede sobrevivir solo como harness `config` opcional.
 - **SIEMPRE limpiar leftovers `gentle-ai` / `gentle-stack` / `Gentleman.Dots`** al portar código.
 - **NUNCA instalar "repos"** → se instalan **harnesses**, y cada uno sabe cómo se materializa.
@@ -161,7 +163,7 @@ Reglas técnicas propuestas, a confirmar en GUI-00:
 
 ## 7. Notas
 
-- Trabajo en equipo y memoria compartida (fichas R-xx): si alguien dice «soy <nombre>, quiero implementar lo mío» o «continuar» dentro de ese trabajo, seguí la [guía de implementación en equipo](docs/guia-implementacion-equipo.md). Quedan [pruebas pendientes](docs/pruebas-pendientes.md).
+- Trabajo en equipo y memoria compartida (fichas R-xx): solo si alguien nombra una ficha R-xx, las pruebas pendientes, o dice «soy <nombre>, quiero implementar lo mío» o «continuar» dentro de ese trabajo, seguí la [guía de implementación en equipo](docs/guia-implementacion-equipo.md). Quedan [pruebas pendientes](docs/pruebas-pendientes.md).
 - En Claude, la coordinación SDD, la delegación y el model-routing se entregan con la skill `/sdd-orchestrator`. Este archivo no los duplica; ver `internal/harness/config/assets/` y `openspec/matriz-reglas-opsx.md`.
 - `openspec/` se versiona en Git. Compartí la rama de propuesta con sus artefactos para revisión.
 - Antes de crear una rama, consultá [CHANGES.md](CHANGES.md) y usá la ficha y la propuesta como fuente de alcance y criterios de aceptación.

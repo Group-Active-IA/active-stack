@@ -7,9 +7,9 @@ Punto de entrada para cualquier persona o agente que quiera trabajar en la inter
 | Ficha | Qué resuelve | Responsable | Estado |
 |---|---|---|---|
 | Preparación del repo | Ordenar el repo y dejar propuesta y método | Juan Cruz Robledo | Integrada ([PR #97](https://github.com/Group-Active-IA/active-stack/pull/97)) |
-| [GUI-00](../../knowledge-base/entrega/GUI-00.md) | Decisiones, términos de uso, pruebas técnicas y **división de las tareas** | Juan Cruz Robledo | **Ficha actual**, sin empezar |
+| [GUI-00](../../knowledge-base/entrega/GUI-00.md) | Decisiones, términos de uso, pruebas técnicas y **división de las tareas** | Juan Cruz Robledo | Cerrada para el desarrollo; consulta y archivo pendientes |
 
-**Todavía no hay otras fichas para tomar.** Las define GUI-00 y se publican en [CHANGES.md](../../CHANGES.md) y en ClickUp. Tampoco se escribe código de producto de la interfaz hasta entonces.
+**El reparto está aprobado:** 27 fichas, GUI-01 a GUI-27, en [CHANGES.md](../../CHANGES.md). **Ya se pueden tomar GUI-01 a GUI-04, en paralelo.** Las demás esperan sus dependencias.
 
 ```mermaid
 flowchart LR
@@ -19,19 +19,23 @@ flowchart LR
   B --> C["Hito C: dirigir agentes"]
 ```
 
+## Para retomar
+
+Abrí una sesión en el repo y decí: **«Soy <tu nombre>, quiero continuar con lo que me queda»**. El agente busca tu ficha y sigue desde donde quedó.
+
 ## Qué leer, en orden
 
 1. [La propuesta](propuesta.md): objetivo, arquitectura, fases, pantallas y decisiones abiertas. [propuesta.html](propuesta.html) es la misma versión para leer en el navegador.
 2. [Las reglas de trabajo](../reglas-para-trabajar-en-la-ui.md): ramas, pull requests, revisión e integración.
 3. [La ficha GUI-00](../../knowledge-base/entrega/GUI-00.md): lo que falta decidir.
 
-La propuesta **no está aprobada**: sus decisiones D1 a D16 se confirman en GUI-00.
+Las decisiones D1 a D16 se aprobaron en [GUI-00](../../knowledge-base/entrega/GUI-00.md#decisiones-aprobadas). Donde la propuesta diga otra cosa, valen las reglas y GUI-00.
 
 ## Cómo sumarte
 
 1. Cloná el repositorio y leé los tres documentos de arriba.
 2. Mirá la tabla de este índice y [CHANGES.md](../../CHANGES.md) para saber qué fichas hay.
-3. Cuando haya una ficha tuya, creá la rama desde `main-UI` como indican las reglas. La rama `main-UI` ya existe y todavía no tiene protección configurada.
+3. Cuando haya una ficha tuya, creá la rama como indican las reglas: el código desde `main-UI` y los documentos de seguimiento desde `main`. `main` y `main-UI` están protegidas: todo entra por PR, y en `main-UI` hace falta además una aprobación.
 4. Abrí el pull request con la [plantilla de la interfaz](../../.github/PULL_REQUEST_TEMPLATE/ui.md). Se elige agregando `?template=ui.md` a la dirección de comparación en GitHub, o con `gh pr create --template ui.md`.
 
 ## Diseño
@@ -40,4 +44,4 @@ El diseño está en Figma, en el archivo "Interfaz Active Stack" del equipo. Las
 
 ## Seguimiento
 
-El tablero propuesto es ClickUp. La lista y las tareas se crean en GUI-00. `(TBD)`
+El tablero es la lista [Active Stack - Interfaz visual](https://app.clickup.com/1600300000005032/v/l/li/1600300000050818) de ClickUp. El alcance y las dependencias están en [CHANGES.md](../../CHANGES.md).
