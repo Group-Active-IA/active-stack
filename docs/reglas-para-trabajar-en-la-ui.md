@@ -10,6 +10,7 @@ Estas reglas aplican a todo el trabajo de la interfaz visual (GUI PWA) de Active
 - **`main-UI`** es la rama de integración de la UI. Sale de `main` y reúne todo el trabajo de la interfaz hasta que esté terminado.
 - **Cada cambio tiene su propia rama**, creada desde `main-UI`, con el sufijo `-UI` al final del nombre.
 - **Cada cambio nuevo necesita una rama nueva.** No se reutiliza la rama de un cambio anterior, aunque esté mergeada.
+- **Excepción (2026-11-30, Juan Cruz):** los documentos de seguimiento (índice de la interfaz, `CHANGES.md`, fichas y reparto de tareas) se publican en `main` con ramas `docs/gui-NN-<tema>`, para que quien clone el repo los vea. `main-UI` los recibe en la sincronización. El código de la interfaz no entra en esta excepción.
 
 ```mermaid
 gitGraph
@@ -113,14 +114,14 @@ El PR de `main-UI` a `main` incluye este checklist completo:
 
 ## 9. Reglas para los agentes
 
-- `CLAUDE.md` y `AGENTS.md` incluyen la excepción: **el trabajo de la UI se entrega con un PR a `main-UI` y nunca se mergea a `main`**, aunque la regla general diga cerrar cada objetivo con merge a `main`.
+- `CLAUDE.md` y `AGENTS.md` incluyen la excepción: **el código de la UI se entrega con un PR a `main-UI` y nunca se mergea a `main`**, aunque la regla general diga cerrar cada objetivo con merge a `main`. Los documentos de seguimiento siguen la excepción de la sección 1.
 - Un agente nunca abre ni mergea el PR de `main-UI` a `main`.
 - Si el trabajo sigue el flujo OPSX, las tareas del change indican la rama `-UI` y la base `main-UI`.
 
 ## 10. Seguimiento
 
 - Etiqueta `UI` en GitHub para todos los PR e issues de la interfaz.
-- Tablero (GitHub Projects o ClickUp) con los cambios abiertos contra `main-UI` y su estado. (TBD: cuál se usa.)
+- Tablero en ClickUp con las fichas de la interfaz y su estado (decidido el 2026-11-30). El reparto se publica en `CHANGES.md` y se registra en ClickUp.
 - Plantilla de PR de la UI en `.github/PULL_REQUEST_TEMPLATE/ui.md`, con base `main-UI`, cambio de OpenSpec, evidencia de pruebas y capturas de pantalla.
 
 ## Cómo empezar un cambio
@@ -143,4 +144,4 @@ git push -u origin ui03-pantalla-agentes-UI
 - Responsable de sincronizar `main` con `main-UI`.
 - Quién configura la protección de ramas y CODEOWNERS.
 - Crear el workflow de CI.
-- Qué tablero se usa para el seguimiento. Propuesto: ClickUp, a confirmar en GUI-00 junto con la lista.
+- La lista de ClickUp y sus responsables (GUI-00).

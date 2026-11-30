@@ -9,7 +9,7 @@ Empezá por el [índice de la interfaz](docs/gui/index.md). [Propuesta](docs/gui
 | Preparación del repo | Repo ordenado, propuesta y método versionados | Ninguna | Juan Cruz Robledo | integrada ([PR #97](https://github.com/Group-Active-IA/active-stack/pull/97)) |
 | [GUI-00](knowledge-base/entrega/GUI-00.md) | Decisiones, pruebas técnicas y división de tareas | Preparación del repo | Juan Cruz Robledo | ficha actual, sin empezar |
 
-El resto de las fichas se definen en GUI-00.
+El resto de las fichas se definen en GUI-00, que publica el reparto en esta tabla y lo registra en ClickUp.
 
 ## Cambios de OpenSpec abiertos
 

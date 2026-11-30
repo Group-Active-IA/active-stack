@@ -19,6 +19,10 @@ flowchart LR
   B --> C["Hito C: dirigir agentes"]
 ```
 
+## Para retomar
+
+Abrí una sesión en el repo y decí: **«Soy <tu nombre>, quiero continuar con lo que me queda»**. El agente busca tu ficha y sigue desde donde quedó.
+
 ## Qué leer, en orden
 
 1. [La propuesta](propuesta.md): objetivo, arquitectura, fases, pantallas y decisiones abiertas. [propuesta.html](propuesta.html) es la misma versión para leer en el navegador.
@@ -31,7 +35,7 @@ La propuesta **no está aprobada**: sus decisiones D1 a D16 se confirman en GUI-
 
 1. Cloná el repositorio y leé los tres documentos de arriba.
 2. Mirá la tabla de este índice y [CHANGES.md](../../CHANGES.md) para saber qué fichas hay.
-3. Cuando haya una ficha tuya, creá la rama desde `main-UI` como indican las reglas. La rama `main-UI` ya existe y todavía no tiene protección configurada.
+3. Cuando haya una ficha tuya, creá la rama como indican las reglas: el código desde `main-UI` y los documentos de seguimiento desde `main`. `main-UI` todavía no tiene protección configurada.
 4. Abrí el pull request con la [plantilla de la interfaz](../../.github/PULL_REQUEST_TEMPLATE/ui.md). Se elige agregando `?template=ui.md` a la dirección de comparación en GitHub, o con `gh pr create --template ui.md`.
 
 ## Diseño
@@ -40,4 +44,4 @@ El diseño está en Figma, en el archivo "Interfaz Active Stack" del equipo. Las
 
 ## Seguimiento
 
-El tablero propuesto es ClickUp. La lista y las tareas se crean en GUI-00. `(TBD)`
+El tablero es ClickUp. El reparto se publica en [CHANGES.md](../../CHANGES.md) y se registra ahí al cerrar GUI-00. La lista está `(TBD)`.
