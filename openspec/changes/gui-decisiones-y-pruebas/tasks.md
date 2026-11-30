@@ -9,5 +9,5 @@ Rama `ui00-gui-decisiones-y-pruebas-UI`, PR hacia `main-UI`.
 
 ## 2. Entrega
 
-- [ ] 2.1 Fusionar la sincronización (PR #99) y confirmar que el diff del PR solo incluye este change
-- [ ] 2.2 Obtener una aprobación y fusionar en `main-UI`
+- [x] 2.1 Fusionar la sincronización (PR #99) y confirmar que el diff del PR solo incluye este change
+- [x] 2.2 Fusionar en `main-UI`. Sin aprobación de otra persona, por decisión del responsable (2026-11-30)
