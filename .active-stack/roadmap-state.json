@@ -1,0 +1,522 @@
+{
+  "tasks": {
+    "GUI-01": {
+      "remote_id": "1dfevggu738",
+      "url": "https://app.clickup.com/t/1dfevggu738",
+      "fingerprint": "d84e04d80d815cadd8f96a54eca5be33ccfcc2726e045cb1a507f41c5aa5690b",
+      "assignment_pending": false,
+      "result": {
+        "outcome": "created",
+        "reason": null,
+        "at": "2026-11-30T20:41:26+00:00"
+      },
+      "observed": {
+        "status": "pendiente",
+        "assignees": [
+          "112110618"
+        ],
+        "at": "2026-11-30T20:41:27+00:00"
+      },
+      "verification_pending": false
+    },
+    "GUI-02": {
+      "remote_id": "1dfevggu739",
+      "url": "https://app.clickup.com/t/1dfevggu739",
+      "fingerprint": "fdfb563c164840727640d81a849899717f319299e25a4386fb76497e92595603",
+      "assignment_pending": false,
+      "result": {
+        "outcome": "created",
+        "reason": null,
+        "at": "2026-11-30T20:41:28+00:00"
+      },
+      "observed": {
+        "status": "pendiente",
+        "assignees": [
+          "234019805"
+        ],
+        "at": "2026-11-30T20:41:29+00:00"
+      },
+      "verification_pending": false
+    },
+    "GUI-03": {
+      "remote_id": "1dfevggu73a",
+      "url": "https://app.clickup.com/t/1dfevggu73a",
+      "fingerprint": "12c7e4e4a4fa18e03f3277d796d1ab5176212c052f23611b12aa077b86325acb",
+      "assignment_pending": false,
+      "result": {
+        "outcome": "created",
+        "reason": null,
+        "at": "2026-11-30T20:41:29+00:00"
+      },
+      "observed": {
+        "status": "pendiente",
+        "assignees": [
+          "101310489"
+        ],
+        "at": "2026-11-30T20:41:31+00:00"
+      },
+      "verification_pending": false
+    },
+    "GUI-04": {
+      "remote_id": "1dfevggu73b",
+      "url": "https://app.clickup.com/t/1dfevggu73b",
+      "fingerprint": "556bfb8b464ef74714ee38a6ae85a0fed02a47b4dab9662741c3eb25d71f5c47",
+      "assignment_pending": false,
+      "result": {
+        "outcome": "created",
+        "reason": null,
+        "at": "2026-11-30T20:41:31+00:00"
+      },
+      "observed": {
+        "status": "pendiente",
+        "assignees": [
+          "101302896"
+        ],
+        "at": "2026-11-30T20:41:32+00:00"
+      },
+      "verification_pending": false
+    },
+    "GUI-05": {
+      "remote_id": "1dfevggu73c",
+      "url": "https://app.clickup.com/t/1dfevggu73c",
+      "fingerprint": "20f2d24cbf9483fb457353a8235fef58461aea36d29f66e6b2cfcdd340eaf4c2",
+      "assignment_pending": false,
+      "result": {
+        "outcome": "created",
+        "reason": null,
+        "at": "2026-11-30T20:41:33+00:00"
+      },
+      "observed": {
+        "status": "pendiente",
+        "assignees": [
+          "101310489"
+        ],
+        "at": "2026-11-30T20:41:34+00:00"
+      },
+      "verification_pending": false
+    },
+    "GUI-06": {
+      "remote_id": "1dfevggu73d",
+      "url": "https://app.clickup.com/t/1dfevggu73d",
+      "fingerprint": "bcbb90ebe9fc6f6b285f6f81a359a2b9e351db5c38f5694c97624641c3197ee7",
+      "assignment_pending": false,
+      "result": {
+        "outcome": "created",
+        "reason": null,
+        "at": "2026-11-30T20:41:34+00:00"
+      },
+      "observed": {
+        "status": "pendiente",
+        "assignees": [
+          "112110618"
+        ],
+        "at": "2026-11-30T20:41:35+00:00"
+      },
+      "verification_pending": false
+    },
+    "GUI-07": {
+      "remote_id": "1dfevggu73e",
+      "url": "https://app.clickup.com/t/1dfevggu73e",
+      "fingerprint": "c41d6f5d2bc90e4c8eceb48a68bc7ad41f85d2811e0bd141576592588a483aa0",
+      "assignment_pending": false,
+      "result": {
+        "outcome": "created",
+        "reason": null,
+        "at": "2026-11-30T20:41:36+00:00"
+      },
+      "observed": {
+        "status": "pendiente",
+        "assignees": [
+          "101302896"
+        ],
+        "at": "2026-11-30T20:41:37+00:00"
+      },
+      "verification_pending": false
+    },
+    "GUI-08": {
+      "remote_id": "1dfevggu73f",
+      "url": "https://app.clickup.com/t/1dfevggu73f",
+      "fingerprint": "ae3810a35ca647527ae4db47f1e5bc1472122fe6b86e9851a225a2e032e30534",
+      "assignment_pending": false,
+      "result": {
+        "outcome": "created",
+        "reason": null,
+        "at": "2026-11-30T20:41:37+00:00"
+      },
+      "observed": {
+        "status": "pendiente",
+        "assignees": [
+          "101310489"
+        ],
+        "at": "2026-11-30T20:41:39+00:00"
+      },
+      "verification_pending": false
+    },
+    "GUI-09": {
+      "remote_id": "1dfevggu73g",
+      "url": "https://app.clickup.com/t/1dfevggu73g",
+      "fingerprint": "3cb2a7a0cbee3db89ad2333700f442e07dc5d0eb515dd6c621518dc8830e258b",
+      "assignment_pending": false,
+      "result": {
+        "outcome": "created",
+        "reason": null,
+        "at": "2026-11-30T20:41:39+00:00"
+      },
+      "observed": {
+        "status": "pendiente",
+        "assignees": [
+          "234019805"
+        ],
+        "at": "2026-11-30T20:41:40+00:00"
+      },
+      "verification_pending": false
+    },
+    "GUI-10": {
+      "remote_id": "1dfevggu73h",
+      "url": "https://app.clickup.com/t/1dfevggu73h",
+      "fingerprint": "b0b08b8e6626e59017ea71550c9562310eb27461092867847249c3e93cc87aac",
+      "assignment_pending": false,
+      "result": {
+        "outcome": "created",
+        "reason": null,
+        "at": "2026-11-30T20:41:40+00:00"
+      },
+      "observed": {
+        "status": "pendiente",
+        "assignees": [
+          "101310489"
+        ],
+        "at": "2026-11-30T20:41:42+00:00"
+      },
+      "verification_pending": false
+    },
+    "GUI-11": {
+      "remote_id": "1dfevggu73j",
+      "url": "https://app.clickup.com/t/1dfevggu73j",
+      "fingerprint": "7ea0e00d6403e01eedac262857c7e6c1394ec81fad20cdbb1cfba4a84ede1384",
+      "assignment_pending": false,
+      "result": {
+        "outcome": "created",
+        "reason": null,
+        "at": "2026-11-30T20:41:42+00:00"
+      },
+      "observed": {
+        "status": "pendiente",
+        "assignees": [
+          "234019805"
+        ],
+        "at": "2026-11-30T20:41:43+00:00"
+      },
+      "verification_pending": false
+    },
+    "GUI-12": {
+      "remote_id": "1dfevggu73k",
+      "url": "https://app.clickup.com/t/1dfevggu73k",
+      "fingerprint": "5a290cb258f4d77f5d0e6afabb097458f543fab875e1c75df454705e84ae52de",
+      "assignment_pending": false,
+      "result": {
+        "outcome": "created",
+        "reason": null,
+        "at": "2026-11-30T20:41:44+00:00"
+      },
+      "observed": {
+        "status": "pendiente",
+        "assignees": [
+          "112110618"
+        ],
+        "at": "2026-11-30T20:41:45+00:00"
+      },
+      "verification_pending": false
+    },
+    "GUI-13": {
+      "remote_id": "1dfevggu73m",
+      "url": "https://app.clickup.com/t/1dfevggu73m",
+      "fingerprint": "e5d4c441c7da8a21539e83afbd28380006e6c964bc9ea3e7b436aab252db665d",
+      "assignment_pending": false,
+      "result": {
+        "outcome": "created",
+        "reason": null,
+        "at": "2026-11-30T20:41:45+00:00"
+      },
+      "observed": {
+        "status": "pendiente",
+        "assignees": [
+          "101302896"
+        ],
+        "at": "2026-11-30T20:41:47+00:00"
+      },
+      "verification_pending": false
+    },
+    "GUI-14": {
+      "remote_id": "1dfevggu73n",
+      "url": "https://app.clickup.com/t/1dfevggu73n",
+      "fingerprint": "c2a78ebdbc1ca88bb59eb57a0d92e2a2f4c839e93a5984c6d4c2f3f34ef983e2",
+      "assignment_pending": false,
+      "result": {
+        "outcome": "created",
+        "reason": null,
+        "at": "2026-11-30T20:41:47+00:00"
+      },
+      "observed": {
+        "status": "pendiente",
+        "assignees": [
+          "112110618"
+        ],
+        "at": "2026-11-30T20:41:48+00:00"
+      },
+      "verification_pending": false
+    },
+    "GUI-15": {
+      "remote_id": "1dfevggu73p",
+      "url": "https://app.clickup.com/t/1dfevggu73p",
+      "fingerprint": "0e3292fa08d96decad98b7955000108e53f4652711882d3ba8a29f522a3ed241",
+      "assignment_pending": false,
+      "result": {
+        "outcome": "created",
+        "reason": null,
+        "at": "2026-11-30T20:41:49+00:00"
+      },
+      "observed": {
+        "status": "pendiente",
+        "assignees": [
+          "101302896"
+        ],
+        "at": "2026-11-30T20:41:50+00:00"
+      },
+      "verification_pending": false
+    },
+    "GUI-16": {
+      "remote_id": "1dfevggu73q",
+      "url": "https://app.clickup.com/t/1dfevggu73q",
+      "fingerprint": "f279ac6c6643a6dc6809f3e2a5782eb984a2da24072f4262f5d18e9d0edf3e02",
+      "assignment_pending": false,
+      "result": {
+        "outcome": "created",
+        "reason": null,
+        "at": "2026-11-30T20:41:50+00:00"
+      },
+      "observed": {
+        "status": "pendiente",
+        "assignees": [
+          "112110618"
+        ],
+        "at": "2026-11-30T20:41:51+00:00"
+      },
+      "verification_pending": false
+    },
+    "GUI-17": {
+      "remote_id": "1dfevggu73r",
+      "url": "https://app.clickup.com/t/1dfevggu73r",
+      "fingerprint": "a7215fb798bbb48c840d8b7d03ff3b7709d56ccf8cc370e58d40503f008e4216",
+      "assignment_pending": false,
+      "result": {
+        "outcome": "created",
+        "reason": null,
+        "at": "2026-11-30T20:41:52+00:00"
+      },
+      "observed": {
+        "status": "pendiente",
+        "assignees": [
+          "234019805"
+        ],
+        "at": "2026-11-30T20:41:53+00:00"
+      },
+      "verification_pending": false
+    },
+    "GUI-18": {
+      "remote_id": "1dfevggu73t",
+      "url": "https://app.clickup.com/t/1dfevggu73t",
+      "fingerprint": "a445b6b4c3ec55d3ab3b75354ecb5f4cb1bb3125138f5ff00e33f7d1933c906b",
+      "assignment_pending": false,
+      "result": {
+        "outcome": "created",
+        "reason": null,
+        "at": "2026-11-30T20:41:53+00:00"
+      },
+      "observed": {
+        "status": "pendiente",
+        "assignees": [
+          "112110618"
+        ],
+        "at": "2026-11-30T20:41:54+00:00"
+      },
+      "verification_pending": false
+    },
+    "GUI-19": {
+      "remote_id": "1dfevggu73u",
+      "url": "https://app.clickup.com/t/1dfevggu73u",
+      "fingerprint": "704ed0c6e159b26b70d658fbd55a5542b67352ca69e4eaa7e8ac0d3b1d9ef8f3",
+      "assignment_pending": false,
+      "result": {
+        "outcome": "created",
+        "reason": null,
+        "at": "2026-11-30T20:41:55+00:00"
+      },
+      "observed": {
+        "status": "pendiente",
+        "assignees": [
+          "101302896"
+        ],
+        "at": "2026-11-30T20:41:56+00:00"
+      },
+      "verification_pending": false
+    },
+    "GUI-20": {
+      "remote_id": "1dfevggu73v",
+      "url": "https://app.clickup.com/t/1dfevggu73v",
+      "fingerprint": "ee3a69437126943b286712e6533964bc212928c7558384f25ce753bee9a0676f",
+      "assignment_pending": false,
+      "result": {
+        "outcome": "created",
+        "reason": null,
+        "at": "2026-11-30T20:41:56+00:00"
+      },
+      "observed": {
+        "status": "pendiente",
+        "assignees": [
+          "234019805"
+        ],
+        "at": "2026-11-30T20:41:58+00:00"
+      },
+      "verification_pending": false
+    },
+    "GUI-21": {
+      "remote_id": "1dfevggu73w",
+      "url": "https://app.clickup.com/t/1dfevggu73w",
+      "fingerprint": "9f6ffe890d29441e81b64148e1422bf204e04638a2cfa4f8b888476895b57994",
+      "assignment_pending": false,
+      "result": {
+        "outcome": "created",
+        "reason": null,
+        "at": "2026-11-30T20:41:58+00:00"
+      },
+      "observed": {
+        "status": "pendiente",
+        "assignees": [
+          "234019805"
+        ],
+        "at": "2026-11-30T20:41:59+00:00"
+      },
+      "verification_pending": false
+    },
+    "GUI-22": {
+      "remote_id": "1dfevggu73x",
+      "url": "https://app.clickup.com/t/1dfevggu73x",
+      "fingerprint": "b9deccc238a276ac6cc779a9102eb030248203adb37e54c59ff86cb962166120",
+      "assignment_pending": false,
+      "result": {
+        "outcome": "created",
+        "reason": null,
+        "at": "2026-11-30T20:42:00+00:00"
+      },
+      "observed": {
+        "status": "pendiente",
+        "assignees": [
+          "101302896"
+        ],
+        "at": "2026-11-30T20:42:01+00:00"
+      },
+      "verification_pending": false
+    },
+    "GUI-23": {
+      "remote_id": "1dfevggu73y",
+      "url": "https://app.clickup.com/t/1dfevggu73y",
+      "fingerprint": "84b73bbf64ad8005a7226865a882c020aed9ef5110e03b5540ccdf3c50638c55",
+      "assignment_pending": false,
+      "result": {
+        "outcome": "created",
+        "reason": null,
+        "at": "2026-11-30T20:42:01+00:00"
+      },
+      "observed": {
+        "status": "pendiente",
+        "assignees": [
+          "101310489"
+        ],
+        "at": "2026-11-30T20:42:02+00:00"
+      },
+      "verification_pending": false
+    },
+    "GUI-24": {
+      "remote_id": "1dfevggu73z",
+      "url": "https://app.clickup.com/t/1dfevggu73z",
+      "fingerprint": "559b0dc548d8c453ce5cb60e99dbcf9d82367b883569d2a1ed38b1ff79d11666",
+      "assignment_pending": false,
+      "result": {
+        "outcome": "created",
+        "reason": null,
+        "at": "2026-11-30T20:42:03+00:00"
+      },
+      "observed": {
+        "status": "pendiente",
+        "assignees": [
+          "101310489"
+        ],
+        "at": "2026-11-30T20:42:04+00:00"
+      },
+      "verification_pending": false
+    },
+    "GUI-25": {
+      "remote_id": "1dfevggu740",
+      "url": "https://app.clickup.com/t/1dfevggu740",
+      "fingerprint": "b44a875ec31e8db40e8981ea55331ff23a807565c4bbbfec080280b4358ebc5e",
+      "assignment_pending": false,
+      "result": {
+        "outcome": "created",
+        "reason": null,
+        "at": "2026-11-30T20:42:04+00:00"
+      },
+      "observed": {
+        "status": "pendiente",
+        "assignees": [
+          "112110618"
+        ],
+        "at": "2026-11-30T20:42:06+00:00"
+      },
+      "verification_pending": false
+    },
+    "GUI-26": {
+      "remote_id": "1dfevggu741",
+      "url": "https://app.clickup.com/t/1dfevggu741",
+      "fingerprint": "1e96858feb2de42238b65ce1d3316f770066c639d832658c278b4ceac5a18712",
+      "assignment_pending": false,
+      "result": {
+        "outcome": "created",
+        "reason": null,
+        "at": "2026-11-30T20:42:06+00:00"
+      },
+      "observed": {
+        "status": "pendiente",
+        "assignees": [
+          "101310489"
+        ],
+        "at": "2026-11-30T20:42:07+00:00"
+      },
+      "verification_pending": false
+    },
+    "GUI-27": {
+      "remote_id": "1dfevggu742",
+      "url": "https://app.clickup.com/t/1dfevggu742",
+      "fingerprint": "89f11e00ef9d1d13ddcd942b0d5bd5080fea20de06a4c90185c763cfab4d202b",
+      "assignment_pending": false,
+      "result": {
+        "outcome": "created",
+        "reason": null,
+        "at": "2026-11-30T20:42:08+00:00"
+      },
+      "observed": {
+        "status": "pendiente",
+        "assignees": [
+          "101302896"
+        ],
+        "at": "2026-11-30T20:42:09+00:00"
+      },
+      "verification_pending": false
+    }
+  },
+  "destination": {
+    "project_id": "1b01b009-042f-4c5e-afed-5fdc4f3cf1e7",
+    "workspace_id": "1600300000005032",
+    "list_id": "1600300000050818"
+  }
+}
