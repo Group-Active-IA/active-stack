@@ -7,24 +7,33 @@ Define cuándo el coordinador OPSX resuelve directo y cuándo delega, qué lleva
 
 ### Requirement: Independencia obligatoria primero
 
-Cuando la acción exige que quien revisa no sea quien construyó, el coordinador SHALL asignar la revisión a un agente distinto del que implementó, y ninguna contraseñal MUST anular esa exigencia. Si no hay módulo de delegación o revisor habilitado, el coordinador MUST detener esa verificación, explicar qué falta y continuar con las tareas que no dependen de ella.
+El coordinador SHALL exigir una revisión independiente cuando la gobernanza o los requisitos del change la pidan. Para bajo riesgo SHALL permitir verificación directa con evidencia. Si falta la revisión obligatoria SHALL informar la parte pendiente.
+
+#### Scenario: Verificación directa
+
+- **WHEN** el change es acotado y no exige independencia
+- **THEN** el coordinador puede verificar los artefactos y las pruebas directamente
+
+#### Scenario: Revisión independiente
+
+- **WHEN** el change exige independencia
+- **THEN** el coordinador requiere otro agente o registra la revisión humana independiente
+- **AND** mantiene pendiente la revisión si no hay revisor disponible
 
 #### Scenario: Verificación breve con separación obligatoria
 
-- **WHEN** la acción es verificar un apply de una sola línea y la acción exige revisión independiente
-- **THEN** la verificación la ejecuta un agente distinto del constructor
-- **AND** el registro indica que la decisión la cerró la independencia obligatoria, no la contraseñal de tarea breve
+- **WHEN** la acción verifica un cambio de una línea con revisión independiente obligatoria
+- **THEN** la brevedad del cambio no dispensa la independencia
 
 #### Scenario: Delegación desactivada con separación obligatoria
 
-- **WHEN** el toggle `delegation` no está activo y una acción exige revisión independiente
-- **THEN** el coordinador no ejecuta esa verificación como si fuera independiente
-- **AND** informa qué falta y continúa con las demás tareas
+- **WHEN** el toggle de delegación está desactivado y se exige independencia
+- **THEN** el coordinador registra la revisión humana independiente o informa que sigue pendiente
 
 #### Scenario: Módulo de delegación ausente
 
-- **WHEN** la acción exige revisión independiente y el módulo de delegación no está disponible
-- **THEN** el coordinador detiene esa verificación e informa qué módulo falta
+- **WHEN** se necesita una revisión delegada y el módulo no está disponible
+- **THEN** el coordinador informa que falta el módulo y mantiene pendiente la revisión delegada
 
 ### Requirement: Decisión directo o delegado por señal
 
