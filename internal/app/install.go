@@ -2,7 +2,9 @@ package app
 
 import (
 	"context"
+	"maps"
 	"runtime"
+	"slices"
 
 	"github.com/Group-Active-IA/active-stack/internal/i18n"
 	"github.com/Group-Active-IA/active-stack/internal/install"
@@ -120,6 +122,33 @@ func stepRefs(stage string, steps []pipeline.Step) []StepRef {
 // download callback, matching the terminal path where DownloadEventFn == nil
 // today (design.md D3 "Descargas").
 func Install(ctx context.Context, in InstallRequest, cat install.Catalog, reg install.Registry, obs Observer) InstallOutcome {
+	prepared, preview := prepareInstall(in, cat, reg, obs)
+	if prepared == nil || in.DryRun {
+		return preview
+	}
+	return prepared.Apply(ctx)
+}
+
+// PrepareInstall builds an executable operation and its dry-run outcome.
+// Discard or cancel the prepared operation to leave the filesystem unchanged.
+func PrepareInstall(in InstallRequest, cat install.Catalog, reg install.Registry, obs Observer) (*PreparedOperation[InstallOutcome], InstallOutcome) {
+	in.Intent.Agents = slices.Clone(in.Intent.Agents)
+	in.Intent.Custom = slices.Clone(in.Intent.Custom)
+	if in.Starter != nil {
+		starter := *in.Starter
+		starter.Harnesses = slices.Clone(starter.Harnesses)
+		starter.Includes = slices.Clone(starter.Includes)
+		starter.MCPs = slices.Clone(starter.MCPs)
+		for i := range starter.MCPs {
+			starter.MCPs[i].Args = slices.Clone(starter.MCPs[i].Args)
+			starter.MCPs[i].Env = maps.Clone(starter.MCPs[i].Env)
+		}
+		in.Starter = &starter
+	}
+	return prepareInstall(in, cat, reg, obs)
+}
+
+func prepareInstall(in InstallRequest, cat install.Catalog, reg install.Registry, obs Observer) (*PreparedOperation[InstallOutcome], InstallOutcome) {
 	var degraded []pipeline.ProgressEvent
 	progressFn := func(e pipeline.ProgressEvent) {
 		if obs != nil {
@@ -155,75 +184,81 @@ func Install(ctx context.Context, in InstallRequest, cat install.Catalog, reg in
 	}
 	plan, err := buildPlanFn(cat, in.Intent, opts)
 	if err != nil {
-		return InstallOutcome{Kind: InstallPlanFailed, PlanErr: err}
+		return nil, InstallOutcome{Kind: InstallPlanFailed, PlanErr: err}
 	}
 
 	prepareSteps := stepRefs(string(pipeline.StagePrepare), plan.Prepare)
 	applySteps := stepRefs(string(pipeline.StageApply), plan.Apply)
 
-	if in.DryRun {
-		return InstallOutcome{
-			Kind:         InstallDryRun,
-			PrepareSteps: prepareSteps,
-			ApplySteps:   applySteps,
+	reviewed := pipeline.ReviewPlan(plan.StagePlan)
+	preview := InstallOutcome{
+		Kind:         InstallDryRun,
+		PrepareSteps: slices.Clone(prepareSteps),
+		ApplySteps:   slices.Clone(applySteps),
+	}
+	apply := func(ctx context.Context) InstallOutcome {
+		detectDeps := in.DetectDeps
+		if detectDeps == nil {
+			detectDeps = system.DetectDepsFor
 		}
-	}
 
-	detectDeps := in.DetectDeps
-	if detectDeps == nil {
-		detectDeps = system.DetectDepsFor
-	}
-
-	selected := selectHarnessesForGate(cat, in.Intent)
-	reqDeps := system.RequiredDependencies(selected, opts.Profile)
-	if len(reqDeps) > 0 {
-		report := detectDeps(ctx, reqDeps)
-		if len(report.MissingRequired) > 0 {
-			return InstallOutcome{
-				Kind:         InstallGuardAborted,
-				GuardReport:  report,
-				PrepareSteps: prepareSteps,
-				ApplySteps:   applySteps,
+		reqDeps := system.RequiredDependencies(selectHarnessesForGate(cat, in.Intent), opts.Profile)
+		if len(reqDeps) > 0 {
+			report := detectDeps(ctx, reqDeps)
+			if len(report.MissingRequired) > 0 {
+				return InstallOutcome{
+					Kind:         InstallGuardAborted,
+					GuardReport:  report,
+					PrepareSteps: prepareSteps,
+					ApplySteps:   applySteps,
+				}
 			}
 		}
-	}
 
-	orch := pipeline.NewOrchestrator(
-		pipeline.DefaultRollbackPolicy(),
-		pipeline.WithProgressFunc(progressFn),
-	)
-	result := orch.Execute(plan.StagePlan)
+		orch := pipeline.NewOrchestrator(
+			pipeline.DefaultRollbackPolicy(),
+			pipeline.WithProgressFunc(progressFn),
+		)
+		result := reviewed.Execute(orch)
 
-	if result.Err != nil {
-		return InstallOutcome{
-			Kind:         InstallExecutionFailed,
-			ExecResult:   result,
-			Degraded:     degraded,
-			PrepareSteps: prepareSteps,
-			ApplySteps:   applySteps,
-		}
-	}
-
-	if in.OnSuccess != nil {
-		if err := in.OnSuccess(in.Intent); err != nil {
+		if result.Err != nil {
 			return InstallOutcome{
-				Kind:         InstallOnSuccessFailed,
-				OnSuccessErr: err,
+				Kind:         InstallExecutionFailed,
 				ExecResult:   result,
-				Degraded:     degraded,
+				Degraded:     slices.Clone(degraded),
 				PrepareSteps: prepareSteps,
 				ApplySteps:   applySteps,
 			}
 		}
-	}
 
-	return InstallOutcome{
-		Kind:         InstallSucceeded,
-		ExecResult:   result,
-		Degraded:     degraded,
-		PrepareSteps: prepareSteps,
-		ApplySteps:   applySteps,
+		if in.OnSuccess != nil {
+			if err := in.OnSuccess(in.Intent); err != nil {
+				return InstallOutcome{
+					Kind:         InstallOnSuccessFailed,
+					OnSuccessErr: err,
+					ExecResult:   result,
+					Degraded:     slices.Clone(degraded),
+					PrepareSteps: prepareSteps,
+					ApplySteps:   applySteps,
+				}
+			}
+		}
+
+		return InstallOutcome{
+			Kind:         InstallSucceeded,
+			ExecResult:   result,
+			Degraded:     slices.Clone(degraded),
+			PrepareSteps: prepareSteps,
+			ApplySteps:   applySteps,
+		}
 	}
+	unavailable := func() InstallOutcome {
+		return InstallOutcome{
+			Kind:       InstallExecutionFailed,
+			ExecResult: pipeline.ExecutionResult{Err: pipeline.ErrPlanUnavailable},
+		}
+	}
+	return &PreparedOperation[InstallOutcome]{plan: reviewed, apply: apply, unavailable: unavailable}, preview
 }
 
 // selectHarnessesForGate derives the harness set the dependency gate should

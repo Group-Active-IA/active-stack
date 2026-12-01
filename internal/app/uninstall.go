@@ -2,6 +2,8 @@ package app
 
 import (
 	"context"
+	"maps"
+	"slices"
 
 	"github.com/Group-Active-IA/active-stack/internal/backup"
 	"github.com/Group-Active-IA/active-stack/internal/i18n"
@@ -98,6 +100,28 @@ type UninstallOutcome struct {
 // obs receives every pipeline.ProgressEvent emitted during Execute, in the
 // same order RunHeadlessUninstall's progressFn did.
 func Uninstall(ctx context.Context, in UninstallRequest, cat uninstall.Catalog, reg uninstall.Registry, obs Observer) UninstallOutcome {
+	prepared, preview := prepareUninstall(in, cat, reg, obs)
+	if prepared == nil || in.DryRun {
+		return preview
+	}
+	return prepared.Apply(ctx)
+}
+
+// PrepareUninstall builds an executable operation and its dry-run outcome.
+// Discard or cancel the prepared operation to leave the filesystem unchanged.
+func PrepareUninstall(in UninstallRequest, cat uninstall.Catalog, reg uninstall.Registry, obs Observer) (*PreparedOperation[UninstallOutcome], UninstallOutcome) {
+	in.Intent.Agents = slices.Clone(in.Intent.Agents)
+	in.Intent.Custom = slices.Clone(in.Intent.Custom)
+	if in.RestoreManifest != nil {
+		manifest := *in.RestoreManifest
+		manifest.Entries = slices.Clone(manifest.Entries)
+		manifest.RestoreGuards = maps.Clone(manifest.RestoreGuards)
+		in.RestoreManifest = &manifest
+	}
+	return prepareUninstall(in, cat, reg, obs)
+}
+
+func prepareUninstall(in UninstallRequest, cat uninstall.Catalog, reg uninstall.Registry, obs Observer) (*PreparedOperation[UninstallOutcome], UninstallOutcome) {
 	progressFn := func(e pipeline.ProgressEvent) {
 		if obs != nil {
 			obs.OnProgress(e)
@@ -118,51 +142,58 @@ func Uninstall(ctx context.Context, in UninstallRequest, cat uninstall.Catalog, 
 	}
 	plan, err := buildPlanFn(cat, in.Intent, opts)
 	if err != nil {
-		return UninstallOutcome{Kind: UninstallPlanFailed, PlanErr: err}
+		return nil, UninstallOutcome{Kind: UninstallPlanFailed, PlanErr: err}
 	}
 
 	prepareSteps := stepRefs(string(pipeline.StagePrepare), plan.Prepare)
 	applySteps := stepRefs(string(pipeline.StageApply), plan.Apply)
 
-	if in.DryRun {
-		return UninstallOutcome{
-			Kind:         UninstallDryRun,
-			PrepareSteps: prepareSteps,
-			ApplySteps:   applySteps,
-		}
+	reviewed := pipeline.ReviewPlan(plan.StagePlan)
+	preview := UninstallOutcome{
+		Kind:         UninstallDryRun,
+		PrepareSteps: slices.Clone(prepareSteps),
+		ApplySteps:   slices.Clone(applySteps),
 	}
+	apply := func(ctx context.Context) UninstallOutcome {
+		orch := pipeline.NewOrchestrator(
+			pipeline.DefaultRollbackPolicy(),
+			pipeline.WithProgressFunc(progressFn),
+		)
+		result := reviewed.Execute(orch)
 
-	orch := pipeline.NewOrchestrator(
-		pipeline.DefaultRollbackPolicy(),
-		pipeline.WithProgressFunc(progressFn),
-	)
-	result := orch.Execute(plan.StagePlan)
-
-	if result.Err != nil {
-		return UninstallOutcome{
-			Kind:         UninstallExecutionFailed,
-			ExecResult:   result,
-			PrepareSteps: prepareSteps,
-			ApplySteps:   applySteps,
-		}
-	}
-
-	if in.OnSuccess != nil {
-		if err := in.OnSuccess(in.Intent); err != nil {
+		if result.Err != nil {
 			return UninstallOutcome{
-				Kind:         UninstallOnSuccessFailed,
-				OnSuccessErr: err,
+				Kind:         UninstallExecutionFailed,
 				ExecResult:   result,
 				PrepareSteps: prepareSteps,
 				ApplySteps:   applySteps,
 			}
 		}
-	}
 
-	return UninstallOutcome{
-		Kind:         UninstallSucceeded,
-		ExecResult:   result,
-		PrepareSteps: prepareSteps,
-		ApplySteps:   applySteps,
+		if in.OnSuccess != nil {
+			if err := in.OnSuccess(in.Intent); err != nil {
+				return UninstallOutcome{
+					Kind:         UninstallOnSuccessFailed,
+					OnSuccessErr: err,
+					ExecResult:   result,
+					PrepareSteps: prepareSteps,
+					ApplySteps:   applySteps,
+				}
+			}
+		}
+
+		return UninstallOutcome{
+			Kind:         UninstallSucceeded,
+			ExecResult:   result,
+			PrepareSteps: prepareSteps,
+			ApplySteps:   applySteps,
+		}
 	}
+	unavailable := func() UninstallOutcome {
+		return UninstallOutcome{
+			Kind:       UninstallExecutionFailed,
+			ExecResult: pipeline.ExecutionResult{Err: pipeline.ErrPlanUnavailable},
+		}
+	}
+	return &PreparedOperation[UninstallOutcome]{plan: reviewed, apply: apply, unavailable: unavailable}, preview
 }

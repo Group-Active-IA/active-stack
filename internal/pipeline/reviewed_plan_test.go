@@ -1,0 +1,90 @@
+package pipeline
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+)
+
+type reviewedTestStep struct {
+	id    string
+	write func() error
+}
+
+func (s *reviewedTestStep) ID() string { return s.id }
+func (s *reviewedTestStep) Run() error { return s.write() }
+
+func TestReviewedPlanCancelDoesNotWrite(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "snapshot")
+	step := &reviewedTestStep{"snapshot", func() error { return os.WriteFile(path, []byte("snapshot"), 0600) }}
+	plan := ReviewPlan(StagePlan{Prepare: []Step{step}})
+	if len(plan.Preview()) != 1 {
+		t.Fatal("missing preview step")
+	}
+	if !plan.Cancel() {
+		t.Fatal("cancel failed")
+	}
+	result := plan.Execute(NewOrchestrator(DefaultRollbackPolicy()))
+	if !errors.Is(result.Err, ErrPlanUnavailable) {
+		t.Fatalf("execution error = %v", result.Err)
+	}
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("unexpected snapshot: %v", err)
+	}
+}
+
+func TestReviewedPlanExecutesCapturedOrderOnce(t *testing.T) {
+	var ran []string
+	step := func(id string) *reviewedTestStep {
+		return &reviewedTestStep{id, func() error { ran = append(ran, id); return nil }}
+	}
+	source := StagePlan{Prepare: []Step{step("backup")}, Apply: []Step{step("write"), step("verify")}}
+	plan := ReviewPlan(source)
+	preview := plan.Preview()
+	preview[0].ID = "other"
+	source.Apply[0] = step("different")
+	result := plan.Execute(NewOrchestrator(DefaultRollbackPolicy()))
+	if result.Err != nil {
+		t.Fatal(result.Err)
+	}
+	for i, ref := range plan.Preview() {
+		if ran[i] != ref.ID {
+			t.Fatalf("ran %v, reviewed %v", ran, plan.Preview())
+		}
+	}
+	if err := plan.Execute(NewOrchestrator(DefaultRollbackPolicy())).Err; !errors.Is(err, ErrPlanUnavailable) {
+		t.Fatalf("second execution error = %v", err)
+	}
+}
+
+func TestReviewedPlanRejectsChangedStepBeforePrepare(t *testing.T) {
+	backup := &reviewedTestStep{"backup", func() error { t.Error("started prepare"); return nil }}
+	write := &reviewedTestStep{"write", func() error { t.Error("started apply"); return nil }}
+	plan := ReviewPlan(StagePlan{Prepare: []Step{backup}, Apply: []Step{write}})
+	write.id = "changed"
+	if err := plan.Execute(NewOrchestrator(DefaultRollbackPolicy())).Err; !errors.Is(err, ErrPlanChanged) {
+		t.Fatalf("execution error = %v", err)
+	}
+}
+
+func TestReviewedPlanRollsBackSucceededSteps(t *testing.T) {
+	var events []string
+	failed := errors.New("apply failed")
+	plan := ReviewPlan(StagePlan{
+		Prepare: []Step{&plainStep{id: "backup", order: &events}},
+		Apply: []Step{
+			newRollbackStep("first", &events, nil),
+			newRollbackStep("second", &events, failed),
+		},
+	})
+	result := plan.Execute(NewOrchestrator(DefaultRollbackPolicy()))
+	if !errors.Is(result.Err, failed) || !result.Rollback.Success {
+		t.Fatalf("result = %+v", result)
+	}
+	want := []string{"run:backup", "run:first", "run:second", "rollback:first"}
+	if !slices.Equal(want, events) {
+		t.Fatalf("events = %v, want %v", events, want)
+	}
+}
