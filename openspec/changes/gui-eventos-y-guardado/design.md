@@ -17,6 +17,16 @@ GUI-15 posee las terminales nativas y una lectura acotada por posición. Una des
 - El perfil de Active Stack posee directorios aislados por ID de proyecto, bajo una raíz confinada. La copia de salida está limitada a 256 KiB por sesión desde la activación.
 - El borrado deshabilita la captura y quita los archivos de salida. Los metadatos de sesiones permanecen. No se conservan respaldos de la copia borrada.
 
+```mermaid
+flowchart LR
+  B[Navegador] -->|cursor de salida| S[Gestor de terminal]
+  P[Pseudoterminal] --> S
+  S --> M[Búfer acotado en memoria]
+  S --> R[Metadatos del perfil]
+  S -->|con consentimiento| C[Copia acotada del proyecto]
+  B -->|borrar y desactivar| C
+```
+
 ## Risks / Trade-offs
 
 - La copia acotada no promete conservar todo el historial. La UI explica el límite.
@@ -29,4 +39,4 @@ Decision: yes (2026-12-01).
 Mockups: [HTML y capturas](mockups/README.md).
 Approval: approved (2026-12-01, by Matías Torres).
 Preview: rendered (2026-12-01, 390 × 844 y 1440 × 900).
-Visual verify: pending.
+Visual verify: differences (2026-12-01, [comparación](mockups/verify/README.md)).
