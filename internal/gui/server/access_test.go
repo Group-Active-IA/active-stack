@@ -38,8 +38,18 @@ func exchange(s *Server, code string) *httptest.ResponseRecorder {
 	return serve(s, request(s, http.MethodPost, "/api/v1/auth/exchange", string(body)))
 }
 
-// signIn exchanges the code and returns the session cookie.
-func signIn(t *testing.T, s *Server) *http.Cookie {
+type testSession struct {
+	*http.Cookie
+	token string
+}
+
+func (s testSession) authorize(r *http.Request) {
+	r.AddCookie(s.Cookie)
+	r.Header.Set(SessionHeader, s.token)
+}
+
+// signIn exchanges the code and returns both session factors.
+func signIn(t *testing.T, s *Server) testSession {
 	t.Helper()
 	w := exchange(s, accessCode(t, s))
 	if w.Code != http.StatusNoContent {
@@ -49,12 +59,12 @@ func signIn(t *testing.T, s *Server) *http.Cookie {
 	if len(cookies) != 1 {
 		t.Fatalf("cookies = %v", cookies)
 	}
-	return cookies[0]
+	return testSession{Cookie: cookies[0], token: w.Header().Get(SessionHeader)}
 }
 
-func meta(s *Server, cookie *http.Cookie) *httptest.ResponseRecorder {
+func meta(s *Server, session testSession) *httptest.ResponseRecorder {
 	r := request(s, http.MethodGet, "/api/v1/meta", "")
-	r.AddCookie(cookie)
+	session.authorize(r)
 	return serve(s, r)
 }
 
@@ -120,6 +130,10 @@ func TestExchangeDeliversTheSessionCookie(t *testing.T) {
 	if len(cookie.Value) != 43 || cookie.Value == code {
 		t.Errorf("weak or reused session value")
 	}
+	raw, err := base64.RawURLEncoding.DecodeString(cookie.token)
+	if err != nil || len(raw) != secretBytes || cookie.token == cookie.Value || cookie.token == code {
+		t.Fatal("API token must be a separate random factor")
+	}
 }
 
 func TestCodeWorksOnce(t *testing.T) {
@@ -127,7 +141,7 @@ func TestCodeWorksOnce(t *testing.T) {
 	code := accessCode(t, s)
 	first := signIn(t, s)
 	w := exchange(s, code)
-	if w.Code != http.StatusUnauthorized || len(w.Result().Cookies()) != 0 {
+	if w.Code != http.StatusUnauthorized || len(w.Result().Cookies()) != 0 || w.Header().Get(SessionHeader) != "" {
 		t.Fatalf("second use: got %d, cookies %v", w.Code, w.Result().Cookies())
 	}
 	// Once exchanged there is no code left: nothing, empty included, matches.
@@ -137,8 +151,8 @@ func TestCodeWorksOnce(t *testing.T) {
 			t.Errorf("%s after the exchange: got %d", body, w.Code)
 		}
 	}
-	if meta(s, first).Code != http.StatusOK {
-		t.Fatal("a rejected second use must not end the session")
+	if meta(s, first).Code != http.StatusUnauthorized {
+		t.Fatal("a spent code must revoke the session")
 	}
 }
 
@@ -239,7 +253,7 @@ func TestOwnCookieWinsOverOneSetByAnotherLocalServer(t *testing.T) {
 	cookie := signIn(t, s)
 	r := request(s, http.MethodGet, "/api/v1/meta", "")
 	r.AddCookie(&http.Cookie{Name: cookie.Name, Value: "ajena"})
-	r.AddCookie(cookie)
+	cookie.authorize(r)
 	if w := serve(s, r); w.Code != http.StatusOK {
 		t.Fatalf("got %d", w.Code)
 	}
@@ -289,6 +303,16 @@ func checkScript(t *testing.T, script string) {
 		t.Error("script must use one literal redirect to the frontend")
 	}
 	code = strings.Replace(code, allowedNavigation, "", 1)
+	for _, allowedStorage := range []string{
+		"sessionStorage.setItem(sessionKey, token)",
+		"sessionStorage.getItem(sessionKey)",
+		"sessionStorage.removeItem(sessionKey)",
+	} {
+		if strings.Count(code, allowedStorage) != 1 {
+			t.Errorf("script must use exactly one %s", allowedStorage)
+		}
+		code = strings.Replace(code, allowedStorage, "", 1)
+	}
 	for _, banned := range []string{
 		"console.", "localStorage", "sessionStorage", "indexedDB", "document.cookie", "innerHTML",
 		"XMLHttpRequest", "sendBeacon", "WebSocket", "EventSource", "Image(", "import(", "eval(",

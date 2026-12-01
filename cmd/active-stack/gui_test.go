@@ -363,10 +363,10 @@ func TestGUIOutputHoldsNoSecrets(t *testing.T) {
 	if granted.StatusCode != http.StatusNoContent || len(granted.Cookies()) != 1 {
 		t.Fatalf("exchange: %d", granted.StatusCode)
 	}
-	post(base, string(body))
 	session := granted.Cookies()[0]
 	r, _ := http.NewRequest(http.MethodGet, base+"/api/v1/meta", nil)
 	r.AddCookie(session)
+	r.Header.Set("X-Active-Stack-Session", granted.Header.Get("X-Active-Stack-Session"))
 	response, err := testClient.Do(r)
 	if err != nil {
 		t.Fatalf("meta: %v", err)
@@ -376,11 +376,20 @@ func TestGUIOutputHoldsNoSecrets(t *testing.T) {
 	if !strings.Contains(string(meta), "v9.9.9-test") {
 		t.Fatalf("meta = %s", meta)
 	}
+	if replay := post(base, string(body)); replay.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("replay: %d", replay.StatusCode)
+	}
 	get(t, base+"/api/v1/meta")
 	run.stop()
 
 	output := run.stdout.String() + run.stderr.String()
-	if strings.Contains(output, session.Value) {
+	if !strings.Contains(output, i18n.T(i18n.Lang("es"), "gui.session.redeemed")) && !strings.Contains(output, i18n.T(i18n.Lang("en"), "gui.session.redeemed")) {
+		t.Error("missing terminal redemption notice")
+	}
+	if !strings.Contains(output, i18n.T(i18n.Lang("es"), "gui.session.revoked")) && !strings.Contains(output, i18n.T(i18n.Lang("en"), "gui.session.revoked")) {
+		t.Error("missing terminal revocation notice")
+	}
+	if strings.Contains(output, session.Value) || strings.Contains(output, granted.Header.Get("X-Active-Stack-Session")) {
 		t.Error("the session was written to the output")
 	}
 	if n := strings.Count(output, code); n != 1 {
@@ -447,12 +456,16 @@ func TestGUIServesNoAgentCredentials(t *testing.T) {
 
 	var seen strings.Builder
 	var session []*http.Cookie
+	var token string
 	fetch := func(method, path, body string) int {
 		r, err := http.NewRequest(method, base+path, strings.NewReader(body))
 		if err != nil {
 			t.Fatal(err)
 		}
 		r.Header.Set("Origin", base)
+		if token != "" {
+			r.Header.Set("X-Active-Stack-Session", token)
+		}
 		for _, cookie := range session {
 			r.AddCookie(cookie)
 		}
@@ -465,6 +478,9 @@ func TestGUIServesNoAgentCredentials(t *testing.T) {
 		seen.Write(content)
 		_ = response.Header.Write(&seen)
 		session = append(session, response.Cookies()...)
+		if value := response.Header.Get("X-Active-Stack-Session"); value != "" {
+			token = value
+		}
 		return response.StatusCode
 	}
 	body, _ := json.Marshal(map[string]string{"code": code})

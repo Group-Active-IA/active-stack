@@ -1,3 +1,4 @@
+import { fetchAPI } from "../generic/api";
 import type { Configuracion, Sesion } from "../agents/EstadosAgente";
 
 type Agente = { id: string; name: string; installed: boolean; session: Sesion; configuration: Configuracion };
@@ -37,7 +38,7 @@ function esBackup(x: unknown): x is Backup {
 }
 
 export async function cargarMaquina(fetcher: typeof fetch, signal: AbortSignal): Promise<LecturaMaquina> {
-  const respuesta = await fetcher("/api/v1/machine", { credentials: "same-origin", signal });
+  const respuesta = await fetchAPI("/api/v1/machine", { signal }, fetcher);
   if (!respuesta.ok) throw new Error("machine unavailable");
   const datos: unknown = await respuesta.json();
   if (!objeto(datos) || datos.schemaVersion !== 1 || !filas(datos.agents, esAgente)

@@ -1,3 +1,4 @@
+import { fetchAPI } from "./api";
 interface TextoLocalizado {
   es: string;
   en: string;
@@ -72,7 +73,7 @@ export async function cargarCatalogo(
   pedir: typeof fetch = fetch,
   signal?: AbortSignal,
 ): Promise<Catalogo> {
-  const respuesta = await pedir("/api/v1/catalog", { credentials: "same-origin", signal });
+  const respuesta = await fetchAPI("/api/v1/catalog", { signal }, pedir);
   if (!respuesta.ok) {
     throw new Error(`HTTP ${respuesta.status}`);
   }

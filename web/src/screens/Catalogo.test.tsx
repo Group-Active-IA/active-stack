@@ -37,7 +37,7 @@ describe("pantalla de Catálogo", () => {
     fireEvent.click(within(grupo).getByRole("button", {name: "tipo-futuro"}));
     expect(screen.getByRole("button", {name: "tipo-futuro"}).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByText("Arnés añadido")).toBeDefined();
-    expect(pedir).toHaveBeenCalledWith("/api/v1/catalog", { credentials: "same-origin", signal: expect.any(AbortSignal) });
+    expect(pedir).toHaveBeenCalledWith("/api/v1/catalog", expect.objectContaining({ credentials: "same-origin", redirect: "error", signal: expect.any(AbortSignal) }));
   });
 
   it("expone carga y recuperación de un error sin inventar datos", async () => {

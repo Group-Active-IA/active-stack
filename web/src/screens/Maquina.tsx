@@ -96,5 +96,5 @@ export function Maquina({ mostrarBackups = false }: { mostrarBackups?: boolean }
     },
   ];
 
-  return <>{descripcion}<div className={estilos.paneles}><Pestanas etiqueta={t("maquina.paneles")} pestanas={pestanas} inicial={mostrarBackups ? 2 : 0} /></div></>;
+  return <>{descripcion}<p><a href="#/maquina/operaciones">{t("operacion.titulo")}</a></p><div className={estilos.paneles}><Pestanas etiqueta={t("maquina.paneles")} pestanas={pestanas} inicial={mostrarBackups ? 2 : 0} /></div></>;
 }

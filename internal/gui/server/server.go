@@ -38,25 +38,31 @@ type Options struct {
 	CatalogJSON []byte
 	// MachineJSON is the display-only machine snapshot supplied by the caller.
 	MachineJSON func() ([]byte, error)
+	// MachineActions exposes only the guarded operation routes.
+	MachineActions http.Handler
 	// Page holds the texts of the access page.
 	Page PageText
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
+	// AccessNotice receives successful exchanges and revocations, without secrets.
+	AccessNotice func(AccessEvent)
 }
 
 // Server serves the panel for one run of the command.
 type Server struct {
-	listener    net.Listener
-	port        int
-	version     string
-	page        []byte
-	frontend    fs.FS
-	catalogJSON []byte
-	machineJSON func() ([]byte, error)
-	now         func() time.Time
+	listener       net.Listener
+	port           int
+	version        string
+	page           []byte
+	frontend       fs.FS
+	catalogJSON    []byte
+	machineJSON    func() ([]byte, error)
+	machineActions http.Handler
+	now            func() time.Time
 	// firstCode is kept for URL only; access decides whether it still works.
-	firstCode string
-	access    access
+	firstCode    string
+	accessNotice func(AccessEvent)
+	access       access
 }
 
 type route struct {
@@ -86,15 +92,17 @@ func New(o Options) (*Server, error) {
 		return nil, err
 	}
 	s := &Server{
-		listener:    o.Listener,
-		port:        addr.Port,
-		version:     o.Version,
-		page:        renderPage(o.Page, o.Frontend != nil),
-		frontend:    o.Frontend,
-		catalogJSON: append([]byte(nil), o.CatalogJSON...),
-		machineJSON: o.MachineJSON,
-		now:         o.Now,
-		firstCode:   code,
+		listener:       o.Listener,
+		port:           addr.Port,
+		version:        o.Version,
+		page:           renderPage(o.Page, o.Frontend != nil),
+		frontend:       o.Frontend,
+		catalogJSON:    append([]byte(nil), o.CatalogJSON...),
+		machineJSON:    o.MachineJSON,
+		machineActions: o.MachineActions,
+		now:            o.Now,
+		firstCode:      code,
+		accessNotice:   o.AccessNotice,
 	}
 	if s.now == nil {
 		s.now = time.Now
@@ -126,6 +134,15 @@ func (s *Server) routes() []route {
 	}
 	if s.machineJSON != nil {
 		routes = append(routes, route{http.MethodGet, "/api/v1/machine", false, s.serveMachine})
+	}
+	if s.machineActions != nil {
+		root := "/api/v1/machine/operations"
+		routes = append(routes,
+			route{http.MethodGet, root, false, s.machineActions.ServeHTTP},
+			route{http.MethodPost, root + "/preview", false, s.machineActions.ServeHTTP},
+			route{http.MethodPost, root + "/apply", false, s.machineActions.ServeHTTP},
+			route{http.MethodPost, root + "/cancel", false, s.machineActions.ServeHTTP},
+		)
 	}
 	return routes
 }
