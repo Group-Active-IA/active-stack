@@ -1,8 +1,8 @@
 # GUI-22 · Chat con Codex
 
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F7 (hito C) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
-- Estado: pendiente. Reparto aprobado el 2026-11-30.
-- Change de OpenSpec: `gui-driver-codex`, todavía sin crear.
+- Estado: PR abierto a `main-UI`, pendiente de revisión agrupada ([PR #138](https://github.com/Group-Active-IA/active-stack/pull/138)). Chat con suscripción ChatGPT y sin API key probado con un permiso aprobado y uno rechazado.
+- Change de OpenSpec: `gui-driver-codex`.
 - Rama: `ui22-gui-driver-codex-UI` desde `main-UI`, PR a `main-UI`.
 
 ## Campos de equipo
