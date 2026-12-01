@@ -31,4 +31,4 @@ Decision: yes (2026-12-01).
 Mockups: [Catálogo HTML y capturas](mockups/README.md).
 Approval: approved (2026-12-01, by Matías Torres).
 Preview: rendered (2026-12-01, 390 × 844 y 1440 × 900).
-Visual verify: pending.
+Visual verify: differences (2026-12-01, [comparación y capturas](mockups/verify/README.md)).

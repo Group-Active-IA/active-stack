@@ -16,3 +16,11 @@ Fecha: 2026-12-01. Base: main-UI en `4b63a28`. Plataforma local: darwin/amd64.
 - Inicio de trabajo técnico: 2026-12-01T15:57:09Z.
 - Cierre del bloque de proveedor, rutas y empaquetado: 2026-12-01T16:06:38Z como límite superior, correspondiente al inicio del job de release sobre el commit del bloque.
 - Cliente: Codex. Contadores de tokens atribuibles a la rama: pendientes de recuperar. La evidencia de archivo de OpenSpec sigue pendiente.
+
+## Catálogo aprobado y verificado
+
+- Código integrado: `09e35a3`. Capturas verificadas en [390 × 844 y 1440 × 900](mockups/verify/README.md).
+- Pasaron `npm run typecheck`, `npm test` (91 pruebas), `npm run build`, `go vet ./...` y `go build -trimpath ./cmd/active-stack`.
+- Pasó `ACTIVE_STACK_REQUIRE_WEB=1 go test -count=1 ./... -skip '^TestAddToUserPath$'` con configuración temporal. La exclusión local está cubierta por la CI de Windows.
+- El catálogo cargó sus 60 entradas y filtró por tipo en Chromium. La CI y la comprobación del artefacto final se registran por separado.
+- Intervalo de integración visual: 2026-12-01T16:31:13Z hasta la verificación de este bloque. Los tokens atribuibles siguen pendientes.
