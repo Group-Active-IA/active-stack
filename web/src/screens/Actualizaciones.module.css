@@ -1,0 +1,58 @@
+.tarjeta, .dialogo {
+  padding: var(--as-space-4);
+  color: var(--as-color-text);
+  background: var(--as-color-surface);
+  border: 1px solid var(--as-color-line);
+  border-radius: var(--as-radius-lg);
+}
+
+.tarjeta h2, .dialogo h2 {
+  margin-block-start: 0;
+}
+
+.version, .botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--as-space-2);
+  align-items: center;
+}
+
+.version {
+  justify-content: space-between;
+  margin-block-end: var(--as-space-4);
+}
+
+.detalle {
+  display: grid;
+  gap: var(--as-space-4);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.lista {
+  list-style: none;
+  padding: 0;
+}
+
+.lista li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--as-space-2);
+  padding: var(--as-space-2) 0;
+  border-bottom: 1px solid var(--as-color-line);
+  overflow-wrap: anywhere;
+}
+
+.dialogo {
+  width: min(92%, 42rem);
+}
+
+.json {
+  overflow: auto;
+}
+
+@media (max-width: 850px) {
+  .detalle {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

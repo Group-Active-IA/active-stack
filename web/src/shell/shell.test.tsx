@@ -43,12 +43,12 @@ describe("recorrido de la navegación", () => {
       render(<App />);
       const ruta = RUTAS.find((x) => x.ruta === r)!;
       const titulo = DICCIONARIOS.es[ruta.texto];
-      const fichaMaquina = r === "maquina/agentes" || r === "maquina/backups" || r === "maquina/operaciones";
+      const fichaMaquina = r === "maquina/agentes" || r === "maquina/backups" || r === "maquina/operaciones" || r === "maquina/actualizaciones";
       expect(screen.getByRole("heading", { level: 1, name: fichaMaquina ? DICCIONARIOS.es["nav.grupo.maquina"] : titulo })).toBeDefined();
       if (r === "catalogo") {
         expect(screen.getByText(DICCIONARIOS.es["catalogo.descripcion"])).toBeDefined();
       } else if (fichaMaquina) {
-        expect(screen.getByText(DICCIONARIOS.es[r === "maquina/operaciones" ? "operacion.descripcion" : "maquina.descripcion"])).toBeDefined();
+        expect(screen.getByText(DICCIONARIOS.es[r === "maquina/operaciones" ? "operacion.descripcion" : r === "maquina/actualizaciones" ? "actualizacion.descripcion" : "maquina.descripcion"])).toBeDefined();
       } else {
         expect(screen.getByRole("status").textContent).toContain(DICCIONARIOS.es["pantalla.pendiente.titulo"]);
       }
