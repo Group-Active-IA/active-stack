@@ -49,6 +49,18 @@ describe("distribución", () => {
     }
   });
 
+  it("elegir la pantalla actual cierra el menú y le devuelve el foco", () => {
+    render(<App />);
+    const menu = screen.getByRole("button", { name: "Menú" });
+    fireEvent.click(menu);
+    const enlace = screen.getByRole("link", { name: "Sesiones", current: "page" });
+    enlace.focus();
+    fireEvent.click(enlace);
+    expect(menu.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(menu);
+    expect(window.location.hash).toBe("#/sesiones");
+  });
+
   it("sin violaciones de accesibilidad en la pantalla y en el 404", async () => {
     const { container, unmount } = render(<App />);
     expect(await violaciones(container)).toEqual([]);

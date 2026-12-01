@@ -24,6 +24,8 @@ export default defineConfig({
   // El CSS global importa design-system/tokens.css, que está fuera de web/.
   server: { fs: { allow: [".."] } },
   build: {
+    // La CSP del servidor local permite recursos del mismo origen.
+    assetsInlineLimit: 0,
     outDir: "dist",
     emptyOutDir: true,
   },

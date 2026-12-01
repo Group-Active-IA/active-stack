@@ -9,6 +9,19 @@ Visual verify: passed (con diferencias menores, abajo)
 
 Servidor de desarrollo de Vite en `127.0.0.1:5173` (detenido al terminar) y Playwright, con capturas a tamaño real. En cada captura se comprobó: sin errores ni avisos en la consola, sin pedidos de red a otro origen, sin respuestas con error (salvo el favicon, que no existe) y sin scroll horizontal. La fuente Inter cargó desde el propio paquete.
 
+## Revisión del build con la CSP de GUI-02
+
+El 2026-12-01, se sirvió la salida de `npm run build` desde un servidor HTTP estático en `127.0.0.1` con la cabecera exacta de `internal/gui/server/controls.go`.
+
+```http
+Content-Security-Policy: default-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'
+```
+
+- Chrome 158, mediante Playwright, a 390 × 844 y 1440 × 900 en la ruta Sesiones. El logo se vio en ambas capturas, cargado como SVG del mismo origen con HTTP 200 y ancho natural mayor a cero.
+- No hubo eventos ni mensajes de consola de violación de CSP ni pedidos a otro origen. La única advertencia observada fue el 404 del favicon.
+- En móvil, al elegir Sesiones con el menú abierto, el menú se cerró y el foco volvió a su botón.
+- `ACTIVE_STACK_REQUIRE_WEB=1 go test -count=1 ./web/...` falló con la salida original porque un JS embebido contenía `data:image/`. Pasó al recompilar con `build.assetsInlineLimit: 0`; el chequeo recorre los HTML, JS y CSS embebidos.
+
 ## Pantallas revisadas
 
 | Captura | Qué muestra | Resultado |

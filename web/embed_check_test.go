@@ -5,8 +5,11 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"regexp"
+	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 // requireWebEnv activa la comprobación del frontend embebido. El workflow de
@@ -18,6 +21,7 @@ var (
 	scriptTag   = regexp.MustCompile(`(?is)<script\b([^>]*)>`)
 	srcAttr     = regexp.MustCompile(`(?i)\bsrc\s*=`)
 	externalRef = regexp.MustCompile(`(?i)\b(?:src|href)\s*=\s*["']?\s*(?:[a-z][a-z0-9+.-]*:)?//`)
+	inlineAsset = regexp.MustCompile(`(?i)data:(?:image|font)/`)
 )
 
 // checkIndex rechaza un index.html con scripts en línea o con referencias a
@@ -36,6 +40,28 @@ func checkIndex(html []byte) error {
 	return errors.Join(errs...)
 }
 
+func checkEmbeddedOutput(fsys fs.FS) error {
+	return fs.WalkDir(fsys, ".", func(name string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		switch strings.ToLower(path.Ext(name)) {
+		case ".html", ".js", ".css":
+			content, err := fs.ReadFile(fsys, name)
+			if err != nil {
+				return err
+			}
+			if match := inlineAsset.Find(content); match != nil {
+				return fmt.Errorf("%s: recurso en línea bloqueado por la CSP (%s)", name, match)
+			}
+		}
+		return nil
+	})
+}
+
 func TestFrontendEmbebido(t *testing.T) {
 	if os.Getenv(requireWebEnv) != "1" {
 		t.Skipf("se comprueba solo con %s=1, después de compilar web/", requireWebEnv)
@@ -50,6 +76,37 @@ func TestFrontendEmbebido(t *testing.T) {
 	}
 	if err := checkIndex(html); err != nil {
 		t.Fatalf("%s embebido no es válido:\n%v", IndexFile, err)
+	}
+	if err := checkEmbeddedOutput(fsys); err != nil {
+		t.Fatalf("salida embebida no válida: %v", err)
+	}
+}
+
+func TestCheckEmbeddedOutput(t *testing.T) {
+	casos := []struct {
+		nombre    string
+		archivo   string
+		contenido string
+		invalido  bool
+	}{
+		{"imagen en HTML", "index.html", `<img src="data:image/svg+xml,...">`, true},
+		{"imagen en un chunk JS", "assets/chunks/app.js", `const logo = "data:image/svg+xml,...";`, true},
+		{"fuente en CSS", "assets/fonts.css", `@font-face {src: url(DATA:FONT/woff2;base64,...)}`, true},
+		{"imagen del mismo origen", "assets/app.js", `const logo = "./logo.svg";`, false},
+		{"fuente del mismo origen", "assets/fonts.css", `@font-face {src: url(./inter.woff2)}`, false},
+	}
+	for _, c := range casos {
+		t.Run(c.nombre, func(t *testing.T) {
+			output := fstest.MapFS{c.archivo: {Data: []byte(c.contenido)}}
+			err := checkEmbeddedOutput(output)
+			if c.invalido {
+				if err == nil || !strings.Contains(err.Error(), c.archivo) {
+					t.Fatalf("se esperaba un error con la ruta %s, se obtuvo %v", c.archivo, err)
+				}
+			} else if err != nil {
+				t.Fatalf("debía pasar: %v", err)
+			}
+		})
 	}
 }
 
