@@ -176,6 +176,7 @@ var tableEN = map[string]string{
 	"gui.stop":             "The address works once and expires in 2 minutes. Press Ctrl+C to stop.",
 	"gui.session.redeemed": "The panel access code was redeemed.",
 	"gui.session.revoked":  "Panel access was revoked because an already used code was received. Restart the panel to regain access.",
+	"gui.update.restored":  "The panel restarted on the previous version.",
 	"gui.stopped":          "Panel stopped.",
 	"gui.failed":           "Could not serve the panel: %v",
 	"gui.browser.failed":   "Could not open the browser: %v. Open the address above yourself.",

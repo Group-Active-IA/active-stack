@@ -175,6 +175,7 @@ var tableES = map[string]string{
 	"gui.stop":             "La dirección sirve una sola vez y vence en 2 minutos. Para apagarlo, Ctrl+C.",
 	"gui.session.redeemed": "Se canjeó el código de acceso al panel.",
 	"gui.session.revoked":  "Se revocó el acceso al panel por un código ya usado. Reiniciá el panel para volver a entrar.",
+	"gui.update.restored":  "Se volvió a iniciar el panel con la versión anterior.",
 	"gui.stopped":          "Panel apagado.",
 	"gui.failed":           "No se pudo servir el panel: %v",
 	"gui.browser.failed":   "No se pudo abrir el navegador: %v. Abrí vos la dirección de arriba.",
