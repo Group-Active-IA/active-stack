@@ -1,8 +1,8 @@
 # GUI-21 · Aprobar y rechazar viendo el cambio
 
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F6 (hito C) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
-- Estado: pendiente. Reparto aprobado el 2026-11-30.
-- Change de OpenSpec: `gui-autorizaciones`, todavía sin crear.
+- Estado: PR abierto a `main-UI`, pendiente de revisión agrupada ([PR #136](https://github.com/Group-Active-IA/active-stack/pull/136)). Vista de diff, decisión única y rechazo comprobados con un proceso simulado. El control con agentes reales sigue NO VERIFICADO.
+- Change de OpenSpec: `gui-autorizaciones`.
 - Rama: `ui21-gui-autorizaciones-UI` desde `main-UI`, PR a `main-UI`.
 
 ## Campos de equipo
