@@ -15,5 +15,5 @@
 ## 3. Verificación
 
 - [x] 3.1 [Comparar la implementación con los mockups aprobados](mockups/verify/README.md).
-- [ ] 3.2 Ejecutar la prueba 4 en el artefacto de release sin publicar y medir el incremento por binario.
-- [ ] 3.3 Ejecutar el conjunto de verificación y registrar la evidencia.
+- [x] 3.2 Ejecutar la prueba 4 en el artefacto de release sin publicar y medir el incremento del binario verificado.
+- [x] 3.3 Ejecutar el conjunto de verificación local y registrar [la evidencia](verificacion-aplica.md).

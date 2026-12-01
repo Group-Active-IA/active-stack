@@ -24,3 +24,10 @@ Fecha: 2026-12-01. Base: main-UI en `4b63a28`. Plataforma local: darwin/amd64.
 - Pasó `ACTIVE_STACK_REQUIRE_WEB=1 go test -count=1 ./... -skip '^TestAddToUserPath$'` con configuración temporal. La exclusión local está cubierta por la CI de Windows.
 - El catálogo cargó sus 60 entradas y filtró por tipo en Chromium. La CI y la comprobación del artefacto final se registran por separado.
 - Intervalo de integración visual: 2026-12-01T16:31:13Z hasta la verificación de este bloque. Los tokens atribuibles siguen pendientes.
+
+## Prueba 4 con el artefacto oficial
+
+- [Workflow de release `46692830354`](https://github.com/Group-Active-IA/active-stack/actions/runs/46692830354): `success`, sobre el código `09e35a3`, sin publicar un release.
+- El artefacto descargado pasó las seis comprobaciones del archivo SHA256SUMS. El ejecutable oficial darwin/amd64 ocupa 16.178.816 bytes y su SHA256 es `3f7bb066511491c8ec8166df53b393d2eb2ed69d16a9850f941b007acdd0d552`.
+- El ejecutable oficial, desde un directorio y HOME temporales sin `web/dist`, completó el canje y sirvió el HTML compilado, los recursos JS/CSS y el JSON con 55 arneses y 5 starters.
+- La pareja local de compilaciones finales darwin/amd64 con `-trimpath` y versión `v0.0.0` pesó 17.206.288 bytes con frontend y 17.034.240 bytes sin él. El incremento comprobado de **172.048 bytes** está debajo de 300.000 bytes. Solo se midió este delta en darwin/amd64.
