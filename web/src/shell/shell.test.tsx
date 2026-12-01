@@ -20,7 +20,7 @@ afterEach(() => {
 const RUTAS_DEL_SPEC = [
   "proyectos", "proyectos/nuevo", "catalogo",
   "resumen", "trabajo", "sesiones", "fundacion", "arneses", "documentos",
-  "maquina/agentes", "maquina/actualizaciones", "maquina/backups", "maquina/configuracion", "maquina/uso",
+  "maquina/agentes", "maquina/actualizaciones", "maquina/operaciones", "maquina/backups", "maquina/configuracion", "maquina/uso",
 ];
 
 describe("tabla de rutas", () => {
@@ -43,12 +43,12 @@ describe("recorrido de la navegación", () => {
       render(<App />);
       const ruta = RUTAS.find((x) => x.ruta === r)!;
       const titulo = DICCIONARIOS.es[ruta.texto];
-      const fichaMaquina = r === "maquina/agentes" || r === "maquina/backups";
+      const fichaMaquina = r === "maquina/agentes" || r === "maquina/backups" || r === "maquina/operaciones";
       expect(screen.getByRole("heading", { level: 1, name: fichaMaquina ? DICCIONARIOS.es["nav.grupo.maquina"] : titulo })).toBeDefined();
       if (r === "catalogo") {
         expect(screen.getByText(DICCIONARIOS.es["catalogo.descripcion"])).toBeDefined();
       } else if (fichaMaquina) {
-        expect(screen.getByText(DICCIONARIOS.es["maquina.descripcion"])).toBeDefined();
+        expect(screen.getByText(DICCIONARIOS.es[r === "maquina/operaciones" ? "operacion.descripcion" : "maquina.descripcion"])).toBeDefined();
       } else if (r === "proyectos") {
         expect(screen.getByRole("link", { name: "Agregar proyecto" })).toBeDefined();
       } else if (r === "proyectos/nuevo") {

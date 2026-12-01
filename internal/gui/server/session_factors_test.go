@@ -46,3 +46,31 @@ func TestProtectedAPIRequiresBothFactors(t *testing.T) {
 		}
 	}
 }
+
+func TestMachineMutationsUseBothFactorsBeforeDispatch(t *testing.T) {
+	var reached int
+	s, err := New(Options{
+		Listener: fakeListener{ip: "127.0.0.1", port: 7420},
+		MachineActions: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			reached++
+			w.WriteHeader(http.StatusNoContent)
+		}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	session := signIn(t, s)
+	for _, path := range []string{"preview", "apply", "cancel"} {
+		endpoint := "/api/v1/machine/operations/" + path
+		req := request(s, http.MethodPost, endpoint, "{}")
+		req.AddCookie(session.Cookie)
+		if response := serve(s, req); response.Code != http.StatusUnauthorized || reached != 0 {
+			t.Fatalf("cookie-only %s dispatched: %d", path, response.Code)
+		}
+	}
+	req := request(s, http.MethodPost, "/api/v1/machine/operations/preview", "{}")
+	session.authorize(req)
+	if response := serve(s, req); response.Code != http.StatusNoContent || reached != 1 {
+		t.Fatalf("valid factors: %d, reached=%d", response.Code, reached)
+	}
+}
