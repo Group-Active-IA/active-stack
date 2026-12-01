@@ -130,10 +130,17 @@ func (s *conversation) request(ctx context.Context, a action) error {
 	case s.requests <- a:
 	}
 	select {
-	case <-s.ctx.Done():
-		return drivers.ErrClosed
 	case err := <-a.reply:
 		return err
+	case <-s.ctx.Done():
+		// A fast process can emit its final result and close immediately
+		// after the actor accepted the request. Preserve its acknowledgement.
+		select {
+		case err := <-a.reply:
+			return err
+		default:
+			return drivers.ErrClosed
+		}
 	}
 }
 
