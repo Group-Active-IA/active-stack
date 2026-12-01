@@ -6,7 +6,7 @@
 - Git real: se compararon rama y cantidad de worktrees con `git branch --show-current` y `git worktree list --porcelain`.
 - Seguridad: se rechaza la ruta directa en el endpoint, se exigen ambos factores, y un symlink de estado fuera de la carpeta no produce salida. Los datos proyectados omiten el contenido de las fuentes.
 - [Verificación visual](mockups/verify/README.md) de ambas vistas a 1440 × 900 y 390 × 844.
-- La lectura Git de worktrees enlazados afuera de la carpeta registrada indica No disponible. Los casos incompatibles pueden consultarse desde sus metadatos confinados de registro y fundación.
+- El caso de un worktree creado con Git y registrado aparte verifica que la vista detecta los metadatos enlazados y explica el límite de lectura sin usar sus destinos. El registro y la fundación se siguen leyendo dentro de la carpeta registrada.
 
 ## Uso
 
