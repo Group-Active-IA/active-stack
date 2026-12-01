@@ -39,6 +39,9 @@ const Timeout = 2 * time.Second
 
 const sumsAsset = "SHA256SUMS.txt"
 
+// ErrReleaseChanged requires a new preview before applying.
+var ErrReleaseChanged = errors.New("the available release changed; review the update again")
+
 // ErrChecksum means the download does not match the published SHA256.
 var ErrChecksum = errors.New("the downloaded binary does not match the published SHA256; the current binary was not touched")
 
@@ -177,18 +180,25 @@ func SetSnapshotCreate(fn func(string, []string) error) (restore func()) {
 	return func() { snapshotCreate = old }
 }
 
-// Apply downloads the release asset for goos/goarch, verifies its SHA256 and
-// replaces exe with it. exe is left untouched on any failure.
-func Apply(ctx context.Context, home, exe, goos, goarch string) (tag string, err error) {
+// Available checks the newest official release without writing to the update
+// cache. Development builds and platforms without assets cannot self-update.
+func Available(ctx context.Context, current, goos, goarch string) (string, error) {
 	name := AssetName(goos, goarch)
-	if name == "" {
-		return "", fmt.Errorf("no release binary is published for %s/%s", goos, goarch)
+	if _, ok := parse(current); !ok || name == "" {
+		return "", nil
 	}
 	r, err := latestRelease(ctx)
-	if err != nil {
-		return "", fmt.Errorf("query the latest release: %w", err)
+	if err != nil || !Newer(current, r.Tag) {
+		return "", err
 	}
-	var binURL, sumsURL string
+	binURL, sumsURL := releaseAssets(r, name)
+	if binURL == "" || sumsURL == "" {
+		return "", fmt.Errorf("release %s lacks %s or %s", r.Tag, name, sumsAsset)
+	}
+	return r.Tag, nil
+}
+
+func releaseAssets(r release, name string) (binURL, sumsURL string) {
 	for _, a := range r.Assets {
 		switch a.Name {
 		case name:
@@ -197,6 +207,36 @@ func Apply(ctx context.Context, home, exe, goos, goarch string) (tag string, err
 			sumsURL = a.URL
 		}
 	}
+	return binURL, sumsURL
+}
+
+// Apply downloads and verifies the latest release and replaces exe.
+func Apply(ctx context.Context, home, exe, goos, goarch string) (string, error) {
+	return apply(ctx, home, exe, goos, goarch, "")
+}
+
+// ApplyExpected prevents confirmation from upgrading to a different release
+// when GitHub changed the newest tag since the user reviewed it.
+func ApplyExpected(ctx context.Context, home, exe, goos, goarch, expected string) (string, error) {
+	if expected == "" {
+		return "", ErrReleaseChanged
+	}
+	return apply(ctx, home, exe, goos, goarch, expected)
+}
+
+func apply(ctx context.Context, home, exe, goos, goarch, expected string) (tag string, err error) {
+	name := AssetName(goos, goarch)
+	if name == "" {
+		return "", fmt.Errorf("no release binary is published for %s/%s", goos, goarch)
+	}
+	r, err := latestRelease(ctx)
+	if err != nil {
+		return "", fmt.Errorf("query the latest release: %w", err)
+	}
+	if expected != "" && expected != r.Tag {
+		return "", ErrReleaseChanged
+	}
+	binURL, sumsURL := releaseAssets(r, name)
 	if binURL == "" || sumsURL == "" {
 		return "", fmt.Errorf("release %s lacks %s or %s", r.Tag, name, sumsAsset)
 	}
@@ -223,9 +263,15 @@ func Apply(ctx context.Context, home, exe, goos, goarch string) (tag string, err
 		return "", ErrChecksum
 	}
 
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	dir := filepath.Join(home, ".active-stack", "backups", "self-update")
 	if err := snapshotCreate(dir, []string{exe}); err != nil {
 		return "", fmt.Errorf("backup failed, the binary was not touched: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return "", err
 	}
 	if err := replace(exe, data); err != nil {
 		return "", err
@@ -252,4 +298,28 @@ func replace(exe string, data []byte) error {
 		return fmt.Errorf("put the new binary in place (the previous one was restored): %w", err)
 	}
 	return nil
+}
+
+// RestorePrevious rolls back a successful replacement after the new binary
+// failed to launch. The candidate must have stopped before calling this.
+func RestorePrevious(exe string) error {
+	old := exe + ".old"
+	info, err := os.Lstat(old)
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() {
+		return errors.New("previous executable is not a regular file")
+	}
+	failed := exe + ".new"
+	if _, err := os.Lstat(failed); !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("failed update staging path is occupied")
+	}
+	if err := os.Rename(exe, failed); err != nil {
+		return err
+	}
+	if err := os.Rename(old, exe); err != nil {
+		return errors.Join(err, os.Rename(failed, exe))
+	}
+	return os.Remove(failed)
 }

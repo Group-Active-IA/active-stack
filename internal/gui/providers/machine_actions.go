@@ -82,7 +82,7 @@ func (r guiUninstallRegistry) Get(a model.Agent) (uninstall.AgentAdapter, bool) 
 
 // MachineActions creates the per-run operation service. Its routes are mounted
 // only behind the server's cookie and tab-token checks.
-func MachineActions(c *catalog.Catalog) http.Handler {
+func MachineActions(c *catalog.Catalog) *machineActions {
 	home, _ := os.UserHomeDir()
 	reg, _ := agents.NewDefaultRegistry()
 	return &machineActions{home: home, cat: c, agents: reg, buildInstall: install.BuildPlan}

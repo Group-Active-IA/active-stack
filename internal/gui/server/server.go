@@ -40,6 +40,8 @@ type Options struct {
 	MachineJSON func() ([]byte, error)
 	// MachineActions exposes only the guarded operation routes.
 	MachineActions http.Handler
+	// MachineMaintenance exposes verification and self-update.
+	MachineMaintenance http.Handler
 	// Page holds the texts of the access page.
 	Page PageText
 	// Now is the clock; nil means time.Now.
@@ -58,6 +60,7 @@ type Server struct {
 	catalogJSON    []byte
 	machineJSON    func() ([]byte, error)
 	machineActions http.Handler
+	maintenance    http.Handler
 	now            func() time.Time
 	// firstCode is kept for URL only; access decides whether it still works.
 	firstCode    string
@@ -100,6 +103,7 @@ func New(o Options) (*Server, error) {
 		catalogJSON:    append([]byte(nil), o.CatalogJSON...),
 		machineJSON:    o.MachineJSON,
 		machineActions: o.MachineActions,
+		maintenance:    o.MachineMaintenance,
 		now:            o.Now,
 		firstCode:      code,
 		accessNotice:   o.AccessNotice,
@@ -142,6 +146,15 @@ func (s *Server) routes() []route {
 			route{http.MethodPost, root + "/preview", false, s.machineActions.ServeHTTP},
 			route{http.MethodPost, root + "/apply", false, s.machineActions.ServeHTTP},
 			route{http.MethodPost, root + "/cancel", false, s.machineActions.ServeHTTP},
+		)
+	}
+	if s.maintenance != nil {
+		root := "/api/v1/machine/maintenance"
+		routes = append(routes,
+			route{http.MethodGet, root, false, s.maintenance.ServeHTTP},
+			route{http.MethodGet, root + "/verify", false, s.maintenance.ServeHTTP},
+			route{http.MethodPost, root + "/check", false, s.maintenance.ServeHTTP},
+			route{http.MethodPost, root + "/apply", false, s.maintenance.ServeHTTP},
 		)
 	}
 	return routes

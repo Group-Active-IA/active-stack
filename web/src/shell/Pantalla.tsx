@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useIdioma } from "../i18n/idioma";
+import { Actualizaciones } from "../screens/Actualizaciones";
 import { OperacionesMaquina } from "../screens/OperacionesMaquina";
 import { Maquina } from "../screens/Maquina";
 import { Catalogo } from "../screens/Catalogo";
@@ -34,6 +35,15 @@ export function Pantalla({ actual }: { actual: string }) {
         <p>
           <a href={`#/${RUTA_INICIAL}`}>{t("pantalla.volver")}</a>
         </p>
+      </>
+    );
+  }
+
+  if (ruta.ruta === "maquina/actualizaciones") {
+    return (
+      <>
+        <h1 ref={titulo} tabIndex={-1}>{t("nav.grupo.maquina")}</h1>
+        <Actualizaciones />
       </>
     );
   }
