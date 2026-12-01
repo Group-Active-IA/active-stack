@@ -83,6 +83,7 @@ type Manager struct {
 	programs        map[string]Program
 	sessions        map[string]*active
 	chats           map[string]*chat
+	startingChats   map[string]chatReservation
 	drivers         map[string]drivers.AgentDriver
 	store           *ContentStore
 	closed          bool
@@ -94,6 +95,7 @@ func NewManager(resolver projectResolver, programs []Program, store ...*ContentS
 	home, _ := os.UserHomeDir()
 	m := &Manager{startProcess: startTerminal, workspacePolicy: workspacePolicy{home}, resolver: resolver, programs: make(map[string]Program), sessions: make(map[string]*active)}
 	m.chats = make(map[string]*chat)
+	m.startingChats = make(map[string]chatReservation)
 	m.drivers = make(map[string]drivers.AgentDriver)
 	if len(store) != 0 {
 		m.store = store[0]
@@ -153,6 +155,11 @@ func (m *Manager) describeWorkspace(directory string) Workspace {
 // countInDirectory is called only while m.mu is held.
 func (m *Manager) countInDirectory(directory string) int {
 	count := 0
+	for _, start := range m.startingChats {
+		if sameDirectory(directory, start.directory) {
+			count++
+		}
+	}
 	for _, c := range m.chats {
 		c.mu.Lock()
 		if c.running && sameDirectory(directory, c.directory) {
@@ -197,7 +204,7 @@ func (m *Manager) StartIn(projectID, agent, mode string, choice DirectoryChoice,
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.closed || len(m.sessions)+len(m.chats) >= maxSessions {
+	if m.closed || len(m.sessions)+len(m.chats)+len(m.startingChats) >= maxSessions {
 		return Session{}, ErrBusy
 	}
 	directory := root.Name()
@@ -372,6 +379,11 @@ func (m *Manager) Stop(id string) error {
 func (m *Manager) Close() {
 	m.mu.Lock()
 	m.closed = true
+	starting := make([]<-chan struct{}, 0, len(m.startingChats))
+	for _, start := range m.startingChats {
+		start.cancel()
+		starting = append(starting, start.done)
+	}
 	chats := make([]*chat, 0, len(m.chats))
 	for _, c := range m.chats {
 		chats = append(chats, c)
@@ -389,6 +401,9 @@ func (m *Manager) Close() {
 	}
 	for _, s := range active {
 		<-s.done
+	}
+	for _, done := range starting {
+		<-done
 	}
 	m.mu.Lock()
 	m.sessions = nil
