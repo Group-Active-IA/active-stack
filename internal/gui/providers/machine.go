@@ -8,9 +8,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/Group-Active-IA/active-stack/internal/app"
+	"github.com/Group-Active-IA/active-stack/internal/backup"
 	"github.com/Group-Active-IA/active-stack/internal/catalog"
-	"github.com/Group-Active-IA/active-stack/internal/i18n"
 	"github.com/Group-Active-IA/active-stack/internal/model"
 	"github.com/Group-Active-IA/active-stack/internal/system"
 	"github.com/Group-Active-IA/active-stack/internal/update"
@@ -129,7 +128,7 @@ func inspectMachine(c *catalog.Catalog, home string, hasProgram func(string) boo
 	if home == "" {
 		return out
 	}
-	backups, err := app.ListBackups(home, i18n.Lang("en"))
+	backups, err := backup.NewOperations(home).List()
 	if err == nil {
 		out.BackupsAvailable = true
 		for _, backup := range backups {
