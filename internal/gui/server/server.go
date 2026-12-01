@@ -36,6 +36,8 @@ type ProjectEndpoints interface {
 
 // Options configures a Server.
 type Options struct {
+	// Foundation handles confined project reports and explicit phase requests.
+	Foundation http.Handler
 	// Listener must be bound to the loopback address; see Listen.
 	Listener net.Listener
 	// Version is the Active Stack version the panel reports.
@@ -66,6 +68,7 @@ type Options struct {
 
 // Server serves the panel for one run of the command.
 type Server struct {
+	foundation       http.Handler
 	listener         net.Listener
 	port             int
 	version          string
@@ -112,6 +115,7 @@ func New(o Options) (*Server, error) {
 		return nil, err
 	}
 	s := &Server{
+		foundation:       o.Foundation,
 		modelAssignments: o.ModelAssignments,
 		listener:         o.Listener,
 		port:             addr.Port,
@@ -160,6 +164,12 @@ func (s *Server) routes() []route {
 	}
 	if len(s.catalogJSON) != 0 {
 		routes = append(routes, route{http.MethodGet, "/api/v1/catalog", false, s.serveCatalog})
+	}
+	if s.foundation != nil {
+		routes = append(routes,
+			route{http.MethodGet, "/api/v1/projects/{id}/foundation", false, s.foundation.ServeHTTP},
+			route{http.MethodPost, "/api/v1/projects/{id}/foundation", false, s.foundation.ServeHTTP},
+		)
 	}
 	if s.modelAssignments != nil {
 		routes = append(routes,

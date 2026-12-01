@@ -125,6 +125,12 @@ func runGUI(args []string, env guiEnv) int {
 	projects := providers.NewProjectRegistry(env.home)
 	terminals := session.NewManager(projects, providers.TerminalPrograms(c), session.NewContentStore(env.home))
 	defer terminals.Close()
+	foundation, err := providers.NewFoundation(projects, terminals, c)
+	if err != nil {
+		_ = listener.Close()
+		fmt.Fprintln(env.stderr, i18n.Tf(o.lang, "gui.failed", err))
+		return 1
+	}
 	restart := make(chan string, 1)
 	machineActions := providers.MachineActions(c)
 	srv, err := server.New(server.Options{
@@ -148,6 +154,7 @@ func runGUI(args []string, env guiEnv) int {
 				fmt.Fprintln(env.stderr, i18n.T(o.lang, "gui.session.revoked"))
 			}
 		},
+		Foundation:       foundation,
 		ModelAssignments: providers.ModelAssignments(),
 		Page: server.PageText{
 			Lang:       string(o.lang),

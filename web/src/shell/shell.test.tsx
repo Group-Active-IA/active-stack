@@ -49,7 +49,7 @@ describe("recorrido de la navegación", () => {
         expect(screen.getByRole("link", { name: "Modelos por fase" })).toBeDefined();
       } else if (r === "maquina/configuracion/modelos") {
         expect(screen.getByRole("status", { name: "Cargando modelos" })).toBeDefined();
-      } else if (r === "documentos") {
+      } else if (r === "documentos" || r === "fundacion") {
         expect(screen.getByRole("link", { name: "Ir a Proyectos" })).toBeDefined();
       } else if (r === "catalogo") {
         expect(screen.getByText(DICCIONARIOS.es["catalogo.descripcion"])).toBeDefined();

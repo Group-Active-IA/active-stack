@@ -15,7 +15,7 @@ export interface SesionTerminal {
   directory: string;
   agent: string;
   agentName: string;
-  mode: ModoTrabajo;
+  mode: ModoTrabajo | "foundation";
   running: boolean;
   branch?: string;
   isolated?: boolean;

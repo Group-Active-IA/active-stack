@@ -10,6 +10,7 @@ import { Maquina } from "../screens/Maquina";
 import { Catalogo } from "../screens/Catalogo";
 import { ModelosFase } from "../screens/ModelosFase";
 import { ListaProyectos, RegistroProyectos } from "../screens/RegistroProyectos";
+import { FundacionProyecto } from "../screens/FundacionProyecto";
 import { DocumentosProyecto } from "../screens/DocumentosProyecto";
 import { Aviso } from "../ui/Aviso";
 import { RUTA_INICIAL, buscarRuta } from "./rutas";
@@ -113,6 +114,15 @@ export function Pantalla({ actual }: { actual: string }) {
   if (ruta.ruta === "sesiones") {
     const id = proyectoActivo();
     return <><h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1><SesionesTerminal key={id} projectId={id} /></>;
+  }
+
+  if (ruta.ruta === "fundacion") {
+    return (
+      <>
+        <h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1>
+        <FundacionProyecto />
+      </>
+    );
   }
 
   if (ruta.ruta === "catalogo") {
