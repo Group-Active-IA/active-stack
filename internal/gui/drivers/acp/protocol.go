@@ -93,6 +93,14 @@ func (s *session) update(params json.RawMessage, response *strings.Builder) bool
 		return true
 	}
 	if update.Update.Type == "config_option_update" {
+		if s.modelForVerification != "" {
+			for _, option := range update.Update.Options {
+				if option.Category == "model" {
+					return option.Current == s.modelForVerification
+				}
+			}
+			return false
+		}
 		return s.setModel(update.Update.Options)
 	}
 	s.mu.Lock()
