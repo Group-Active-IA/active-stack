@@ -123,7 +123,7 @@ func runGUI(args []string, env guiEnv) int {
 		return code
 	}
 	projects := providers.NewProjectRegistry(env.home)
-	terminals := session.NewManager(projects, providers.TerminalPrograms(c))
+	terminals := session.NewManager(projects, providers.TerminalPrograms(c), session.NewContentStore(env.home))
 	defer terminals.Close()
 	srv, err := server.New(server.Options{
 		Listener:       listener,

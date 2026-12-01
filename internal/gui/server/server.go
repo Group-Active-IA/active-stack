@@ -181,6 +181,8 @@ func (s *Server) routes() []route {
 			route{http.MethodPost, "/api/v1/sessions/input", false, s.terminals},
 			route{http.MethodPost, "/api/v1/sessions/size", false, s.terminals},
 			route{http.MethodPost, "/api/v1/sessions/close", false, s.terminals},
+			route{http.MethodPost, "/api/v1/sessions/content", false, s.terminals},
+			route{http.MethodPost, "/api/v1/sessions/erase", false, s.terminals},
 		)
 	}
 	return routes

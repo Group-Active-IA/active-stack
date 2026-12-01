@@ -1,0 +1,11 @@
+
+.sesion .columnas { display:grid; grid-template-columns:minmax(0,2fr) minmax(220px,1fr); gap:16px; align-items:start; }
+.sesion .pestanas { margin:0 0 14px; }
+.sesion .pestanas button { margin:0 6px 0 0; }
+.sesion pre { min-height:180px; padding:14px; margin-bottom:0; background:var(--as-color-side-bg); color:var(--as-color-side-strong); border-radius:var(--as-radius-md); font:14px/1.65 var(--as-font-mono); white-space:pre-wrap; overflow-wrap:anywhere; }
+.sesion .aviso { border-radius:var(--as-radius-md); background:var(--as-color-warn-bg); color:var(--as-color-warn); padding:8px 12px; }
+.sesion label { display:block; margin:12px 0; }
+.sesion input[type=checkbox],.sesion input[type=radio] { width:auto; margin:0 8px 0 0; }
+.sesion form { margin:0; }
+.sesion dialog { width:min(92%,540px); border:1px solid var(--as-color-line); border-radius:var(--as-radius-lg); padding:20px; }
+@media(max-width:850px){ .sesion .columnas { grid-template-columns:1fr; } }

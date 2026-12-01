@@ -16,6 +16,7 @@ type input struct {
 	Data      []byte `json:"data"`
 	Columns   uint16 `json:"columns"`
 	Rows      uint16 `json:"rows"`
+	Enabled   bool   `json:"enabled"`
 }
 
 // ServeTerminals is called only by the authenticated local router.
@@ -40,10 +41,11 @@ func (m *Manager) ServeTerminals(w http.ResponseWriter, r *http.Request) {
 		}
 		root.Close()
 		writeReply(w, struct {
-			Programs  []Program `json:"programs"`
-			Sessions  []Session `json:"sessions"`
-			Supported bool      `json:"supported"`
-		}{m.Programs(), m.List(id), terminalSupported()}, nil)
+			Programs       []Program `json:"programs"`
+			Sessions       []Session `json:"sessions"`
+			Supported      bool      `json:"supported"`
+			CaptureEnabled bool      `json:"captureEnabled"`
+		}{m.Programs(), m.List(id), terminalSupported(), m.store != nil && m.store.Enabled(id)}, nil)
 	case "POST /api/v1/sessions":
 		session, err := m.Start(request.ProjectID, request.Agent, request.Mode)
 		writeReply(w, session, err)
@@ -53,12 +55,16 @@ func (m *Manager) ServeTerminals(w http.ResponseWriter, r *http.Request) {
 			writeReply(w, nil, ErrInvalid)
 			return
 		}
-		out, err := m.Output(r.URL.Query().Get("id"), offset)
+		out, err := m.outputForProject(r.URL.Query().Get("projectId"), r.URL.Query().Get("id"), offset)
 		writeReply(w, out, err)
 	case "POST /api/v1/sessions/input":
 		writeReply(w, nil, m.Write(request.ID, request.Data))
 	case "POST /api/v1/sessions/size":
 		writeReply(w, nil, m.Resize(request.ID, request.Columns, request.Rows))
+	case "POST /api/v1/sessions/content":
+		writeReply(w, nil, m.writeContentPolicy(request.ProjectID, request.Enabled, false))
+	case "POST /api/v1/sessions/erase":
+		writeReply(w, nil, m.writeContentPolicy(request.ProjectID, false, true))
 	case "POST /api/v1/sessions/close":
 		writeReply(w, nil, m.Stop(request.ID))
 	default:
