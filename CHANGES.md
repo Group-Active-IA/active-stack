@@ -34,7 +34,7 @@ Empezá por el [índice de la interfaz](docs/gui/index.md). [Propuesta](docs/gui
 | [GUI-24](knowledge-base/entrega/GUI-24.md) | Chat con OpenCode (`gui-driver-opencode`) | GUI-23 | Matías Torres | pendiente |
 | [GUI-25](knowledge-base/entrega/GUI-25.md) | Consumo y evidencia de uso (`gui-uso-y-evidencia`) | GUI-22, GUI-24 | Matías Torres | pendiente |
 | [GUI-26](knowledge-base/entrega/GUI-26.md) | Elegir modelos por fase sin perderlos al reinstalar (`motor-modelos-por-fase`) | GUI-11 | Matías Torres | PR abierto ([PR #130](https://github.com/Group-Active-IA/active-stack/pull/130)) |
-| [GUI-27](knowledge-base/entrega/GUI-27.md) | Entrada por problema y configuración (`gui-configuracion-e-intencion`) | GUI-21, GUI-26 | Matías Torres | pendiente |
+| [GUI-27](knowledge-base/entrega/GUI-27.md) | Entrada por problema y configuración (`gui-configuracion-e-intencion`) | GUI-21, GUI-26 | Matías Torres | PR abierto ([PR #139](https://github.com/Group-Active-IA/active-stack/pull/139)) |
 
 Reparto **aprobado** por Juan Cruz Robledo el 2026-11-30. Cada ficha tiene su detalle y sus criterios en `knowledge-base/entrega/`. Revisa cada PR la persona siguiente en esta ronda: Gianfranco → Giuliano → Emiliano → Matías → Gianfranco (el trabajo de cada uno lo revisa quien le sigue). Estado y responsables se siguen en [ClickUp](https://app.clickup.com/1600300000005032/v/l/li/1600300000050818).
 
