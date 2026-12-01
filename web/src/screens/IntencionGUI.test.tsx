@@ -26,6 +26,7 @@ afterEach(() => {
   else Reflect.deleteProperty(HTMLDialogElement.prototype,"showModal");
   if (close) Object.defineProperty(HTMLDialogElement.prototype,"close",close);
   else Reflect.deleteProperty(HTMLDialogElement.prototype,"close");
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   sessionStorage.clear();
   location.hash = "";
@@ -65,4 +66,32 @@ it("guarda el objetivo sólo al confirmar una creación cuyo proyecto existe", a
   await waitFor(() => expect(leerObjetivo("demo-id")?.agente).toBe("claude"));
   expect(leerObjetivo("demo-id")?.problema).toContain("copias de seguridad");
   expect(location.hash).toBe("#/sesiones");
+});
+
+it("conserva el objetivo y confirma que el proyecto existe si el navegador rechaza el borrador", async () => {
+  const setItem = Storage.prototype.setItem;
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key, value) {
+    if (key.startsWith("active-stack.gui.intent.")) throw new DOMException("Storage unavailable", "QuotaExceededError");
+    setItem.call(this, key, value);
+  });
+  const request = vi.fn(async (url: string) => {
+    if (url.includes("gui-preferences")) return Response.json({values:{agent:"claude",model:""},agents});
+    if (url.includes("/directories")) return Response.json({path:".",display:"/home",children:[]});
+    return Response.json({id:"demo-id",name:"demo",path:"/home/demo"});
+  });
+  vi.stubGlobal("fetch", request);
+  render(<ProveedorIdioma inicial="es"><IntencionGUI /></ProveedorIdioma>);
+  await screen.findByRole("option", {name:"Claude Code"});
+  fireEvent.change(screen.getByLabelText("Describí el problema"), {target:{value:"Conservar objetivo"}});
+  fireEvent.change(screen.getByLabelText("Nombre del proyecto"), {target:{value:"demo"}});
+  fireEvent.click(screen.getByRole("button", {name:"Elegir carpeta"}));
+  await screen.findByText("/home");
+  fireEvent.click(screen.getByRole("button", {name:"Usar esta carpeta"}));
+  fireEvent.click(screen.getByRole("button", {name:"Continuar"}));
+  fireEvent.click(screen.getByRole("button", {name:"Confirmar"}));
+  await screen.findByText(/El proyecto se creó/);
+  expect((screen.getByLabelText("Describí el problema") as HTMLTextAreaElement).value).toBe("Conservar objetivo");
+  expect(screen.getByRole("link", {name:"Abrir Sesiones"}).getAttribute("href")).toBe("#/sesiones");
+  expect(location.hash).toBe("");
+  expect(request).toHaveBeenCalledTimes(3);
 });

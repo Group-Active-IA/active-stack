@@ -13,6 +13,8 @@ const textos = {
     elegirAgente: "Agente predeterminado", sinModelo: "El ajuste de modelo por fase no está disponible para este agente.",
     config: "Modelos por fase", sinAgentes: "No se detectó un agente disponible. Podés preparar la carpeta y abrir una sesión más tarde.",
     error: "No se pudieron consultar los agentes.",
+    sesiones: "Abrir Sesiones",
+    objetivoSinGuardar: "El proyecto se creó. No se pudo guardar el objetivo. Podés copiarlo antes de abrir Sesiones.",
     ejemplos: [
       ["Revisar copias de seguridad", "Quiero revisar cómo gestionamos las copias de seguridad de un proyecto de ejemplo."],
       ["Preparar una primera versión", "Quiero preparar una primera versión de un registro ficticio de gastos personales."],
@@ -25,6 +27,8 @@ const textos = {
     elegirAgente: "Default agent", sinModelo: "This agent does not support per-phase models in the interface.",
     config: "Models per phase", sinAgentes: "No available agent was detected. You can prepare the folder and start a session later.",
     error: "Agents could not be loaded.",
+    sesiones: "Open Sessions",
+    objetivoSinGuardar: "The project was created. The goal could not be saved. You can copy it before opening Sessions.",
     ejemplos: [
       ["Review backups", "I want to review how backups are managed in a sample project."],
       ["Prepare a first version", "I want to prepare a first version of a fictional personal expenses tracker."],
@@ -40,6 +44,7 @@ export function IntencionGUI() {
   const [agent, setAgent] = useState("");
   const [datos, setDatos] = useState<PreferenciasGUI>();
   const [error, setError] = useState(false);
+  const [objetivoSinGuardar, setObjetivoSinGuardar] = useState(false);
   useEffect(() => {
     const control = new AbortController();
     void consultarPreferencias(control.signal).then((respuesta) => {
@@ -66,8 +71,14 @@ export function IntencionGUI() {
         <option value="">{t.sinEjemplo}</option>
         {t.ejemplos.map(([nombre], index) => <option key={nombre} value={String(index)}>{nombre}</option>)}
       </select></label>
+      {objetivoSinGuardar && <><Aviso tono="error">{t.objetivoSinGuardar}</Aviso><a href="#/sesiones">{t.sesiones}</a></>}
       <RegistroProyectos intencion={{puedeCrear: Boolean(problema.trim()), alCrear: ({id}) => {
-        guardarObjetivo(id, {problema: problema.trim(), agente:agent});
+        try {
+          guardarObjetivo(id, {problema: problema.trim(), agente:agent});
+        } catch {
+          setObjetivoSinGuardar(true);
+          return;
+        }
         window.location.hash = "#/sesiones";
       }}} />
     </section>
