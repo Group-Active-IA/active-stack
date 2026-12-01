@@ -1,8 +1,8 @@
 # GUI-24 · Chat con OpenCode
 
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F7 (hito C) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
-- Estado: pendiente. Reparto aprobado el 2026-11-30.
-- Change de OpenSpec: `gui-driver-opencode`, todavía sin crear.
+- Estado: PR abierto a `main-UI`, pendiente de revisión agrupada ([PR #140](https://github.com/Group-Active-IA/active-stack/pull/140)). Chat y alternativa de terminal probados en navegador con un proceso simulado.
+- Change de OpenSpec: `gui-driver-opencode`.
 - Rama: `ui24-gui-driver-opencode-UI` desde `main-UI`, PR a `main-UI`.
 
 ## Campos de equipo
