@@ -97,6 +97,10 @@ export function SesionesTerminal({projectId}: {projectId: string | null}) {
     } catch { setError(true); } finally { setOcupado(false); }
   }
 
+  const guardado = <GuardarSesion projectId={proyecto} activo={captura} alCambiar={(activar,borrar) => {
+    setCaptura(activar);
+    if (borrar) setHistorial(n => n+1);
+  }} />;
   return <>
     <div role="group" aria-label={t.activos} className={estilos.sesiones}>
       {lista.map((s, i) => <Boton key={s.id} aria-pressed={s.id === actual}
@@ -135,15 +139,14 @@ export function SesionesTerminal({projectId}: {projectId: string | null}) {
         {!sesion.running && <p role="status">{sesion.archived ? t.historial : t.finalizada}</p>}
         {!sesion.archived && <Boton enCurso={ocupado} onClick={() => void cerrar(sesion.id)}>{t.cerrar}</Boton>}
       </section>
-      <section className={estilos.panel}>
-        <h2>{t.accion}</h2><p>{t.modo}: <strong>{sesion.mode}</strong></p>
-        {sesion.mode === "SDD" ? <><h3>OpenSpec</h3><p>{t.sdd}</p></>
-          : <><h3>{t.oddTitulo}</h3><p>{t.odd}</p></>}
-      </section>
-    </div> : !mostrando && <p>{t.vacio}</p>}
-    <GuardarSesion projectId={proyecto} activo={captura} alCambiar={(activar,borrar) => {
-      setCaptura(activar);
-      if (borrar) setHistorial(n => n+1);
-    }} />
+      <div className={estilos.contexto}>
+        {guardado}
+        <section className={estilos.panel}>
+          <h2>{t.accion}</h2><p>{t.modo}: <strong>{sesion.mode}</strong></p>
+          {sesion.mode === "SDD" ? <><h3>OpenSpec</h3><p>{t.sdd}</p></>
+            : <><h3>{t.oddTitulo}</h3><p>{t.odd}</p></>}
+        </section>
+      </div>
+    </div> : <>{!mostrando && <p>{t.vacio}</p>}{guardado}</>}
   </>;
 }

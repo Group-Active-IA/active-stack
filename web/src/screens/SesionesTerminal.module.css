@@ -46,3 +46,10 @@
   align-items: center;
   gap: var(--as-space-2);
 }
+
+.contexto {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: var(--as-space-4);
+}
