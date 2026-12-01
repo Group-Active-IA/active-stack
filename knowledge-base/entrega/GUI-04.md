@@ -1,7 +1,7 @@
 # GUI-04 · Aplicación web embebida, navegación y componentes base
 
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F1 (hito A) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
-- Estado: **en revisión**. Implementada el 2026-12-01 (25 de 25 tareas del change); [PR #111](https://github.com/Group-Active-IA/active-stack/pull/111) a `main-UI` abierto, a la espera de la revisión de Matías Torres y del merge. Reparto aprobado el 2026-11-30.
+- Estado: **en revisión**. Implementada el 2026-12-01 (25 de 25 tareas del change); [PR #111](https://github.com/Group-Active-IA/active-stack/pull/111) a `main-UI`. Matías Torres pidió dos cambios el 2026-12-01 (foco en las pestañas y alcance de la prueba 4); ya están resueltos y se pidió una nueva revisión. Reparto aprobado el 2026-11-30.
 - Change de OpenSpec: `gui-frontend-base`, creado y válido (`openspec validate --strict`). Sin archivar: se archiva después del merge, con la evidencia de uso.
 - Rama: `ui04-gui-frontend-base-UI` desde `main-UI`, [PR #111](https://github.com/Group-Active-IA/active-stack/pull/111) a `main-UI`.
 
@@ -17,14 +17,14 @@
 
 ## Criterios de aceptación
 
-- [x] Prueba 4 resuelta: `release.yml` compila y embebe el frontend. 2026-12-01: se puede. [Corrida 46570839147](https://github.com/Group-Active-IA/active-stack/actions/runs/46570839147), en verde y sin publicar, 3 min 36 s; el frontend suma unos 220 kB por binario cuando se conecte. Detalle en `design.md` (D11) del change. El tope de crecimiento lo decide Juan Cruz `(TBD)`.
+- [x] Prueba 4 resuelta: `release.yml` compila y embebe el frontend. 2026-12-01: se puede, con este alcance. La [corrida 46570839147](https://github.com/Group-Active-IA/active-stack/actions/runs/46570839147), en verde y sin publicar (3 min 36 s), es del commit `deeda85`, anterior al frontend final: probó que el workflow compila el frontend y que el paquete lo embebe. **No probó un ejecutable que lo lleve**, porque ningún comando importa `web` todavía; esa comprobación sobre el ejecutable se hace en **GUI-05** (acordado tras la revisión de Matías Torres; el spec del change lo dice). La CI de cada PR vuelve a compilar el frontend final en Ubuntu y Windows. El frontend suma unos 220 kB por binario cuando se conecte; el tope lo decide Juan Cruz `(TBD)`. Detalle en `design.md` (D11) del change.
 - [x] React, TypeScript y Vite, embebido con `go:embed`. 2026-12-01: paquete `web/`; `ACTIVE_STACK_REQUIRE_WEB=1 go test ./web/...` pasa sobre la salida real, sin scripts en línea ni referencias a otro origen. Todavía no lo sirve ningún comando: lo conectan GUI-02 y GUI-05.
 - [x] Navegación y tokens según el diseño oficial. 2026-12-01: mockups aprobados por Emiliano Caceres; 13 rutas, español e inglés, barra lateral con íconos, solo íconos y menú plegable (D13), seis componentes base accesibles. Verificación visual en `mockups/verify/` del change: sin diferencias mayores.
 - [x] `design-system/` creado desde Figma con `Mode: system-and-mockups` y aprobado por Juan Cruz antes del primer cambio visual. 2026-12-01: revisión 2 aprobada por Juan Cruz con los pendientes TBD anotados (logo definitivo, tema oscuro, radios, sombras, escala tipográfica y fuente monoespaciada).
 
 ## Qué se verificó
 
-2026-12-01: `npm run typecheck`, 76 pruebas de Vitest, `go vet ./web/...`, `go test ./web/...` y `openspec validate gui-frontend-base --strict`, todo en verde. Recorrido por teclado con Tab real y capturas a 1440x900, 1020x768 y 390x844.
+2026-12-01: `npm run typecheck`, 81 pruebas de Vitest (5 corridas seguidas sin fallas), `go vet ./web/...`, `go test ./web/...` y `openspec validate gui-frontend-base --strict`, todo en verde. Recorrido por teclado con Tab real y capturas a 1440x900, 1020x768 y 390x844.
 
 No se corrió `go test ./...` completo en la máquina del autor (varios paquetes escriben en la instalación real; lo cubre la CI al abrir el PR), ni la compilación en Linux y macOS (la hace el workflow de release). El alto contraste de Windows se verificó solo en el CSS.
 
@@ -34,7 +34,8 @@ Frase de inicio: **«Soy Emiliano Caceres, quiero continuar con lo que me queda�
 
 1. Leé esta ficha, el [índice](../../docs/gui/index.md) y las [reglas](../../docs/reglas-para-trabajar-en-la-ui.md). Compará con `git` antes de dar algo por hecho: `git fetch origin`, la rama `ui04-gui-frontend-base-UI` y si ya tiene PR.
 2. Lo que falta, en orden:
-   - Revisión y aprobación de Matías Torres en el [PR #111](https://github.com/Group-Active-IA/active-stack/pull/111); correcciones si las pide; merge a `main-UI`.
+   - Nueva revisión de Matías Torres en el [PR #111](https://github.com/Group-Active-IA/active-stack/pull/111); merge a `main-UI`.
+   - Acordar con quien tenga GUI-05 que su ficha incluya la comprobación del embebido sobre el ejecutable `(TBD)`.
    - Actualizar esta ficha con el enlace del PR y el estado «fusionada», y la fila de [CHANGES.md](../../CHANGES.md).
    - Registrar la evidencia de tiempo, tokens y costo y archivar el change `gui-frontend-base`.
 3. El código no se mergea a `main`: esta ficha y `CHANGES.md` sí se publican en `main` con una rama `docs/gui-04-<tema>`.
