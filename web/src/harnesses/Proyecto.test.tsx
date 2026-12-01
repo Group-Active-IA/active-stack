@@ -51,3 +51,12 @@ it("separates local and inherited harnesses and shows catalog descriptions", asy
   fireEvent.click(screen.getAllByText("Descripción")[0]);
   expect(screen.getAllByText("Descripción del catálogo")[0].closest("details")?.open).toBe(true);
 });
+
+it("explains why Git details are unavailable in a linked worktree", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
+    ...datos, git: {available: false, detached: false, worktrees: null, linkedMetadata: true},
+  })));
+  render(<ProveedorIdioma inicial="es"><VistaProyecto id={id} vista="resumen" /></ProveedorIdioma>);
+  expect(await screen.findByText(/usa metadatos de Git enlazados/)).toBeDefined();
+  expect(screen.queryByText("main")).toBeNull();
+});
