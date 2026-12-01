@@ -426,7 +426,11 @@ func (m *machineActions) prepareRestore(id string) (pendingAction, error) {
 		for _, entry := range snapshot.Entries {
 			targets = append(targets, entry.OriginalPath)
 		}
-		watched := append(slices.Clone(targets), filepath.Join(snapshot.RootDir, backup.ManifestFilename))
+		sources, err := store.ReviewedSourcePaths(snapshot)
+		if err != nil {
+			return pendingAction{}, err
+		}
+		watched := append(slices.Clone(targets), sources...)
 		return prepareBackupPlanWithGuard("backup:restore", targets, watched, func() error {
 			_, err := store.Restore(id)
 			return err

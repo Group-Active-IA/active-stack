@@ -196,6 +196,38 @@ func TestMachineOperationCreatesAndRestoresReviewedBackups(t *testing.T) {
 	}
 }
 
+func TestMachineOperationRequiresFreshRestorePreviewAfterSourceChanges(t *testing.T) {
+	m, settings := actionFixture(t, t.TempDir())
+	create := prepareGUIPlan(t, m, actionRequest{Action: "backup", Agent: model.AgentClaude})
+	if got := applyGUIPlan(t, m, create); got.Status != "applied" {
+		t.Fatalf("backup = %+v", got)
+	}
+	store := backup.NewOperations(m.home)
+	items, err := store.List()
+	if err != nil || len(items) != 1 {
+		t.Fatalf("backups = %+v, %v", items, err)
+	}
+	plan := prepareGUIPlan(t, m, actionRequest{Action: "restore", BackupID: items[0].ID})
+	sources, err := store.ReviewedSourcePaths(items[0])
+	if err != nil || len(sources) < 2 {
+		t.Fatalf("sources = %v, %v", sources, err)
+	}
+	original, err := os.ReadFile(settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(sources[1], []byte("updated snapshot"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got := applyGUIPlan(t, m, plan); got.Status == "applied" {
+		t.Fatalf("restore applied a changed source: %+v", got)
+	}
+	current, err := os.ReadFile(settings)
+	if err != nil || !bytes.Equal(current, original) {
+		t.Fatalf("destination changed: %q, %v", current, err)
+	}
+}
+
 func TestMachineOperationRejectsExpiredAndRepeatedConfirmation(t *testing.T) {
 	m, _ := actionFixture(t, t.TempDir())
 	expired := prepareGUIPlan(t, m, permissionsRequest())
