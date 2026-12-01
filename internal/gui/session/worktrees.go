@@ -33,10 +33,8 @@ type Workspace struct {
 type workspacePolicy struct{ home string }
 
 type ownedWorktree struct {
-	repo   string
 	path   string
 	branch string
-	policy workspacePolicy
 }
 
 func (p workspacePolicy) describe(dir string) Workspace {
@@ -70,17 +68,15 @@ func sameDirectory(a, b string) bool {
 	return err == nil && os.SameFile(infoA, infoB)
 }
 
-func (p workspacePolicy) storage(create bool) (string, error) {
+func (p workspacePolicy) storage() (string, error) {
 	if !filepath.IsAbs(p.home) {
 		return "", ErrUnavailable
 	}
 	path := p.home
 	for _, component := range []string{".active-stack", "gui", "worktrees"} {
 		path = filepath.Join(path, component)
-		if create {
-			if err := os.Mkdir(path, 0700); err != nil && !os.IsExist(err) {
-				return "", err
-			}
+		if err := os.Mkdir(path, 0700); err != nil && !os.IsExist(err) {
+			return "", err
 		}
 		info, err := os.Lstat(path)
 		if err != nil || !info.IsDir() {
@@ -102,12 +98,12 @@ func (p workspacePolicy) create(dir, id string) (*ownedWorktree, error) {
 	if _, err := workspaceGit(ctx, dir, "rev-parse", "--verify", "HEAD^{commit}"); err != nil {
 		return nil, ErrUnavailable
 	}
-	base, err := p.storage(true)
+	base, err := p.storage()
 	if err != nil {
 		return nil, err
 	}
 	tree := &ownedWorktree{
-		repo: dir, path: filepath.Join(base, id), branch: "active-stack/gui-" + id, policy: p,
+		path: filepath.Join(base, id), branch: "active-stack/gui-" + id,
 	}
 	if _, err := os.Lstat(tree.path); !errors.Is(err, os.ErrNotExist) {
 		return nil, ErrUnavailable
@@ -138,43 +134,6 @@ func (p workspacePolicy) create(dir, id string) (*ownedWorktree, error) {
 		return nil, ErrUnavailable
 	}
 	return tree, nil
-}
-
-// removeClean returns false whenever the worktree cannot be proven clean or
-// no longer belongs to the session. The non-force Git removal independently
-// rejects tracked and untracked changes that appear after the status check.
-func (w *ownedWorktree) removeClean() bool {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	base, err := w.policy.storage(false)
-	if err != nil || filepath.Dir(w.path) != base || !isRepositoryRoot(ctx, w.repo) {
-		return false
-	}
-	info, err := os.Lstat(w.path)
-	if err != nil || !info.IsDir() {
-		return false
-	}
-	current, err := workspaceGit(ctx, w.path, "symbolic-ref", "--quiet", "--short", "HEAD")
-	if err != nil || strings.TrimSpace(current) != w.branch {
-		return false
-	}
-	// assume-unchanged and skip-worktree can hide modifications from both
-	// status and worktree remove. Such a tree cannot be cleaned automatically.
-	index, err := workspaceGit(ctx, w.path, "ls-files", "-v", "-z")
-	if err != nil {
-		return false
-	}
-	for _, entry := range strings.Split(index, "\x00") {
-		if entry != "" && (entry[0] == 'S' || (entry[0] >= 'a' && entry[0] <= 'z')) {
-			return false
-		}
-	}
-	status, err := workspaceGit(ctx, w.path, "status", "--porcelain=v1", "--untracked-files=all", "--ignored=matching", "--ignore-submodules=none")
-	if err != nil || status != "" {
-		return false
-	}
-	_, err = workspaceGit(ctx, w.repo, "worktree", "remove", "--", w.path)
-	return err == nil
 }
 
 func workspaceGit(ctx context.Context, dir string, args ...string) (string, error) {

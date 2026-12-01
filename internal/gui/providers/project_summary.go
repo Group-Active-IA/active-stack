@@ -28,10 +28,11 @@ type ProjectSummary struct {
 }
 
 type ProjectGit struct {
-	Available bool   `json:"available"`
-	Branch    string `json:"branch,omitempty"`
-	Detached  bool   `json:"detached"`
-	Worktrees *int   `json:"worktrees"`
+	Available      bool   `json:"available"`
+	Branch         string `json:"branch,omitempty"`
+	Detached       bool   `json:"detached"`
+	Worktrees      *int   `json:"worktrees"`
+	LinkedMetadata bool   `json:"linkedMetadata,omitempty"`
 }
 
 type ProjectFoundation struct {
@@ -125,7 +126,10 @@ func readSummaryFile(root *os.Root, name string, limit int64) ([]byte, error) {
 // cannot use that pointer as authority to read outside the registered root.
 func projectGit(root *os.Root) ProjectGit {
 	if !projectMarker(root, ".git", true) {
-		return ProjectGit{}
+		gitfile, err := readSummaryFile(root, ".git", 4096)
+		target, linked := strings.CutPrefix(strings.TrimRight(string(gitfile), "\r\n"), "gitdir: ")
+		return ProjectGit{LinkedMetadata: err == nil && linked && target != "" &&
+			!strings.ContainsAny(target, "\r\n\x00")}
 	}
 	repo, err := root.OpenRoot(".git")
 	if err != nil {
