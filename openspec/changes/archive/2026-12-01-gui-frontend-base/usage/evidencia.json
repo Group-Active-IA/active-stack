@@ -1,0 +1,254 @@
+{
+  "branch": "ui04-gui-frontend-base-UI",
+  "pr": {
+    "state": "MERGED",
+    "headRefName": "ui04-gui-frontend-base-UI",
+    "baseRefName": "main-UI",
+    "mergedAt": "2026-12-01T15:04:46Z",
+    "mergeCommit": {
+      "oid": "160e0a3266302f878ababc22a64067a2b6e61aaa"
+    },
+    "url": "https://github.com/Group-Active-IA/active-stack/pull/111"
+  },
+  "intervals": [
+    {
+      "start": "2026-11-30T21:50:19Z",
+      "end": "2026-11-30T22:17:30Z",
+      "source": "primera y última actividad del bloque en el registro de sesión (hueco máximo de 30 min)"
+    },
+    {
+      "start": "2026-11-30T23:54:14Z",
+      "end": "2026-11-30T23:55:15Z",
+      "source": "primera y última actividad del bloque en el registro de sesión (hueco máximo de 30 min)"
+    },
+    {
+      "start": "2026-12-01T00:58:45Z",
+      "end": "2026-12-01T01:49:04Z",
+      "source": "primera y última actividad del bloque en el registro de sesión (hueco máximo de 30 min)"
+    },
+    {
+      "start": "2026-12-01T02:19:16Z",
+      "end": "2026-12-01T04:40:04Z",
+      "source": "primera y última actividad del bloque en el registro de sesión (hueco máximo de 30 min)"
+    },
+    {
+      "start": "2026-12-01T10:44:58Z",
+      "end": "2026-12-01T13:25:59Z",
+      "source": "primera y última actividad del bloque en el registro de sesión (hueco máximo de 30 min)"
+    },
+    {
+      "start": "2026-12-01T14:09:23Z",
+      "end": "2026-12-01T15:01:53Z",
+      "source": "primera y última actividad del bloque en el registro de sesión (hueco máximo de 30 min)"
+    }
+  ],
+  "usage_status": "complete",
+  "rates": [
+    {
+      "id": "claude-haiku-5-5-standard-prompt-hasta-100k-cache_read",
+      "provider": "Anthropic",
+      "model": "claude-haiku-5-5",
+      "tier": "standard-prompt-hasta-100k",
+      "category": "cache_read",
+      "usd_per_million": "0.01",
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "checked_on": "2026-12-01"
+    },
+    {
+      "id": "claude-haiku-5-5-standard-prompt-hasta-100k-cache_write_5m",
+      "provider": "Anthropic",
+      "model": "claude-haiku-5-5",
+      "tier": "standard-prompt-hasta-100k",
+      "category": "cache_write_5m",
+      "usd_per_million": "0.125",
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "checked_on": "2026-12-01"
+    },
+    {
+      "id": "claude-haiku-5-5-standard-prompt-hasta-100k-input",
+      "provider": "Anthropic",
+      "model": "claude-haiku-5-5",
+      "tier": "standard-prompt-hasta-100k",
+      "category": "input",
+      "usd_per_million": "0.10",
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "checked_on": "2026-12-01"
+    },
+    {
+      "id": "claude-haiku-5-5-standard-prompt-hasta-100k-output",
+      "provider": "Anthropic",
+      "model": "claude-haiku-5-5",
+      "tier": "standard-prompt-hasta-100k",
+      "category": "output",
+      "usd_per_million": "0.50",
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "checked_on": "2026-12-01"
+    },
+    {
+      "id": "claude-opus-5-5-standard-cache_read",
+      "provider": "Anthropic",
+      "model": "claude-opus-5-5",
+      "tier": "standard",
+      "category": "cache_read",
+      "usd_per_million": "0.20",
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "checked_on": "2026-12-01"
+    },
+    {
+      "id": "claude-opus-5-5-standard-cache_write_1h",
+      "provider": "Anthropic",
+      "model": "claude-opus-5-5",
+      "tier": "standard",
+      "category": "cache_write_1h",
+      "usd_per_million": "8",
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "checked_on": "2026-12-01"
+    },
+    {
+      "id": "claude-opus-5-5-standard-input",
+      "provider": "Anthropic",
+      "model": "claude-opus-5-5",
+      "tier": "standard",
+      "category": "input",
+      "usd_per_million": "4",
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "checked_on": "2026-12-01"
+    },
+    {
+      "id": "claude-opus-5-5-standard-output",
+      "provider": "Anthropic",
+      "model": "claude-opus-5-5",
+      "tier": "standard",
+      "category": "output",
+      "usd_per_million": "20",
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "checked_on": "2026-12-01"
+    },
+    {
+      "id": "claude-sonnet-5-5-standard-cache_read",
+      "provider": "Anthropic",
+      "model": "claude-sonnet-5-5",
+      "tier": "standard",
+      "category": "cache_read",
+      "usd_per_million": "0.10",
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "checked_on": "2026-12-01"
+    },
+    {
+      "id": "claude-sonnet-5-5-standard-cache_write_1h",
+      "provider": "Anthropic",
+      "model": "claude-sonnet-5-5",
+      "tier": "standard",
+      "category": "cache_write_1h",
+      "usd_per_million": "4",
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "checked_on": "2026-12-01"
+    },
+    {
+      "id": "claude-sonnet-5-5-standard-input",
+      "provider": "Anthropic",
+      "model": "claude-sonnet-5-5",
+      "tier": "standard",
+      "category": "input",
+      "usd_per_million": "2",
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "checked_on": "2026-12-01"
+    },
+    {
+      "id": "claude-sonnet-5-5-standard-output",
+      "provider": "Anthropic",
+      "model": "claude-sonnet-5-5",
+      "tier": "standard",
+      "category": "output",
+      "usd_per_million": "10",
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "checked_on": "2026-12-01"
+    }
+  ],
+  "usage": [
+    {
+      "id": "gui-04-claude-haiku-5-5-cache_read",
+      "source": "suma de solicitudes.jsonl (433 solicitudes unicas por request_id)",
+      "billing": "subscription",
+      "rate_id": "claude-haiku-5-5-standard-prompt-hasta-100k-cache_read",
+      "tokens": 5095
+    },
+    {
+      "id": "gui-04-claude-haiku-5-5-cache_write_5m",
+      "source": "suma de solicitudes.jsonl (433 solicitudes unicas por request_id)",
+      "billing": "subscription",
+      "rate_id": "claude-haiku-5-5-standard-prompt-hasta-100k-cache_write_5m",
+      "tokens": 28240
+    },
+    {
+      "id": "gui-04-claude-haiku-5-5-input",
+      "source": "suma de solicitudes.jsonl (433 solicitudes unicas por request_id)",
+      "billing": "subscription",
+      "rate_id": "claude-haiku-5-5-standard-prompt-hasta-100k-input",
+      "tokens": 3
+    },
+    {
+      "id": "gui-04-claude-haiku-5-5-output",
+      "source": "suma de solicitudes.jsonl (433 solicitudes unicas por request_id)",
+      "billing": "subscription",
+      "rate_id": "claude-haiku-5-5-standard-prompt-hasta-100k-output",
+      "tokens": 3053
+    },
+    {
+      "id": "gui-04-claude-opus-5-5-cache_read",
+      "source": "suma de solicitudes.jsonl (433 solicitudes unicas por request_id)",
+      "billing": "subscription",
+      "rate_id": "claude-opus-5-5-standard-cache_read",
+      "tokens": 28543354
+    },
+    {
+      "id": "gui-04-claude-opus-5-5-cache_write_1h",
+      "source": "suma de solicitudes.jsonl (433 solicitudes unicas por request_id)",
+      "billing": "subscription",
+      "rate_id": "claude-opus-5-5-standard-cache_write_1h",
+      "tokens": 351038
+    },
+    {
+      "id": "gui-04-claude-opus-5-5-input",
+      "source": "suma de solicitudes.jsonl (433 solicitudes unicas por request_id)",
+      "billing": "subscription",
+      "rate_id": "claude-opus-5-5-standard-input",
+      "tokens": 236
+    },
+    {
+      "id": "gui-04-claude-opus-5-5-output",
+      "source": "suma de solicitudes.jsonl (433 solicitudes unicas por request_id)",
+      "billing": "subscription",
+      "rate_id": "claude-opus-5-5-standard-output",
+      "tokens": 100354
+    },
+    {
+      "id": "gui-04-claude-sonnet-5-5-cache_read",
+      "source": "suma de solicitudes.jsonl (433 solicitudes unicas por request_id)",
+      "billing": "subscription",
+      "rate_id": "claude-sonnet-5-5-standard-cache_read",
+      "tokens": 82258197
+    },
+    {
+      "id": "gui-04-claude-sonnet-5-5-cache_write_1h",
+      "source": "suma de solicitudes.jsonl (433 solicitudes unicas por request_id)",
+      "billing": "subscription",
+      "rate_id": "claude-sonnet-5-5-standard-cache_write_1h",
+      "tokens": 814075
+    },
+    {
+      "id": "gui-04-claude-sonnet-5-5-input",
+      "source": "suma de solicitudes.jsonl (433 solicitudes unicas por request_id)",
+      "billing": "subscription",
+      "rate_id": "claude-sonnet-5-5-standard-input",
+      "tokens": 828
+    },
+    {
+      "id": "gui-04-claude-sonnet-5-5-output",
+      "source": "suma de solicitudes.jsonl (433 solicitudes unicas por request_id)",
+      "billing": "subscription",
+      "rate_id": "claude-sonnet-5-5-standard-output",
+      "tokens": 296770
+    }
+  ]
+}
