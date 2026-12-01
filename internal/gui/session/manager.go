@@ -131,8 +131,13 @@ func (m *Manager) List(projectID string) []Session {
 }
 
 func (m *Manager) Start(projectID, agent, mode string) (Session, error) {
+	return m.start(projectID, agent, mode, nil)
+}
+
+func (m *Manager) start(projectID, agent, mode string, args []string) (Session, error) {
 	program, ok := m.programs[agent]
-	if !ok || (mode != "SDD" && mode != "ODD") {
+	modeAllowed := mode == "SDD" || mode == "ODD" || (mode == ModeFoundation && len(args) != 0)
+	if !ok || !modeAllowed {
 		return Session{}, ErrInvalid
 	}
 	path, err := exec.LookPath(program.Bin)
@@ -155,7 +160,7 @@ func (m *Manager) Start(projectID, agent, mode string) (Session, error) {
 	if m.closed || len(m.sessions) >= maxSessions {
 		return Session{}, ErrBusy
 	}
-	terminal, err := startTerminal(path, nil, root.Name(), 100, 28)
+	terminal, err := startTerminal(path, args, root.Name(), 100, 28)
 	if err != nil {
 		return Session{}, ErrUnavailable
 	}

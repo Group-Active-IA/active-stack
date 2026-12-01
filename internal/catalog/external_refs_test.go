@@ -38,7 +38,7 @@ func TestExternalRefsAreFullSHAs(t *testing.T) {
 
 func TestActiveOrchestratorRefIsChecklistBenefitsMerge(t *testing.T) {
 	repo, ref := refOf(t, "active-orchestrator")
-	if repo != "Group-Active-IA/active-orchestrator" || ref != "8ac8f15d05423a8e65fb0dfb65ec9fb625e6b174" {
+	if repo != "Group-Active-IA/active-orchestrator" || ref != "e8a150f504444a01b8f63c6b9d284c1729e73efc" {
 		t.Fatalf("got %s@%s", repo, ref)
 	}
 }
