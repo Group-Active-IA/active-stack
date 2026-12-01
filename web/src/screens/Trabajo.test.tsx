@@ -1,0 +1,43 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { ProveedorIdioma } from "../i18n/idioma";
+import { Trabajo } from "./Trabajo";
+
+afterEach(() => {
+  cleanup();
+  sessionStorage.clear();
+  vi.unstubAllGlobals();
+});
+
+function renderWork() {
+  return render(<ProveedorIdioma inicial="es"><Trabajo projectId="project" /></ProveedorIdioma>);
+}
+
+it("confirma sólo la identidad sugerida y presenta fichas y PR con sus fuentes", async () => {
+  const github = { python: "available", github: "available", account: "ana", reviews: [
+    { title: "Vista previa", number: 12, url: "https://github.com/test/project/pull/12" },
+  ] };
+  const identity = { ok: true, team_mode: true, members: [{ id: "m1", name: "Ana" }] };
+  const fetch = vi.fn()
+    .mockImplementationOnce(async () => Response.json({ ...github, identity: { ...identity, suggested: "m1" } }))
+    .mockImplementationOnce(async () => Response.json({ ...github, identity: {
+      ...identity, me: "m1", fichas: [{
+        id: "GUI-18", title: "Trabajo", source: "clickupSnapshot", observedAt: "2026-12-01",
+      }],
+    } }));
+  vi.stubGlobal("fetch", fetch);
+  renderWork();
+  fireEvent.click(await screen.findByRole("button", { name: /confirmar identidad/i }));
+  expect(await screen.findByText("GUI-18 · Trabajo")).toBeDefined();
+  expect(screen.getByText(/última observación local/)).toBeDefined();
+  expect(screen.getByRole("link", { name: "#12 · Vista previa" }).getAttribute("href"))
+    .toBe("https://github.com/test/project/pull/12");
+  expect(fetch).toHaveBeenLastCalledWith("/api/v1/projects/work?id=project&confirmed=m1", expect.anything());
+});
+
+it("explica por separado las dependencias ausentes", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ python: "missing", github: "missing", reviews: [] })));
+  renderWork();
+  expect(await screen.findByText(/Se necesita Python/)).toBeDefined();
+  expect(screen.getByText(/Se necesita GitHub CLI/)).toBeDefined();
+});
