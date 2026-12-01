@@ -67,9 +67,14 @@ func BuildPlan(cat Catalog, intent Intent, opts Options) (Plan, error) {
 				onProgress:      opts.OnProgress,
 			},
 		}
+		targets := make([]string, 0, len(opts.RestoreManifest.Entries))
+		for _, entry := range opts.RestoreManifest.Entries {
+			targets = append(targets, entry.OriginalPath)
+		}
 		return Plan{
 			StagePlan: pipeline.StagePlan{
-				Apply: applySteps,
+				Apply:   applySteps,
+				Targets: targets,
 			},
 			OnProgress: opts.OnProgress,
 		}, nil
@@ -119,6 +124,7 @@ func BuildPlan(cat Catalog, intent Intent, opts Options) (Plan, error) {
 		StagePlan: pipeline.StagePlan{
 			Prepare: prepareSteps,
 			Apply:   applySteps,
+			Targets: snapshotPaths,
 		},
 		OnProgress: opts.OnProgress,
 	}, nil
