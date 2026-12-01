@@ -106,18 +106,15 @@ func (m *Manager) startChat(project, agent string, choice DirectoryChoice, allow
 	}
 	session, err := driver.Start(context.Background(), drivers.SessionSpec{Directory: directory})
 	if err != nil {
-		if tree != nil {
-			tree.removeClean()
-		}
 		return nil, ErrUnavailable
 	}
 	c := &chat{id: id, project: project, directory: directory, running: true, session: session, done: make(chan struct{})}
 	m.chats[id] = c
-	go m.watchChat(c, tree)
+	go m.watchChat(c)
 	return c, nil
 }
 
-func (m *Manager) watchChat(c *chat, tree *ownedWorktree) {
+func (m *Manager) watchChat(c *chat) {
 	defer close(c.done)
 	for event := range c.session.Events() {
 		c.mu.Lock()
@@ -135,14 +132,9 @@ func (m *Manager) watchChat(c *chat, tree *ownedWorktree) {
 		c.mu.Unlock()
 	}
 	_ = c.session.Close()
-	m.mu.Lock()
-	defer m.mu.Unlock()
 	c.mu.Lock()
 	c.running, c.pending = false, nil
 	c.mu.Unlock()
-	if tree != nil && m.countInDirectory(tree.path) == 0 {
-		tree.removeClean()
-	}
 }
 
 func (m *Manager) getChat(project, id string) (*chat, error) {

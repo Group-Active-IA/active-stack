@@ -12,7 +12,7 @@ const textos = {
     rama: "Rama", sesiones: "Sesiones abiertas", cambios: "Cambios",
     seConservan: "Se conservan al cerrar", noDisponible: "No disponible",
     confirmar: "Confirmar carpeta de trabajo", abrir: "Abrir sesión", volver: "Volver",
-    cuidado: "El worktree con cambios se conserva al cerrar. La rama se mantiene.",
+    cuidado: "El worktree y la rama se conservan al cerrar la sesión.",
     avisar: "La sesión compartirá archivos con otra terminal activa.",
   },
   en: {
@@ -22,7 +22,7 @@ const textos = {
     rama: "Branch", sesiones: "Open sessions", cambios: "Changes",
     seConservan: "Kept on close", noDisponible: "Unavailable",
     confirmar: "Confirm working folder", abrir: "Open session", volver: "Back",
-    cuidado: "Worktrees with changes are kept on close. The branch is retained.",
+    cuidado: "The worktree and branch are kept when the session closes.",
     avisar: "This session will share files with another active terminal.",
   },
 } as const;
