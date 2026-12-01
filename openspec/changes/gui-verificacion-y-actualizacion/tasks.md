@@ -8,4 +8,4 @@
 ## 2. Verificación
 
 - [x] 2.1 Ejecutar las regresiones de JSON, vigencia de la versión y recuperación del arranque fallido.
-- [ ] 2.2 Comparar el formulario y la confirmación con las [capturas aprobadas](mockups/approved/previews/) a 390 × 844 y 1440 × 900.
+- [x] 2.2 Comparar el formulario y la confirmación con las [capturas aprobadas](mockups/approved/previews/) a 390 × 844 y 1440 × 900.
