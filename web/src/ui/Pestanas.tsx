@@ -1,10 +1,40 @@
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import estilos from "./Pestanas.module.css";
 
 export interface Pestana {
   id: string;
   etiqueta: string;
   contenido: ReactNode;
+}
+
+const ENFOCABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [contenteditable="true"], [tabindex]:not([tabindex="-1"])';
+
+// Panel de una pestaña. Si no tiene nada enfocable adentro (por ejemplo, solo texto), el propio
+// panel recibe una parada de Tab: sin ella el teclado salta del tab al contenido siguiente y
+// quien usa lector de pantalla nunca llega al panel (patrón de pestañas del WAI-ARIA).
+function Panel({ id, etiquetadoPor, oculto, children }: { id: string; etiquetadoPor: string; oculto: boolean; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [sinEnfocables, setSinEnfocables] = useState(false);
+
+  // Sin lista de dependencias a propósito: el contenido puede cambiar entre renders.
+  useLayoutEffect(() => {
+    const vacio = ref.current ? ref.current.querySelector(ENFOCABLE) === null : false;
+    setSinEnfocables((anterior) => (anterior === vacio ? anterior : vacio));
+  });
+
+  return (
+    <div
+      ref={ref}
+      role="tabpanel"
+      id={id}
+      aria-labelledby={etiquetadoPor}
+      hidden={oculto}
+      tabIndex={sinEnfocables ? 0 : undefined}
+      className={estilos.panel}
+    >
+      {children}
+    </div>
+  );
 }
 
 // Patrón de pestañas del WAI-ARIA: una sola parada de Tab y flechas, Inicio y Fin para moverse.
@@ -56,16 +86,9 @@ export function Pestanas({ etiqueta, pestanas }: { etiqueta: string; pestanas: r
         ))}
       </div>
       {pestanas.map((p, i) => (
-        <div
-          key={p.id}
-          role="tabpanel"
-          id={`${base}-panel-${p.id}`}
-          aria-labelledby={`${base}-tab-${p.id}`}
-          hidden={i !== activa}
-          className={estilos.panel}
-        >
+        <Panel key={p.id} id={`${base}-panel-${p.id}`} etiquetadoPor={`${base}-tab-${p.id}`} oculto={i !== activa}>
           {p.contenido}
-        </div>
+        </Panel>
       ))}
     </div>
   );

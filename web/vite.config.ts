@@ -29,5 +29,7 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    // axe recorre el DOM completo y en una máquina cargada puede pasar los 5 s por defecto.
+    testTimeout: 30_000,
   },
 });

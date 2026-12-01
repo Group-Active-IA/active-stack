@@ -149,4 +149,59 @@ describe("Pestanas", () => {
     fireEvent.keyDown(document.activeElement!, { key: "Home" });
     expect(screen.getByRole("tab", { name: "Acción" }).getAttribute("aria-selected")).toBe("true");
   });
+
+  describe("foco del panel", () => {
+    const SELECTOR_TAB =
+      'a[href], button:not([disabled]):not([tabindex="-1"]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+    // Elementos a los que llega Tab, en el orden del documento. Los paneles ocultos no cuentan.
+    function paradasDeTab(contenedor: HTMLElement): HTMLElement[] {
+      return [...contenedor.querySelectorAll<HTMLElement>(SELECTOR_TAB)].filter((e) => !e.closest("[hidden]"));
+    }
+
+    it("un panel con solo texto es una parada de Tab, justo después de la pestaña activa", () => {
+      const { container } = render(<Pestanas etiqueta="Ejemplo" pestanas={pestanas} />);
+      const paradas = paradasDeTab(container);
+      const tab = screen.getByRole("tab", { name: "Acción" });
+      const panel = screen.getByRole("tabpanel");
+      expect(panel.getAttribute("tabindex")).toBe("0");
+      expect(paradas).toEqual([tab, panel]);
+    });
+
+    it("el panel puede recibir el foco", () => {
+      render(<Pestanas etiqueta="Ejemplo" pestanas={pestanas} />);
+      const panel = screen.getByRole("tabpanel");
+      panel.focus();
+      expect(document.activeElement).toBe(panel);
+    });
+
+    it("un panel que ya tiene un control enfocable no suma otra parada", () => {
+      const conControl = [
+        { id: "a", etiqueta: "Uno", contenido: <button type="button">Hacer algo</button> },
+        { id: "b", etiqueta: "Dos", contenido: <p>Solo texto</p> },
+      ];
+      const { container } = render(<Pestanas etiqueta="Ejemplo" pestanas={conControl} />);
+      const panel = screen.getByRole("tabpanel");
+      expect(panel.getAttribute("tabindex")).toBeNull();
+      expect(paradasDeTab(container)).toEqual([screen.getByRole("tab", { name: "Uno" }), screen.getByRole("button", { name: "Hacer algo" })]);
+    });
+
+    it("al cambiar a un panel de solo texto, ese panel pasa a ser la parada de Tab", () => {
+      const mixto = [
+        { id: "a", etiqueta: "Uno", contenido: <button type="button">Hacer algo</button> },
+        { id: "b", etiqueta: "Dos", contenido: <p>Solo texto</p> },
+      ];
+      const { container } = render(<Pestanas etiqueta="Ejemplo" pestanas={mixto} />);
+      fireEvent.click(screen.getByRole("tab", { name: "Dos" }));
+      const panel = screen.getByRole("tabpanel");
+      expect(panel.textContent).toBe("Solo texto");
+      expect(panel.getAttribute("tabindex")).toBe("0");
+      expect(paradasDeTab(container)).toEqual([screen.getByRole("tab", { name: "Dos" }), panel]);
+    });
+
+    it("sigue sin violaciones de accesibilidad", async () => {
+      const { container } = render(<Pestanas etiqueta="Ejemplo" pestanas={pestanas} />);
+      expect(await violaciones(container)).toEqual([]);
+    });
+  });
 });

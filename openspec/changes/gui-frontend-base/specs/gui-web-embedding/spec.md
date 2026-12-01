@@ -34,6 +34,11 @@ El paquete que entrega el frontend SHALL contener la salida compilada y exponerl
 - **WHEN** el release construye Windows amd64, Linux amd64, macOS amd64 y macOS arm64
 - **THEN** los cuatro se compilan después de generar el frontend, a partir de la misma salida, y lo llevan en cuanto el código que sirve la interfaz importe el paquete
 
+#### Scenario: Todavía ningún comando importa el paquete
+
+- **WHEN** se construyen los binarios con este cambio
+- **THEN** no incluyen el frontend, porque nada importa el paquete todavía, y la comprobación de que un ejecutable lo lleva (leer el `index.html` desde el binario generado) se hace en GUI-05, que conecta `web.Assets()` al comando que sirve la interfaz
+
 ### Requirement: Compilar sin frontend sigue funcionando y lo informa
 
 Compilar, analizar y probar el código Go desde un clon limpio, sin Node ni frontend compilado, SHALL funcionar. El paquete que entrega el frontend MUST informar si el binario lo lleva, para que quien lo consuma muestre un aviso en vez de una página vacía.
