@@ -3,6 +3,7 @@ package server
 import (
 	"net/http"
 	"strconv"
+	"strings"
 )
 
 // The checks wrap the whole router, so a route added later is protected without
@@ -102,7 +103,7 @@ func (s *Server) requireSession(routes []route, next http.Handler) http.Handler 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Exact match on the path as it was sent, which is what the router splits
 		// on: anything unusual, escaped slashes included, needs a session.
-		if public[r.Method+" "+r.URL.EscapedPath()] || s.hasSession(r) {
+		if public[r.Method+" "+r.URL.EscapedPath()] || s.hasSession(r, strings.HasPrefix(r.URL.Path, "/api/")) {
 			next.ServeHTTP(w, r)
 			return
 		}

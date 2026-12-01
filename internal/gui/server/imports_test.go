@@ -98,7 +98,7 @@ var commandRules = map[string]rules{
 			"os":                            {"Interrupt", "Stderr", "Stdin", "Stdout"},
 			"os/signal":                     {"NotifyContext"},
 			"syscall":                       {"SIGTERM"},
-			internalPackages + "gui/server": {"Listen", "New", "Options", "PageText"},
+			internalPackages + "gui/server": {"Listen", "New", "Options", "PageText", "AccessEvent", "AccessRedeemed", "AccessRevoked"},
 			internalPackages + "i18n":       {"Lang", "Parse", "T", "Tf"},
 		},
 		external: []string{"buildVersion", "openBrowser", "preferredLang"},

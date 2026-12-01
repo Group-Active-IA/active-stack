@@ -31,6 +31,7 @@ func TestMachineEndpointOnlyReadsOnAuthenticatedGet(t *testing.T) {
 	for _, method := range []string{http.MethodPost, http.MethodGet} {
 		req := request(s, method, path, "")
 		req.AddCookie(auth.Result().Cookies()[0])
+		req.Header.Set(SessionHeader, auth.Header().Get(SessionHeader))
 		rec := httptest.NewRecorder()
 		s.Handler().ServeHTTP(rec, req)
 		if method == http.MethodGet {

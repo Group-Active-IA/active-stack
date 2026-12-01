@@ -56,7 +56,7 @@ func TestNoResponseContainsAgentCredentials(t *testing.T) {
 	for _, path := range paths {
 		for _, method := range []string{http.MethodGet, http.MethodHead, http.MethodPost} {
 			r := request(s, method, path, `{"code":"x"}`)
-			r.AddCookie(cookie)
+			cookie.authorize(r)
 			w := serve(s, r)
 			visited++
 			body := w.Body.String()

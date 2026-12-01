@@ -173,6 +173,8 @@ var tableES = map[string]string{
 	"gui.usage":            "Uso: active-stack gui [--port N] [--no-open] [--lang es|en]\n\nAbre el panel de Active Stack en esta máquina (solo 127.0.0.1).\n  --port N      puerto local, de 1 a 65535 (predeterminado %d)\n  --no-open     no abre el navegador; solo muestra la dirección\n  --lang es|en  idioma de los mensajes",
 	"gui.listening":        "Dirección del panel: %s",
 	"gui.stop":             "La dirección sirve una sola vez y vence en 2 minutos. Para apagarlo, Ctrl+C.",
+	"gui.session.redeemed": "Se canjeó el código de acceso al panel.",
+	"gui.session.revoked":  "Se revocó el acceso al panel por un código ya usado. Reiniciá el panel para volver a entrar.",
 	"gui.stopped":          "Panel apagado.",
 	"gui.failed":           "No se pudo servir el panel: %v",
 	"gui.browser.failed":   "No se pudo abrir el navegador: %v. Abrí vos la dirección de arriba.",

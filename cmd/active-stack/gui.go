@@ -124,6 +124,14 @@ func runGUI(args []string, env guiEnv) int {
 		Frontend:    frontend,
 		CatalogJSON: catalogJSON,
 		MachineJSON: providers.MachineJSON(c),
+		AccessNotice: func(event server.AccessEvent) {
+			if event == server.AccessRedeemed {
+				fmt.Fprintln(env.stderr, i18n.T(o.lang, "gui.session.redeemed"))
+			}
+			if event == server.AccessRevoked {
+				fmt.Fprintln(env.stderr, i18n.T(o.lang, "gui.session.revoked"))
+			}
+		},
 		Page: server.PageText{
 			Lang:       string(o.lang),
 			Title:      i18n.T(o.lang, "gui.page.title"),

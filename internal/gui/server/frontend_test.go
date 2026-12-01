@@ -44,6 +44,7 @@ func TestCatalogAndEmbeddedFrontendRequireSession(t *testing.T) {
 	} {
 		req := request(s, http.MethodGet, testcase.path, "")
 		req.AddCookie(cookie)
+		req.Header.Set(SessionHeader, auth.Header().Get(SessionHeader))
 		r := httptest.NewRecorder()
 		s.Handler().ServeHTTP(r, req)
 		if r.Code != testcase.status ||

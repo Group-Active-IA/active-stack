@@ -42,6 +42,8 @@ type Options struct {
 	Page PageText
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
+	// AccessNotice receives successful exchanges and revocations, without secrets.
+	AccessNotice func(AccessEvent)
 }
 
 // Server serves the panel for one run of the command.
@@ -55,8 +57,9 @@ type Server struct {
 	machineJSON func() ([]byte, error)
 	now         func() time.Time
 	// firstCode is kept for URL only; access decides whether it still works.
-	firstCode string
-	access    access
+	firstCode    string
+	accessNotice func(AccessEvent)
+	access       access
 }
 
 type route struct {
@@ -86,15 +89,16 @@ func New(o Options) (*Server, error) {
 		return nil, err
 	}
 	s := &Server{
-		listener:    o.Listener,
-		port:        addr.Port,
-		version:     o.Version,
-		page:        renderPage(o.Page, o.Frontend != nil),
-		frontend:    o.Frontend,
-		catalogJSON: append([]byte(nil), o.CatalogJSON...),
-		machineJSON: o.MachineJSON,
-		now:         o.Now,
-		firstCode:   code,
+		listener:     o.Listener,
+		port:         addr.Port,
+		version:      o.Version,
+		page:         renderPage(o.Page, o.Frontend != nil),
+		frontend:     o.Frontend,
+		catalogJSON:  append([]byte(nil), o.CatalogJSON...),
+		machineJSON:  o.MachineJSON,
+		now:          o.Now,
+		firstCode:    code,
+		accessNotice: o.AccessNotice,
 	}
 	if s.now == nil {
 		s.now = time.Now

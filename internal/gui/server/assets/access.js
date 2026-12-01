@@ -1,23 +1,28 @@
 "use strict";
 
-// Exchanges the one-time code of the address for a session cookie, then checks
-// the session against the server.
+const sessionKey = "active-stack.gui.session";
+const sessionHeader = "X-Active-Stack-Session";
+
+// Exchange the one-time code for a cookie and a same-origin tab token.
 async function connect() {
   const status = document.getElementById("status");
   const code = new URLSearchParams(location.hash.slice(1)).get("code");
-  // The code leaves the address bar and the history before anything else.
   if (code) history.replaceState(null, "", location.pathname);
   try {
     if (code) {
-      await fetch("/api/v1/auth/exchange", {
+      const exchange = await fetch("/api/v1/auth/exchange", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code }),
       });
+      const token = exchange.headers.get(sessionHeader);
+      if (!exchange.ok || !token) throw new Error("exchange denied");
+      sessionStorage.setItem(sessionKey, token);
     }
-    // A used code is not an error when this browser already has the session.
-    const response = await fetch("/api/v1/meta");
-    if (!response.ok) throw new Error(String(response.status));
+    const token = sessionStorage.getItem(sessionKey);
+    if (!token) throw new Error("missing session");
+    const response = await fetch("/api/v1/meta", { headers: { [sessionHeader]: token } });
+    if (!response.ok) throw new Error("session denied");
     if (status.dataset.app === "true") {
       location.replace("/app/");
       return;
@@ -25,10 +30,14 @@ async function connect() {
     const meta = await response.json();
     status.textContent = status.dataset.connected + " " + meta.version;
   } catch {
+    try {
+      sessionStorage.removeItem(sessionKey);
+    } catch {
+      // Storage may be unavailable in this browser.
+    }
     status.textContent = status.dataset.failed;
   }
 }
 
-// A new address pasted in this tab only changes the fragment.
 addEventListener("hashchange", connect);
 connect();
