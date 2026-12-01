@@ -181,9 +181,14 @@ export function SesionesTerminal({projectId}: {projectId: string | null}) {
       <div className={estilos.contexto}>
         {guardado}
         <section className={estilos.panel}>
-          <h2>{t.accion}</h2><p>{t.modo}: <strong>{sesion.mode}</strong></p>
-          {sesion.mode === "SDD" ? <><h3>OpenSpec</h3><p>{t.sdd}</p></>
-            : <><h3>{t.oddTitulo}</h3><p>{t.odd}</p></>}
+          <h2>{t.accion}</h2>
+          {sesion.mode === "foundation"
+            ? <p>{idioma === "es" ? "Pedido de fundación" : "Foundation request"}</p>
+            : <>
+              <p>{t.modo}: <strong>{sesion.mode}</strong></p>
+              {sesion.mode === "SDD" ? <><h3>OpenSpec</h3><p>{t.sdd}</p></>
+                : <><h3>{t.oddTitulo}</h3><p>{t.odd}</p></>}
+            </>}
         </section>
       </div>
     </div> : <>{!mostrando && <p>{t.vacio}</p>}{guardado}</>)}

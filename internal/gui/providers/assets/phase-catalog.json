@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 1,
+  "phases": [
+    {
+      "id": "discovery",
+      "required": false,
+      "skill": "discovery-research",
+      "purpose": "Reduce product uncertainty. `discovery/discovery.md` and `state.discovery`.",
+      "requirements": "Evidence, user input, or competitor URLs.",
+      "variants": [
+        "interview",
+        "existing-sources",
+        "competitors",
+        "reuse"
+      ],
+      "action": "discovery"
+    },
+    {
+      "id": "kb",
+      "required": true,
+      "skill": "kb-creator",
+      "purpose": "Record domain and decisions. Canonical `knowledge-base/` and `state.kb`.",
+      "requirements": "User input, sources, or usable existing KB.",
+      "variants": [
+        "interview",
+        "import",
+        "reuse"
+      ],
+      "action": "kb"
+    },
+    {
+      "id": "visual-design",
+      "required": false,
+      "skill": "design-system",
+      "purpose": "Agree on a visual policy. `state.visual_design` and visual assets when selected.",
+      "requirements": "Visual surface for system generation.",
+      "variants": [
+        "system-and-mockups",
+        "system-only",
+        "off",
+        "deferred",
+        "reuse"
+      ],
+      "action": "design"
+    },
+    {
+      "id": "roadmap",
+      "required": true,
+      "skill": "roadmap-generator",
+      "purpose": "Prioritize work and record dependencies. Local `CHANGES.md` and `state.roadmap`.",
+      "requirements": "KB.",
+      "variants": [
+        "local-markdown",
+        "reuse"
+      ],
+      "action": null
+    },
+    {
+      "id": "task-management",
+      "required": true,
+      "skill": "active-orchestrator",
+      "purpose": "Record the explicit tracking decision in `state.foundation.phases[\"task-management\"]` and configure `.active-stack/roadmap.json`.",
+      "requirements": "Validated `CHANGES.md`; for ClickUp, the `active-roadmap` skill, verified list and available development statuses.",
+      "variants": [
+        "local",
+        "clickup"
+      ],
+      "action": "task-management"
+    },
+    {
+      "id": "team-mode",
+      "required": false,
+      "skill": "active-orchestrator",
+      "purpose": "Define the team and its working rules. `.active-stack/team.json`, `.github/pull_request_template.md`, `.github/CODEOWNERS`, ignore rules for local team files and `state.foundation.phases[\"team-mode\"]`.",
+      "requirements": "Local roadmap; for ClickUp, the `active-roadmap` skill.",
+      "variants": [
+        "new",
+        "reuse",
+        "update"
+      ],
+      "action": "team"
+    },
+    {
+      "id": "memory-policy",
+      "required": false,
+      "skill": "active-orchestrator",
+      "purpose": "Choose the team memory policy for this project. `.engram/config.json` and `.engram/active-stack.json` (written by `active-stack memory init`, only for `cloud-branch`), ignore rules in `.gitignore`, and `state.foundation.phases[\"memory-policy\"]`.",
+      "requirements": "The `active-stack` command; a Git repository.",
+      "variants": [
+        "cloud-branch",
+        "local",
+        "deferred",
+        "reuse"
+      ],
+      "action": "memory"
+    },
+    {
+      "id": "find-skill",
+      "required": false,
+      "skill": "find-skill",
+      "purpose": "Recommend or install relevant skills. `state.skills`.",
+      "requirements": "Project stack or user-supplied criteria.",
+      "variants": [
+        "recommend",
+        "install-selected"
+      ],
+      "action": "find-skill"
+    },
+    {
+      "id": "registry",
+      "required": false,
+      "skill": "skill-registry",
+      "purpose": "Index available skills. `.atl/skill-registry.md` and `state.registry`.",
+      "requirements": "Inventory, after skill installation if selected.",
+      "variants": [
+        "index",
+        "reuse"
+      ],
+      "action": "registry"
+    },
+    {
+      "id": "agents",
+      "required": true,
+      "skill": "agent-instruction",
+      "purpose": "Record operating rules and references. Applicable agent instruction file and `state.agents`.",
+      "requirements": "KB, roadmap and tracking decision; registry when selected or reused.",
+      "variants": [
+        "generate",
+        "update",
+        "reuse"
+      ],
+      "action": "rules"
+    }
+  ]
+}

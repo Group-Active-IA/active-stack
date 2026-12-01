@@ -15,11 +15,11 @@ export interface SesionTerminal {
   directory: string;
   agent: string;
   agentName: string;
-  mode: ModoTrabajo;
+  mode: ModoTrabajo | "foundation";
   running: boolean;
-  archived?: boolean;
   branch?: string;
   isolated?: boolean;
+  archived?: boolean;
 }
 interface VistaTerminal {
   supported: boolean;
