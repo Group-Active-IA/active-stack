@@ -1,3 +1,4 @@
+import type { PerfilChat } from "../agents/ChatAgente";
 import { fetchAPI } from "../generic/api";
 
 export type ModoTrabajo = "SDD" | "ODD";
@@ -27,6 +28,7 @@ interface VistaTerminal {
   programs: {id: string; name: string}[];
   sessions: SesionTerminal[];
   workspace?: CarpetaTrabajo;
+  chatDrivers?: Record<string, PerfilChat>;
 }
 interface Salida {data: string; offset: number; running: boolean; dropped: boolean}
 
