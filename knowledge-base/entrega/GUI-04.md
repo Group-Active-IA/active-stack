@@ -1,9 +1,9 @@
 # GUI-04 · Aplicación web embebida, navegación y componentes base
 
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F1 (hito A) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
-- Estado: **implementada** el 2026-12-01 (25 de 25 tareas del change). Falta abrir el PR a `main-UI`, la revisión de Matías Torres y el merge `(TBD)`. Reparto aprobado el 2026-11-30.
+- Estado: **en revisión**. Implementada el 2026-12-01 (25 de 25 tareas del change); [PR #111](https://github.com/Group-Active-IA/active-stack/pull/111) a `main-UI` abierto, a la espera de la revisión de Matías Torres y del merge. Reparto aprobado el 2026-11-30.
 - Change de OpenSpec: `gui-frontend-base`, creado y válido (`openspec validate --strict`). Sin archivar: se archiva después del merge, con la evidencia de uso.
-- Rama: `ui04-gui-frontend-base-UI` desde `main-UI`, PR a `main-UI` `(TBD: enlace al abrirlo)`.
+- Rama: `ui04-gui-frontend-base-UI` desde `main-UI`, [PR #111](https://github.com/Group-Active-IA/active-stack/pull/111) a `main-UI`.
 
 ## Campos de equipo
 
@@ -34,8 +34,7 @@ Frase de inicio: **«Soy Emiliano Caceres, quiero continuar con lo que me queda�
 
 1. Leé esta ficha, el [índice](../../docs/gui/index.md) y las [reglas](../../docs/reglas-para-trabajar-en-la-ui.md). Compará con `git` antes de dar algo por hecho: `git fetch origin`, la rama `ui04-gui-frontend-base-UI` y si ya tiene PR.
 2. Lo que falta, en orden:
-   - Subir la rama y abrir el PR a `main-UI` con la plantilla de la interfaz (`ui.md`), con la evidencia de pruebas y las capturas.
-   - Revisión y aprobación de Matías Torres; merge a `main-UI`.
+   - Revisión y aprobación de Matías Torres en el [PR #111](https://github.com/Group-Active-IA/active-stack/pull/111); correcciones si las pide; merge a `main-UI`.
    - Actualizar esta ficha con el enlace del PR y el estado «fusionada», y la fila de [CHANGES.md](../../CHANGES.md).
    - Registrar la evidencia de tiempo, tokens y costo y archivar el change `gui-frontend-base`.
 3. El código no se mergea a `main`: esta ficha y `CHANGES.md` sí se publican en `main` con una rama `docs/gui-04-<tema>`.

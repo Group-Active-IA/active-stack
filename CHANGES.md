@@ -11,7 +11,7 @@ Empezá por el [índice de la interfaz](docs/gui/index.md). [Propuesta](docs/gui
 | [GUI-01](knowledge-base/entrega/GUI-01.md) | Los PR corren pruebas automáticas (`ci-pr`) | GUI-00 | Matías Torres | pendiente |
 | [GUI-02](knowledge-base/entrega/GUI-02.md) | `active-stack gui` levanta un servidor local seguro (`gui-servidor-seguro`) | GUI-00 | Gianfranco Canciani | pendiente |
 | [GUI-03](knowledge-base/entrega/GUI-03.md) | Capa de aplicación común extraída de `headless` (`gui-capa-compartida`) | GUI-00 | Giuliano Espejo Mezzabotta | pendiente |
-| [GUI-04](knowledge-base/entrega/GUI-04.md) | Aplicación web embebida, navegación y componentes base (`gui-frontend-base`) | GUI-00 | Emiliano Caceres | implementada; PR a `main-UI` por abrir |
+| [GUI-04](knowledge-base/entrega/GUI-04.md) | Aplicación web embebida, navegación y componentes base (`gui-frontend-base`) | GUI-00 | Emiliano Caceres | en revisión ([PR #111](https://github.com/Group-Active-IA/active-stack/pull/111)) |
 | [GUI-05](knowledge-base/entrega/GUI-05.md) | Catálogo completo y registro de componentes (`gui-catalogo-y-registro`) | GUI-02, GUI-03, GUI-04 | Giuliano Espejo Mezzabotta | pendiente |
 | [GUI-06](knowledge-base/entrega/GUI-06.md) | Esta máquina en lectura: agentes, dependencias y backups (`gui-maquina-lectura`) | GUI-05 | Matías Torres | pendiente |
 | [GUI-07](knowledge-base/entrega/GUI-07.md) | Tres estados por agente (`gui-estado-de-agentes`) | GUI-06 | Emiliano Caceres | pendiente |
