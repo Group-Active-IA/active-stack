@@ -142,6 +142,7 @@ func runGUI(args []string, env guiEnv) int {
 				fmt.Fprintln(env.stderr, i18n.T(o.lang, "gui.session.revoked"))
 			}
 		},
+		ModelAssignments: providers.ModelAssignments(),
 		Page: server.PageText{
 			Lang:       string(o.lang),
 			Title:      i18n.T(o.lang, "gui.page.title"),
