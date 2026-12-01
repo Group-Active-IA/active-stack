@@ -51,9 +51,9 @@ func checksForHarnessAdapter(h model.Harness, adapter Adapter, homeDir string, o
 			return checkPermissions(h, adapter, homeDir)
 		}
 		if h.ID == engramCloudID {
-			return append(checkConfig(h, adapter, homeDir), cloudChecks(adapter, homeDir, o)...)
+			return append(checkConfig(h, adapter, homeDir, o), cloudChecks(adapter, homeDir, o)...)
 		}
-		return checkConfig(h, adapter, homeDir)
+		return checkConfig(h, adapter, homeDir, o)
 	case model.HarnessExternal:
 		return checkExternal(h, adapter, homeDir)
 	default:
@@ -103,7 +103,7 @@ func checkSkill(h model.Harness, adapter Adapter, homeDir string) []Check {
 // in the agent's instructions file. The section ID is the harness ID, the same
 // one the config installer writes (internal/harness/config: Inject uses
 // "sdd-orchestrator" for the orchestrator, installSection uses h.ID).
-func checkConfig(h model.Harness, adapter Adapter, homeDir string) []Check {
+func checkConfig(h model.Harness, adapter Adapter, homeDir string, o options) []Check {
 	// A config harness that is not the orchestrator and has no registered
 	// section fragment installs as an explicit no-op: there is nothing to verify
 	// and no marker was written (engram-cloud before its section exists).
@@ -127,6 +127,10 @@ func checkConfig(h model.Harness, adapter Adapter, homeDir string) []Check {
 
 	if h.ID == "sdd-orchestrator" && adapter.ConfigDelivery() == model.ConfigDeliveryManagedSkill {
 		if adapter.Agent() == model.AgentClaude {
+			if o.localOnly {
+				return []Check{{ID: fmt.Sprintf("config:%s:%s", h.ID, adapter.Agent()),
+					Description: "agent version probe excluded from local-only verification"}}
+			}
 			return checkManagedSkillConfig(h, adapter, homeDir)
 		}
 		return []Check{{ID: fmt.Sprintf("config:%s:%s", h.ID, adapter.Agent()), Run: func(context.Context) error {

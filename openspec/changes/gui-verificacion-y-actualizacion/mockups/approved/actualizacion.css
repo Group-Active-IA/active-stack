@@ -1,0 +1,7 @@
+.version { display:flex; align-items:center; justify-content:space-between; gap:14px; background:var(--as-color-accent-soft); margin-bottom:16px; }
+.version h2,.version p { margin:0; }
+.version button { margin:4px; }
+.revision { display:grid; grid-template-columns:1.6fr 1fr; gap:16px; align-items:start; }
+.revision li { margin:8px 0; }
+.maquina dialog { width:min(92%,540px); padding:20px; border:1px solid var(--as-color-line); border-radius:var(--as-radius-lg); }
+@media(max-width:850px) { .revision { grid-template-columns:1fr; } .version { display:block; } }

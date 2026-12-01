@@ -2,7 +2,9 @@ package config
 
 import (
 	"fmt"
+	"maps"
 	"path/filepath"
+	"slices"
 
 	"github.com/Group-Active-IA/active-stack/internal/agents/claude"
 	"github.com/Group-Active-IA/active-stack/internal/model"
@@ -68,6 +70,24 @@ func InstallWith(h model.Harness, adapters []AgentAdapter, homeDir string, opts 
 		}, nil
 	}
 
+	var claudeAssignments map[string]string
+	if slices.Contains(h.Toggles, "model-routing") {
+		for _, adapter := range adapters {
+			if adapter.Agent() == model.AgentClaude {
+				home := opts.Home
+				if home == "" {
+					home = homeDir
+				}
+				var err error
+				claudeAssignments, err = LoadModelAssignments(home)
+				if err != nil {
+					return Result{}, fmt.Errorf("config.Install: Claude model preferences: %w", err)
+				}
+				break
+			}
+		}
+	}
+
 	var warnings []string
 	var written []string
 	var modes map[model.Agent]string
@@ -78,6 +98,10 @@ func InstallWith(h model.Harness, adapters []AgentAdapter, homeDir string, opts 
 	}
 
 	for _, adapter := range adapters {
+		var assignments map[string]string
+		if adapter.Agent() == model.AgentClaude {
+			assignments = claudeAssignments
+		}
 		snapshotDir := filepath.Join(homeDir, ".active-stack", "backups",
 			fmt.Sprintf("%s-%s", h.ID, adapter.Agent()))
 
@@ -119,7 +143,7 @@ func InstallWith(h model.Harness, adapters []AgentAdapter, homeDir string, opts 
 				}
 				modes[adapter.Agent()] = "skill"
 			case model.AgentClaude:
-				mode, changed, warns, err := installManaged(h, adapter, homeDir, opts)
+				mode, changed, warns, err := installManaged(h, adapter, homeDir, opts, assignments)
 				warnings = append(warnings, warns...)
 				if err != nil {
 					return partialResult(), fmt.Errorf("config.Install: managed skill for agent %q: %w", adapter.Agent(), err)
@@ -146,7 +170,7 @@ func InstallWith(h model.Harness, adapters []AgentAdapter, homeDir string, opts 
 				// Adapter opts out of primary-agent injection.
 				continue
 			}
-			composed, err := Compose(h.Toggles, adapter.VariantKey())
+			composed, err := composeWithModelAssignments(h.Toggles, adapter.VariantKey(), assignments)
 			if err != nil {
 				return partialResult(), fmt.Errorf("config.Install: compose for agent %q: %w", adapter.Agent(), err)
 			}
@@ -163,7 +187,7 @@ func InstallWith(h model.Harness, adapters []AgentAdapter, homeDir string, opts 
 				// Adapter explicitly opts out of injection.
 				continue
 			}
-			composed, err := Compose(h.Toggles, adapter.VariantKey())
+			composed, err := composeWithModelAssignments(h.Toggles, adapter.VariantKey(), assignments)
 			if err != nil {
 				return partialResult(), fmt.Errorf("config.Install: compose for agent %q: %w", adapter.Agent(), err)
 			}
@@ -195,7 +219,7 @@ func InstallWith(h model.Harness, adapters []AgentAdapter, homeDir string, opts 
 // installManaged delivers the orchestrator for an agent with the managed skill
 // mode: layered (universal block + skill) when the Claude version allows it,
 // the legacy single block otherwise. It returns the mode ("skill" or "legacy").
-func installManaged(h model.Harness, adapter AgentAdapter, base string, opts InstallOptions) (string, bool, []string, error) {
+func installManaged(h model.Harness, adapter AgentAdapter, base string, opts InstallOptions, assignments map[string]string) (string, bool, []string, error) {
 	home := opts.Home
 	if home == "" {
 		home = base
@@ -211,7 +235,7 @@ func installManaged(h model.Harness, adapter AgentAdapter, base string, opts Ins
 	check := detect()
 
 	if check.State == claude.VersionInsufficient || check.State == claude.VersionUnknown {
-		composed, err := Compose(h.Toggles, adapter.VariantKey())
+		composed, err := composeWithModelAssignments(h.Toggles, adapter.VariantKey(), assignments)
 		if err != nil {
 			return "", false, nil, err
 		}
@@ -234,6 +258,14 @@ func installManaged(h model.Harness, adapter AgentAdapter, base string, opts Ins
 	layers, err := layersFn(h.Toggles)
 	if err != nil {
 		return "", false, nil, err
+	}
+	if len(assignments) != 0 {
+		table, err := applyModelTable(layers.Skill.Modules["model-assignments"], assignments)
+		if err != nil {
+			return "", false, nil, err
+		}
+		layers.Skill.Modules = maps.Clone(layers.Skill.Modules)
+		layers.Skill.Modules["model-assignments"] = table
 	}
 	native, ok := adapter.(interface{ SkillsDir(string) string })
 	if !ok {
