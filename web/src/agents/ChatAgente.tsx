@@ -1,29 +1,31 @@
 import { useEffect, useState } from "react";
-import { fetchAPI } from "../../generic/api";
-import { EstadoDecision, PermisoPendiente, PermisosAmplios, type DecisionCambio, type SolicitudCambio } from "../../generic/chat/PermisoPendiente";
-import { useIdioma } from "../../i18n/idioma";
-import type { DirectorioSesion } from "../../screens/terminalApi";
-import { Aviso, Boton, EstadoCarga } from "../../ui";
-import styles from "./ChatClaude.module.css";
+import { fetchAPI } from "../generic/api";
+import { EstadoDecision, PermisoPendiente, PermisosAmplios, type DecisionCambio, type SolicitudCambio } from "../generic/chat/PermisoPendiente";
+import { useIdioma } from "../i18n/idioma";
+import type { DirectorioSesion } from "../screens/terminalApi";
+import { Aviso, Boton, EstadoCarga } from "../ui";
+import styles from "./ChatAgente.module.css";
 
 const textos = {
   es: {
-    conversacion: "Conversación", sesion: "Sesión", carga: "Conectando con Claude Code",
-    aviso: "Los mensajes se envían al proveedor configurado en Claude Code.",
-    error: "Claude Code no pudo continuar el chat. Podés abrir la terminal.",
+    conversacion: "Conversación", sesion: "Sesión", carga: "Conectando con el agente",
+    aviso: "Los mensajes se envían al proveedor configurado en el agente.",
+    error: "El agente no pudo continuar el chat. Podés abrir la terminal.",
     lectura: "Chat sin herramientas de escritura", envio: "Enviar", mensaje: "Mensaje", usuario: "Vos",
     terminal: "Abrir en terminal", cierre: "Cerrar chat", detener: "Interrumpir", perdidos: "Parte del historial ya no está disponible.",
-    sinAutorizacion: "La edición dirigida requiere verificación con Claude Code.",
+    sinAutorizacion: "La edición dirigida requiere verificación con esta CLI.",
   },
   en: {
-    conversacion: "Conversation", sesion: "Session", carga: "Connecting to Claude Code",
-    aviso: "Messages go to the provider configured in Claude Code.",
-    error: "Claude Code could not continue the chat. You can open a terminal.",
+    conversacion: "Conversation", sesion: "Session", carga: "Connecting to the agent",
+    aviso: "Messages go to the provider configured in the agent.",
+    error: "The agent could not continue the chat. You can open a terminal.",
     lectura: "Chat with write tools disabled", envio: "Send", mensaje: "Message", usuario: "You",
     terminal: "Open terminal", cierre: "Close chat", detener: "Interrupt", perdidos: "Part of the conversation is no longer available.",
-    sinAutorizacion: "Mediated edits require verification with Claude Code.",
+    sinAutorizacion: "Mediated edits require verification with this CLI.",
   },
 } as const;
+
+export interface PerfilChat {chat: boolean; approvals: boolean; diff: boolean; broadPermissions?: boolean}
 
 interface Event extends DecisionCambio {sequence: number; type: string; text?: string}
 interface Frame {id: string; events: Event[]; pending?: SolicitudCambio; running: boolean; dropped: boolean}
@@ -39,8 +41,11 @@ function enviar<T>(route: string, body: object) {
   return pedir<T>(route, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
 }
 
-export function ChatClaude({projectId, directoryChoice, allowShared, onClose, onTerminal}: {
+export function ChatAgente({projectId, agentId, agentName, perfil, directoryChoice, allowShared, onClose, onTerminal}: {
   projectId: string;
+  agentId: string;
+  agentName: string;
+  perfil: PerfilChat;
   directoryChoice: DirectorioSesion;
   allowShared: boolean;
   onClose: () => void;
@@ -58,8 +63,7 @@ export function ChatClaude({projectId, directoryChoice, allowShared, onClose, on
   const [unavailable, setUnavailable] = useState(false);
   const [failed, setFailed] = useState(false);
   const [dropped, setDropped] = useState(false);
-  const [canEdit, setCanEdit] = useState(false);
-  const [broadPermissions, setBroadPermissions] = useState(false);
+  const canEdit = perfil.approvals && perfil.diff;
 
   useEffect(() => {
     const stop = new AbortController();
@@ -99,11 +103,7 @@ export function ChatClaude({projectId, directoryChoice, allowShared, onClose, on
     }
     async function start() {
       try {
-        const profiles = await pedir<Record<string, {approvals: boolean; diff: boolean; broadPermissions?: boolean}>>("/drivers", {signal: stop.signal});
-        if (stop.signal.aborted) return;
-        setCanEdit(profiles.claude?.approvals === true && profiles.claude.diff === true);
-        setBroadPermissions(profiles.claude?.broadPermissions === true);
-        const first = await enviar<Frame>("/start", {projectId, agent: "claude", directoryChoice, allowShared});
+        const first = await enviar<Frame>("/start", {projectId, agent: agentId, directoryChoice, allowShared});
         current = first.id;
         if (stop.signal.aborted) {
           await enviar("/close", {projectId, id: current});
@@ -121,7 +121,7 @@ export function ChatClaude({projectId, directoryChoice, allowShared, onClose, on
       clearTimeout(timer);
       if (current) void enviar("/close", {projectId, id: current}).catch(() => {});
     };
-  }, [projectId, directoryChoice, allowShared]);
+  }, [projectId, agentId, directoryChoice, allowShared]);
 
   async function send() {
     if (sending || busy || !message.trim() || !id) return;
@@ -148,7 +148,7 @@ export function ChatClaude({projectId, directoryChoice, allowShared, onClose, on
       {dropped && <Aviso tono="atencion">{t.perdidos}</Aviso>}
       <div className={styles.messages} role="log">
         {events.map(event => <div key={event.sequence} className={event.type === "user.message" ? styles.user : styles.agent}>
-          <strong>{event.type === "user.message" ? t.usuario : "Claude Code"}</strong>
+          <strong>{event.type === "user.message" ? t.usuario : agentName}</strong>
           <p>{event.text}</p>
         </div>)}
       </div>
@@ -160,10 +160,10 @@ export function ChatClaude({projectId, directoryChoice, allowShared, onClose, on
     </section>
     <section className={styles.panel}>
       <h2>{t.sesion}</h2>
-      <p>Claude Code</p>
+      <p>{agentName}</p>
       {!canEdit && <><p>{t.lectura}</p><p>{t.sinAutorizacion}</p></>}
       <p>{t.aviso}</p>
-      {broadPermissions && <PermisosAmplios />}
+      {perfil.broadPermissions && <PermisosAmplios />}
       {canEdit && !unavailable && approval &&
         <PermisoPendiente key={approval.id} solicitud={approval} decidir={decide} />}
       {resultado && <EstadoDecision resultado={resultado} />}
