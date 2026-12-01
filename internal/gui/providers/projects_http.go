@@ -1,0 +1,170 @@
+package providers
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"io/fs"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+)
+
+const projectRequestLimit = 16 << 10
+
+type ProjectDirectory struct {
+	Path     string   `json:"path"`
+	Display  string   `json:"display"`
+	Children []string `json:"children"`
+}
+
+// directorySelection resolves the chooser's home-relative path. Only visible
+// real directories enter the chooser, and the root handle confines lookups.
+func (r *ProjectRegistry) directorySelection(selection string) (string, *os.Root, error) {
+	if selection == "" {
+		selection = "."
+	}
+	if !fs.ValidPath(selection) || strings.ContainsRune(selection, '\\') {
+		return "", nil, ErrProjectInput
+	}
+	if selection != "." {
+		for _, segment := range strings.Split(selection, "/") {
+			if !validProjectName(segment) {
+				return "", nil, ErrProjectInput
+			}
+		}
+	}
+	home, err := filepath.EvalSymlinks(r.home)
+	if err != nil {
+		return "", nil, ErrProjectUnavailable
+	}
+	root, err := os.OpenRoot(home)
+	if err != nil {
+		return "", nil, ErrProjectUnavailable
+	}
+	defer root.Close()
+	relative := filepath.FromSlash(selection)
+	for dir := relative; dir != "."; dir = filepath.Dir(dir) {
+		info, err := root.Lstat(dir)
+		if err != nil || !info.IsDir() {
+			return "", nil, ErrProjectUnavailable
+		}
+	}
+	selected, err := root.OpenRoot(relative)
+	if err != nil {
+		return "", nil, ErrProjectUnavailable
+	}
+	return filepath.Join(home, relative), selected, nil
+}
+
+func (r *ProjectRegistry) directory(selection string) (ProjectDirectory, error) {
+	display, root, err := r.directorySelection(selection)
+	if err != nil {
+		return ProjectDirectory{}, err
+	}
+	defer root.Close()
+	children, err := fs.ReadDir(root.FS(), ".")
+	if err != nil {
+		return ProjectDirectory{}, err
+	}
+	out := ProjectDirectory{Path: selection, Display: display, Children: []string{}}
+	for _, child := range children {
+		if child.IsDir() && validProjectName(child.Name()) {
+			out.Children = append(out.Children, child.Name())
+		}
+	}
+	slices.Sort(out.Children)
+	return out, nil
+}
+
+func (r *ProjectRegistry) inspect(selection string) (ProjectInspection, error) {
+	_, root, err := r.directorySelection(selection)
+	if err != nil {
+		return ProjectInspection{}, err
+	}
+	defer root.Close()
+	return inspectProjectRoot(root), nil
+}
+
+func inspectProjectRoot(root *os.Root) ProjectInspection {
+	// Marker metadata only. In particular, do not open .git or any user
+	// configuration, even when a file or link uses a marker name.
+	git, gitErr := root.Lstat(".git")
+	spec, specErr := root.Lstat("openspec")
+	foundation, foundationErr := root.Lstat(".active-orchestrator-state.json")
+	return ProjectInspection{
+		Git:        gitErr == nil && (git.IsDir() || git.Mode().IsRegular()),
+		OpenSpec:   specErr == nil && spec.IsDir(),
+		Foundation: foundationErr == nil && foundation.Mode().IsRegular(),
+	}
+}
+
+// ServeProjects is the handler for the authenticated project collection.
+// The server must wrap it in its session and provenance checks.
+func (r *ProjectRegistry) ServeProjects(w http.ResponseWriter, req *http.Request) {
+	switch req.Method {
+	case http.MethodGet:
+		list, err := r.List()
+		writeProjectReply(w, http.StatusOK, list, err)
+	case http.MethodPost:
+		var input ProjectRequest
+		decoder := json.NewDecoder(http.MaxBytesReader(w, req.Body, projectRequestLimit))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&input); err != nil || decoder.Decode(new(any)) != io.EOF {
+			writeProjectReply(w, http.StatusOK, nil, ErrProjectInput)
+			return
+		}
+		dir, root, err := r.directorySelection(input.Path)
+		if err != nil {
+			writeProjectReply(w, http.StatusOK, nil, err)
+			return
+		}
+		defer root.Close()
+		project, err := r.addInFolder(req.Context(), input, dir, root)
+		writeProjectReply(w, http.StatusCreated, project, err)
+	default:
+		w.WriteHeader(http.StatusMethodNotAllowed)
+	}
+}
+
+func (r *ProjectRegistry) ServeProjectDirectories(w http.ResponseWriter, req *http.Request) {
+	if req.Method != http.MethodGet {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	folders, err := r.directory(req.URL.Query().Get("path"))
+	writeProjectReply(w, http.StatusOK, folders, err)
+}
+
+func (r *ProjectRegistry) ServeProjectInspection(w http.ResponseWriter, req *http.Request) {
+	if req.Method != http.MethodGet {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	inspection, err := r.inspect(req.URL.Query().Get("path"))
+	writeProjectReply(w, http.StatusOK, inspection, err)
+}
+
+func writeProjectReply(w http.ResponseWriter, status int, payload any, err error) {
+	if err != nil {
+		var code string
+		switch {
+		case errors.Is(err, ErrProjectInput):
+			status, code = http.StatusBadRequest, "invalid"
+		case errors.Is(err, ErrProjectUnavailable):
+			status, code = http.StatusNotFound, "unavailable"
+		case errors.Is(err, ErrProjectExists):
+			status, code = http.StatusConflict, "exists"
+		case errors.Is(err, ErrProjectGit):
+			status, code = http.StatusBadGateway, "git"
+		default:
+			status, code = http.StatusInternalServerError, "registry"
+		}
+		payload = map[string]string{"error": code}
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(payload)
+}
