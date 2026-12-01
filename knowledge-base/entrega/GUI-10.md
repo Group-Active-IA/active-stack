@@ -11,7 +11,7 @@
 - **Depende de:** GUI-07, GUI-08, GUI-09.
 - **Zona:** `internal/gui/`, `web/src/screens/`.
 - **Modo:** SDD
-- **Responsable:** Giuliano Espejo Mezzabotta (`Giuliano-Espejo`)
+- **Responsable:** Matías Torres (`MatyAlts`)
 - **Revisa:** Emiliano Caceres (`cachi001`)
 - **Governance:** alto.
 

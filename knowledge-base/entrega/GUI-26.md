@@ -11,7 +11,7 @@
 - **Depende de:** GUI-11.
 - **Zona:** `internal/harness/config/`.
 - **Modo:** SDD
-- **Responsable:** Giuliano Espejo Mezzabotta (`Giuliano-Espejo`)
+- **Responsable:** Matías Torres (`MatyAlts`)
 - **Revisa:** Emiliano Caceres (`cachi001`)
 - **Governance:** alto.
 

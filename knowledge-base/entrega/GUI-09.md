@@ -11,7 +11,7 @@
 - **Depende de:** GUI-03.
 - **Zona:** `internal/backup/`.
 - **Modo:** SDD
-- **Responsable:** Gianfranco Canciani (`Gianfranco05`)
+- **Responsable:** Matías Torres (`MatyAlts`)
 - **Revisa:** Giuliano Espejo Mezzabotta (`Giuliano-Espejo`)
 - **Governance:** alto.
 

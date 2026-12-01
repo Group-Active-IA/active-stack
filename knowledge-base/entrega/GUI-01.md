@@ -1,7 +1,7 @@
 # GUI-01 · Los PR corren pruebas automáticas
 
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F1 (hito A) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
-- Estado: en implementación. Reparto aprobado el 2026-11-30.
+- Estado: **fusionada** ([PR #108](https://github.com/Group-Active-IA/active-stack/pull/108)).
 - Change de OpenSpec: [`ci-pr`](../../openspec/changes/ci-pr/proposal.md).
 - Rama: `feat/ci-pr` desde `main`, PR a `main`.
 

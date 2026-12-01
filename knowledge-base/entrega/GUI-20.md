@@ -11,7 +11,7 @@
 - **Depende de:** GUI-16, GUI-17.
 - **Zona:** `internal/gui/drivers/claude/`, `web/src/agents/`.
 - **Modo:** SDD
-- **Responsable:** Gianfranco Canciani (`Gianfranco05`)
+- **Responsable:** Matías Torres (`MatyAlts`)
 - **Revisa:** Giuliano Espejo Mezzabotta (`Giuliano-Espejo`)
 - **Governance:** alto.
 
@@ -23,7 +23,7 @@
 
 ## Antes de empezar
 
-Condición de entrada: respuesta sobre términos. Primer paso: prueba 1, con tope de gasto aprobado.
+La prueba 1 usa Claude Code oficial con una suscripción y sin API key. Si el entorno de implementación carece de esa cuenta, la prueba real queda pendiente para una persona con suscripción. La consulta de términos sigue pendiente para el eventual pase de main-UI a main. El chat puede desactivarse desde la interfaz.
 
 ## Cómo retomar
 

@@ -11,8 +11,8 @@
 - **Depende de:** GUI-12.
 - **Zona:** `internal/gui/providers/`, `web/src/harnesses/`.
 - **Modo:** SDD
-- **Responsable:** Emiliano Caceres (`cachi001`)
-- **Revisa:** Matías Torres (`MatyAlts`)
+- **Responsable:** Matías Torres (`MatyAlts`)
+- **Revisa:** Emiliano Caceres (`cachi001`)
 - **Governance:** bajo.
 
 ## Criterios de aceptación
