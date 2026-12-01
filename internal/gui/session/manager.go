@@ -63,14 +63,13 @@ type Output struct {
 }
 
 type active struct {
-	mu             sync.Mutex
-	info           Session
-	proc           process
-	input          chan []byte
-	done           chan struct{}
-	start          uint64
-	data           []byte
-	cleanWorkspace func()
+	mu    sync.Mutex
+	info  Session
+	proc  process
+	input chan []byte
+	done  chan struct{}
+	start uint64
+	data  []byte
 }
 
 type Manager struct {
@@ -189,9 +188,6 @@ func (m *Manager) StartIn(projectID, agent, mode string, choice DirectoryChoice,
 	}
 	terminal, err := m.startProcess(path, nil, directory, 100, 28)
 	if err != nil {
-		if tree != nil {
-			tree.removeClean()
-		}
 		return Session{}, ErrUnavailable
 	}
 	info := Session{
@@ -199,15 +195,6 @@ func (m *Manager) StartIn(projectID, agent, mode string, choice DirectoryChoice,
 		Mode: mode, Running: true, Branch: branch, Isolated: tree != nil,
 	}
 	s := &active{info: info, proc: terminal, input: make(chan []byte, 32), done: make(chan struct{})}
-	if tree != nil {
-		s.cleanWorkspace = func() {
-			m.mu.Lock()
-			defer m.mu.Unlock()
-			if m.countInDirectory(tree.path) == 0 {
-				tree.removeClean()
-			}
-		}
-	}
 	m.sessions[id] = s
 	go s.run()
 	return info, nil
@@ -256,9 +243,6 @@ func (s *active) run() {
 	s.mu.Lock()
 	s.info.Running = false
 	s.mu.Unlock()
-	if s.cleanWorkspace != nil {
-		s.cleanWorkspace()
-	}
 	close(s.done)
 }
 

@@ -15,16 +15,16 @@ The GUI SHALL show existing active sessions in the selected registered folder an
 - **WHEN** the person selects and confirms an isolated worktree for a registered Git project with a valid HEAD
 - **THEN** the session SHALL start in a separate local worktree on a new local branch
 
-### Requirement: Preserve worktree changes
+### Requirement: Preserve worktrees and branches
 
-The session manager SHALL only remove its own demonstrably clean worktree after the session ends and SHALL never use force removal.
+The session manager SHALL retain Git worktrees and branches created for isolated sessions.
 
-#### Scenario: Closing would lose changes
+#### Scenario: An isolated session closes
 
-- **WHEN** the worktree has tracked, untracked, ignored or potentially index-hidden changes, or is still used by another active session
-- **THEN** the session manager SHALL keep the worktree
+- **WHEN** an isolated session closes or its process ends
+- **THEN** the manager SHALL retain the worktree and branch with their existing contents
 
-#### Scenario: Owned worktree is clean
+#### Scenario: An isolated session fails to start
 
-- **WHEN** the session ends and its worktree passes safety and clean checks
-- **THEN** Git MAY remove the clean worktree without forcing and without removing its branch
+- **WHEN** Git created the isolation worktree and the agent fails to start
+- **THEN** the manager SHALL retain the worktree and branch
