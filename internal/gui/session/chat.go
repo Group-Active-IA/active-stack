@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"os"
 	"sync"
 	"time"
 
@@ -21,6 +22,7 @@ type chat struct {
 	directory     string
 	running       bool
 	session       drivers.Session
+	cancel        context.CancelFunc
 	events        []chatEvent
 	sequence      uint64
 	pending       *pendingChatApproval
@@ -47,7 +49,11 @@ type chatOutput struct {
 // ConfigureClaudeChat uses the CLI program selected from the catalog.
 func (m *Manager) ConfigureClaudeChat() {
 	if program, ok := m.programs["claude"]; ok {
-		m.AddDriver(claude.New(program.Bin))
+		driver := claude.New(program.Bin)
+		if os.Getenv("ACTIVE_STACK_CLAUDE_VERIFY_PERMISSIONS") == "1" {
+			driver = claude.NewPermissionVerification(program.Bin)
+		}
+		m.AddDriver(driver)
 	}
 }
 
@@ -69,7 +75,13 @@ func (m *Manager) listChatDrivers() map[string]drivers.Capabilities {
 	return out
 }
 
-func (m *Manager) startChat(project, agent string, choice DirectoryChoice, allowShared bool) (*chat, error) {
+type chatReservation struct {
+	directory string
+	cancel    context.CancelFunc
+	done      chan struct{}
+}
+
+func (m *Manager) startChat(request context.Context, project, agent string, choice DirectoryChoice, allowShared bool) (*chat, error) {
 	root, err := m.resolver.OpenProject(project)
 	if err != nil {
 		return nil, ErrUnavailable
@@ -80,48 +92,83 @@ func (m *Manager) startChat(project, agent string, choice DirectoryChoice, allow
 		return nil, ErrUnavailable
 	}
 	id := hex.EncodeToString(random[:])
+	life, cancel := context.WithCancel(context.Background())
+	reservation := chatReservation{directory: root.Name(), cancel: cancel, done: make(chan struct{})}
+	driver, tree, err := m.reserveChat(id, agent, choice, allowShared, &reservation)
+	if err != nil {
+		cancel()
+		return nil, err
+	}
+	defer close(reservation.done)
+
+	// The request can cancel initialization. A published chat has a longer
+	// lifetime and is cancelled by the session manager or its own exit.
+	stopRequest := context.AfterFunc(request, cancel)
+	if request.Err() != nil {
+		cancel()
+	}
+	session, err := driver.Start(life, drivers.SessionSpec{Directory: reservation.directory})
+	stopRequest()
+
+	m.mu.Lock()
+	if err == nil && request.Err() == nil && !m.closed {
+		c := &chat{id: id, project: project, agent: agent, directory: reservation.directory, running: true, session: session, cancel: cancel,
+			capabilities: driver.Capabilities(), approvalTTL: approvalLifetime, approvalsSeen: make(map[string]struct{}), done: make(chan struct{})}
+		delete(m.startingChats, id)
+		m.chats[id] = c
+		m.consumption.Observe(id, agent, nil, time.Now())
+		go m.watchChat(c, tree)
+		m.mu.Unlock()
+		return c, nil
+	}
+	m.mu.Unlock()
+
+	cancel()
+	if session != nil {
+		_ = session.Close()
+	}
+	m.mu.Lock()
+	delete(m.startingChats, id)
+	if tree != nil && m.countInDirectory(tree.path) == 0 {
+		tree.removeClean()
+	}
+	m.mu.Unlock()
+	return nil, ErrUnavailable
+}
+
+func (m *Manager) reserveChat(id, agent string, choice DirectoryChoice, allowShared bool, start *chatReservation) (drivers.AgentDriver, *ownedWorktree, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	driver := m.drivers[agent]
 	if driver == nil || !driver.Capabilities().Chat {
-		return nil, ErrUnavailable
+		return nil, nil, ErrUnavailable
 	}
-	if m.closed || len(m.sessions)+len(m.chats) >= maxSessions {
-		return nil, ErrBusy
-	}
-	directory := root.Name()
-	if choice == DirectoryCurrent && !allowShared && m.countInDirectory(directory) != 0 {
-		return nil, ErrSharedDirectory
+	if m.closed || len(m.sessions)+len(m.chats)+len(m.startingChats) >= maxSessions {
+		return nil, nil, ErrBusy
 	}
 	var tree *ownedWorktree
 	switch choice {
 	case DirectoryCurrent:
+		if !allowShared && m.countInDirectory(start.directory) != 0 {
+			return nil, nil, ErrSharedDirectory
+		}
 	case DirectoryIsolated:
-		tree, err = m.workspacePolicy.create(directory, id)
+		var err error
+		tree, err = m.workspacePolicy.create(start.directory, id)
 		if err != nil {
-			return nil, ErrUnavailable
+			return nil, nil, ErrUnavailable
 		}
-		directory = tree.path
+		start.directory = tree.path
 	default:
-		return nil, ErrInvalid
+		return nil, nil, ErrInvalid
 	}
-	session, err := driver.Start(context.Background(), drivers.SessionSpec{Directory: directory})
-	if err != nil {
-		if tree != nil {
-			tree.removeClean()
-		}
-		return nil, ErrUnavailable
-	}
-	c := &chat{id: id, project: project, agent: agent, directory: directory, running: true, session: session,
-		capabilities: driver.Capabilities(), approvalTTL: approvalLifetime, approvalsSeen: make(map[string]struct{}), done: make(chan struct{})}
-	m.chats[id] = c
-	m.consumption.Observe(id, agent, nil, time.Now())
-	go m.watchChat(c, tree)
-	return c, nil
+	m.startingChats[id] = *start
+	return driver, tree, nil
 }
 
 func (m *Manager) watchChat(c *chat, tree *ownedWorktree) {
 	defer close(c.done)
+	defer c.cancel()
 	rejected := make(chan string, 8)
 	defer close(rejected)
 	go func() {

@@ -28,6 +28,18 @@ func validWireID(id json.RawMessage) bool {
 	return err == nil
 }
 
+// permissionIDKey canonicalizes a validated number or string ID without
+// conflating the JSON-RPC types.
+func permissionIDKey(id json.RawMessage) string {
+	if id[0] == '"' {
+		var value string
+		_ = json.Unmarshal(id, &value)
+		return "string:" + value
+	}
+	value, _ := strconv.ParseInt(string(id), 10, 64)
+	return "number:" + strconv.FormatInt(value, 10)
+}
+
 func (s *session) Send(ctx context.Context, message drivers.Message) error {
 	s.actions.Lock()
 	defer s.actions.Unlock()

@@ -17,10 +17,11 @@ import (
 )
 
 type approvalFixture struct {
-	events  chan drivers.Event
-	decided chan drivers.Decision
-	path    string
-	close   sync.Once
+	events         chan drivers.Event
+	decided        chan drivers.Decision
+	path           string
+	close          sync.Once
+	beforeDecision func()
 }
 
 func (f *approvalFixture) Events() <-chan drivers.Event                { return f.events }
@@ -31,6 +32,9 @@ func (f *approvalFixture) Close() error {
 	return nil
 }
 func (f *approvalFixture) Decide(ctx context.Context, _ string, decision drivers.Decision) error {
+	if f.beforeDecision != nil {
+		f.beforeDecision()
+	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -51,7 +55,7 @@ func newApprovalFixture(t *testing.T, ttl time.Duration, capable bool) (*Manager
 		t.Fatal(err)
 	}
 	m := NewManager(nil, nil)
-	c := &chat{id: "chat", project: "project", directory: dir, running: true, session: fixture,
+	c := &chat{id: "chat", project: "project", directory: dir, running: true, session: fixture, cancel: func() {},
 		capabilities: drivers.Capabilities{Approvals: capable, Diff: capable}, approvalTTL: ttl,
 		approvalsSeen: make(map[string]struct{}), done: make(chan struct{})}
 	m.chats[c.id] = c
@@ -153,6 +157,30 @@ func TestChatApprovalConcurrentRequestsAllowOnce(t *testing.T) {
 	}
 	fixtureDecision(t, f, drivers.Allow)
 	assertFile(t, f, "new\n")
+}
+
+func TestChatApprovalDisconnectPreservesOrDeliversDecision(t *testing.T) {
+	_, c, f := newApprovalFixture(t, time.Minute, true)
+	f.events <- makeRequest("1")
+	waitForApproval(t, c, "1")
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := c.decide(cancelled, "1", drivers.Allow); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled before consumption: %v", err)
+	}
+	waitForApproval(t, c, "1")
+
+	request, disconnect := context.WithCancel(context.Background())
+	defer disconnect()
+	f.beforeDecision = disconnect
+	if err := c.decide(request, "1", drivers.Deny); err != nil {
+		t.Fatalf("disconnect during delivery: %v", err)
+	}
+	fixtureDecision(t, f, drivers.Deny)
+	assertFile(t, f, "old\n")
+	if err := c.decide(context.Background(), "1", drivers.Allow); !errors.Is(err, drivers.ErrRequestGone) {
+		t.Fatalf("replayed decision: %v", err)
+	}
 }
 
 func TestChatApprovalExpiresAndReportsClosure(t *testing.T) {
