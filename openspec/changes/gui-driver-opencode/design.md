@@ -7,9 +7,9 @@
 
 ## UI Mockups
 
-Design system revision: 2  
-Decision: yes (2026-12-01).  
-Mockups: `mockups/GUI-24/index.html`, Figma Fusión reference.  
-Approval: approved (2026-12-01, by Matías Torres).  
-Preview: rendered (2026-12-01), 390 × 844 and 1440 × 900. Approved package SHA-256 `db8e08792b820b7022a90decb524d324a4114df5898c8730b06376126602e824`.  
-Visual verify: pending.
+- Design system revision: 2
+- Decision: yes (2026-12-01).
+- Mockups: `mockups/GUI-24/index.html`, Figma Fusión reference.
+- Approval: approved (2026-12-01, by Matías Torres).
+- Preview: rendered (2026-12-01), 390 × 844 and 1440 × 900. Approved package SHA-256 `db8e08792b820b7022a90decb524d324a4114df5898c8730b06376126602e824`.
+- Visual verify: differences (2026-12-01). [Four Chrome captures and recorded differences](mockups/verify/README.md).
