@@ -9,7 +9,7 @@ export const en: Record<ClaveTexto, string> = {
   "nav.grupo.proyecto": "Project",
   "nav.grupo.maquina": "This machine",
   "ruta.proyectos": "Projects",
-  "ruta.proyectosNuevo": "Add or create",
+  "ruta.proyectosNuevo": "Add project",
   "ruta.catalogo": "Catalog",
   "ruta.resumen": "Summary",
   "ruta.trabajo": "Work",

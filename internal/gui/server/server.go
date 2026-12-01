@@ -26,6 +26,14 @@ const (
 	shutdownTimeout = 3 * time.Second
 )
 
+// ProjectEndpoints supplies project registry handlers behind the server's
+// normal API authentication and provenance checks.
+type ProjectEndpoints interface {
+	ServeProjects(http.ResponseWriter, *http.Request)
+	ServeProjectDirectories(http.ResponseWriter, *http.Request)
+	ServeProjectInspection(http.ResponseWriter, *http.Request)
+}
+
 // Options configures a Server.
 type Options struct {
 	// Listener must be bound to the loopback address; see Listen.
@@ -40,6 +48,8 @@ type Options struct {
 	ModelAssignments http.Handler
 	// MachineJSON is the display-only machine snapshot supplied by the caller.
 	MachineJSON func() ([]byte, error)
+	// Projects is the project provider supplied by the command.
+	Projects ProjectEndpoints
 	// MachineActions exposes only the guarded operation routes.
 	MachineActions http.Handler
 	// MachineMaintenance exposes verification and self-update.
@@ -63,6 +73,7 @@ type Server struct {
 	modelAssignments http.Handler
 	machineJSON      func() ([]byte, error)
 	machineActions   http.Handler
+	projects         ProjectEndpoints
 	maintenance      http.Handler
 	now              func() time.Time
 	// firstCode is kept for URL only; access decides whether it still works.
@@ -107,6 +118,7 @@ func New(o Options) (*Server, error) {
 		catalogJSON:      append([]byte(nil), o.CatalogJSON...),
 		machineJSON:      o.MachineJSON,
 		machineActions:   o.MachineActions,
+		projects:         o.Projects,
 		maintenance:      o.MachineMaintenance,
 		now:              o.Now,
 		firstCode:        code,
@@ -134,6 +146,11 @@ func (s *Server) routes() []route {
 		{http.MethodPost, "/api/v1/auth/exchange", true, s.exchange},
 		{http.MethodGet, "/api/v1/meta", false, s.serveMeta},
 	}
+	if documents, ok := s.projects.(interface {
+		ServeProjectDocuments(http.ResponseWriter, *http.Request)
+	}); ok {
+		routes = append(routes, route{http.MethodGet, "/api/v1/projects/{id}/documents", false, documents.ServeProjectDocuments})
+	}
 	if s.frontend != nil {
 		routes = append(routes, route{http.MethodGet, "/app/", false, s.serveFrontend})
 	}
@@ -148,6 +165,19 @@ func (s *Server) routes() []route {
 	}
 	if s.machineJSON != nil {
 		routes = append(routes, route{http.MethodGet, "/api/v1/machine", false, s.serveMachine})
+	}
+	if s.projects != nil {
+		routes = append(routes,
+			route{http.MethodGet, "/api/v1/projects", false, s.projects.ServeProjects},
+			route{http.MethodPost, "/api/v1/projects", false, s.projects.ServeProjects},
+			route{http.MethodGet, "/api/v1/projects/directories", false, s.projects.ServeProjectDirectories},
+			route{http.MethodGet, "/api/v1/projects/inspect", false, s.projects.ServeProjectInspection},
+		)
+	}
+	if summary, ok := s.projects.(interface {
+		ServeProjectSummary(http.ResponseWriter, *http.Request)
+	}); ok {
+		routes = append(routes, route{http.MethodGet, "/api/v1/projects/summary", false, summary.ServeProjectSummary})
 	}
 	if s.machineActions != nil {
 		root := "/api/v1/machine/operations"

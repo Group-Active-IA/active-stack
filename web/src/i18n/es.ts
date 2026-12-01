@@ -7,7 +7,7 @@ export const es = {
   "nav.grupo.proyecto": "Proyecto",
   "nav.grupo.maquina": "Esta máquina",
   "ruta.proyectos": "Proyectos",
-  "ruta.proyectosNuevo": "Agregar o crear",
+  "ruta.proyectosNuevo": "Agregar proyecto",
   "ruta.catalogo": "Catálogo",
   "ruta.resumen": "Resumen",
   "ruta.trabajo": "Trabajo",

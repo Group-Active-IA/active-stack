@@ -29,6 +29,7 @@ type guiEnv struct {
 	stdout, stderr io.Writer
 	lang           i18n.Lang // the saved preference
 	version        string
+	home           string
 	open           func(url string) error
 	// interrupt returns a context that ends when the person stops the command.
 	// It is asked for after the port question, so Ctrl+C still ends the command
@@ -47,7 +48,9 @@ func runGUICommand(args []string) int { return runGUI(args, guiCommandEnv()) }
 
 // guiCommandEnv is the real outside world of the command.
 func guiCommandEnv() guiEnv {
+	home, _ := os.UserHomeDir()
 	return guiEnv{
+		home:    home,
 		stdin:   os.Stdin,
 		stdout:  os.Stdout,
 		stderr:  os.Stderr,
@@ -130,6 +133,7 @@ func runGUI(args []string, env guiEnv) int {
 		MachineMaintenance: providers.MachineMaintenance(machineActions, env.version, func(exe string) {
 			restart <- exe
 		}),
+		Projects: providers.NewProjectRegistry(env.home),
 		AccessNotice: func(event server.AccessEvent) {
 			if event == server.AccessRedeemed {
 				fmt.Fprintln(env.stderr, i18n.T(o.lang, "gui.session.redeemed"))

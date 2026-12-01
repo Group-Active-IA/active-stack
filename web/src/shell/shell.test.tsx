@@ -49,10 +49,18 @@ describe("recorrido de la navegación", () => {
         expect(screen.getByRole("link", { name: "Modelos por fase" })).toBeDefined();
       } else if (r === "maquina/configuracion/modelos") {
         expect(screen.getByRole("status", { name: "Cargando modelos" })).toBeDefined();
+      } else if (r === "documentos") {
+        expect(screen.getByRole("link", { name: "Ir a Proyectos" })).toBeDefined();
       } else if (r === "catalogo") {
         expect(screen.getByText(DICCIONARIOS.es["catalogo.descripcion"])).toBeDefined();
       } else if (fichaMaquina) {
         expect(screen.getByText(DICCIONARIOS.es[r === "maquina/operaciones" ? "operacion.descripcion" : r === "maquina/actualizaciones" ? "actualizacion.descripcion" : "maquina.descripcion"])).toBeDefined();
+      } else if (r === "proyectos") {
+        expect(screen.getByRole("link", { name: "Agregar proyecto" })).toBeDefined();
+      } else if (r === "proyectos/nuevo") {
+        expect(screen.getByRole("group", { name: "Origen del proyecto" })).toBeDefined();
+      } else if (r === "resumen" || r === "arneses") {
+        expect(screen.getByRole("link", {name: "Ver proyectos"})).toBeDefined();
       } else {
         expect(screen.getByRole("status").textContent).toContain(DICCIONARIOS.es["pantalla.pendiente.titulo"]);
       }
@@ -78,9 +86,9 @@ describe("recorrido de la navegación", () => {
     expect(document.activeElement).toBe(document.body);
   });
 
-  it("Proyectos ofrece el enlace a Agregar o crear", () => {
+  it("Proyectos ofrece el enlace a Agregar proyecto", () => {
     render(<App />);
-    const enlace = screen.getByRole("link", { name: "Agregar o crear" });
+    const enlace = screen.getByRole("link", { name: "Agregar proyecto" });
     expect(enlace.getAttribute("href")).toBe("#/proyectos/nuevo");
   });
 });

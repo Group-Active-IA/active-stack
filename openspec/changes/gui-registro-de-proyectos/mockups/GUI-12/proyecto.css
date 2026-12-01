@@ -1,0 +1,21 @@
+.registro .origenes { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; margin: 0 0 18px; }
+.registro .origenes button { text-align:left; margin:0; background:var(--as-color-surface); color:var(--as-color-text); border:1px solid var(--as-color-line); min-height:68px; }
+.registro .origenes button[aria-pressed="true"] { border-color:var(--as-color-accent); box-shadow:0 0 0 1px var(--as-color-accent); }
+.registro .origenes small { display:block; margin-top:4px; }
+.registro section { max-width:950px; }
+.registro section label { display:block; font-size:14px; font-weight:600; }
+.registro section > label:not(:first-child) { margin-top:14px; }
+.registro .campo > div { display:flex; align-items:baseline; gap:12px; margin-bottom:16px; }
+.registro .campo input { flex:1; min-width:0; }
+.registro .campo button { white-space:nowrap; }
+.registro .acciones { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
+.registro .acciones button { margin-left:0; }
+.registro button.secundario,.registro .campo button { background:var(--as-color-surface-sunken); color:var(--as-color-text); }
+.registro .acciones button:last-child { background:var(--as-color-accent); color:var(--as-color-on-accent); }
+.registro dialog { width:min(90%,460px); border:1px solid var(--as-color-line); border-radius:var(--as-radius-lg); background:var(--as-color-surface); color:var(--as-color-text); padding:20px; }
+@media(max-width:700px) {
+ .registro .origenes { grid-template-columns:1fr; gap:8px; }
+ .registro .origenes button { min-height:52px; }
+ .registro .campo > div { flex-wrap:wrap; }
+ .registro .campo button { margin-top:0; }
+}
