@@ -20,14 +20,19 @@ import (
 
 const maxMessage = 16 << 10
 
-// Driver defaults to conversation only. The edit profile is exercised with a
-// fixture until the supported CLI's permission enforcement is verified.
+// Driver defaults to conversation only. The edit verification profile is opt-in.
 type Driver struct {
-	binary string
-	edit   bool
+	binary             string
+	edit               bool
+	verifySubscription bool
 }
 
 func New(binary string) Driver { return Driver{binary: binary} }
+
+// NewPermissionVerification enables the existing mediated Edit/Write profile.
+func NewPermissionVerification(binary string) Driver {
+	return Driver{binary: binary, edit: true, verifySubscription: true}
+}
 
 func (d Driver) Agent() model.Agent { return model.AgentClaude }
 
@@ -68,6 +73,26 @@ func (d Driver) StartWithModel(ctx context.Context, spec drivers.SessionSpec, mo
 	}
 	cmd := exec.CommandContext(ctx, path, args...)
 	cmd.Dir = spec.Directory
+	cmd.Env = subscriptionEnv()
+	if d.verifySubscription {
+		authCtx, stop := context.WithTimeout(ctx, 10*time.Second)
+		auth := exec.CommandContext(authCtx, path, "auth", "status")
+		auth.Env = cmd.Env
+		auth.Dir = spec.Directory
+		output, err := auth.Output()
+		stop()
+		var status struct {
+			LoggedIn     bool   `json:"loggedIn"`
+			AuthMethod   string `json:"authMethod"`
+			Subscription string `json:"subscriptionType"`
+			Provider     string `json:"apiProvider"`
+		}
+		if err != nil || json.Unmarshal(output, &status) != nil || !status.LoggedIn ||
+			status.AuthMethod != "claude.ai" || status.Provider != "firstParty" || !paidSubscription(status.Subscription) {
+			cancel()
+			return nil, drivers.ErrUnavailable
+		}
+	}
 	// The official CLI resolves its own sign-in. Do not load or copy tokens.
 	cmd.WaitDelay = 2 * time.Second
 	in, err := cmd.StdinPipe()
@@ -263,3 +288,28 @@ func (s *conversation) run(cmd *exec.Cmd) {
 
 var _ drivers.AgentDriver = Driver{}
 var _ drivers.Session = (*conversation)(nil)
+
+// Keep the official sign-in profile while filtering API credential and endpoint overrides.
+func subscriptionEnv() []string {
+	env := make([]string, 0)
+	for _, entry := range os.Environ() {
+		name, _, _ := strings.Cut(entry, "=")
+		switch strings.ToUpper(name) {
+		case "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL",
+			"CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX",
+			"CLAUDE_CODE_USE_FOUNDRY", "OPENAI_API_KEY":
+			continue
+		}
+		env = append(env, entry)
+	}
+	return env
+}
+
+func paidSubscription(name string) bool {
+	switch name {
+	case "pro", "max", "team", "enterprise":
+		return true
+	default:
+		return false
+	}
+}
