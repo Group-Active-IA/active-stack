@@ -1,8 +1,8 @@
 # GUI-01 · Los PR corren pruebas automáticas
 
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F1 (hito A) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
-- Estado: pendiente. Reparto aprobado el 2026-11-30.
-- Change de OpenSpec: `ci-pr`, todavía sin crear.
+- Estado: en implementación. Reparto aprobado el 2026-11-30.
+- Change de OpenSpec: [`ci-pr`](../../openspec/changes/ci-pr/proposal.md).
 - Rama: `feat/ci-pr` desde `main`, PR a `main`.
 
 ## Campos de equipo
