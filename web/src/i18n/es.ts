@@ -1,0 +1,31 @@
+// Español: define las claves. El inglés (en.ts) tiene que tener exactamente las mismas.
+export const es = {
+  "nav.principal": "Navegación principal",
+  "nav.menu": "Menú",
+  "nav.local": "Solo en esta máquina",
+  "nav.grupo.interfaz": "Interfaz",
+  "nav.grupo.proyecto": "Proyecto",
+  "nav.grupo.maquina": "Esta máquina",
+  "ruta.proyectos": "Proyectos",
+  "ruta.proyectosNuevo": "Agregar o crear",
+  "ruta.catalogo": "Catálogo",
+  "ruta.resumen": "Resumen",
+  "ruta.trabajo": "Trabajo",
+  "ruta.sesiones": "Sesiones",
+  "ruta.fundacion": "Fundación",
+  "ruta.arneses": "Arneses",
+  "ruta.documentos": "Documentos",
+  "ruta.agentes": "Agentes",
+  "ruta.actualizaciones": "Actualizaciones",
+  "ruta.backups": "Backups",
+  "ruta.configuracion": "Configuración",
+  "ruta.uso": "Uso",
+  "pantalla.pendiente.titulo": "Todavía no está disponible",
+  "pantalla.pendiente.cuerpo": "Esta pantalla la construye una ficha posterior. La ruta ya existe y conserva la navegación.",
+  "pantalla.noEncontrada.titulo": "No se encontró la página",
+  "pantalla.noEncontrada.cuerpo": "La dirección no corresponde a ninguna pantalla.",
+  "pantalla.volver": "Volver al inicio",
+  "idioma.etiqueta": "Idioma",
+} as const;
+
+export type ClaveTexto = keyof typeof es;

@@ -2,7 +2,7 @@
 
 Mode: system-and-mockups
 Revision: 2
-Approval: pending
+Approval: approved (2026-12-01, por Juan Cruz)
 
 Base visual de la interfaz de Active Stack. La usan los mockups de cada cambio visual y el frontend de `web/`.
 
@@ -33,7 +33,6 @@ Base visual de la interfaz de Active Stack. La usan los mockups de cada cambio v
 - Tema oscuro: Figma solo tiene el claro.
 - Radios, sombras y escala tipográfica: derivados de las capturas, sin confirmar contra los valores de Figma.
 - Familia monoespaciada: `JetBrains Mono` provisoria.
-- Insignias SDD y ODD: hoy comparten el azul de información, como en Figma. Decidir si llevan colores distintos (cambio de una línea en `tokens.css` y en el HTML, en una revisión 3).
 - Fuentes empaquetadas (Inter, mono): se incluyen en la tarea 5.3 de `gui-frontend-base`.
 
 ## Cómo reemplazar

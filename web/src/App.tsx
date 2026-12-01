@@ -1,9 +1,21 @@
-// Pantalla mínima del esqueleto, sin estilos. La navegación, los textos en
-// español e inglés y los estilos llegan con el sistema de diseño aprobado.
+import { ProveedorIdioma } from "./i18n/idioma";
+import { Distribucion } from "./shell/Distribucion";
+import { Pantalla } from "./shell/Pantalla";
+import { useRutaHash } from "./shell/useRutaHash";
+
+function Contenido() {
+  const actual = useRutaHash();
+  return (
+    <Distribucion actual={actual}>
+      <Pantalla actual={actual} />
+    </Distribucion>
+  );
+}
+
 export function App() {
   return (
-    <main>
-      <h1>Active Stack</h1>
-    </main>
+    <ProveedorIdioma>
+      <Contenido />
+    </ProveedorIdioma>
   );
 }

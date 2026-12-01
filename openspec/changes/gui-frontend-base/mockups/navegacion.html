@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Navegación · Active Stack (mockup GUI-04)</title>
+<link rel="stylesheet" href="../../../../design-system/tokens.css">
+<link rel="stylesheet" href="mockup.css">
+<script src="../../../../design-system/brand.js" defer></script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/></symbol>
+  <symbol id="i-pc" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></symbol>
+  <symbol id="i-bot" viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="11" rx="2"/><path d="M12 4v4M9 13h.01M15 13h.01"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4l2-2M20 20v-5h-5"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 18a8 8 0 1 1 16 0M12 18l4-6"/></symbol>
+</svg>
+
+<div class="app">
+  <aside class="side">
+    <div class="brand"><img src="../../../../design-system/assets/logo.svg" alt=""><span data-brand-name>Active Stack</span></div>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav-principal" data-i18n="menu">Menú</button>
+    <nav class="nav nav-group" id="nav-principal" aria-label="Navegación principal" data-i18n-aria="nav"></nav>
+    <div class="local"><span class="dot"></span><span data-i18n="local">Solo en esta máquina</span></div>
+  </aside>
+  <main class="content" id="main">
+    <div class="topbar">
+      <div class="crumb" id="crumb"></div>
+      <div class="lang" role="group" aria-label="Idioma"><button type="button" data-lang="es" aria-pressed="true">ES</button><button type="button" data-lang="en" aria-pressed="false">EN</button></div>
+    </div>
+    <h1 id="title" tabindex="-1"></h1>
+    <div id="view"></div>
+  </main>
+</div>
+
+<script>
+(function () {
+  var T = {
+    es: {
+      menu: "Menú", nav: "Navegación principal", local: "Solo en esta máquina", mockup: "Mockup con datos de ejemplo",
+      g_global: "Interfaz", g_project: "Proyecto (active-stack-GUI)", g_machine: "Esta máquina",
+      projects: "Proyectos", catalog: "Catálogo", machine: "Esta máquina", summary: "Resumen", work: "Trabajo", sessions: "Sesiones", foundation: "Fundación", harnesses: "Arneses", docs: "Documentos",
+      agents: "Agentes", updates: "Actualizaciones", backups: "Backups", settings: "Configuración", usage: "Uso",
+      add: "Agregar o crear", pending_title: "Todavía no está disponible", pending_body: "Esta pantalla la construye una ficha posterior. La ruta ya existe y conserva la navegación.",
+      nf_title: "No se encontró la página", nf_body: "La dirección no corresponde a ninguna pantalla.", back: "Volver al inicio", demo_nf: "Probar ruta inexistente", here: "Estás en"
+    },
+    en: {
+      menu: "Menu", nav: "Main navigation", local: "Only on this machine", mockup: "Mockup with sample data",
+      g_global: "Interface", g_project: "Project (active-stack-GUI)", g_machine: "This machine",
+      projects: "Projects", catalog: "Catalog", machine: "This machine", summary: "Summary", work: "Work", sessions: "Sessions", foundation: "Foundation", harnesses: "Harnesses", docs: "Documents",
+      agents: "Agents", updates: "Updates", backups: "Backups", settings: "Settings", usage: "Usage",
+      add: "Add or create", pending_title: "Not available yet", pending_body: "A later work item builds this screen. The route already exists and keeps the navigation.",
+      nf_title: "Page not found", nf_body: "The address does not match any screen.", back: "Back to start", demo_nf: "Try a missing route", here: "You are in"
+    }
+  };
+  var ROUTES = [
+    { id: "proyectos", k: "projects", g: "global", i: "i-folder" },
+    { id: "catalogo", k: "catalog", g: "global", i: "i-grid" },
+    { id: "resumen", k: "summary", g: "project", i: "i-home" },
+    { id: "trabajo", k: "work", g: "project", i: "i-list" },
+    { id: "sesiones", k: "sessions", g: "project", i: "i-chat" },
+    { id: "fundacion", k: "foundation", g: "project", i: "i-layers" },
+    { id: "arneses", k: "harnesses", g: "project", i: "i-plug" },
+    { id: "documentos", k: "docs", g: "project", i: "i-doc" },
+    { id: "maquina/agentes", k: "agents", g: "machine", i: "i-bot" },
+    { id: "maquina/actualizaciones", k: "updates", g: "machine", i: "i-refresh" },
+    { id: "maquina/backups", k: "backups", g: "machine", i: "i-save" },
+    { id: "maquina/configuracion", k: "settings", g: "machine", i: "i-gear" },
+    { id: "maquina/uso", k: "usage", g: "machine", i: "i-gauge" }
+  ];
+  var GROUPS = [["global", "g_global"], ["project", "g_project"], ["machine", "g_machine"]];
+  var lang = ((navigator.language || "es").slice(0, 2) === "en") ? "en" : "es";
+  var nav = document.getElementById("nav-principal"), view = document.getElementById("view"), title = document.getElementById("title"), crumb = document.getElementById("crumb");
+  var menuBtn = document.querySelector(".menu-btn");
+
+  function t(k) { return T[lang][k] || k; }
+  function current() { return (location.hash.replace(/^#\/?/, "") || "proyectos"); }
+  function find(id) { return ROUTES.filter(function (r) { return r.id === id; })[0] || (id === "proyectos/nuevo" ? { id: id, k: "add", g: "global" } : null); }
+
+  function renderNav(cur) {
+    var h = "";
+    GROUPS.forEach(function (g) {
+      h += '<div class="nav-title">' + t(g[1]) + "</div>";
+      ROUTES.filter(function (r) { return r.g === g[0]; }).forEach(function (r) {
+        h += '<a href="#/' + r.id + '"' + (r.id === cur ? ' aria-current="page"' : "") + '><svg class="ico" aria-hidden="true"><use href="#' + r.i + '"/></svg><span>' + t(r.k) + "</span></a>";
+      });
+    });
+    nav.innerHTML = h;
+    nav.setAttribute("aria-label", t("nav"));
+  }
+
+  function renderView(cur) {
+    var r = find(cur), h = "";
+    if (!r) {
+      title.textContent = t("nf_title");
+      crumb.innerHTML = "";
+      h = '<div class="notice n-danger" role="alert"><span class="badge b-danger">404</span><span>' + t("nf_body") + '</span></div><p><a class="btn btn-primary" style="text-decoration:none;display:inline-block" href="#/proyectos">' + t("back") + "</a></p>";
+    } else {
+      title.textContent = t(r.k);
+      crumb.innerHTML = t("here") + " <strong>" + t(r.k) + "</strong> · " + '<span class="tbd">' + t("mockup") + "</span>";
+      h = '<div class="notice n-info" role="status"><span class="badge b-info">' + t("pending_title") + "</span><span>" + t("pending_body") + "</span></div>";
+      if (r.id === "proyectos") h += '<p><a class="btn btn-primary" style="text-decoration:none;display:inline-block" href="#/proyectos/nuevo">' + t("add") + '</a> <a class="btn" style="text-decoration:none;display:inline-block" href="#/ruta-que-no-existe">' + t("demo_nf") + "</a></p>";
+    }
+    view.innerHTML = h;
+    document.title = (r ? t(r.k) : t("nf_title")) + " · Active Stack";
+  }
+
+  function render() {
+    var cur = current();
+    renderNav(cur); renderView(cur);
+    menuBtn.textContent = t("menu");
+    document.querySelector(".local span:last-child").textContent = t("local");
+    document.documentElement.lang = lang;
+    document.querySelectorAll("[data-lang]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.lang === lang)); });
+  }
+
+  document.querySelectorAll("[data-lang]").forEach(function (b) { b.addEventListener("click", function () { lang = b.dataset.lang; render(); }); });
+  menuBtn.addEventListener("click", function () { var o = nav.classList.toggle("is-open"); menuBtn.setAttribute("aria-expanded", String(o)); });
+  window.addEventListener("hashchange", function () { nav.classList.remove("is-open"); menuBtn.setAttribute("aria-expanded", "false"); render(); title.focus(); });
+  render();
+})();
+</script>
+</body>
+</html>

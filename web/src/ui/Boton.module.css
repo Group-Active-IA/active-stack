@@ -1,0 +1,53 @@
+.boton {
+  font: inherit;
+  font-weight: var(--as-weight-medium);
+  border-radius: var(--as-radius-md);
+  padding: var(--as-space-2) var(--as-space-4);
+  border: 1px solid var(--as-color-line-strong);
+  background: var(--as-color-surface);
+  color: var(--as-color-text);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--as-space-2);
+  transition: background var(--as-motion-fast) var(--as-motion-ease);
+}
+
+.boton:hover:not(:disabled) {
+  background: var(--as-color-surface-sunken);
+}
+
+.primario {
+  background: var(--as-color-accent);
+  border-color: var(--as-color-accent);
+  color: var(--as-color-on-accent);
+}
+
+.primario:hover:not(:disabled) {
+  background: var(--as-color-accent-deep);
+}
+
+.boton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.boton[aria-busy="true"] {
+  cursor: progress;
+  opacity: 0.85;
+}
+
+.giro {
+  width: var(--as-space-4);
+  height: var(--as-space-4);
+  border: 2px solid var(--as-color-accent-line);
+  border-top-color: var(--as-color-on-accent);
+  border-radius: var(--as-radius-pill);
+  animation: girar 0.9s linear infinite;
+}
+
+@keyframes girar {
+  to {
+    transform: rotate(360deg);
+  }
+}

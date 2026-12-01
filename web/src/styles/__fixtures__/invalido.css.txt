@@ -1,0 +1,8 @@
+/* Archivo de prueba que DEBE fallar: no es un .css, así que la comprobación real no lo recorre. */
+.mal {
+  color: #ff0000;
+  background: rgb(10, 20, 30);
+  font-family: "Arial", sans-serif;
+  padding: 12px;
+  border-radius: 0.5rem;
+}

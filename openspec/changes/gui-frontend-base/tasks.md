@@ -17,33 +17,33 @@ Rama `ui04-gui-frontend-base-UI`, PR hacia `main-UI`. Revisa Matías Torres. Gov
 - [x] 2.1 Autenticar el conector de Figma y comprobar el acceso al archivo "Interfaz Active Stack". Verificar abriendo las secciones Fusión, v2 y Documentos. El enlace no se versiona (D14).
 - [x] 2.2 Invocar la skill `design-system` con el modo ya decidido (`system-and-mockups`) para crear `design-system/` desde Figma (README, brand, tokens, componentes, assets). Verificar que `README.md` dice `Mode: system-and-mockups`, `Revision: 1` y `Approval: pending`.
 - [x] 2.3 Renderizar `components.html` a 390x844 y 1440x900, guardar las capturas en `design-system/previews/` y revisarlas. Verificar mostrando las imágenes y el enlace al HTML.
-- [ ] 2.4 Obtener la aprobación explícita de Juan Cruz y registrarla (`Approval: approved (fecha, por Juan Cruz)`). Verificar leyendo el README.
+- [x] 2.4 Obtener la aprobación explícita de Juan Cruz y registrarla (`Approval: approved (fecha, por Juan Cruz)`). Verificar leyendo el README. Aprobado por Juan Cruz el 2026-12-01 (revisión 2, commit 0903400, con los pendientes TBD anotados).
 
 ## 3. Mockups de la navegación y los componentes base (puerta de aprobación)
 
-- [ ] 3.1 Escribir el brief del diseño (audiencia, tarea, pantallas y estados, tamaños, tokens y restricciones) con la barra lateral decidida en D13. Verificar que cubre todas las rutas del spec `gui-web-shell`.
-- [ ] 3.2 Crear en `mockups/` el HTML y CSS locales de la navegación en ambos anchos, el cambio de idioma, la pantalla provisoria y los estados de los componentes base, con README y `Approval: pending`. Verificar que importan `design-system/tokens.css` y no copian valores.
-- [ ] 3.3 Renderizar a 390x844 y 1440x900 y guardar en `mockups/previews/`. Verificar mostrando las capturas y los enlaces.
-- [ ] 3.4 Obtener la aprobación explícita de Emiliano Caceres sobre la revisión mostrada y completar en `design.md` la sección `UI Mockups` (revisión del sistema, aprobación, vista previa). No se empieza el grupo 4 sin esto.
+- [x] 3.1 Escribir el brief del diseño (audiencia, tarea, pantallas y estados, tamaños, tokens y restricciones) con la barra lateral decidida en D13. Verificar que cubre todas las rutas del spec `gui-web-shell`.
+- [x] 3.2 Crear en `mockups/` el HTML y CSS locales de la navegación en ambos anchos, el cambio de idioma, la pantalla provisoria y los estados de los componentes base, con README y `Approval: pending`. Verificar que importan `design-system/tokens.css` y no copian valores.
+- [x] 3.3 Renderizar a 390x844 y 1440x900 y guardar en `mockups/previews/`. Verificar mostrando las capturas y los enlaces.
+- [x] 3.4 Obtener la aprobación explícita de Emiliano Caceres sobre la revisión mostrada y completar en `design.md` la sección `UI Mockups` (revisión del sistema, aprobación, vista previa). No se empieza el grupo 4 sin esto. Aprobado el 2026-12-01 por Emiliano Caceres.
 
 ## 4. Estructura, textos y rutas
 
-- [ ] 4.1 Crear `web/src/{shell,ui,i18n,styles}` e importar `design-system/tokens.css` desde los estilos globales. Agregar la prueba que rechaza colores, fuentes y medidas literales en los CSS. Verificar con `npm test`, incluyendo un archivo de prueba que debe fallar.
-- [ ] 4.2 Implementar los diccionarios `es` y `en` en `web/src/i18n/` y el contexto de idioma, con el idioma inicial del navegador y sin guardar nada en el navegador. Verificar con pruebas de paridad de claves, de valores no vacíos, del cambio sin recargar y del almacenamiento bloqueado.
-- [ ] 4.3 Implementar la tabla de rutas en `web/src/shell/` con enrutador por hash, la pantalla provisoria y la de ruta inexistente. Verificar con una prueba que recorre todas las rutas del spec, incluida Agregar o crear, y otra que simula la recarga.
+- [x] 4.1 Crear `web/src/{shell,ui,i18n,styles}` e importar `design-system/tokens.css` desde los estilos globales. Agregar la prueba que rechaza colores, fuentes y medidas literales en los CSS. Verificar con `npm test`, incluyendo un archivo de prueba que debe fallar.
+- [x] 4.2 Implementar los diccionarios `es` y `en` en `web/src/i18n/` y el contexto de idioma, con el idioma inicial del navegador y sin guardar nada en el navegador. Verificar con pruebas de paridad de claves, de valores no vacíos, del cambio sin recargar y del almacenamiento bloqueado.
+- [x] 4.3 Implementar la tabla de rutas en `web/src/shell/` con enrutador por hash, la pantalla provisoria y la de ruta inexistente. Verificar con una prueba que recorre todas las rutas del spec, incluida Agregar o crear, y otra que simula la recarga.
 
 ## 5. Componentes base y distribución
 
-- [ ] 5.1 Implementar en `web/src/ui/` botón (con sus estados), insignia de estado, pestañas, aviso, estado vacío y estado de carga, cada uno con su prueba y su chequeo de accesibilidad. Verificar con `npm test` y con un recorrido por teclado.
-- [ ] 5.2 Implementar la distribución: navegación lateral que se pliega en el ancho chico, selector de idioma, movimiento reducido y foco visible. Verificar con pruebas de navegación y comparando con los mockups aprobados.
-- [ ] 5.3 Incluir fuentes e íconos dentro del paquete. Verificar que la salida compilada no tiene URLs externas ni scripts en línea (prueba de 1.4) y, con el servidor de desarrollo, que el navegador no registra pedidos a otro origen.
-- [ ] 5.4 Actualizar `web/README.md` con la estructura de carpetas, cómo agregar una ruta y cómo agregar un texto. Verificar siguiendo los pasos para sumar una ruta de prueba y revertirla.
+- [x] 5.1 Implementar en `web/src/ui/` botón (con sus estados), insignia de estado, pestañas, aviso, estado vacío y estado de carga, cada uno con su prueba y su chequeo de accesibilidad. Verificar con `npm test` y con un recorrido por teclado.
+- [x] 5.2 Implementar la distribución: navegación lateral que se pliega en el ancho chico, selector de idioma, movimiento reducido y foco visible. Verificar con pruebas de navegación y comparando con los mockups aprobados.
+- [x] 5.3 Incluir fuentes e íconos dentro del paquete. Verificar que la salida compilada no tiene URLs externas ni scripts en línea (prueba de 1.4) y, con el servidor de desarrollo, que el navegador no registra pedidos a otro origen.
+- [x] 5.4 Actualizar `web/README.md` con la estructura de carpetas, cómo agregar una ruta y cómo agregar un texto. Verificar siguiendo los pasos para sumar una ruta de prueba y revertirla.
 
 ## 6. Verificación final
 
-- [ ] 6.1 Correr `npm run typecheck`, `npm test`, `go vet ./...`, `go test ./...` y `openspec validate gui-frontend-base --strict`. Verificar que todo termina sin errores y anotar lo que no se pudo correr (por ejemplo Linux y macOS).
-- [ ] 6.2 Verificación visual: con el servidor de desarrollo, capturar cada pantalla a 390x844 y 1440x900, revisar la consola y los pedidos de red, y guardar en `mockups/verify/`. Verificar comparando con los mockups y listando diferencias por prioridad; si no hay navegador, registrar `Visual verify: manual` con la lista de comprobación.
-- [ ] 6.3 Registrar en `design.md` el resultado de `Visual verify` y detener el servidor que se haya levantado. Verificar leyendo la sección.
+- [x] 6.1 Correr `npm run typecheck`, `npm test`, `go vet ./...`, `go test ./...` y `openspec validate gui-frontend-base --strict`. Verificar que todo termina sin errores y anotar lo que no se pudo correr (por ejemplo Linux y macOS). Resultado 2026-12-01: typecheck, 76 pruebas de Vitest, `go vet ./web/...`, `go test ./web/...` (con `ACTIVE_STACK_REQUIRE_WEB=1` sobre la salida real) y `openspec validate --strict` en verde. No corrido: `go test ./...` completo (varios paquetes escriben en la instalación real de la máquina; lo cubre la CI) ni compilación en Linux y macOS (la hace el workflow de release).
+- [x] 6.2 Verificación visual: con el servidor de desarrollo, capturar cada pantalla a 390x844 y 1440x900, revisar la consola y los pedidos de red, y guardar en `mockups/verify/`. Verificar comparando con los mockups y listando diferencias por prioridad; si no hay navegador, registrar `Visual verify: manual` con la lista de comprobación.
+- [x] 6.3 Registrar en `design.md` el resultado de `Visual verify` y detener el servidor que se haya levantado. Verificar leyendo la sección.
 
 ## Workflow follow-up
 

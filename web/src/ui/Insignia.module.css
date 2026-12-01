@@ -1,0 +1,29 @@
+.insignia {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--as-space-1);
+  padding: 0 var(--as-space-2);
+  border-radius: var(--as-radius-pill);
+  font-size: var(--as-text-xs);
+  font-weight: var(--as-weight-medium);
+}
+
+.ok {
+  background: var(--as-color-ok-bg);
+  color: var(--as-color-ok);
+}
+
+.atencion {
+  background: var(--as-color-warn-bg-strong);
+  color: var(--as-color-warn);
+}
+
+.error {
+  background: var(--as-color-danger-bg-strong);
+  color: var(--as-color-danger);
+}
+
+.info {
+  background: var(--as-color-info-bg);
+  color: var(--as-color-info);
+}

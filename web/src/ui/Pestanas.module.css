@@ -1,0 +1,31 @@
+.lista {
+  display: flex;
+  gap: var(--as-space-1);
+  border-bottom: 1px solid var(--as-color-line);
+}
+
+.pestana {
+  font: inherit;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: var(--as-space-2) var(--as-space-3);
+  color: var(--as-color-text-muted);
+  cursor: pointer;
+}
+
+.pestana[aria-selected="true"] {
+  color: var(--as-color-accent);
+  border-bottom-color: var(--as-color-accent);
+  font-weight: var(--as-weight-medium);
+}
+
+.panel {
+  padding: var(--as-space-3) 0;
+}
+
+@media (forced-colors: active) {
+  .pestana[aria-selected="true"] {
+    outline: 2px solid CanvasText;
+  }
+}

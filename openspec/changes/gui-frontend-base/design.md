@@ -85,9 +85,24 @@ Todo es aditivo: ni el binario ni la TUI cambian de comportamiento hasta que alg
 
 ## UI Mockups
 
-- Design system revision: pendiente (todavía no existe `design-system/`; se registra al aprobarlo).
+- Design system revision: 2 (`design-system/README.md`, aprobada el 2026-12-01 por Juan Cruz, con sus correcciones aplicadas).
 - Decision: yes (2026-11-30). Política del proyecto `system-and-mockups`, decidida en GUI-00.
 - Mockups: `openspec/changes/gui-frontend-base/mockups/` (navegación y componentes base, en móvil y escritorio). Fuente: Figma "Interfaz Active Stack" (D14).
-- Approval: pending (aprueba Emiliano Caceres)
-- Preview: pending
-- Visual verify: pending
+- Approval: approved (2026-12-01, by Emiliano Caceres)
+- Preview: rendered (2026-12-01, openspec/changes/gui-frontend-base/mockups/previews/)
+- Visual verify: passed (2026-12-01, `mockups/verify/`; diferencias menores en `mockups/verify/README.md`)
+
+### Brief del diseño
+
+- **Audiencia:** quien instala y usa Active Stack en su máquina (equipos de desarrollo), con la interfaz abierta en el navegador local.
+- **Tarea:** moverse por toda la interfaz sin perderse. Cada entrada de la navegación abre una pantalla provisoria hasta que una ficha posterior la construya.
+- **Pantallas y estados:**
+  - Navegación completa: Proyectos (con Agregar o crear), Catálogo, Esta máquina (Agentes, Actualizaciones, Backups, Configuración, Uso) y, dentro de un proyecto, Resumen, Trabajo, Sesiones, Fundación, Arneses y Documentos.
+  - Pantalla provisoria (título, aviso de que todavía no está disponible) y ruta inexistente (aviso y enlace al inicio).
+  - Cambio de idioma ES/EN sin recargar.
+  - Componentes base y sus estados: botón (normal, foco, deshabilitado, en curso), insignia de estado, pestañas, aviso, estado vacío y estado de carga.
+- **Tamaños:** 1440x900 y 390x844, más el ancho medio de la barra de íconos. Sin scroll horizontal.
+- **Barra lateral (D13):** íconos con texto en escritorio; solo íconos en anchos medios; menú plegable en móvil. No se pierde ninguna entrada en ningún ancho.
+- **Tokens y marca:** solo `design-system/tokens.css` y `brand.js` (revisión 2). Logo provisorio.
+- **Restricciones:** nada se guarda en el navegador; todo texto en español e inglés; datos de ejemplo marcados como tales; sin fuentes ni íconos remotos.
+- **Cobertura del spec `gui-web-shell`:** navegación y rutas, recarga con la misma pantalla (rutas con `#`), idiomas, estilos desde tokens, componentes accesibles y 390/1440 sin desborde.

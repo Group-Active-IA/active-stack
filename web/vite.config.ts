@@ -21,6 +21,8 @@ export default defineConfig({
   // Rutas relativas: el binario puede servir la interfaz desde cualquier prefijo.
   base: "./",
   plugins: [react(), marcadorDist()],
+  // El CSS global importa design-system/tokens.css, que está fuera de web/.
+  server: { fs: { allow: [".."] } },
   build: {
     outDir: "dist",
     emptyOutDir: true,

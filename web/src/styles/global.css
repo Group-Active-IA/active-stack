@@ -1,0 +1,28 @@
+/* Estilos globales. Todo valor sale de los tokens del sistema de diseño. */
+@import "../../../design-system/tokens.css";
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--as-color-bg);
+  color: var(--as-color-text);
+  font-family: var(--as-font-sans);
+  font-size: var(--as-text-md);
+  font-weight: var(--as-weight-regular);
+  line-height: var(--as-leading-body);
+}
+
+h1 {
+  margin: 0;
+  font-size: var(--as-text-xl);
+  line-height: var(--as-leading-tight);
+}
+
+a {
+  color: var(--as-color-accent);
+}

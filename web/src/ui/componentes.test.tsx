@@ -1,0 +1,152 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Aviso, Boton, EstadoCarga, EstadoVacio, Insignia, Pestanas } from ".";
+import { violaciones } from "./pruebas/axe";
+
+afterEach(cleanup);
+
+describe("Boton", () => {
+  it("normal: activa con clic", () => {
+    const alClic = vi.fn();
+    render(<Boton onClick={alClic}>Guardar</Boton>);
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(alClic).toHaveBeenCalledTimes(1);
+  });
+
+  it("deshabilitado: no se activa y el navegador lo omite del foco", () => {
+    const alClic = vi.fn();
+    render(
+      <Boton disabled onClick={alClic}>
+        Guardar
+      </Boton>,
+    );
+    const b = screen.getByRole("button", { name: "Guardar" }) as HTMLButtonElement;
+    expect(b.disabled).toBe(true);
+    fireEvent.click(b);
+    expect(alClic).not.toHaveBeenCalled();
+  });
+
+  it("en curso: no acepta otra activación y lo comunica a los lectores de pantalla", () => {
+    const alClic = vi.fn();
+    render(
+      <Boton enCurso onClick={alClic}>
+        Guardando
+      </Boton>,
+    );
+    const b = screen.getByRole("button", { name: "Guardando" });
+    expect(b.getAttribute("aria-busy")).toBe("true");
+    expect(b.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(b);
+    fireEvent.click(b);
+    expect(alClic).not.toHaveBeenCalled();
+  });
+
+  it("en curso sigue pudiendo recibir el foco (no usa disabled)", () => {
+    render(<Boton enCurso>Guardando</Boton>);
+    const b = screen.getByRole("button", { name: "Guardando" }) as HTMLButtonElement;
+    b.focus();
+    expect(document.activeElement).toBe(b);
+  });
+
+  it("sin violaciones de accesibilidad en ningún estado", async () => {
+    const { container } = render(
+      <div>
+        <Boton variante="primario">Normal</Boton>
+        <Boton disabled>Deshabilitado</Boton>
+        <Boton enCurso>En curso</Boton>
+      </div>,
+    );
+    expect(await violaciones(container)).toEqual([]);
+  });
+});
+
+describe("Insignia", () => {
+  it("siempre lleva texto, además del color", async () => {
+    const { container } = render(
+      <div>
+        <Insignia tono="ok">Listo</Insignia>
+        <Insignia tono="atencion">Atención</Insignia>
+        <Insignia tono="error">Error</Insignia>
+        <Insignia tono="info">SDD</Insignia>
+        <Insignia tono="info">ODD</Insignia>
+      </div>,
+    );
+    for (const texto of ["Listo", "Atención", "Error", "SDD", "ODD"]) expect(screen.getByText(texto)).toBeDefined();
+    expect(await violaciones(container)).toEqual([]);
+  });
+});
+
+describe("Aviso", () => {
+  it("el error se anuncia como alerta; los demás como estado", async () => {
+    const { container } = render(
+      <div>
+        <Aviso tono="info" titulo="Información">
+          Datos de ejemplo.
+        </Aviso>
+        <Aviso tono="atencion" titulo="Atención">
+          El cupo está por agotarse.
+        </Aviso>
+        <Aviso tono="error" titulo="Error">
+          No se pudo leer.
+        </Aviso>
+      </div>,
+    );
+    expect(screen.getAllByRole("status")).toHaveLength(2);
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(await violaciones(container)).toEqual([]);
+  });
+});
+
+describe("EstadoVacio y EstadoCarga", () => {
+  it("el vacío dice qué falta y la carga tiene nombre accesible", async () => {
+    const { container } = render(
+      <div>
+        <EstadoVacio titulo="Todavía no hay sesiones" descripcion="Cuando inicies una, aparece acá." />
+        <EstadoCarga etiqueta="Cargando" />
+      </div>,
+    );
+    expect(screen.getByText("Todavía no hay sesiones")).toBeDefined();
+    expect(screen.getByRole("status", { name: "Cargando" })).toBeDefined();
+    expect(await violaciones(container)).toEqual([]);
+  });
+});
+
+describe("Pestanas", () => {
+  const pestanas = [
+    { id: "accion", etiqueta: "Acción", contenido: <p>Panel acción</p> },
+    { id: "detalles", etiqueta: "Detalles", contenido: <p>Panel detalles</p> },
+    { id: "otro", etiqueta: "Otro", contenido: <p>Panel otro</p> },
+  ];
+
+  it("muestra solo el panel activo y enlaza pestaña y panel", async () => {
+    const { container } = render(<Pestanas etiqueta="Ejemplo" pestanas={pestanas} />);
+    const tab = screen.getByRole("tab", { name: "Acción" });
+    expect(tab.getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tabpanel").textContent).toBe("Panel acción");
+    expect(screen.getByRole("tabpanel").getAttribute("aria-labelledby")).toBe(tab.id);
+    expect(await violaciones(container)).toEqual([]);
+  });
+
+  it("una sola parada de Tab: solo la pestaña activa es alcanzable", () => {
+    render(<Pestanas etiqueta="Ejemplo" pestanas={pestanas} />);
+    expect(screen.getByRole("tab", { name: "Acción" }).getAttribute("tabindex")).toBe("0");
+    expect(screen.getByRole("tab", { name: "Detalles" }).getAttribute("tabindex")).toBe("-1");
+  });
+
+  it("flechas, Inicio y Fin mueven la selección y el foco", () => {
+    render(<Pestanas etiqueta="Ejemplo" pestanas={pestanas} />);
+    const primera = screen.getByRole("tab", { name: "Acción" });
+    primera.focus();
+    fireEvent.keyDown(primera, { key: "ArrowRight" });
+    expect(screen.getByRole("tab", { name: "Detalles" }).getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Detalles" }));
+    fireEvent.keyDown(document.activeElement!, { key: "End" });
+    expect(screen.getByRole("tab", { name: "Otro" }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowRight" });
+    expect(screen.getByRole("tab", { name: "Acción" }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowLeft" });
+    expect(screen.getByRole("tab", { name: "Otro" }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(document.activeElement!, { key: "Home" });
+    expect(screen.getByRole("tab", { name: "Acción" }).getAttribute("aria-selected")).toBe("true");
+  });
+});

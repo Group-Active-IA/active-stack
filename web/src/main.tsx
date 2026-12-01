@@ -1,6 +1,8 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import "./styles/fuentes.css";
+import "./styles/global.css";
 
 const raiz = document.getElementById("root");
 if (!raiz) {
