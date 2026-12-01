@@ -5,7 +5,11 @@ import { Maquina } from "./Maquina";
 
 const datos = {
   schemaVersion: 1,
-  agents: [{ id: "codex", name: "Codex", installed: true }],
+  agents: [
+    { id: "codex", name: "Codex", installed: true, session: "started", configuration: "unmanaged" },
+    { id: "claude", name: "Claude Code", installed: false, session: "not_applicable", configuration: "managed" },
+    { id: "opencode", name: "OpenCode", installed: true, session: "unknown", configuration: "unknown" },
+  ],
   dependencies: [{ name: "git", detected: true }],
   backups: [{ id: "respaldo", createdAt: "2026-12-01T01:00:00Z", fileCount: 3 }],
   backupsAvailable: true,
@@ -21,7 +25,16 @@ it("renders three real projections and requests only the read endpoint", async (
   vi.stubGlobal("fetch", fetcher);
   render(<ProveedorIdioma inicial="es"><Maquina /></ProveedorIdioma>);
   expect(await screen.findByRole("rowheader", { name: "Codex" })).toBeDefined();
-  expect(screen.getByText("Instalado")).toBeDefined();
+  const codex = screen.getByRole("row", { name: /Codex/ });
+  expect(within(codex).getByText("Instalado")).toBeDefined();
+  expect(within(codex).getByText("Iniciada")).toBeDefined();
+  expect(within(codex).getByText("Sin configurar")).toBeDefined();
+  const claude = screen.getByRole("row", { name: /Claude Code/ });
+  expect(within(claude).getByText("No instalado")).toBeDefined();
+  expect(within(claude).getByText("No aplica")).toBeDefined();
+  expect(within(claude).getByText("Configurado")).toBeDefined();
+  const opencode = screen.getByRole("row", { name: /OpenCode/ });
+  expect(within(opencode).getAllByText("No disponible")).toHaveLength(2);
 
   fireEvent.click(screen.getByRole("tab", { name: "Dependencias" }));
   expect(within(screen.getByRole("tabpanel")).getByText("git")).toBeDefined();

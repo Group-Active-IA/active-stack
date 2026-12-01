@@ -1,4 +1,6 @@
-type Agente = { id: string; name: string; installed: boolean };
+import type { Configuracion, Sesion } from "../agents/EstadosAgente";
+
+type Agente = { id: string; name: string; installed: boolean; session: Sesion; configuration: Configuracion };
 type Dependencia = { name: string; detected: boolean };
 type Backup = { id: string; createdAt: string; fileCount: number };
 
@@ -17,8 +19,12 @@ function filas<T>(x: unknown, esFila: (valor: unknown) => valor is T): x is T[] 
   return Array.isArray(x) && x.every(esFila);
 }
 
+const sesiones = new Set<unknown>(["started", "not_started", "not_applicable", "unknown"]);
+const configuraciones = new Set<unknown>(["managed", "unmanaged", "unknown"]);
+
 function esAgente(x: unknown): x is Agente {
-  return objeto(x) && typeof x.id === "string" && typeof x.name === "string" && typeof x.installed === "boolean";
+  return objeto(x) && typeof x.id === "string" && typeof x.name === "string" && typeof x.installed === "boolean"
+    && sesiones.has(x.session) && configuraciones.has(x.configuration);
 }
 
 function esDependencia(x: unknown): x is Dependencia {
