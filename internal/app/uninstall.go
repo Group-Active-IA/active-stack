@@ -36,6 +36,12 @@ type UninstallRequest struct {
 	// InstallRequest and for a future localized Outcome field.
 	Lang i18n.Lang
 
+	// BuildPlan, when nil, defaults to uninstall.BuildPlan. Symmetric with
+	// InstallRequest.BuildPlan (design.md D3): lets a caller (or a test) spy
+	// on or replace the uninstall.Options a BuildPlan call receives, without
+	// touching uninstall.BuildPlan itself.
+	BuildPlan func(cat uninstall.Catalog, intent uninstall.Intent, opts uninstall.Options) (uninstall.Plan, error)
+
 	// OnSuccess is called once, only after a successful Execute, with the
 	// request's Intent. A non-nil error here yields UninstallOnSuccessFailed.
 	OnSuccess func(uninstall.Intent) error
@@ -106,7 +112,11 @@ func Uninstall(ctx context.Context, in UninstallRequest, cat uninstall.Catalog, 
 		RestoreManifest: in.RestoreManifest,
 	}
 
-	plan, err := uninstall.BuildPlan(cat, in.Intent, opts)
+	buildPlanFn := in.BuildPlan
+	if buildPlanFn == nil {
+		buildPlanFn = uninstall.BuildPlan
+	}
+	plan, err := buildPlanFn(cat, in.Intent, opts)
 	if err != nil {
 		return UninstallOutcome{Kind: UninstallPlanFailed, PlanErr: err}
 	}

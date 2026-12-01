@@ -8,18 +8,10 @@
 // distinto de cero y distinguible, para que agregar un campo nuevo a
 // install.Options sin mapearlo en Install haga fallar esta prueba.
 //
-// UninstallRequest no tiene un BuildPlanFn inyectable (a diferencia de
-// InstallRequest), así que no se puede espiar uninstall.Options de la misma
-// manera sin tocar producción. JUICIO del constructor: en vez de agregar un
-// seam nuevo a UninstallRequest (fuera del alcance de la tarea 3 y con
-// superficie/goldens que revisar), se afirma cada campo por su efecto
-// observable: HomeDir mediante un adaptador que registra qué homeDir recibe
-// al resolver rutas (lo mismo que usa uninstall.BuildPlan internamente para
-// construir las rutas del snapshot), y Registry/OnProgress/RestoreManifest/
-// OverwriteEdited mediante los mismos mecanismos que ya usan
-// TestUninstall_RestoreWithManifest, TestUninstall_RestoreWithoutManifest y
-// TestUninstall_Succeeded (que fallarían si esos campos no llegaran a
-// Options). Esta prueba agrega la pieza que faltaba: HomeDir.
+// UninstallRequest ahora tiene un BuildPlanFn inyectable (apply-10,
+// simétrico al de InstallRequest), así que uninstall.Options se espía igual
+// que install.Options: un UninstallRequest con CADA campo que viaja a
+// Options en un valor distinto de cero y distinguible.
 package app
 
 import (
@@ -149,47 +141,28 @@ func TestInstall_OnDownloadNilForPlainObserver(t *testing.T) {
 	}
 }
 
-// homeDirCapturingAdapter records every homeDir it is asked to resolve
-// paths for. uninstall.BuildPlan calls these methods with opts.HomeDir
-// while collecting the snapshot paths, so a mismatch here means
-// opts.HomeDir did not carry the UninstallRequest.HomeDir value through.
-type homeDirCapturingAdapter struct {
-	agent    model.Agent
-	captured *[]string
-}
-
-func (a homeDirCapturingAdapter) record(homeDir string) string {
-	*a.captured = append(*a.captured, homeDir)
-	return homeDir + "/CLAUDE.md"
-}
-
-func (a homeDirCapturingAdapter) Agent() model.Agent                     { return a.agent }
-func (a homeDirCapturingAdapter) InstructionsPath(homeDir string) string { return a.record(homeDir) }
-func (a homeDirCapturingAdapter) SkillsDir(homeDir string) string        { return a.record(homeDir) }
-func (a homeDirCapturingAdapter) SettingsPath(homeDir string) string     { return a.record(homeDir) }
-func (a homeDirCapturingAdapter) CommandsDir(homeDir string) string      { return a.record(homeDir) }
-func (a homeDirCapturingAdapter) ConfigDelivery() model.ConfigDelivery {
-	return model.ConfigDeliveryInstructions
-}
-func (a homeDirCapturingAdapter) VariantKey() string { return string(a.agent) }
-
-// TestUninstall_MapsHomeDirAndRegistryToOptions affirms opts.HomeDir and
-// opts.Registry (internal/app/uninstall.go) carry the UninstallRequest's
-// values intact, by observing the homeDir the adapter is asked to resolve
-// paths against. Registry, OnProgress, RestoreManifest and OverwriteEdited
-// are already guarded by TestUninstall_Succeeded (Registry, OnProgress),
-// TestUninstall_RestoreWithManifest / _RestoreWithoutManifest
-// (RestoreManifest) — those would fail with UninstallPlanFailed if the
-// field did not reach uninstall.Options, since uninstall.BuildPlan's own
-// guard (internal/uninstall/plan.go:52-53) depends on it.
-func TestUninstall_MapsHomeDirAndRegistryToOptions(t *testing.T) {
+// TestUninstall_MapsEveryRequestFieldToOptions builds an UninstallRequest
+// with every field that travels into uninstall.Options set to a distinct
+// non-zero value, and asserts each one arrives at opts intact via the
+// BuildPlan seam (apply-10), mirroring
+// TestInstall_MapsEveryRequestFieldToOptions above.
+func TestUninstall_MapsEveryRequestFieldToOptions(t *testing.T) {
 	wantHomeDir := "uninstall-home-dir-spy"
-	var seenHomeDirs []string
-	adapter := homeDirCapturingAdapter{agent: model.AgentClaude, captured: &seenHomeDirs}
-	reg := &uninstallFakeRegistry{adapters: map[model.Agent]uninstall.AgentAdapter{model.AgentClaude: adapter}}
+	manifest := &backup.Manifest{ID: "manifest-spy"}
 
 	h := model.Harness{ID: "sdd-orchestrator", Type: model.HarnessConfig, InstallModes: []model.InstallMode{model.ModeLite, model.ModeFull}}
 	cat := &uninstallFakeCatalog{harnesses: []model.Harness{h}}
+	reg := &uninstallFakeRegistry{adapters: map[model.Agent]uninstall.AgentAdapter{
+		model.AgentClaude: uninstallFakeAdapter{agent: model.AgentClaude},
+	}}
+
+	var captured uninstall.Options
+	var buildPlanCalls int
+	spyBuildPlan := func(cat uninstall.Catalog, intent uninstall.Intent, opts uninstall.Options) (uninstall.Plan, error) {
+		buildPlanCalls++
+		captured = opts
+		return uninstall.BuildPlan(cat, intent, opts)
+	}
 
 	in := UninstallRequest{
 		HomeDir: wantHomeDir,
@@ -198,22 +171,36 @@ func TestUninstall_MapsHomeDirAndRegistryToOptions(t *testing.T) {
 			Mode:     model.ModeLite,
 			Strategy: uninstall.StrategyTargeted,
 		},
-		DryRun: true,
+		DryRun:          true,
+		RestoreManifest: manifest,
+		OverwriteEdited: true,
+		BuildPlan:       spyBuildPlan,
 	}
 
 	obs := &recordingObserver{}
 	outcome := Uninstall(context.Background(), in, cat, reg, obs)
 
+	if buildPlanCalls != 1 {
+		t.Fatalf("want BuildPlan called once, got %d", buildPlanCalls)
+	}
 	if outcome.Kind != UninstallDryRun {
 		t.Fatalf("want UninstallDryRun, got %v (planErr=%v)", outcome.Kind, outcome.PlanErr)
 	}
-	if len(seenHomeDirs) == 0 {
-		t.Fatalf("adapter never received a homeDir: opts.HomeDir may not be wired (or the registry was not reached)")
+
+	if captured.HomeDir != wantHomeDir {
+		t.Errorf("opts.HomeDir = %q, want %q", captured.HomeDir, wantHomeDir)
 	}
-	for _, got := range seenHomeDirs {
-		if got != wantHomeDir {
-			t.Errorf("adapter received homeDir %q, want %q (opts.HomeDir mismatch)", got, wantHomeDir)
-		}
+	if captured.Registry != reg {
+		t.Errorf("opts.Registry = %v, want the reg passed to Uninstall", captured.Registry)
+	}
+	if captured.OnProgress == nil {
+		t.Errorf("opts.OnProgress = nil, want a non-nil progress func wired to the Observer")
+	}
+	if captured.RestoreManifest != manifest {
+		t.Errorf("opts.RestoreManifest = %v, want the manifest from the request (same pointer)", captured.RestoreManifest)
+	}
+	if !captured.OverwriteEdited {
+		t.Errorf("opts.OverwriteEdited = %v, want true", captured.OverwriteEdited)
 	}
 }
 
