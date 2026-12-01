@@ -20,6 +20,15 @@
 - [ ] Abrir un proyecto no escribe nada dentro de él.
 - [ ] No se puede leer fuera de las carpetas registradas.
 - [ ] El registro vive en `~/.active-stack/gui/`.
+- [ ] M2 de GUI-02 resuelto: una cookie de sesión recibida por otro servidor local no alcanza para usar la API.
+- [ ] M3 de GUI-02 resuelto para equipos compartidos: quien canjee antes el código de acceso no conserva una sesión sin que la persona se entere.
+
+## Hallazgos de seguridad heredados de GUI-02
+
+La revisión de GUI-02 ([PR #107](https://github.com/Group-Active-IA/active-stack/pull/107)) aprobó el servidor, que solo lee la versión, con dos hallazgos abiertos que hay que resolver antes de las funciones de escritura (2026-12-01). Los resuelve la primera ficha que llegue, esta o [GUI-10](GUI-10.md); la otra enlaza la evidencia y comprueba que sigue valiendo. No se fusiona ninguna de las dos sin eso.
+
+- **M2:** las cookies no se separan por puerto. Otro servidor local que la persona visite recibe la sesión y puede usarla fuera del navegador. Solución propuesta, sin aprobar: un segundo secreto en una cabecera para `/api/*`.
+- **M3:** el código de acceso queda en los argumentos del proceso que abre el navegador. Si otro usuario lo canjea antes, la terminal no avisa y conserva la sesión hasta que se cierre el panel. Solución propuesta, sin aprobar: avisar en la terminal al canjear y revocar la sesión si vuelve a llegar un código ya consumido.
 
 ## Cómo retomar
 
