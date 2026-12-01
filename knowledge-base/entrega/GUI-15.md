@@ -1,8 +1,8 @@
 # GUI-15 · Sesiones en terminal embebida
 
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F4 (hito B) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
-- Estado: pendiente. Reparto aprobado el 2026-11-30.
-- Change de OpenSpec: `gui-sesiones-terminal`, todavía sin crear.
+- Estado: PR abierto a `main-UI`, pendiente de revisión agrupada ([PR #129](https://github.com/Group-Active-IA/active-stack/pull/129)).
+- Change de OpenSpec: `gui-sesiones-terminal`.
 - Rama: `ui15-gui-sesiones-terminal-UI` desde `main-UI`, PR a `main-UI`.
 
 ## Campos de equipo

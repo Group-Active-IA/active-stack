@@ -1,8 +1,8 @@
 # GUI-06 · Esta máquina en lectura: agentes, dependencias y backups
 
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F1 (hito A) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
-- Estado: pendiente. Reparto aprobado el 2026-11-30.
-- Change de OpenSpec: `gui-maquina-lectura`, todavía sin crear.
+- Estado: PR abierto a `main-UI`, pendiente de revisión agrupada ([PR #122](https://github.com/Group-Active-IA/active-stack/pull/122)).
+- Change de OpenSpec: `gui-maquina-lectura`.
 - Rama: `ui06-gui-maquina-lectura-UI` desde `main-UI`, PR a `main-UI`.
 
 ## Campos de equipo

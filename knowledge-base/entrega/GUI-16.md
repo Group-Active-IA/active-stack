@@ -1,8 +1,8 @@
 # GUI-16 · Reconexión, eventos y guardado
 
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F4 (hito B) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
-- Estado: pendiente. Reparto aprobado el 2026-11-30.
-- Change de OpenSpec: `gui-eventos-y-guardado`, todavía sin crear.
+- Estado: PR abierto a `main-UI`, pendiente de revisión agrupada ([PR #132](https://github.com/Group-Active-IA/active-stack/pull/132)).
+- Change de OpenSpec: `gui-eventos-y-guardado`.
 - Rama: `ui16-gui-eventos-y-guardado-UI` desde `main-UI`, PR a `main-UI`.
 
 ## Campos de equipo

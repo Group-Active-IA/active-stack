@@ -1,8 +1,8 @@
 # GUI-20 · Chat con Claude Code
 
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F6 (hito C) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
-- Estado: pendiente. Reparto aprobado el 2026-11-30.
-- Change de OpenSpec: `gui-driver-claude`, todavía sin crear.
+- Estado: PR abierto a `main-UI`, pendiente de revisión agrupada ([PR #135](https://github.com/Group-Active-IA/active-stack/pull/135)). Prueba de suscripción Claude NO VERIFICADA. Se verificó conversación y alternativa de terminal con un proceso simulado.
+- Change de OpenSpec: `gui-driver-claude`.
 - Rama: `ui20-gui-driver-claude-UI` desde `main-UI`, PR a `main-UI`.
 
 ## Campos de equipo

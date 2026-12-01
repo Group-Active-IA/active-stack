@@ -12,28 +12,28 @@ Empezá por el [índice de la interfaz](docs/gui/index.md). [Propuesta](docs/gui
 | [GUI-02](knowledge-base/entrega/GUI-02.md) | `active-stack gui` levanta un servidor local seguro (`gui-servidor-seguro`) | GUI-00 | Gianfranco Canciani | fusionada ([PR #107](https://github.com/Group-Active-IA/active-stack/pull/107)) |
 | [GUI-03](knowledge-base/entrega/GUI-03.md) | Capa de aplicación común extraída de `headless` (`gui-capa-compartida`) | GUI-00 | Giuliano Espejo Mezzabotta | fusionada ([PR #113](https://github.com/Group-Active-IA/active-stack/pull/113)) |
 | [GUI-04](knowledge-base/entrega/GUI-04.md) | Aplicación web embebida, navegación y componentes base (`gui-frontend-base`) | GUI-00 | Emiliano Caceres | fusionada ([PR #111](https://github.com/Group-Active-IA/active-stack/pull/111)) |
-| [GUI-05](knowledge-base/entrega/GUI-05.md) | Catálogo completo y registro de componentes (`gui-catalogo-y-registro`) | GUI-02, GUI-03, GUI-04 | Matías Torres | pendiente |
-| [GUI-06](knowledge-base/entrega/GUI-06.md) | Esta máquina en lectura: agentes, dependencias y backups (`gui-maquina-lectura`) | GUI-05 | Matías Torres | pendiente |
-| [GUI-07](knowledge-base/entrega/GUI-07.md) | Tres estados por agente (`gui-estado-de-agentes`) | GUI-06 | Matías Torres | pendiente |
-| [GUI-08](knowledge-base/entrega/GUI-08.md) | Vista previa estructurada del motor (`motor-plan-estructurado`) | GUI-03 | Matías Torres | pendiente |
-| [GUI-09](knowledge-base/entrega/GUI-09.md) | Backup manual, backup previo a restaurar y registro de operaciones (`motor-backup-manual-y-previo`) | GUI-03 | Matías Torres | pendiente |
-| [GUI-10](knowledge-base/entrega/GUI-10.md) | Instalar, reinstalar, desinstalar y permisos desde la interfaz (`gui-maquina-acciones`) | GUI-07, GUI-08, GUI-09 | Matías Torres | pendiente |
-| [GUI-11](knowledge-base/entrega/GUI-11.md) | Verificar y actualizar desde la interfaz (`gui-verificacion-y-actualizacion`) | GUI-10 | Matías Torres | pendiente |
-| [GUI-12](knowledge-base/entrega/GUI-12.md) | Agregar, crear y clonar proyectos (`gui-registro-de-proyectos`) | GUI-05 | Matías Torres | pendiente |
-| [GUI-13](knowledge-base/entrega/GUI-13.md) | Resumen y arneses de un proyecto (`gui-resumen-y-arneses`) | GUI-12 | Matías Torres | pendiente |
-| [GUI-14](knowledge-base/entrega/GUI-14.md) | Documentos del proyecto en lectura (`gui-documentos`) | GUI-12 | Matías Torres | pendiente |
-| [GUI-15](knowledge-base/entrega/GUI-15.md) | Sesiones en terminal embebida (`gui-sesiones-terminal`) | GUI-13 | Matías Torres | pendiente |
-| [GUI-16](knowledge-base/entrega/GUI-16.md) | Reconexión, eventos y guardado (`gui-eventos-y-guardado`) | GUI-15 | Matías Torres | pendiente |
-| [GUI-17](knowledge-base/entrega/GUI-17.md) | Una carpeta de trabajo por sesión (`gui-worktrees`) | GUI-15 | Matías Torres | pendiente |
-| [GUI-18](knowledge-base/entrega/GUI-18.md) | Mis fichas y revisiones (`gui-trabajo`) | GUI-16 | Matías Torres | pendiente |
-| [GUI-19](knowledge-base/entrega/GUI-19.md) | Fases de fundación y pedido al agente (`gui-fundacion`) | GUI-16 | Matías Torres | pendiente |
-| [GUI-20](knowledge-base/entrega/GUI-20.md) | Chat con Claude Code (`gui-driver-claude`) | GUI-16, GUI-17 | Matías Torres | pendiente |
+| [GUI-05](knowledge-base/entrega/GUI-05.md) | Catálogo completo y registro de componentes (`gui-catalogo-y-registro`) | GUI-02, GUI-03, GUI-04 | Matías Torres | PR abierto ([PR #121](https://github.com/Group-Active-IA/active-stack/pull/121)) |
+| [GUI-06](knowledge-base/entrega/GUI-06.md) | Esta máquina en lectura: agentes, dependencias y backups (`gui-maquina-lectura`) | GUI-05 | Matías Torres | PR abierto ([PR #122](https://github.com/Group-Active-IA/active-stack/pull/122)) |
+| [GUI-07](knowledge-base/entrega/GUI-07.md) | Tres estados por agente (`gui-estado-de-agentes`) | GUI-06 | Matías Torres | PR abierto ([PR #124](https://github.com/Group-Active-IA/active-stack/pull/124)) |
+| [GUI-08](knowledge-base/entrega/GUI-08.md) | Vista previa estructurada del motor (`motor-plan-estructurado`) | GUI-03 | Matías Torres | PR abierto ([PR #118](https://github.com/Group-Active-IA/active-stack/pull/118)) |
+| [GUI-09](knowledge-base/entrega/GUI-09.md) | Backup manual, backup previo a restaurar y registro de operaciones (`motor-backup-manual-y-previo`) | GUI-03 | Matías Torres | PR abierto ([PR #117](https://github.com/Group-Active-IA/active-stack/pull/117)) |
+| [GUI-10](knowledge-base/entrega/GUI-10.md) | Instalar, reinstalar, desinstalar y permisos desde la interfaz (`gui-maquina-acciones`) | GUI-07, GUI-08, GUI-09 | Matías Torres | PR abierto ([PR #125](https://github.com/Group-Active-IA/active-stack/pull/125)) |
+| [GUI-11](knowledge-base/entrega/GUI-11.md) | Verificar y actualizar desde la interfaz (`gui-verificacion-y-actualizacion`) | GUI-10 | Matías Torres | PR abierto ([PR #128](https://github.com/Group-Active-IA/active-stack/pull/128)) |
+| [GUI-12](knowledge-base/entrega/GUI-12.md) | Agregar, crear y clonar proyectos (`gui-registro-de-proyectos`) | GUI-05 | Matías Torres | PR abierto ([PR #123](https://github.com/Group-Active-IA/active-stack/pull/123)) |
+| [GUI-13](knowledge-base/entrega/GUI-13.md) | Resumen y arneses de un proyecto (`gui-resumen-y-arneses`) | GUI-12 | Matías Torres | PR abierto ([PR #126](https://github.com/Group-Active-IA/active-stack/pull/126)) |
+| [GUI-14](knowledge-base/entrega/GUI-14.md) | Documentos del proyecto en lectura (`gui-documentos`) | GUI-12 | Matías Torres | PR abierto ([PR #127](https://github.com/Group-Active-IA/active-stack/pull/127)) |
+| [GUI-15](knowledge-base/entrega/GUI-15.md) | Sesiones en terminal embebida (`gui-sesiones-terminal`) | GUI-13 | Matías Torres | PR abierto ([PR #129](https://github.com/Group-Active-IA/active-stack/pull/129)) |
+| [GUI-16](knowledge-base/entrega/GUI-16.md) | Reconexión, eventos y guardado (`gui-eventos-y-guardado`) | GUI-15 | Matías Torres | PR abierto ([PR #132](https://github.com/Group-Active-IA/active-stack/pull/132)) |
+| [GUI-17](knowledge-base/entrega/GUI-17.md) | Una carpeta de trabajo por sesión (`gui-worktrees`) | GUI-15 | Matías Torres | PR abierto ([PR #131](https://github.com/Group-Active-IA/active-stack/pull/131)) |
+| [GUI-18](knowledge-base/entrega/GUI-18.md) | Mis fichas y revisiones (`gui-trabajo`) | GUI-16 | Matías Torres | PR abierto ([PR #134](https://github.com/Group-Active-IA/active-stack/pull/134)) |
+| [GUI-19](knowledge-base/entrega/GUI-19.md) | Fases de fundación y pedido al agente (`gui-fundacion`) | GUI-16 | Matías Torres | PR abierto ([PR #133](https://github.com/Group-Active-IA/active-stack/pull/133)) |
+| [GUI-20](knowledge-base/entrega/GUI-20.md) | Chat con Claude Code (`gui-driver-claude`) | GUI-16, GUI-17 | Matías Torres | PR abierto ([PR #135](https://github.com/Group-Active-IA/active-stack/pull/135)) |
 | [GUI-21](knowledge-base/entrega/GUI-21.md) | Aprobar y rechazar viendo el cambio (`gui-autorizaciones`) | GUI-20 | Matías Torres | pendiente |
 | [GUI-22](knowledge-base/entrega/GUI-22.md) | Chat con Codex (`gui-driver-codex`) | GUI-21 | Matías Torres | pendiente |
 | [GUI-23](knowledge-base/entrega/GUI-23.md) | Driver común ACP (`gui-driver-acp`) | GUI-21 | Matías Torres | pendiente |
 | [GUI-24](knowledge-base/entrega/GUI-24.md) | Chat con OpenCode (`gui-driver-opencode`) | GUI-23 | Matías Torres | pendiente |
 | [GUI-25](knowledge-base/entrega/GUI-25.md) | Consumo y evidencia de uso (`gui-uso-y-evidencia`) | GUI-22, GUI-24 | Matías Torres | pendiente |
-| [GUI-26](knowledge-base/entrega/GUI-26.md) | Elegir modelos por fase sin perderlos al reinstalar (`motor-modelos-por-fase`) | GUI-11 | Matías Torres | pendiente |
+| [GUI-26](knowledge-base/entrega/GUI-26.md) | Elegir modelos por fase sin perderlos al reinstalar (`motor-modelos-por-fase`) | GUI-11 | Matías Torres | PR abierto ([PR #130](https://github.com/Group-Active-IA/active-stack/pull/130)) |
 | [GUI-27](knowledge-base/entrega/GUI-27.md) | Entrada por problema y configuración (`gui-configuracion-e-intencion`) | GUI-21, GUI-26 | Matías Torres | pendiente |
 
 Reparto **aprobado** por Juan Cruz Robledo el 2026-11-30. Cada ficha tiene su detalle y sus criterios en `knowledge-base/entrega/`. Revisa cada PR la persona siguiente en esta ronda: Gianfranco → Giuliano → Emiliano → Matías → Gianfranco (el trabajo de cada uno lo revisa quien le sigue). Estado y responsables se siguen en [ClickUp](https://app.clickup.com/1600300000005032/v/l/li/1600300000050818).
