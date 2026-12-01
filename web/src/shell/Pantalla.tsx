@@ -1,4 +1,6 @@
 import { useEffect, useRef } from "react";
+import { VistaProyecto } from "../harnesses/Proyecto";
+import { proyectoActivo } from "../screens/proyectosApi";
 import { useIdioma } from "../i18n/idioma";
 import { Maquina } from "../screens/Maquina";
 import { Catalogo } from "../screens/Catalogo";
@@ -54,6 +56,11 @@ export function Pantalla({ actual }: { actual: string }) {
         {ruta.ruta === "proyectos" ? <ListaProyectos /> : <RegistroProyectos />}
       </>
     );
+  }
+
+  if (ruta.ruta === "resumen" || ruta.ruta === "arneses") {
+    const id = proyectoActivo();
+    return <VistaProyecto key={id} id={id} vista={ruta.ruta} titulo={titulo} />;
   }
 
   if (ruta.ruta === "catalogo") {
