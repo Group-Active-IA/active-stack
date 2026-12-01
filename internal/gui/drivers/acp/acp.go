@@ -9,6 +9,8 @@ import (
 	"io"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -21,9 +23,12 @@ type Driver struct {
 	command func(context.Context) *exec.Cmd
 }
 
-func NewOpenCode() *Driver {
+func NewOpenCode() *Driver { return NewOpenCodeAt("opencode") }
+
+// NewOpenCodeAt uses the executable discovered in the local agent catalog.
+func NewOpenCodeAt(binary string) *Driver {
 	return &Driver{command: func(ctx context.Context) *exec.Cmd {
-		return exec.CommandContext(ctx, "opencode", "acp")
+		return exec.CommandContext(ctx, binary, "acp")
 	}}
 }
 
@@ -63,6 +68,7 @@ type session struct {
 	eventMu     sync.Mutex
 	sequence    uint64
 	prompt      uint64
+	details     drivers.SessionDetails
 	interrupted bool
 	permission  *permission
 }
@@ -129,8 +135,11 @@ func (s *session) read(stdout io.Reader) {
 	scan.Buffer(make([]byte, 32<<10), 1<<20)
 	var init struct {
 		Version int `json:"protocolVersion"`
+		Agent   struct {
+			Version string `json:"version"`
+		} `json:"agentInfo"`
 	}
-	if !s.handshake(scan, 1, "initialize", map[string]any{"protocolVersion": 1, "clientCapabilities": map[string]any{}}, &init) || init.Version != 1 {
+	if !s.handshake(scan, 1, "initialize", map[string]any{"protocolVersion": 1, "clientCapabilities": map[string]any{}}, &init) || init.Version != 1 || !supportedClient(init.Agent.Version) {
 		return
 	}
 	var start struct {
@@ -138,7 +147,7 @@ func (s *session) read(stdout io.Reader) {
 		Options   []configOption `json:"configOptions"`
 	}
 	if !s.handshake(scan, 2, "session/new", map[string]any{"cwd": s.dir, "mcpServers": []any{}}, &start) ||
-		start.SessionID == "" || !usableModel(start.Options) {
+		start.SessionID == "" || !s.setModel(start.Options) {
 		return
 	}
 	s.id = start.SessionID
@@ -195,14 +204,36 @@ type configOption struct {
 	Current  string `json:"currentValue"`
 }
 
-func usableModel(options []configOption) bool {
+var modelID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}/[A-Za-z0-9][A-Za-z0-9._+/#:-]{0,127}$`)
+
+func supportedClient(version string) bool {
+	major, _, found := strings.Cut(version, ".")
+	n, err := strconv.Atoi(major)
+	return found && err == nil && n == 2
+}
+
+func (s *session) setModel(options []configOption) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.details = drivers.SessionDetails{}
 	for _, option := range options {
-		if option.Category == "model" {
-			provider, value, ok := strings.Cut(option.Current, "/")
-			return ok && provider != "" && value != "" && !strings.EqualFold(provider, "claude-agent")
+		if option.Category != "model" {
+			continue
 		}
+		provider, model, _ := strings.Cut(option.Current, "/")
+		if !modelID.MatchString(option.Current) || strings.EqualFold(provider, "claude-agent") {
+			return false
+		}
+		s.details = drivers.SessionDetails{Provider: provider, Model: model, Protocol: "ACP 1"}
+		return true
 	}
 	return false
+}
+
+func (s *session) Details() drivers.SessionDetails {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.details
 }
 
 func (s *session) Events() <-chan drivers.Event { return s.events }

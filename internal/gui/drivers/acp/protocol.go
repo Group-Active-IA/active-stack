@@ -93,7 +93,7 @@ func (s *session) update(params json.RawMessage, response *strings.Builder) bool
 		return true
 	}
 	if update.Update.Type == "config_option_update" {
-		return usableModel(update.Update.Options)
+		return s.setModel(update.Update.Options)
 	}
 	s.mu.Lock()
 	active := s.prompt != 0 && !s.interrupted

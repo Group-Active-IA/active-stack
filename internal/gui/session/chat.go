@@ -35,11 +35,12 @@ type chatEvent struct {
 }
 
 type chatOutput struct {
-	ID      string               `json:"id"`
-	Events  []chatEvent          `json:"events"`
-	Pending *pendingChatApproval `json:"pending,omitempty"`
-	Running bool                 `json:"running"`
-	Dropped bool                 `json:"dropped"`
+	ID      string                  `json:"id"`
+	Events  []chatEvent             `json:"events"`
+	Pending *pendingChatApproval    `json:"pending,omitempty"`
+	Running bool                    `json:"running"`
+	Dropped bool                    `json:"dropped"`
+	Details *drivers.SessionDetails `json:"details,omitempty"`
 }
 
 // ConfigureClaudeChat uses the CLI program selected from the catalog.
@@ -210,8 +211,15 @@ func (c *chat) output(after uint64) (chatOutput, error) {
 	dropped := after < first
 	offset := max(after, first) - first
 	end := min(offset+16, uint64(len(c.events)))
+	var details *drivers.SessionDetails
+	if described, ok := c.session.(drivers.DescribedSession); ok {
+		current := described.Details()
+		if current != (drivers.SessionDetails{}) {
+			details = &current
+		}
+	}
 	return chatOutput{ID: c.id, Events: append([]chatEvent{}, c.events[offset:end]...),
-		Pending: c.pending, Running: c.running || end < uint64(len(c.events)), Dropped: dropped}, nil
+		Pending: c.pending, Running: c.running || end < uint64(len(c.events)), Dropped: dropped, Details: details}, nil
 }
 
 func (m *Manager) stopChat(c *chat) error {

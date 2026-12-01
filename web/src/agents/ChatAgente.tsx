@@ -11,6 +11,8 @@ const textos = {
     cuenta: (name: string) => `Sesión de ${name}`,
     conversacion: "Conversación", sesion: "Sesión", carga: "Conectando con el agente",
     aviso: "Los mensajes se envían al proveedor configurado en el agente.",
+    proveedor: "Proveedor", modelo: "Modelo actual", protocolo: "Protocolo",
+    ajustar: "Para cambiar de proveedor o modelo, usá la terminal.",
     error: "El agente no pudo continuar el chat. Podés abrir la terminal.",
     lectura: "Chat sin herramientas de escritura", envio: "Enviar", mensaje: "Mensaje", usuario: "Vos",
     terminal: "Abrir en terminal", cierre: "Cerrar chat", detener: "Interrumpir", perdidos: "Parte del historial ya no está disponible.",
@@ -20,6 +22,8 @@ const textos = {
     cuenta: (name: string) => `${name} session`,
     conversacion: "Conversation", sesion: "Session", carga: "Connecting to the agent",
     aviso: "Messages go to the provider configured in the agent.",
+    proveedor: "Provider", modelo: "Current model", protocolo: "Protocol",
+    ajustar: "Use the terminal to change provider or model.",
     error: "The agent could not continue the chat. You can open a terminal.",
     lectura: "Chat with write tools disabled", envio: "Send", mensaje: "Message", usuario: "You",
     terminal: "Open terminal", cierre: "Close chat", detener: "Interrupt", perdidos: "Part of the conversation is no longer available.",
@@ -30,7 +34,8 @@ const textos = {
 export interface PerfilChat {chat: boolean; approvals: boolean; diff: boolean; broadPermissions?: boolean; authProvider?: string}
 
 interface Event extends DecisionCambio {sequence: number; type: string; text?: string}
-interface Frame {id: string; events: Event[]; pending?: SolicitudCambio; running: boolean; dropped: boolean}
+interface DetallesChat {provider?: string; model?: string; protocol?: string}
+interface Frame {details?: DetallesChat; id: string; events: Event[]; pending?: SolicitudCambio; running: boolean; dropped: boolean}
 
 async function pedir<T>(route: string, init?: RequestInit): Promise<T> {
   const response = await fetchAPI("/api/v1/chat" + route, init);
@@ -65,6 +70,7 @@ export function ChatAgente({projectId, agentId, agentName, perfil, directoryChoi
   const [unavailable, setUnavailable] = useState(false);
   const [failed, setFailed] = useState(false);
   const [dropped, setDropped] = useState(false);
+  const [details, setDetails] = useState<DetallesChat>();
   const canEdit = perfil.approvals && perfil.diff;
 
   useEffect(() => {
@@ -96,6 +102,7 @@ export function ChatAgente({projectId, agentId, agentName, perfil, directoryChoi
           }
         }
         setApproval(next.pending);
+        setDetails(next.details);
         if (next.dropped) setDropped(true);
         if (next.running) timer = setTimeout(() => void poll(), 350);
         else setUnavailable(true);
@@ -112,6 +119,7 @@ export function ChatAgente({projectId, agentId, agentName, perfil, directoryChoi
           return;
         }
         setId(current);
+        setDetails(first.details);
         void poll();
       } catch {
         if (!stop.signal.aborted) setUnavailable(true);
@@ -163,6 +171,12 @@ export function ChatAgente({projectId, agentId, agentName, perfil, directoryChoi
     <section className={styles.panel}>
       <h2>{t.sesion}</h2>
       <p>{agentName}</p>
+      {details && <dl className={styles.details}>
+        {details.provider && <><dt>{t.proveedor}</dt><dd>{details.provider}</dd></>}
+        {details.model && <><dt>{t.modelo}</dt><dd>{details.model}</dd></>}
+        {details.protocol && <><dt>{t.protocolo}</dt><dd>{details.protocol}</dd></>}
+      </dl>}
+      {details?.model && <p>{t.ajustar}</p>}
       {id && !unavailable && perfil.authProvider && <p>{t.cuenta(perfil.authProvider)}</p>}
       {!canEdit && <><p>{t.lectura}</p><p>{t.sinAutorizacion}</p></>}
       <p>{t.aviso}</p>

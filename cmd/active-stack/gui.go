@@ -127,6 +127,7 @@ func runGUI(args []string, env guiEnv) int {
 	defer terminals.Close()
 	terminals.ConfigureClaudeChat()
 	terminals.ConfigureCodexChat()
+	terminals.ConfigureOpenCodeChat()
 	srv, err := server.New(server.Options{
 		Listener:       listener,
 		Version:        env.version,

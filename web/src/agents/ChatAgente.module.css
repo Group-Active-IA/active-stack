@@ -43,6 +43,15 @@
   font: inherit;
 }
 
+.details {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  gap: var(--as-space-2) var(--as-space-3);
+}
+
+.details dt { color: var(--as-color-text-muted); }
+.details dd { margin: 0; overflow-wrap: anywhere; }
+
 .buttons {
   display: flex;
   flex-wrap: wrap;
