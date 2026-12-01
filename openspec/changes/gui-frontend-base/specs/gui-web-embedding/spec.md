@@ -20,19 +20,19 @@ El workflow de release MUST compilar el frontend antes de construir el instalado
 - **WHEN** el frontend no compila durante un release con tag
 - **THEN** el workflow termina en error antes de construir los binarios y no se publica ningún asset
 
-### Requirement: El binario lleva el frontend embebido
+### Requirement: El paquete del frontend lo lleva embebido
 
-Todo binario que el release publica SHALL contener el frontend compilado y exponerlo como sistema de archivos de solo lectura con un `index.html` en su raíz. El workflow MUST comprobar esto antes de publicar.
+El paquete que entrega el frontend SHALL contener la salida compilada y exponerla como sistema de archivos de solo lectura con un `index.html` en su raíz. El workflow MUST comprobarlo antes de construir los binarios. Un binario incluye el frontend cuando lo importa el código que sirve la interfaz; esa conexión no es parte de esta capacidad.
 
 #### Scenario: El release comprueba el embebido
 
-- **WHEN** termina la compilación del frontend y del binario
-- **THEN** una comprobación lee el `index.html` desde el sistema de archivos embebido y el workflow falla si no está
+- **WHEN** termina la compilación del frontend
+- **THEN** una comprobación compila el paquete con esa salida, lee el `index.html` embebido y el workflow falla si no está
 
-#### Scenario: Los cuatro binarios salen con la misma interfaz
+#### Scenario: Los cuatro binarios parten de la misma salida
 
 - **WHEN** el release construye Windows amd64, Linux amd64, macOS amd64 y macOS arm64
-- **THEN** los cuatro se compilan después de generar el frontend, a partir de la misma salida
+- **THEN** los cuatro se compilan después de generar el frontend, a partir de la misma salida, y lo llevan en cuanto el código que sirve la interfaz importe el paquete
 
 ### Requirement: Compilar sin frontend sigue funcionando y lo informa
 

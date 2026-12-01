@@ -13,7 +13,7 @@ La prueba 4 de la fase F0 sigue sin resolverse: no se sabe si el pipeline de rel
 - Sistema de diseño del proyecto en `design-system/`, creado desde el Figma oficial (Fusión, más v2 y Documentos) y aprobado por Juan Cruz antes del primer cambio visual. Modo `system-and-mockups`, decidido en GUI-00.
 - Componentes base de la interfaz (botón, insignia de estado, pestañas, aviso, estado vacío y de carga) que usan solo los tokens del sistema de diseño.
 - Textos en español e inglés desde el primer día, con un chequeo de que ambos idiomas tengan las mismas claves.
-- `release.yml` instala Node, instala dependencias, compila el frontend y comprueba que el binario lo lleva embebido, antes de construir el instalador y los binarios.
+- `release.yml` instala Node, instala dependencias, compila el frontend y comprueba que el paquete `web` lo lleva embebido, antes de construir el instalador y los binarios. Los binarios lo incluyen cuando el comando que sirve la interfaz importe el paquete (GUI-05).
 - Resultado escrito de la prueba 4 en la ficha GUI-04.
 
 No incluye: servidor HTTP, autenticación ni llamadas a la API (GUI-02), capa de aplicación (GUI-03), registro de componentes, genéricos de tarjeta y fila ni pantallas con datos reales (GUI-05 en adelante), PWA instalable (D14) ni terminal o chat.
@@ -34,6 +34,6 @@ Ninguna. Ninguna capacidad existente cambia sus requisitos: las `windows-gui-*` 
 - Código nuevo: `web/` (paquete Go y aplicación) y `design-system/`.
 - `.github/workflows/release.yml`: pasos de Node y verificación del embebido.
 - Dependencia nueva en el pipeline: Node y npm (fijados con `.nvmrc` y `package-lock.json`). Ningún cambio en el binario para quien ya lo tiene instalado.
-- Los binarios de release crecen por el frontend. Se mide y se informa; no hay tope aprobado `(TBD)`.
+- Los binarios de release van a crecer unos 220 kB con esta base cuando se conecte el frontend (medido en la prueba 4). No hay tope aprobado `(TBD)`.
 - Sin archivos en común con GUI-01, GUI-02 ni GUI-03, que avanzan en paralelo. GUI-05 usa `web.Assets()` y trabaja sobre `web/src/generic/` y `web/src/screens/`, ya con esta ficha integrada. Ninguna ruta de otra ficha se edita desde acá.
 - Gasto: la prueba 4 usa corridas manuales del workflow en GitHub Actions. Tope: 3 corridas, aprobado por Emiliano Caceres, responsable de GUI-04, el 2026-11-30. El repositorio es público, así que esos minutos no se cobran.

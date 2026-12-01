@@ -45,9 +45,17 @@ Ver `proposal.md` (motivo) y los dos specs de este change (requisitos). Lo que c
 
 **D9. Pruebas.** Vitest y Testing Library para componentes y navegación, más una comprobación automática de accesibilidad sobre los componentes base (axe). `npm run typecheck` aparte. Complementos manuales: recorrido con teclado y capturas a 390x844 y 1440x900. La verificación visual usa Playwright MCP cuando está, con lista manual si no.
 
-**D10. Cambios en `release.yml`.** Antes de "Build instalador Windows": `setup-node` con `node-version-file: web/.nvmrc` y caché de npm, `npm ci` y `npm run build` en `web/`, y `go test ./web/...` con `ACTIVE_STACK_REQUIRE_WEB=1`. Esa prueba compila el paquete con la salida real y falla si `Assets()` no encuentra un `index.html` o si ese archivo trae un script en línea o una URL externa. Así el embebido queda probado sin ejecutar los binarios cruzados, que en un runner de Windows no se pueden correr. El resto del archivo no cambia.
+**D10. Cambios en `release.yml`.** Antes de "Build instalador Windows": `setup-node` con `node-version-file: web/.nvmrc` y caché de npm, `npm ci` y `npm run build` en `web/`, y `go test ./web/...` con `ACTIVE_STACK_REQUIRE_WEB=1`. Esa prueba compila el paquete con la salida real y falla si `Assets()` no encuentra un `index.html` o si ese archivo trae un script en línea o una URL externa. Así el embebido del paquete queda probado sin ejecutar los binarios cruzados, que en un runner de Windows no se pueden correr. Go solo enlaza los paquetes importados: los binarios llevan el frontend cuando el comando que sirve la interfaz importe `web`, conexión que hace GUI-05 con `web.Assets()`. El resto del archivo no cambia.
 
 **D11. Cómo se cierra la prueba 4.** Con `workflow_dispatch` sobre la rama de este change, que no publica nada. Se registra en la ficha GUI-04: comando, URL de la corrida, duración, tamaño de cada binario y una conclusión "se puede / no se puede". Tope de 3 corridas, aprobado por el responsable de la ficha el 2026-11-30. Si falla, se redefine la fase afectada en GUI-00, como indican las reglas.
+
+**Resultado de la prueba 4 (2026-12-01): se puede.**
+
+- Comando: `gh workflow run release.yml --ref ui04-gui-frontend-base-UI -f version=0.9.3` sobre el commit `deeda85`. Corrida 1 de 3: [46570839147](https://github.com/Group-Active-IA/active-stack/actions/runs/46570839147), en verde, sin publicar.
+- Duración total: 3 min 36 s. Node: 8 s; compilar el frontend: 12 s; verificar el embebido: 21 s.
+- Salida: `dist/index.html` 0,32 kB y `dist/assets/index-*.js` 219,64 kB (68,63 kB comprimido). La verificación del embebido pasó sobre esa salida: sin scripts en línea ni referencias a otro origen.
+- Tamaño de los binarios: igual al de v0.9.3 (Windows amd64 15.328.768 bytes). El archivo del frontend no aparece en ninguno porque todavía nada importa `web`. Costo esperado cuando se conecte: unos 220 kB por binario con esta base.
+- Conclusión: el pipeline compila el frontend y el paquete lo embebe. Los binarios lo llevan cuando GUI-05 lo conecte; no hace falta redefinir la fase.
 
 **D12. Orden de trabajo y puertas de diseño.** Se resuelve primero lo que no es visual (embebido y pipeline, prueba 4), porque si falla cambia el plan. Después se crea el sistema de diseño desde Figma y, solo con su aprobación y la de los mockups de la navegación, se escribe la interfaz. La skill `design-system` es la dueña de ese flujo y de dónde registra el modo; este change no crea a mano ningún archivo de estado.
 

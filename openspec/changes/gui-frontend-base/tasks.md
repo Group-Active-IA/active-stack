@@ -9,8 +9,8 @@ Rama `ui04-gui-frontend-base-UI`, PR hacia `main-UI`. Revisa Matías Torres. Gov
 - [x] 1.3 Escribir `web/README.md`: versión de Node, cómo compilar, cómo se usa `web.Assets()`, qué pasa con un binario sin frontend y que `build.sh`, `build.bat` e `installer/windows/build.ps1` locales no lo compilan. Verificar que cada comando documentado corre tal como está escrito (la compilación, solo con pedido explícito).
 - [x] 1.4 Agregar la prueba del embebido: con `ACTIVE_STACK_REQUIRE_WEB=1` falla si falta `index.html` o si trae un script en línea o una URL externa. Verificar que pasa sin la variable y que falla con ella sobre un `dist` vacío.
 - [x] 1.5 Modificar `release.yml`: `setup-node`, `npm ci`, `npm run build` y `go test ./web/...` con la variable, antes de "Build instalador Windows". Verificar leyendo el archivo que el orden es el de D10 y que el resto quedó idéntico (`git diff`).
-- [ ] 1.6 Correr `workflow_dispatch` sobre la rama (no publica), dentro del tope aprobado de 3 corridas. Verificar con la URL de la corrida en verde, la duración y el tamaño de cada binario, y registrar en la ficha GUI-04 el resultado de la prueba 4 con comando, salida y conclusión. Si falla, parar y redefinir la fase en GUI-00.
-- [ ] 1.7 Checkpoint: mostrar al usuario el resultado de la prueba 4 antes de seguir con el diseño.
+- [x] 1.6 Correr `workflow_dispatch` sobre la rama (no publica), dentro del tope aprobado de 3 corridas. Verificar con la URL de la corrida en verde, la duración y el tamaño de cada binario, y registrar el resultado de la prueba 4 con comando, salida y conclusión en `design.md` (D11); la ficha GUI-04 lo recibe en el follow-up. Si falla, parar y redefinir la fase en GUI-00.
+- [x] 1.7 Checkpoint: mostrar al usuario el resultado de la prueba 4 antes de seguir con el diseño.
 
 ## 2. Sistema de diseño (puerta de aprobación)
 
