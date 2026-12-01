@@ -48,12 +48,13 @@ type wireMessage struct {
 }
 
 type session struct {
-	cancel context.CancelFunc
-	closed <-chan struct{}
-	stdin  io.WriteCloser
-	stdout io.ReadCloser
-	cmd    *exec.Cmd
-	dir    string
+	cancel               context.CancelFunc
+	closed               <-chan struct{}
+	stdin                io.WriteCloser
+	stdout               io.ReadCloser
+	cmd                  *exec.Cmd
+	dir                  string
+	modelForVerification string
 
 	events chan drivers.Event
 	done   chan struct{}
@@ -103,7 +104,8 @@ func (d *Driver) Start(ctx context.Context, spec drivers.SessionSpec) (drivers.S
 		cmd: cmd, dir: spec.Directory, stdin: in, stdout: out, cancel: cancel, closed: life.Done(),
 		events: make(chan drivers.Event, 64), done: make(chan struct{}), ready: make(chan struct{}), sequence: 2,
 	}
-	go s.read(out, d.modelForVerification, d.verificationResult)
+	s.modelForVerification = d.modelForVerification
+	go s.read(out, d.verificationResult)
 	startup, stop := context.WithTimeout(ctx, 12*time.Second)
 	defer stop()
 	select {
@@ -117,7 +119,7 @@ func (d *Driver) Start(ctx context.Context, spec drivers.SessionSpec) (drivers.S
 	}
 }
 
-func (s *session) read(stdout io.Reader, verificationModel string, verificationResult chan error) {
+func (s *session) read(stdout io.Reader, verificationResult chan error) {
 	defer close(s.done)
 	defer func() {
 		s.eventMu.Lock()
@@ -145,8 +147,8 @@ func (s *session) read(stdout io.Reader, verificationModel string, verificationR
 		return
 	}
 	s.id = start.SessionID
-	if verificationModel != "" {
-		err := s.selectVerificationModel(scan, start.Options, verificationModel)
+	if s.modelForVerification != "" {
+		err := s.selectVerificationModel(scan, start.Options, s.modelForVerification)
 		verificationResult <- err
 		if err != nil {
 			return
