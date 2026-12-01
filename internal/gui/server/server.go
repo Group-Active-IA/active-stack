@@ -54,6 +54,8 @@ type Options struct {
 	Projects ProjectEndpoints
 	// Terminals handles console IO behind the same session checks.
 	Terminals http.HandlerFunc
+	// Chat handles structured agent sessions behind both local access factors.
+	Chat http.HandlerFunc
 	// MachineActions exposes only the guarded operation routes.
 	MachineActions http.Handler
 	// MachineMaintenance exposes verification and self-update.
@@ -82,6 +84,7 @@ type Server struct {
 	maintenance      http.Handler
 	now              func() time.Time
 	terminals        http.HandlerFunc
+	chat             http.HandlerFunc
 	// firstCode is kept for URL only; access decides whether it still works.
 	firstCode    string
 	accessNotice func(AccessEvent)
@@ -131,6 +134,7 @@ func New(o Options) (*Server, error) {
 		firstCode:        code,
 		accessNotice:     o.AccessNotice,
 		terminals:        o.Terminals,
+		chat:             o.Chat,
 	}
 	if s.now == nil {
 		s.now = time.Now
@@ -220,6 +224,18 @@ func (s *Server) routes() []route {
 			route{http.MethodPost, "/api/v1/sessions/erase", false, s.terminals},
 		)
 	}
+	if s.chat != nil {
+		routes = append(routes,
+			route{http.MethodGet, "/api/v1/chat/drivers", false, s.chat},
+			route{http.MethodGet, "/api/v1/chat/events", false, s.chat},
+			route{http.MethodPost, "/api/v1/chat/start", false, s.chat},
+			route{http.MethodPost, "/api/v1/chat/send", false, s.chat},
+			route{http.MethodPost, "/api/v1/chat/decision", false, s.chat},
+			route{http.MethodPost, "/api/v1/chat/interrupt", false, s.chat},
+			route{http.MethodPost, "/api/v1/chat/close", false, s.chat},
+		)
+	}
+
 	if s.maintenance != nil {
 		root := "/api/v1/machine/maintenance"
 		routes = append(routes,

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" role="img" aria-label="Logo provisorio de Active Stack">
+  <title>Logo provisorio de Active Stack (placeholder, sin aprobar)</title>
+  <rect width="40" height="40" rx="8" fill="#4b32b8"/>
+  <text x="20" y="25" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="15" font-weight="700" fill="#ffffff">AS</text>
+  <rect x="0" y="30" width="40" height="10" rx="0" fill="#e08a00"/>
+  <text x="20" y="38" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="7" font-weight="700" fill="#16181d">PROVISORIO</text>
+</svg>

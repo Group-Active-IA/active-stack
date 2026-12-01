@@ -1,0 +1,54 @@
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--as-space-4);
+}
+
+.panel {
+  padding: var(--as-space-4);
+  background: var(--as-color-surface);
+  border: 1px solid var(--as-color-line);
+  border-radius: var(--as-radius-lg);
+  min-width: 0;
+}
+
+.messages {
+  display: grid;
+  gap: var(--as-space-3);
+  margin-block: var(--as-space-3);
+  max-height: 32rem;
+  overflow: auto;
+}
+
+.user, .agent {
+  padding: var(--as-space-3);
+  border-radius: var(--as-radius-md);
+  background: var(--as-color-surface-sunken);
+}
+
+.user {
+  background: var(--as-color-accent-soft);
+}
+
+.messages p, .panel pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin-block: var(--as-space-1);
+}
+
+.panel textarea {
+  display: block;
+  width: 100%;
+  margin-block: var(--as-space-2);
+  font: inherit;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--as-space-2);
+}
+
+@media (max-width: 48rem) {
+  .columns { grid-template-columns: minmax(0, 1fr); }
+}

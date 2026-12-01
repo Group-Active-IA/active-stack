@@ -1,0 +1,302 @@
+// Package claude runs the official Claude Code CLI in structured mode.
+package claude
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"io"
+	"os"
+	"os/exec"
+	"strings"
+	"time"
+
+	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
+	"github.com/Group-Active-IA/active-stack/internal/model"
+)
+
+const maxMessage = 16 << 10
+
+// Driver defaults to conversation only. The edit verification profile is opt-in.
+type Driver struct {
+	binary             string
+	edit               bool
+	verifySubscription bool
+}
+
+func New(binary string) Driver { return Driver{binary: binary} }
+
+// NewPermissionVerification enables the existing mediated Edit/Write profile.
+func NewPermissionVerification(binary string) Driver {
+	return Driver{binary: binary, edit: true, verifySubscription: true}
+}
+
+func (d Driver) Agent() model.Agent { return model.AgentClaude }
+
+func (d Driver) Capabilities() drivers.Capabilities {
+	return drivers.Capabilities{Chat: true, Approvals: d.edit, Diff: d.edit, Usage: true}
+}
+
+func (d Driver) Start(ctx context.Context, spec drivers.SessionSpec) (drivers.Session, error) {
+	info, err := os.Stat(spec.Directory)
+	if err != nil || !info.IsDir() {
+		return nil, drivers.ErrInvalid
+	}
+	path, err := exec.LookPath(d.binary)
+	if err != nil {
+		return nil, drivers.ErrUnavailable
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	args := []string{
+		"--print", "--verbose", "--input-format", "stream-json", "--output-format", "stream-json",
+		"--no-session-persistence", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
+		"--mcp-config", `{"mcpServers":{}}`,
+	}
+	if d.edit {
+		args = append(args, "--permission-mode", "default", "--tools", "Edit,Write", "--permission-prompt-tool", "stdio",
+			"--settings", `{"disableAllHooks":true,"permissions":{"ask":["Edit","Write"]}}`)
+	} else {
+		args = append(args, "--permission-mode", "plan", "--tools", "", "--settings", `{"disableAllHooks":true}`)
+	}
+	cmd := exec.CommandContext(ctx, path, args...)
+	cmd.Dir = spec.Directory
+	cmd.Env = subscriptionEnv()
+	if d.verifySubscription {
+		authCtx, stop := context.WithTimeout(ctx, 10*time.Second)
+		auth := exec.CommandContext(authCtx, path, "auth", "status")
+		auth.Env = cmd.Env
+		auth.Dir = spec.Directory
+		output, err := auth.Output()
+		stop()
+		var status struct {
+			LoggedIn     bool   `json:"loggedIn"`
+			AuthMethod   string `json:"authMethod"`
+			Subscription string `json:"subscriptionType"`
+			Provider     string `json:"apiProvider"`
+		}
+		if err != nil || json.Unmarshal(output, &status) != nil || !status.LoggedIn ||
+			status.AuthMethod != "claude.ai" || status.Provider != "firstParty" || !paidSubscription(status.Subscription) {
+			cancel()
+			return nil, drivers.ErrUnavailable
+		}
+	}
+	// The official CLI resolves its own sign-in. Do not load or copy tokens.
+	cmd.WaitDelay = 2 * time.Second
+	in, err := cmd.StdinPipe()
+	if err != nil {
+		cancel()
+		return nil, drivers.ErrUnavailable
+	}
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		cancel()
+		in.Close()
+		return nil, drivers.ErrUnavailable
+	}
+	if err := cmd.Start(); err != nil {
+		cancel()
+		in.Close()
+		out.Close()
+		return nil, drivers.ErrUnavailable
+	}
+	s := &conversation{
+		ctx: ctx, cancel: cancel, events: make(chan drivers.Event, 128), requests: make(chan action),
+		done: make(chan struct{}), output: make(chan wireEvent), write: make(chan any, 16),
+		edit: d.edit, directory: spec.Directory, approvalTTL: time.Minute,
+	}
+	go s.read(out)
+	go s.writeTo(in)
+	go s.run(cmd)
+	return s, nil
+}
+
+type conversation struct {
+	ctx         context.Context
+	cancel      context.CancelFunc
+	done        chan struct{}
+	events      chan drivers.Event
+	requests    chan action
+	output      chan wireEvent
+	write       chan any
+	edit        bool
+	directory   string
+	approvalTTL time.Duration
+}
+
+type action struct {
+	text      string
+	requestID string
+	decision  drivers.Decision
+	reply     chan error
+}
+
+func (s *conversation) Events() <-chan drivers.Event { return s.events }
+
+func (s *conversation) request(ctx context.Context, a action) error {
+	a.reply = make(chan error, 1)
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-s.ctx.Done():
+		return drivers.ErrClosed
+	case s.requests <- a:
+	}
+	select {
+	case err := <-a.reply:
+		return err
+	case <-s.ctx.Done():
+		// A fast process can emit its final result and close immediately
+		// after the actor accepted the request. Preserve its acknowledgement.
+		select {
+		case err := <-a.reply:
+			return err
+		default:
+			return drivers.ErrClosed
+		}
+	}
+}
+
+func (s *conversation) Send(ctx context.Context, msg drivers.Message) error {
+	if strings.TrimSpace(msg.Text) == "" || len(msg.Text) > maxMessage || strings.HasPrefix(strings.TrimSpace(msg.Text), "/") {
+		return drivers.ErrInvalid
+	}
+	return s.request(ctx, action{text: msg.Text})
+}
+
+func (s *conversation) Decide(ctx context.Context, id string, d drivers.Decision) error {
+	if d != drivers.Allow && d != drivers.Deny {
+		return drivers.ErrInvalid
+	}
+	return s.request(ctx, action{requestID: id, decision: d})
+}
+
+func (s *conversation) Interrupt(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	// Stop the process as the safe interruption primitive. A new chat can
+	// start afterwards without replaying the interrupted turn.
+	s.cancel()
+	return nil
+}
+
+func (s *conversation) Close() error {
+	s.cancel()
+	<-s.done
+	return nil
+}
+
+func (s *conversation) read(out io.ReadCloser) {
+	defer close(s.output)
+	defer out.Close()
+	lines := bufio.NewScanner(out)
+	lines.Buffer(make([]byte, 64<<10), 1<<20)
+	for lines.Scan() {
+		var event wireEvent
+		if err := json.Unmarshal(lines.Bytes(), &event); err != nil {
+			event.Type = "invalid"
+		}
+		select {
+		case <-s.ctx.Done():
+			return
+		case s.output <- event:
+		}
+		if event.Type == "invalid" {
+			return
+		}
+	}
+}
+
+func (s *conversation) writeTo(in io.WriteCloser) {
+	defer in.Close()
+	encoder := json.NewEncoder(in)
+	for {
+		select {
+		case <-s.ctx.Done():
+			return
+		case value := <-s.write:
+			if err := encoder.Encode(value); err != nil {
+				return
+			}
+		}
+	}
+}
+
+func (s *conversation) emit(event drivers.Event) bool {
+	select {
+	case s.events <- event:
+		return true
+	default:
+		s.cancel()
+		return false
+	}
+}
+
+func (s *conversation) enqueue(value any) error {
+	select {
+	case <-s.ctx.Done():
+		return drivers.ErrClosed
+	case s.write <- value:
+		return nil
+	default:
+		s.cancel()
+		return drivers.ErrUnavailable
+	}
+}
+
+func (s *conversation) run(cmd *exec.Cmd) {
+	defer close(s.done)
+	defer close(s.events)
+	state := protocolState{seen: make(map[string]bool)}
+	ticker := time.NewTicker(200 * time.Millisecond)
+	defer ticker.Stop()
+	running := true
+	for running {
+		select {
+		case <-s.ctx.Done():
+			if state.turn {
+				s.emit(drivers.Event{Type: "turn.cancelled"})
+			}
+			running = false
+		case a := <-s.requests:
+			a.reply <- state.handle(s, a)
+		case <-ticker.C:
+			state.expire(s)
+		case event, ok := <-s.output:
+			running = ok && state.decode(s, event)
+			if !running && s.ctx.Err() == nil {
+				s.emit(drivers.Event{Type: "turn.failed"})
+			}
+		}
+	}
+	s.cancel()
+	_ = cmd.Wait()
+}
+
+var _ drivers.AgentDriver = Driver{}
+var _ drivers.Session = (*conversation)(nil)
+
+// Keep the official sign-in profile while filtering API credential and endpoint overrides.
+func subscriptionEnv() []string {
+	env := make([]string, 0)
+	for _, entry := range os.Environ() {
+		name, _, _ := strings.Cut(entry, "=")
+		switch strings.ToUpper(name) {
+		case "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL",
+			"CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX",
+			"CLAUDE_CODE_USE_FOUNDRY", "OPENAI_API_KEY":
+			continue
+		}
+		env = append(env, entry)
+	}
+	return env
+}
+
+func paidSubscription(name string) bool {
+	switch name {
+	case "pro", "max", "team", "enterprise":
+		return true
+	default:
+		return false
+	}
+}

@@ -1,0 +1,171 @@
+package session
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"os"
+	"sync"
+
+	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
+	"github.com/Group-Active-IA/active-stack/internal/gui/drivers/claude"
+)
+
+const maxChatEvents = 128
+
+type chat struct {
+	mu        sync.Mutex
+	id        string
+	project   string
+	directory string
+	running   bool
+	session   drivers.Session
+	events    []chatEvent
+	sequence  uint64
+	pending   *drivers.Approval
+	done      chan struct{}
+}
+
+type chatEvent struct {
+	Sequence uint64 `json:"sequence"`
+	drivers.Event
+}
+
+type chatOutput struct {
+	ID      string            `json:"id"`
+	Events  []chatEvent       `json:"events"`
+	Pending *drivers.Approval `json:"pending,omitempty"`
+	Running bool              `json:"running"`
+	Dropped bool              `json:"dropped"`
+}
+
+// ConfigureClaudeChat uses the CLI program selected from the catalog.
+func (m *Manager) ConfigureClaudeChat() {
+	if program, ok := m.programs["claude"]; ok {
+		driver := claude.New(program.Bin)
+		if os.Getenv("ACTIVE_STACK_CLAUDE_VERIFY_PERMISSIONS") == "1" {
+			driver = claude.NewPermissionVerification(program.Bin)
+		}
+		m.AddDriver(driver)
+	}
+}
+
+func (m *Manager) AddDriver(driver drivers.AgentDriver) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.closed {
+		m.drivers[string(driver.Agent())] = driver
+	}
+}
+
+func (m *Manager) listChatDrivers() map[string]drivers.Capabilities {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make(map[string]drivers.Capabilities)
+	for name, driver := range m.drivers {
+		out[name] = driver.Capabilities()
+	}
+	return out
+}
+
+func (m *Manager) startChat(project, agent string, choice DirectoryChoice, allowShared bool) (*chat, error) {
+	root, err := m.resolver.OpenProject(project)
+	if err != nil {
+		return nil, ErrUnavailable
+	}
+	defer root.Close()
+	var random [16]byte
+	if _, err := rand.Read(random[:]); err != nil {
+		return nil, ErrUnavailable
+	}
+	id := hex.EncodeToString(random[:])
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	driver := m.drivers[agent]
+	if driver == nil || !driver.Capabilities().Chat {
+		return nil, ErrUnavailable
+	}
+	if m.closed || len(m.sessions)+len(m.chats) >= maxSessions {
+		return nil, ErrBusy
+	}
+	directory := root.Name()
+	if choice == DirectoryCurrent && !allowShared && m.countInDirectory(directory) != 0 {
+		return nil, ErrSharedDirectory
+	}
+	var tree *ownedWorktree
+	switch choice {
+	case DirectoryCurrent:
+	case DirectoryIsolated:
+		tree, err = m.workspacePolicy.create(directory, id)
+		if err != nil {
+			return nil, ErrUnavailable
+		}
+		directory = tree.path
+	default:
+		return nil, ErrInvalid
+	}
+	session, err := driver.Start(context.Background(), drivers.SessionSpec{Directory: directory})
+	if err != nil {
+		return nil, ErrUnavailable
+	}
+	c := &chat{id: id, project: project, directory: directory, running: true, session: session, done: make(chan struct{})}
+	m.chats[id] = c
+	go m.watchChat(c)
+	return c, nil
+}
+
+func (m *Manager) watchChat(c *chat) {
+	defer close(c.done)
+	for event := range c.session.Events() {
+		c.mu.Lock()
+		c.sequence++
+		if len(c.events) == maxChatEvents {
+			c.events = append(c.events[:0], c.events[1:]...)
+		}
+		c.events = append(c.events, chatEvent{c.sequence, event})
+		switch event.Type {
+		case "approval.requested":
+			c.pending = event.Approval
+		case "approval.resolved", "turn.failed", "turn.cancelled":
+			c.pending = nil
+		}
+		c.mu.Unlock()
+	}
+	_ = c.session.Close()
+	c.mu.Lock()
+	c.running, c.pending = false, nil
+	c.mu.Unlock()
+}
+
+func (m *Manager) getChat(project, id string) (*chat, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	c := m.chats[id]
+	if c == nil || c.project != project {
+		return nil, ErrNotFound
+	}
+	return c, nil
+}
+
+func (c *chat) output(after uint64) (chatOutput, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if after > c.sequence {
+		return chatOutput{}, ErrInvalid
+	}
+	first := c.sequence - uint64(len(c.events))
+	dropped := after < first
+	offset := max(after, first) - first
+	end := min(offset+16, uint64(len(c.events)))
+	return chatOutput{ID: c.id, Events: append([]chatEvent{}, c.events[offset:end]...),
+		Pending: c.pending, Running: c.running || end < uint64(len(c.events)), Dropped: dropped}, nil
+}
+
+func (m *Manager) stopChat(c *chat) error {
+	_ = c.session.Close()
+	<-c.done
+	m.mu.Lock()
+	delete(m.chats, c.id)
+	m.mu.Unlock()
+	return nil
+}

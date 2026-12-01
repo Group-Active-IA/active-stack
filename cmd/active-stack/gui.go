@@ -125,6 +125,7 @@ func runGUI(args []string, env guiEnv) int {
 	projects := providers.NewProjectRegistry(env.home)
 	terminals := session.NewManager(projects, providers.TerminalPrograms(c), session.NewContentStore(env.home))
 	defer terminals.Close()
+	terminals.ConfigureClaudeChat()
 	foundation, err := providers.NewFoundation(projects, terminals, c)
 	if err != nil {
 		_ = listener.Close()
@@ -145,6 +146,7 @@ func runGUI(args []string, env guiEnv) int {
 		}),
 		Projects:  projects,
 		Terminals: terminals.ServeTerminals,
+		Chat:      terminals.ServeChat,
 		AccessNotice: func(event server.AccessEvent) {
 			if event == server.AccessRedeemed {
 				fmt.Fprintln(env.stderr, i18n.T(o.lang, "gui.session.redeemed"))

@@ -74,3 +74,42 @@ func TestMachineMutationsUseBothFactorsBeforeDispatch(t *testing.T) {
 		t.Fatalf("valid factors: %d, reached=%d", response.Code, reached)
 	}
 }
+
+func TestChatRoutesRequireBothFactorsBeforeDispatch(t *testing.T) {
+	reached := 0
+	s, err := New(Options{
+		Listener: fakeListener{ip: "127.0.0.1", port: 7420},
+		Chat: func(w http.ResponseWriter, _ *http.Request) {
+			reached++
+			w.WriteHeader(http.StatusNoContent)
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	session := signIn(t, s)
+	for _, route := range []struct{ method, path string }{
+		{http.MethodGet, "drivers"}, {http.MethodGet, "events"},
+		{http.MethodPost, "start"}, {http.MethodPost, "send"}, {http.MethodPost, "decision"},
+		{http.MethodPost, "interrupt"}, {http.MethodPost, "close"},
+	} {
+		t.Run(route.path, func(t *testing.T) {
+			check := func(cookie, header bool, status int) {
+				req := request(s, route.method, "/api/v1/chat/"+route.path, "{}")
+				if cookie {
+					req.AddCookie(session.Cookie)
+				}
+				if header {
+					req.Header.Set(SessionHeader, session.token)
+				}
+				before := reached
+				if response := serve(s, req); response.Code != status || (reached != before) != (status == http.StatusNoContent) {
+					t.Fatalf("unexpected status %d or dispatch count %d", response.Code, reached-before)
+				}
+			}
+			check(true, false, http.StatusUnauthorized)
+			check(false, true, http.StatusUnauthorized)
+			check(true, true, http.StatusNoContent)
+		})
+	}
+}
