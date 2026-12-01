@@ -1,9 +1,9 @@
 # GUI-04 · Aplicación web embebida, navegación y componentes base
 
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F1 (hito A) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
-- Estado: pendiente. Reparto aprobado el 2026-11-30.
-- Change de OpenSpec: `gui-frontend-base`, todavía sin crear.
-- Rama: `ui04-gui-frontend-base-UI` desde `main-UI`, PR a `main-UI`.
+- Estado: **implementada** el 2026-12-01 (25 de 25 tareas del change). Falta abrir el PR a `main-UI`, la revisión de Matías Torres y el merge `(TBD)`. Reparto aprobado el 2026-11-30.
+- Change de OpenSpec: `gui-frontend-base`, creado y válido (`openspec validate --strict`). Sin archivar: se archiva después del merge, con la evidencia de uso.
+- Rama: `ui04-gui-frontend-base-UI` desde `main-UI`, PR a `main-UI` `(TBD: enlace al abrirlo)`.
 
 ## Campos de equipo
 
@@ -17,21 +17,31 @@
 
 ## Criterios de aceptación
 
-- [ ] Prueba 4 resuelta: `release.yml` compila y embebe el frontend.
-- [ ] React, TypeScript y Vite, embebido con `go:embed`.
-- [ ] Navegación y tokens según el diseño oficial.
-- [ ] `design-system/` creado desde Figma con `Mode: system-and-mockups` y aprobado por Juan Cruz antes del primer cambio visual.
+- [x] Prueba 4 resuelta: `release.yml` compila y embebe el frontend. 2026-12-01: se puede. [Corrida 46570839147](https://github.com/Group-Active-IA/active-stack/actions/runs/46570839147), en verde y sin publicar, 3 min 36 s; el frontend suma unos 220 kB por binario cuando se conecte. Detalle en `design.md` (D11) del change. El tope de crecimiento lo decide Juan Cruz `(TBD)`.
+- [x] React, TypeScript y Vite, embebido con `go:embed`. 2026-12-01: paquete `web/`; `ACTIVE_STACK_REQUIRE_WEB=1 go test ./web/...` pasa sobre la salida real, sin scripts en línea ni referencias a otro origen. Todavía no lo sirve ningún comando: lo conectan GUI-02 y GUI-05.
+- [x] Navegación y tokens según el diseño oficial. 2026-12-01: mockups aprobados por Emiliano Caceres; 13 rutas, español e inglés, barra lateral con íconos, solo íconos y menú plegable (D13), seis componentes base accesibles. Verificación visual en `mockups/verify/` del change: sin diferencias mayores.
+- [x] `design-system/` creado desde Figma con `Mode: system-and-mockups` y aprobado por Juan Cruz antes del primer cambio visual. 2026-12-01: revisión 2 aprobada por Juan Cruz con los pendientes TBD anotados (logo definitivo, tema oscuro, radios, sombras, escala tipográfica y fuente monoespaciada).
 
-## Antes de empezar
+## Qué se verificó
 
-Primer paso: prueba 4.
+2026-12-01: `npm run typecheck`, 76 pruebas de Vitest, `go vet ./web/...`, `go test ./web/...` y `openspec validate gui-frontend-base --strict`, todo en verde. Recorrido por teclado con Tab real y capturas a 1440x900, 1020x768 y 390x844.
+
+No se corrió `go test ./...` completo en la máquina del autor (varios paquetes escriben en la instalación real; lo cubre la CI al abrir el PR), ni la compilación en Linux y macOS (la hace el workflow de release). El alto contraste de Windows se verificó solo en el CSS.
 
 ## Cómo retomar
 
-1. Leé esta ficha, el [índice](../../docs/gui/index.md) y las [reglas](../../docs/reglas-para-trabajar-en-la-ui.md). Compará con `git` antes de dar algo por hecho.
-2. Confirmá que las dependencias estén fusionadas.
-3. Creá la rama indicada arriba y proponé el change `gui-frontend-base`.
+Frase de inicio: **«Soy Emiliano Caceres, quiero continuar con lo que me queda»**.
+
+1. Leé esta ficha, el [índice](../../docs/gui/index.md) y las [reglas](../../docs/reglas-para-trabajar-en-la-ui.md). Compará con `git` antes de dar algo por hecho: `git fetch origin`, la rama `ui04-gui-frontend-base-UI` y si ya tiene PR.
+2. Lo que falta, en orden:
+   - Subir la rama y abrir el PR a `main-UI` con la plantilla de la interfaz (`ui.md`), con la evidencia de pruebas y las capturas.
+   - Revisión y aprobación de Matías Torres; merge a `main-UI`.
+   - Actualizar esta ficha con el enlace del PR y el estado «fusionada», y la fila de [CHANGES.md](../../CHANGES.md).
+   - Registrar la evidencia de tiempo, tokens y costo y archivar el change `gui-frontend-base`.
+3. El código no se mergea a `main`: esta ficha y `CHANGES.md` sí se publican en `main` con una rama `docs/gui-04-<tema>`.
 
 ## Uso y cierre
 
-Evidencia de tiempo, tokens y costo: pendiente.
+Evidencia de tiempo, tokens y costo: **borrador reconstruido** el 2026-12-01 en `openspec/changes/gui-frontend-base/usage/` (rama `ui04-gui-frontend-base-UI`): 374 solicitudes únicas y 365 minutos de actividad en 5 bloques, con el mismo formato que GUI-02. Se reconstruyó de los registros locales de sesión porque la telemetría no estaba activa; el detalle y los límites están en el README de esa carpeta.
+
+Falta para archivar: tarifas con fuente y fecha, el tiempo y los tokens de la revisión y las correcciones, los datos del PR mergeado y la validación con `usage.py`. El archivo del change queda pendiente hasta tenerlo.
