@@ -32,15 +32,16 @@ type Session interface {
 }
 
 type Capabilities struct {
-	Chat             bool `json:"chat"`
-	Approvals        bool `json:"approvals"`
-	Diff             bool `json:"diff"`
-	Usage            bool `json:"usage"`
-	Quota            bool `json:"quota"`
-	Subagents        bool `json:"subagents"`
-	Effort           bool `json:"effort"`
-	Resume           bool `json:"resume"`
-	BroadPermissions bool `json:"broadPermissions,omitempty"`
+	Chat             bool   `json:"chat"`
+	Approvals        bool   `json:"approvals"`
+	Diff             bool   `json:"diff"`
+	Usage            bool   `json:"usage"`
+	Quota            bool   `json:"quota"`
+	Subagents        bool   `json:"subagents"`
+	Effort           bool   `json:"effort"`
+	Resume           bool   `json:"resume"`
+	BroadPermissions bool   `json:"broadPermissions,omitempty"`
+	AuthProvider     string `json:"authProvider,omitempty"`
 }
 
 type SessionSpec struct {
