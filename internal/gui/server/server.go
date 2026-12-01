@@ -50,6 +50,8 @@ type Options struct {
 	MachineJSON func() ([]byte, error)
 	// Projects is the project provider supplied by the command.
 	Projects ProjectEndpoints
+	// Terminals handles console IO behind the same session checks.
+	Terminals http.HandlerFunc
 	// MachineActions exposes only the guarded operation routes.
 	MachineActions http.Handler
 	// MachineMaintenance exposes verification and self-update.
@@ -76,6 +78,7 @@ type Server struct {
 	projects         ProjectEndpoints
 	maintenance      http.Handler
 	now              func() time.Time
+	terminals        http.HandlerFunc
 	// firstCode is kept for URL only; access decides whether it still works.
 	firstCode    string
 	accessNotice func(AccessEvent)
@@ -123,6 +126,7 @@ func New(o Options) (*Server, error) {
 		now:              o.Now,
 		firstCode:        code,
 		accessNotice:     o.AccessNotice,
+		terminals:        o.Terminals,
 	}
 	if s.now == nil {
 		s.now = time.Now
@@ -186,6 +190,16 @@ func (s *Server) routes() []route {
 			route{http.MethodPost, root + "/preview", false, s.machineActions.ServeHTTP},
 			route{http.MethodPost, root + "/apply", false, s.machineActions.ServeHTTP},
 			route{http.MethodPost, root + "/cancel", false, s.machineActions.ServeHTTP},
+		)
+	}
+	if s.terminals != nil {
+		routes = append(routes,
+			route{http.MethodGet, "/api/v1/sessions", false, s.terminals},
+			route{http.MethodPost, "/api/v1/sessions", false, s.terminals},
+			route{http.MethodGet, "/api/v1/sessions/output", false, s.terminals},
+			route{http.MethodPost, "/api/v1/sessions/input", false, s.terminals},
+			route{http.MethodPost, "/api/v1/sessions/size", false, s.terminals},
+			route{http.MethodPost, "/api/v1/sessions/close", false, s.terminals},
 		)
 	}
 	if s.maintenance != nil {

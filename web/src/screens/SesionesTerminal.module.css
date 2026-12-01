@@ -1,0 +1,42 @@
+.sesiones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--as-space-2);
+}
+
+.columnas {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--as-space-4);
+}
+
+.panel {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: var(--as-space-3);
+  padding: var(--as-space-4);
+  border: 1px solid var(--as-color-line);
+  border-radius: var(--as-radius-lg);
+  background: var(--as-color-surface);
+}
+
+.panel h2, .panel h3, .panel p { margin: 0; }
+.panel label { display: grid; gap: var(--as-space-1); }
+.panel select { max-width: 100%; font: inherit; }
+.carpeta { overflow-wrap: anywhere; color: var(--as-color-text-muted); }
+.terminal {
+  width: 100%;
+  min-width: 0;
+  height: calc(var(--as-space-6) * 8);
+  overflow: hidden;
+  padding: var(--as-space-2);
+  border-radius: var(--as-radius-md);
+  background: var(--as-color-side-bg);
+  color: var(--as-color-side-strong);
+}
+
+@media (max-width: 48rem) {
+  .columnas { grid-template-columns: minmax(0, 1fr); }
+}
