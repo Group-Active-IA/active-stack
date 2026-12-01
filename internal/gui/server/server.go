@@ -48,6 +48,8 @@ type Options struct {
 	MachineJSON func() ([]byte, error)
 	// Projects is the project provider supplied by the command.
 	Projects ProjectEndpoints
+	// Terminals handles console IO behind the same session checks.
+	Terminals http.HandlerFunc
 	// Page holds the texts of the access page.
 	Page PageText
 	// Now is the clock; nil means time.Now.
@@ -66,6 +68,7 @@ type Server struct {
 	catalogJSON []byte
 	machineJSON func() ([]byte, error)
 	projects    ProjectEndpoints
+	terminals   http.HandlerFunc
 	now         func() time.Time
 	// firstCode is kept for URL only; access decides whether it still works.
 	firstCode    string
@@ -108,6 +111,7 @@ func New(o Options) (*Server, error) {
 		catalogJSON:  append([]byte(nil), o.CatalogJSON...),
 		machineJSON:  o.MachineJSON,
 		projects:     o.Projects,
+		terminals:    o.Terminals,
 		now:          o.Now,
 		firstCode:    code,
 		accessNotice: o.AccessNotice,
@@ -155,6 +159,16 @@ func (s *Server) routes() []route {
 		ServeProjectSummary(http.ResponseWriter, *http.Request)
 	}); ok {
 		routes = append(routes, route{http.MethodGet, "/api/v1/projects/summary", false, summary.ServeProjectSummary})
+	}
+	if s.terminals != nil {
+		routes = append(routes,
+			route{http.MethodGet, "/api/v1/sessions", false, s.terminals},
+			route{http.MethodPost, "/api/v1/sessions", false, s.terminals},
+			route{http.MethodGet, "/api/v1/sessions/output", false, s.terminals},
+			route{http.MethodPost, "/api/v1/sessions/input", false, s.terminals},
+			route{http.MethodPost, "/api/v1/sessions/size", false, s.terminals},
+			route{http.MethodPost, "/api/v1/sessions/close", false, s.terminals},
+		)
 	}
 	return routes
 }

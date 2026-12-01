@@ -17,6 +17,7 @@ import (
 	"github.com/Group-Active-IA/active-stack/internal/catalog"
 	"github.com/Group-Active-IA/active-stack/internal/gui/providers"
 	"github.com/Group-Active-IA/active-stack/internal/gui/server"
+	"github.com/Group-Active-IA/active-stack/internal/gui/session"
 	"github.com/Group-Active-IA/active-stack/internal/i18n"
 	"github.com/Group-Active-IA/active-stack/web"
 )
@@ -121,18 +122,23 @@ func runGUI(args []string, env guiEnv) int {
 	if listener == nil {
 		return code
 	}
+	projects := providers.NewProjectRegistry(env.home)
+	terminals := session.NewManager(projects, providers.TerminalPrograms(c))
+	defer terminals.Close()
 	srv, err := server.New(server.Options{
 		Listener:    listener,
 		Version:     env.version,
 		Frontend:    frontend,
 		CatalogJSON: catalogJSON,
 		MachineJSON: providers.MachineJSON(c),
-		Projects:    providers.NewProjectRegistry(env.home),
+		Projects:    projects,
+		Terminals:   terminals.ServeTerminals,
 		AccessNotice: func(event server.AccessEvent) {
 			if event == server.AccessRedeemed {
 				fmt.Fprintln(env.stderr, i18n.T(o.lang, "gui.session.redeemed"))
 			}
 			if event == server.AccessRevoked {
+				terminals.Close()
 				fmt.Fprintln(env.stderr, i18n.T(o.lang, "gui.session.revoked"))
 			}
 		},

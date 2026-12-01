@@ -1,0 +1,89 @@
+package session
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"strconv"
+)
+
+type input struct {
+	ProjectID string `json:"projectId"`
+	Agent     string `json:"agent"`
+	Mode      string `json:"mode"`
+	ID        string `json:"id"`
+	Data      []byte `json:"data"`
+	Columns   uint16 `json:"columns"`
+	Rows      uint16 `json:"rows"`
+}
+
+// ServeTerminals is called only by the authenticated local router.
+func (m *Manager) ServeTerminals(w http.ResponseWriter, r *http.Request) {
+	var request input
+	if r.Method == http.MethodPost {
+		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10))
+		decoder.DisallowUnknownFields()
+		if decoder.Decode(&request) != nil || decoder.Decode(new(any)) != io.EOF {
+			writeReply(w, nil, ErrInvalid)
+			return
+		}
+	}
+
+	switch r.Method + " " + r.URL.Path {
+	case "GET /api/v1/sessions":
+		id := r.URL.Query().Get("projectId")
+		root, err := m.resolver.OpenProject(id)
+		if err != nil {
+			writeReply(w, nil, ErrUnavailable)
+			return
+		}
+		root.Close()
+		writeReply(w, struct {
+			Programs  []Program `json:"programs"`
+			Sessions  []Session `json:"sessions"`
+			Supported bool      `json:"supported"`
+		}{m.Programs(), m.List(id), terminalSupported()}, nil)
+	case "POST /api/v1/sessions":
+		session, err := m.Start(request.ProjectID, request.Agent, request.Mode)
+		writeReply(w, session, err)
+	case "GET /api/v1/sessions/output":
+		offset, err := strconv.ParseUint(r.URL.Query().Get("offset"), 10, 64)
+		if err != nil {
+			writeReply(w, nil, ErrInvalid)
+			return
+		}
+		out, err := m.Output(r.URL.Query().Get("id"), offset)
+		writeReply(w, out, err)
+	case "POST /api/v1/sessions/input":
+		writeReply(w, nil, m.Write(request.ID, request.Data))
+	case "POST /api/v1/sessions/size":
+		writeReply(w, nil, m.Resize(request.ID, request.Columns, request.Rows))
+	case "POST /api/v1/sessions/close":
+		writeReply(w, nil, m.Stop(request.ID))
+	default:
+		w.WriteHeader(http.StatusNotFound)
+	}
+}
+
+func writeReply(w http.ResponseWriter, payload any, err error) {
+	if err != nil {
+		status := http.StatusServiceUnavailable
+		switch {
+		case errors.Is(err, ErrInvalid):
+			status = http.StatusBadRequest
+		case errors.Is(err, ErrNotFound):
+			status = http.StatusNotFound
+		case errors.Is(err, ErrBusy):
+			status = http.StatusConflict
+		}
+		http.Error(w, http.StatusText(status), status)
+		return
+	}
+	if payload == nil {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(payload)
+}

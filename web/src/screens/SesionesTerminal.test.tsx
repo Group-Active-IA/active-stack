@@ -1,0 +1,42 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { ProveedorIdioma } from "../i18n/idioma";
+import { SesionesTerminal } from "./SesionesTerminal";
+import type { SesionTerminal } from "./terminalApi";
+
+vi.mock("./TerminalViewport", () => ({TerminalViewport: () => <div>PTY</div>}));
+
+const sesion: SesionTerminal = {
+  id:"terminal", projectId:"project", directory:"/fixture", agent:"codex", agentName:"Codex", mode:"ODD", running:true,
+};
+const vista = {sessions:[sesion], supported:true, programs:[{id:"codex",name:"Codex"}]};
+
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+it("opens ODD without showing OpenSpec", async () => {
+  const fetcher = vi.fn().mockResolvedValueOnce(Response.json({...vista,sessions:[]}))
+    .mockResolvedValueOnce(Response.json(sesion));
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  fireEvent.click(await screen.findByRole("button", {name:"Nueva sesión"}));
+  fireEvent.change(screen.getByLabelText("Modo de trabajo"), {target:{value:"ODD"}});
+  fireEvent.click(screen.getByRole("button", {name:"Abrir terminal"}));
+  expect(await screen.findByText("Criterios de entrega")).toBeDefined();
+  expect(screen.queryByText("OpenSpec")).toBeNull();
+  expect(fetcher).toHaveBeenCalledWith("/api/v1/sessions", expect.objectContaining({
+    method:"POST", body:JSON.stringify({projectId:"project",agent:"codex",mode:"ODD"}),
+  }));
+});
+
+it("shows the selected SDD context and closes the session", async () => {
+  const fetcher = vi.fn().mockResolvedValueOnce(Response.json({...vista,sessions:[{...sesion,mode:"SDD"}]}))
+    .mockResolvedValueOnce(new Response(null,{status:204}));
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  expect(await screen.findByText("OpenSpec")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", {name:"Cerrar terminal"}));
+  expect(await screen.findByText("Todavía no hay sesiones abiertas.")).toBeDefined();
+  expect(fetcher).toHaveBeenCalledWith("/api/v1/sessions/close", expect.objectContaining({
+    method:"POST",body:JSON.stringify({id:"terminal"}),
+  }));
+});
