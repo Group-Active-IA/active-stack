@@ -36,8 +36,8 @@ func ReviewPlan(plan StagePlan) *ReviewedPlan {
 	return &ReviewedPlan{plan: &plan, preview: describePlan(plan), targets: slices.Clone(plan.Targets)}
 }
 
-// ReviewPlanWithTargetGuard records metadata for the local targets known to
-// the builder without reading file contents. A changed target requires a new
+// ReviewPlanWithTargetGuard records metadata and regular-file digests for
+// the local targets known to the builder. A changed target requires a new
 // preview. Steps that delegate to external installers can have other effects.
 func ReviewPlanWithTargetGuard(plan StagePlan) (*ReviewedPlan, error) {
 	reviewed := ReviewPlan(plan)

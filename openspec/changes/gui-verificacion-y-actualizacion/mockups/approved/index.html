@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Actualizaciones · Active Stack</title><link rel="stylesheet" href="../preview.css"><link rel="stylesheet" href="../maquina.css"><link rel="stylesheet" href="actualizacion.css"><script src="../design-system/brand.js" defer></script><script src="actualizacion.js" defer></script></head>
+<body class="maquina"><aside><div class="brand"><img src="../design-system/assets/logo.svg" alt="Logo provisorio"><strong data-brand-name>Active Stack</strong></div><details><summary>Menú</summary><nav aria-label="Secciones"><span>Proyectos</span><span>Catálogo</span><span class="active" aria-current="page">Esta máquina</span></nav></details></aside>
+<main><header><small>Datos de ejemplo</small><h1>Esta máquina</h1><p>Verificá la instalación y revisá las actualizaciones disponibles.</p></header>
+<section class="version"><div><h2>Actualizaciones</h2><p>Active Stack 0.9.3</p></div><div><button id="buscar" type="button">Buscar actualizaciones</button><button id="actualizar" type="button" hidden>Revisar actualización</button></div></section>
+<div class="revision">
+<section><h2>Registro</h2><ul id="registro"><li>El registro de ejemplo todavía no tiene operaciones.</li></ul></section>
+<section><h2>Verificación</h2><button id="verificar" type="button">Verificar</button><ul id="resultados" hidden><li>Catálogo · Correcto</li><li>Configuración · Correcta</li><li>Sesiones abiertas · No disponible</li></ul></section>
+</div>
+<dialog><form method="dialog"><h2>Reiniciar para actualizar</h2><p>La interfaz se cerrará mientras se reemplaza el ejecutable. Si falla el inicio, se recuperará la versión anterior.</p><button value="cancelar">Volver</button><button value="continuar">Confirmar actualización</button></form></dialog>
+<p id="estado" aria-live="polite"></p>
+<footer>Logo, tema oscuro, tipografía, radios y sombras (TBD).</footer></main></body></html>
