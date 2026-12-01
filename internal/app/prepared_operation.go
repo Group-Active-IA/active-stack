@@ -16,6 +16,18 @@ type PreparedOperation[Outcome any] struct {
 	unavailable func() Outcome
 }
 
+func reviewOperation(plan pipeline.StagePlan, guardTargets bool) (*pipeline.ReviewedPlan, error) {
+	if guardTargets {
+		return pipeline.ReviewPlanWithTargetGuard(plan)
+	}
+	return pipeline.ReviewPlan(plan), nil
+}
+
+// Targets returns a detached list of local paths known to the engine.
+func (p *PreparedOperation[Outcome]) Targets() []string {
+	return p.plan.Targets()
+}
+
 // Preview describes the steps in execution order, without internal data.
 func (p *PreparedOperation[Outcome]) Preview() []pipeline.PlannedStep {
 	return p.plan.Preview()

@@ -122,7 +122,7 @@ func stepRefs(stage string, steps []pipeline.Step) []StepRef {
 // download callback, matching the terminal path where DownloadEventFn == nil
 // today (design.md D3 "Descargas").
 func Install(ctx context.Context, in InstallRequest, cat install.Catalog, reg install.Registry, obs Observer) InstallOutcome {
-	prepared, preview := prepareInstall(in, cat, reg, obs)
+	prepared, preview := prepareInstall(in, cat, reg, obs, false)
 	if prepared == nil || in.DryRun {
 		return preview
 	}
@@ -145,10 +145,10 @@ func PrepareInstall(in InstallRequest, cat install.Catalog, reg install.Registry
 		}
 		in.Starter = &starter
 	}
-	return prepareInstall(in, cat, reg, obs)
+	return prepareInstall(in, cat, reg, obs, true)
 }
 
-func prepareInstall(in InstallRequest, cat install.Catalog, reg install.Registry, obs Observer) (*PreparedOperation[InstallOutcome], InstallOutcome) {
+func prepareInstall(in InstallRequest, cat install.Catalog, reg install.Registry, obs Observer, guardTargets bool) (*PreparedOperation[InstallOutcome], InstallOutcome) {
 	var degraded []pipeline.ProgressEvent
 	progressFn := func(e pipeline.ProgressEvent) {
 		if obs != nil {
@@ -190,7 +190,10 @@ func prepareInstall(in InstallRequest, cat install.Catalog, reg install.Registry
 	prepareSteps := stepRefs(string(pipeline.StagePrepare), plan.Prepare)
 	applySteps := stepRefs(string(pipeline.StageApply), plan.Apply)
 
-	reviewed := pipeline.ReviewPlan(plan.StagePlan)
+	reviewed, err := reviewOperation(plan.StagePlan, guardTargets)
+	if err != nil {
+		return nil, InstallOutcome{Kind: InstallPlanFailed, PlanErr: err}
+	}
 	preview := InstallOutcome{
 		Kind:         InstallDryRun,
 		PrepareSteps: slices.Clone(prepareSteps),

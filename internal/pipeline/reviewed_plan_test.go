@@ -88,3 +88,37 @@ func TestReviewedPlanRollsBackSucceededSteps(t *testing.T) {
 		t.Fatalf("events = %v, want %v", events, want)
 	}
 }
+
+func TestReviewedPlanRejectsChangedTargetsBeforePrepare(t *testing.T) {
+	for _, existing := range []bool{true, false} {
+		t.Run(map[bool]string{true: "edited", false: "created"}[existing], func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config")
+			if existing {
+				if err := os.WriteFile(path, []byte("before"), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			step := &reviewedTestStep{"snapshot", func() error {
+				t.Error("started prepare despite target drift")
+				return nil
+			}}
+			targets := []string{path}
+			plan, err := ReviewPlanWithTargetGuard(StagePlan{Prepare: []Step{step}, Targets: targets})
+			if err != nil {
+				t.Fatal(err)
+			}
+			targets[0] = "changed by builder"
+			plan.Targets()[0] = "changed by caller"
+			if got := plan.Targets(); !slices.Equal(got, []string{path}) {
+				t.Fatalf("targets = %v", got)
+			}
+			if err := os.WriteFile(path, []byte("unreviewed contents"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			result := plan.Execute(NewOrchestrator(DefaultRollbackPolicy()))
+			if !errors.Is(result.Err, ErrPlanChanged) {
+				t.Fatalf("unexpected result: %+v", result)
+			}
+		})
+	}
+}

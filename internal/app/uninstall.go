@@ -100,7 +100,7 @@ type UninstallOutcome struct {
 // obs receives every pipeline.ProgressEvent emitted during Execute, in the
 // same order RunHeadlessUninstall's progressFn did.
 func Uninstall(ctx context.Context, in UninstallRequest, cat uninstall.Catalog, reg uninstall.Registry, obs Observer) UninstallOutcome {
-	prepared, preview := prepareUninstall(in, cat, reg, obs)
+	prepared, preview := prepareUninstall(in, cat, reg, obs, false)
 	if prepared == nil || in.DryRun {
 		return preview
 	}
@@ -118,10 +118,10 @@ func PrepareUninstall(in UninstallRequest, cat uninstall.Catalog, reg uninstall.
 		manifest.RestoreGuards = maps.Clone(manifest.RestoreGuards)
 		in.RestoreManifest = &manifest
 	}
-	return prepareUninstall(in, cat, reg, obs)
+	return prepareUninstall(in, cat, reg, obs, true)
 }
 
-func prepareUninstall(in UninstallRequest, cat uninstall.Catalog, reg uninstall.Registry, obs Observer) (*PreparedOperation[UninstallOutcome], UninstallOutcome) {
+func prepareUninstall(in UninstallRequest, cat uninstall.Catalog, reg uninstall.Registry, obs Observer, guardTargets bool) (*PreparedOperation[UninstallOutcome], UninstallOutcome) {
 	progressFn := func(e pipeline.ProgressEvent) {
 		if obs != nil {
 			obs.OnProgress(e)
@@ -148,7 +148,10 @@ func prepareUninstall(in UninstallRequest, cat uninstall.Catalog, reg uninstall.
 	prepareSteps := stepRefs(string(pipeline.StagePrepare), plan.Prepare)
 	applySteps := stepRefs(string(pipeline.StageApply), plan.Apply)
 
-	reviewed := pipeline.ReviewPlan(plan.StagePlan)
+	reviewed, err := reviewOperation(plan.StagePlan, guardTargets)
+	if err != nil {
+		return nil, UninstallOutcome{Kind: UninstallPlanFailed, PlanErr: err}
+	}
 	preview := UninstallOutcome{
 		Kind:         UninstallDryRun,
 		PrepareSteps: slices.Clone(prepareSteps),

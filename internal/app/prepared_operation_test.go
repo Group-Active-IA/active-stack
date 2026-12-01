@@ -28,6 +28,7 @@ func TestPrepareInstallDoesNotBuildAgainAtApproval(t *testing.T) {
 		BuildPlan: func(install.Catalog, install.Intent, install.Options) (install.Plan, error) {
 			built++
 			return install.Plan{StagePlan: pipeline.StagePlan{
+				Targets: []string{path},
 				Prepare: []pipeline.Step{preparedTestStep{"snapshot", func() error {
 					ran = append(ran, "snapshot")
 					return nil
@@ -46,6 +47,9 @@ func TestPrepareInstallDoesNotBuildAgainAtApproval(t *testing.T) {
 	}
 	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("preview wrote a file: %v", err)
+	}
+	if targets := operation.Targets(); !slices.Equal(targets, []string{path}) {
+		t.Fatalf("targets = %v", targets)
 	}
 	preview.ApplySteps[0].ID = "caller edit"
 	approved := operation.Preview()

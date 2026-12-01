@@ -183,6 +183,7 @@ func BuildPlan(cat Catalog, intent Intent, opts Options) (Plan, error) {
 		StagePlan: pipeline.StagePlan{
 			Prepare: prepareSteps,
 			Apply:   applySteps,
+			Targets: writePaths.Paths,
 		},
 		OnProgress: opts.OnProgress,
 	}, nil

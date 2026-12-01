@@ -4,7 +4,7 @@ GUI-08 necesita mostrar los pasos del motor antes de tocar la configuración. La
 
 ## What Changes
 
-- Ofrecer una vista previa estructurada con etapas e identificadores ordenados.
+- Ofrecer una vista previa estructurada con etapas, identificadores ordenados y destinos locales conocidos por el motor.
 - Conservar el plan ejecutable en memoria hasta que se confirme o cancele.
 - Reutilizar el orquestador y las políticas de respaldo y rollback existentes.
 
