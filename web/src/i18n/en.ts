@@ -1,0 +1,31 @@
+import type { ClaveTexto } from "./es";
+
+// Inglés: el tipo Record obliga a tener las mismas claves que es.ts.
+export const en: Record<ClaveTexto, string> = {
+  "nav.principal": "Main navigation",
+  "nav.menu": "Menu",
+  "nav.local": "Only on this machine",
+  "nav.grupo.interfaz": "Interface",
+  "nav.grupo.proyecto": "Project",
+  "nav.grupo.maquina": "This machine",
+  "ruta.proyectos": "Projects",
+  "ruta.proyectosNuevo": "Add or create",
+  "ruta.catalogo": "Catalog",
+  "ruta.resumen": "Summary",
+  "ruta.trabajo": "Work",
+  "ruta.sesiones": "Sessions",
+  "ruta.fundacion": "Foundation",
+  "ruta.arneses": "Harnesses",
+  "ruta.documentos": "Documents",
+  "ruta.agentes": "Agents",
+  "ruta.actualizaciones": "Updates",
+  "ruta.backups": "Backups",
+  "ruta.configuracion": "Settings",
+  "ruta.uso": "Usage",
+  "pantalla.pendiente.titulo": "Not available yet",
+  "pantalla.pendiente.cuerpo": "A later work item builds this screen. The route already exists and keeps the navigation.",
+  "pantalla.noEncontrada.titulo": "Page not found",
+  "pantalla.noEncontrada.cuerpo": "The address does not match any screen.",
+  "pantalla.volver": "Back to start",
+  "idioma.etiqueta": "Language",
+};

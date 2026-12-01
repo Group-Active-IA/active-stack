@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estados de componentes · Active Stack (mockup GUI-04)</title>
+<link rel="stylesheet" href="../../../../design-system/tokens.css">
+<link rel="stylesheet" href="mockup.css">
+<script src="../../../../design-system/brand.js" defer></script>
+</head>
+<body>
+<main class="content" style="max-width:60rem;margin:0 auto">
+  <header class="topbar">
+    <h1><span data-brand-name>Active Stack</span> · Estados de los componentes base</h1>
+    <span class="tbd">Mockup con datos de ejemplo · sistema de diseño revisión 2</span>
+  </header>
+
+  <section class="card" aria-labelledby="e-btn"><h2 id="e-btn">Botón</h2>
+    <div class="row">
+      <button class="btn btn-primary">Normal</button>
+      <button class="btn btn-primary is-focus">Foco</button>
+      <button class="btn btn-primary" disabled>Deshabilitado</button>
+      <button class="btn btn-primary" aria-busy="true" aria-disabled="true"><span class="spin" aria-hidden="true"></span>En curso</button>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="e-badge"><h2 id="e-badge">Insignia de estado</h2>
+    <div class="row">
+      <span class="badge b-ok">Listo</span><span class="badge b-warn">Atención</span><span class="badge b-danger">Error</span>
+      <span class="badge b-info">Información</span><span class="badge b-info">SDD</span><span class="badge b-info">ODD</span>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="e-tabs"><h2 id="e-tabs">Pestañas</h2>
+    <div role="tablist" aria-label="Ejemplo"><button role="tab" aria-selected="true">Acción</button><button role="tab" aria-selected="false">Detalles</button></div>
+  </section>
+
+  <section class="card" aria-labelledby="e-notice"><h2 id="e-notice">Aviso</h2>
+    <div class="grid">
+      <div class="notice n-info" role="status"><span class="badge b-info">Información</span> Datos de ejemplo.</div>
+      <div class="notice n-warn" role="status"><span class="badge b-warn">Atención</span> El cupo de uso está por agotarse.</div>
+      <div class="notice n-danger" role="alert"><span class="badge b-danger">Error</span> No se pudo leer la configuración.</div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="e-empty"><h2 id="e-empty">Estado vacío y estado de carga</h2>
+    <div class="grid">
+      <div class="empty"><strong>Todavía no hay sesiones</strong>Cuando inicies una, aparece acá.</div>
+      <div class="empty"><span class="spin" role="status" aria-label="Cargando"></span><strong>Cargando</strong></div>
+    </div>
+  </section>
+
+  <p><a href="navegacion.html">Ver la navegación completa</a></p>
+</main>
+</body>
+</html>

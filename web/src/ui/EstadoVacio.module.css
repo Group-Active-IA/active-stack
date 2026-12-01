@@ -1,0 +1,13 @@
+.vacio {
+  text-align: center;
+  padding: var(--as-space-6) var(--as-space-4);
+  color: var(--as-color-text-muted);
+  border: 1px dashed var(--as-color-line-strong);
+  border-radius: var(--as-radius-lg);
+}
+
+.vacio strong {
+  display: block;
+  color: var(--as-color-text);
+  margin-bottom: var(--as-space-1);
+}

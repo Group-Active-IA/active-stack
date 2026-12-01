@@ -1,0 +1,28 @@
+.aviso {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--as-space-3);
+  align-items: center;
+  padding: var(--as-space-3);
+  border-radius: var(--as-radius-md);
+}
+
+.ok {
+  background: var(--as-color-ok-bg-soft);
+  color: var(--as-color-ok);
+}
+
+.atencion {
+  background: var(--as-color-warn-bg);
+  color: var(--as-color-warn);
+}
+
+.error {
+  background: var(--as-color-danger-bg);
+  color: var(--as-color-danger);
+}
+
+.info {
+  background: var(--as-color-info-bg);
+  color: var(--as-color-info);
+}

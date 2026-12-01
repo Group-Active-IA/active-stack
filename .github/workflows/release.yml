@@ -27,6 +27,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-go@v5
         with:
@@ -48,6 +50,32 @@ jobs:
           $wix = $parts -join '.'
           "wix=$wix" >> $env:GITHUB_OUTPUT
           Write-Host "Versión WiX: $wix"
+
+      # Frontend de la interfaz visual (web/). Se compila antes de cualquier
+      # go build, incluido el del instalador, para que todos los binarios lo
+      # lleven embebido.
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Compilar frontend
+        working-directory: web
+        shell: pwsh
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { throw "npm ci falló" }
+          npm run build
+          if ($LASTEXITCODE -ne 0) { throw "La compilación del frontend falló" }
+
+      - name: Verificar frontend embebido
+        shell: pwsh
+        env:
+          ACTIVE_STACK_REQUIRE_WEB: "1"
+        run: |
+          go test -count=1 ./web/...
+          if ($LASTEXITCODE -ne 0) { throw "El frontend no quedó embebido en el binario" }
 
       - name: Build instalador Windows
         shell: pwsh

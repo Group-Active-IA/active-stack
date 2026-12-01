@@ -1,0 +1,37 @@
+// Íconos de la barra lateral. Provisorios: se dibujaron para el mockup aprobado;
+// los definitivos se exportan de Figma (TBD, ver design-system/README.md).
+const TRAZOS = {
+  carpeta: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
+  cuadricula: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  casa: "M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z",
+  lista: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
+  chat: "M4 5h16v11H9l-5 4z",
+  capas: "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5",
+  enchufe: "M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4",
+  documento: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6",
+  robot: "M5 8h14v11H5zM12 4v4M9 13h.01M15 13h.01",
+  actualizar: "M20 11a8 8 0 0 0-14-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4l2-2M20 20v-5h-5",
+  guardar: "M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6",
+  engranaje: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1",
+  medidor: "M4 18a8 8 0 1 1 16 0M12 18l4-6",
+} as const;
+
+export type NombreIcono = keyof typeof TRAZOS;
+
+export function Icono({ nombre, clase }: { nombre: NombreIcono; clase?: string }) {
+  return (
+    <svg
+      className={clase}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d={TRAZOS[nombre]} />
+    </svg>
+  );
+}
