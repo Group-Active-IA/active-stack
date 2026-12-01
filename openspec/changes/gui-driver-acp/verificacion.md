@@ -5,3 +5,18 @@
 - Perfil descartable con HOME/XDG temporales ejecutó el mismo comando y respondió `protocolVersion=1`, `sessionId present=True`, `model currentValue present=True`, `claude-agent model announced=False`. No se copiaron credenciales ni se realizaron llamadas a un proveedor.
 - Prueba 5 con una suscripción Claude Agent **NO VERIFICADA**. El perfil accesible no anuncia ese modelo, y el perfil habitual falla antes de negociar ACP. El resultado no determina qué ocurrirá con un perfil accesible y conectado. Este proveedor usa la terminal.
 - El fixture de proceso verifica el protocolo del driver, la respuesta de chat, diff, aprobación, rechazo, detección de cambios al confirmar y cancelación. La prueba simulada no sustituye la prueba 5.
+
+## Prueba 5 con el proceso real
+
+Instalá OpenCode v2.2.3 o superior (la versión objetivo de la corrida es 2.4.3) con Claude Code oficial 2.1.248 o superior. Iniciá sesión en Claude Code con suscripción y conectá Claude Agent desde `/connect` en OpenCode. Identificá el modelo exacto `claude-agent/<modelo>` en `opencode models claude-agent`. La prueba requiere un perfil de OpenCode sin reglas adicionales de permisos que sobreescriban el proyecto descartable.
+
+Desde el HEAD de este PR, con el cliente oficial en PATH, ejecutá en PowerShell:
+
+```powershell
+$env:ACTIVE_STACK_TEST_CLAUDE_AGENT_ACP = '1'
+$env:ACTIVE_STACK_TEST_ACP_MODEL = 'claude-agent/<modelo>'
+go test -count=1 -v ./internal/gui/drivers/acp -run '^TestLiveClaudeAgentACP$'
+Remove-Item Env:ACTIVE_STACK_TEST_CLAUDE_AGENT_ACP, Env:ACTIVE_STACK_TEST_ACP_MODEL
+```
+
+La prueba usa `opencode acp` y un directorio temporal con reglas explícitas de edición. Filtra las variables de API y requiere la confirmación del modelo antes de enviar el primer mensaje. Para cada turno registra el mensaje, diff, decisión, respuesta y el resultado en disco. El test falla si falta cualquiera de esas evidencias. Al fallar, registrá el paso o código RPC y las versiones, sin datos privados. La disponibilidad del modelo sigue pendiente hasta probar con una cuenta conectada. El driver normal conserva su alternativa de terminal mientras esta prueba está pendiente.

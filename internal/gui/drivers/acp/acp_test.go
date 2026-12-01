@@ -104,6 +104,22 @@ func TestACPTransportAndFileDecisions(t *testing.T) {
 	nextEvent(t, s, "turn.cancelled")
 }
 
+func TestPermissionVerificationSelectsClaudeAgent(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	d := fixtureDriver("select-claude-agent")
+	d.modelForVerification = "claude-agent/fixture"
+	d.verificationResult = make(chan error, 1)
+	s, err := d.Start(ctx, drivers.SessionSpec{Directory: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if err := <-d.verificationResult; err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestACPStartupFallback(t *testing.T) {
 	for _, scenario := range []string{"claude-agent", "no-model", "version", "exited", "silent"} {
 		t.Run(scenario, func(t *testing.T) {
@@ -176,7 +192,7 @@ func TestACPProcess(t *testing.T) {
 	if err := json.Unmarshal(setup.Params, &params); err != nil || !filepath.IsAbs(params.CWD) {
 		t.Fatal("expected absolute working directory")
 	}
-	options := []configOption{{Category: "model", Current: "fixture/example"}}
+	options := []configOption{{ID: "model", Category: "model", Current: "fixture/example"}}
 	switch scenario {
 	case "no-model":
 		options = nil
@@ -184,6 +200,22 @@ func TestACPProcess(t *testing.T) {
 		options[0].Current = "claude-agent/opus"
 	}
 	send(map[string]any{"id": setup.ID, "result": map[string]any{"sessionId": "fixture", "configOptions": options}})
+	if scenario == "select-claude-agent" {
+		req := read("session/set_config_option")
+		var params struct {
+			Session string `json:"sessionId"`
+			Config  string `json:"configId"`
+			Value   string `json:"value"`
+		}
+		if json.Unmarshal(req.Params, &params) != nil || params.Session != "fixture" ||
+			params.Config != "model" || params.Value != "claude-agent/fixture" {
+			t.Fatal("unexpected model selection")
+		}
+		options[0].Current = params.Value
+		send(map[string]any{"id": req.ID, "result": map[string]any{"configOptions": options}})
+		read("never")
+	}
+
 	if scenario != "turn" {
 		os.Exit(0)
 	}
