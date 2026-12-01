@@ -15,4 +15,4 @@ Decision: yes (2026-12-01).
 Mockups: `mockups/GUI-26/index.html`; per-phase settings based on the approved package.
 Approval: approved (2026-12-01, by Matías Torres).
 Preview: rendered (2026-12-01), at 390 × 844 and 1440 × 900. Approved package SHA-256 `db8e08792b820b7022a90decb524d324a4114df5898c8730b06376126602e824`.
-Visual verify: pending.
+Visual verify: passed (2026-12-01), with minor differences recorded in [the verification](mockups/verify/README.md).
