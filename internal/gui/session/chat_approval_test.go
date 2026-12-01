@@ -59,7 +59,7 @@ func newApprovalFixture(t *testing.T, ttl time.Duration, capable bool) (*Manager
 		capabilities: drivers.Capabilities{Approvals: capable, Diff: capable}, approvalTTL: ttl,
 		approvalsSeen: make(map[string]struct{}), done: make(chan struct{})}
 	m.chats[c.id] = c
-	go m.watchChat(c, nil)
+	go m.watchChat(c)
 	t.Cleanup(m.Close)
 	return m, c, fixture
 }
