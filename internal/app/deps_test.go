@@ -7,6 +7,17 @@ import (
 	"testing"
 )
 
+// modulePath es el import path del módulo (ver go.mod). `go list -deps`
+// siempre devuelve rutas completas del módulo (por ejemplo
+// "github.com/Group-Active-IA/active-stack/internal/tui"), nunca el
+// sufijo corto "internal/tui": forbiddenImportPrefixes tiene que empezar con
+// este prefijo para poder coincidir alguna vez con la salida real (B1 del
+// informe de auditoría apply-8, 2026-12-01: los prefijos cortos nunca
+// coincidían, así que la prueba real nunca podía fallar). Sigue el mismo
+// precedente que internal/gui/server/imports_test.go (su constante
+// internalPackages).
+const modulePath = "github.com/Group-Active-IA/active-stack/"
+
 // forbiddenImports devuelve el subconjunto de deps que importa (o es) un
 // paquete prohibido para internal/app, según la regla de dependencia de un
 // solo sentido de design.md (D1): cmd/active-stack, cmd/active-stack/headless,
@@ -14,7 +25,10 @@ import (
 //
 // La comparación es por segmento de ruta completo: "internal/tui" y
 // "internal/tui/algo" coinciden, pero "internal/tuiextra" NO, porque no hay un
-// separador "/" (ni fin de cadena) justo después del prefijo.
+// separador "/" (ni fin de cadena) justo después del prefijo. Un paquete de
+// OTRO módulo que casualmente comparta el sufijo (por ejemplo
+// "example.com/x/internal/tui") tampoco coincide, porque la comparación
+// incluye el prefijo completo del módulo propio.
 func forbiddenImports(deps []string) []string {
 	var found []string
 	for _, dep := range deps {
@@ -29,10 +43,10 @@ func forbiddenImports(deps []string) []string {
 }
 
 var forbiddenImportPrefixes = []string{
-	"cmd/active-stack",
-	"cmd/active-stack/headless",
-	"internal/tui",
-	"internal/gui",
+	modulePath + "cmd/active-stack",
+	modulePath + "cmd/active-stack/headless",
+	modulePath + "internal/tui",
+	modulePath + "internal/gui",
 }
 
 // TestForbiddenImports_DetectsFakeList demuestra, sobre una lista FALSA (sin
@@ -42,29 +56,30 @@ var forbiddenImportPrefixes = []string{
 // se marca.
 func TestForbiddenImports_DetectsFakeList(t *testing.T) {
 	deps := []string{
-		"internal/model",
-		"internal/install",
-		"cmd/active-stack",
-		"cmd/active-stack/headless",
-		"cmd/active-stack/headless/sub",
-		"internal/tui",
-		"internal/tui/uninstall_screen",
-		"internal/gui",
-		"internal/gui/server",
-		"internal/tuiextra",
+		modulePath + "internal/model",
+		modulePath + "internal/install",
+		modulePath + "cmd/active-stack",
+		modulePath + "cmd/active-stack/headless",
+		modulePath + "cmd/active-stack/headless/sub",
+		modulePath + "internal/tui",
+		modulePath + "internal/tui/uninstall_screen",
+		modulePath + "internal/gui",
+		modulePath + "internal/gui/server",
+		modulePath + "internal/tuiextra",
+		"example.com/x/internal/tui",
 		"fmt",
 	}
 
 	got := forbiddenImports(deps)
 
 	want := []string{
-		"cmd/active-stack",
-		"cmd/active-stack/headless",
-		"cmd/active-stack/headless/sub",
-		"internal/tui",
-		"internal/tui/uninstall_screen",
-		"internal/gui",
-		"internal/gui/server",
+		modulePath + "cmd/active-stack",
+		modulePath + "cmd/active-stack/headless",
+		modulePath + "cmd/active-stack/headless/sub",
+		modulePath + "internal/tui",
+		modulePath + "internal/tui/uninstall_screen",
+		modulePath + "internal/gui",
+		modulePath + "internal/gui/server",
 	}
 
 	if !reflect.DeepEqual(got, want) {
@@ -77,15 +92,16 @@ func TestForbiddenImports_DetectsFakeList(t *testing.T) {
 // texto) no produce ningún resultado.
 func TestForbiddenImports_EmptyOnCleanFakeList(t *testing.T) {
 	deps := []string{
-		"internal/model",
-		"internal/install",
-		"internal/uninstall",
-		"internal/backup",
-		"internal/pipeline",
-		"internal/system",
-		"internal/verify",
-		"internal/i18n",
-		"internal/tuiextra",
+		modulePath + "internal/model",
+		modulePath + "internal/install",
+		modulePath + "internal/uninstall",
+		modulePath + "internal/backup",
+		modulePath + "internal/pipeline",
+		modulePath + "internal/system",
+		modulePath + "internal/verify",
+		modulePath + "internal/i18n",
+		modulePath + "internal/tuiextra",
+		"example.com/x/internal/tui",
 		"fmt",
 		"context",
 	}
