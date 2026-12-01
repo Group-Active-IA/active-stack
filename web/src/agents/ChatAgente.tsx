@@ -8,6 +8,7 @@ import styles from "./ChatAgente.module.css";
 
 const textos = {
   es: {
+    cuenta: (name: string) => `Sesión de ${name}`,
     conversacion: "Conversación", sesion: "Sesión", carga: "Conectando con el agente",
     aviso: "Los mensajes se envían al proveedor configurado en el agente.",
     error: "El agente no pudo continuar el chat. Podés abrir la terminal.",
@@ -16,6 +17,7 @@ const textos = {
     sinAutorizacion: "La edición dirigida requiere verificación con esta CLI.",
   },
   en: {
+    cuenta: (name: string) => `${name} session`,
     conversacion: "Conversation", sesion: "Session", carga: "Connecting to the agent",
     aviso: "Messages go to the provider configured in the agent.",
     error: "The agent could not continue the chat. You can open a terminal.",
@@ -25,7 +27,7 @@ const textos = {
   },
 } as const;
 
-export interface PerfilChat {chat: boolean; approvals: boolean; diff: boolean; broadPermissions?: boolean}
+export interface PerfilChat {chat: boolean; approvals: boolean; diff: boolean; broadPermissions?: boolean; authProvider?: string}
 
 interface Event extends DecisionCambio {sequence: number; type: string; text?: string}
 interface Frame {id: string; events: Event[]; pending?: SolicitudCambio; running: boolean; dropped: boolean}
@@ -161,6 +163,7 @@ export function ChatAgente({projectId, agentId, agentName, perfil, directoryChoi
     <section className={styles.panel}>
       <h2>{t.sesion}</h2>
       <p>{agentName}</p>
+      {id && !unavailable && perfil.authProvider && <p>{t.cuenta(perfil.authProvider)}</p>}
       {!canEdit && <><p>{t.lectura}</p><p>{t.sinAutorizacion}</p></>}
       <p>{t.aviso}</p>
       {perfil.broadPermissions && <PermisosAmplios />}
