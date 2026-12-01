@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { UsoAgentes } from "../screens/UsoAgentes";
 import { SesionesTerminal } from "../screens/SesionesTerminal";
 import { VistaProyecto } from "../harnesses/Proyecto";
 import { proyectoActivo } from "../screens/proyectosApi";
@@ -40,6 +41,10 @@ export function Pantalla({ actual }: { actual: string }) {
         </p>
       </>
     );
+  }
+
+  if (ruta.ruta === "maquina/uso") {
+    return <><h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1><UsoAgentes /></>;
   }
 
   if (ruta.ruta === "maquina/operaciones") {

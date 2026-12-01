@@ -27,15 +27,19 @@ func New(binary string) Driver { return Driver{binary} }
 func (Driver) Agent() model.Agent { return model.AgentCodex }
 
 func (Driver) Capabilities() drivers.Capabilities {
-	return drivers.Capabilities{Chat: true, Approvals: true, Diff: true, Usage: true, AuthProvider: "ChatGPT"}
+	return drivers.Capabilities{Chat: true, Approvals: true, Diff: true, Usage: true, Quota: true, AuthProvider: "ChatGPT"}
 }
 
 func (d Driver) Start(ctx context.Context, spec drivers.SessionSpec) (drivers.Session, error) {
+	return d.connect(ctx, spec.Directory, true)
+}
+
+func (d Driver) connect(ctx context.Context, directory string, thread bool) (*conversation, error) {
 	path, err := exec.LookPath(d.binary)
 	if err != nil {
 		return nil, drivers.ErrUnavailable
 	}
-	dir, err := filepath.EvalSymlinks(spec.Directory)
+	dir, err := filepath.EvalSymlinks(directory)
 	if err != nil || !filepath.IsAbs(dir) {
 		return nil, drivers.ErrInvalid
 	}
@@ -78,7 +82,7 @@ func (d Driver) Start(ctx context.Context, spec drivers.SessionSpec) (drivers.Se
 	}
 	go client.writeTo(stdin)
 	go client.readFrom(stdout)
-	if err := client.initialize(startup); err != nil {
+	if err := client.initialize(startup, thread); err != nil {
 		_ = client.Close()
 		return nil, drivers.ErrUnavailable
 	}
@@ -107,16 +111,17 @@ type conversation struct {
 	done    chan struct{}
 	send    chan any
 
-	mu      sync.Mutex
-	rpcID   int64
-	waiting map[int64]chan rpcMessage
-	thread  string
-	turn    string
-	active  bool
-	closing bool
-	changes map[itemKey]fileChange
-	seen    map[itemKey]bool
-	pending *permission
+	mu        sync.Mutex
+	rpcID     int64
+	waiting   map[int64]chan rpcMessage
+	thread    string
+	modelName string
+	turn      string
+	active    bool
+	closing   bool
+	changes   map[itemKey]fileChange
+	seen      map[itemKey]bool
+	pending   *permission
 }
 
 type rpcMessage struct {
@@ -203,7 +208,7 @@ func (c *conversation) request(ctx context.Context, method string, params, resul
 	}
 }
 
-func (c *conversation) initialize(ctx context.Context) error {
+func (c *conversation) initialize(ctx context.Context, thread bool) error {
 	params := map[string]any{"clientInfo": map[string]string{"name": "active_stack", "version": "1"}}
 	if err := c.request(ctx, "initialize", params, nil); err != nil {
 		return err
@@ -217,8 +222,12 @@ func (c *conversation) initialize(ctx context.Context) error {
 	if err := c.request(ctx, "account/read", map[string]bool{"refreshToken": false}, &account); err != nil || account.Account.Type != "chatgpt" {
 		return drivers.ErrUnavailable
 	}
+	if !thread {
+		return nil
+	}
 	var started struct {
 		Cwd               string
+		Model             string
 		ApprovalPolicy    string
 		ApprovalsReviewer string
 		Sandbox           struct {
@@ -237,6 +246,7 @@ func (c *conversation) initialize(ctx context.Context) error {
 	}
 	c.mu.Lock()
 	c.thread = started.Thread.ID
+	c.modelName = started.Model
 	c.mu.Unlock()
 	return nil
 }

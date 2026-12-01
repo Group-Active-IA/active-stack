@@ -138,6 +138,7 @@ func runGUI(args []string, env guiEnv) int {
 		Projects:       projects,
 		Terminals:      terminals.ServeTerminals,
 		Chat:           terminals.ServeChat,
+		Usage:          terminals.ServeUsage,
 		AccessNotice: func(event server.AccessEvent) {
 			if event == server.AccessRedeemed {
 				fmt.Fprintln(env.stderr, i18n.T(o.lang, "gui.session.redeemed"))

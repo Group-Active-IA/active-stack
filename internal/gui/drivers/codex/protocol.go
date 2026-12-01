@@ -129,8 +129,10 @@ type notification struct {
 	GrantRoot  *string
 	TokenUsage struct {
 		Total struct {
-			InputTokens  *int64
-			OutputTokens *int64
+			InputTokens           *int64
+			OutputTokens          *int64
+			CachedInputTokens     *int64
+			CacheWriteInputTokens *int64
 		}
 	}
 }
@@ -223,6 +225,8 @@ func (c *conversation) handleNotification(method string, n notification) {
 		total := n.TokenUsage.Total
 		c.emit(drivers.Event{Type: "usage.reported", Usage: &drivers.Usage{
 			InputTokens: total.InputTokens, OutputTokens: total.OutputTokens,
+			CachedInputTokens: total.CachedInputTokens, CacheWriteInputTokens: total.CacheWriteInputTokens,
+			Model: c.modelName, Cumulative: true, Subscription: true,
 		}})
 	}
 }

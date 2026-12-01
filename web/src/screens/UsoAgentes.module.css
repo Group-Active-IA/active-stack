@@ -1,0 +1,55 @@
+.columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--as-space-4);
+  align-items: start;
+}
+
+.panel {
+  border: 1px solid var(--as-color-line);
+  border-radius: var(--as-radius-lg);
+  padding: var(--as-space-4);
+  background: var(--as-color-surface);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.panel h2 {
+  margin-top: 0;
+}
+
+.panel form, .panel label {
+  display: grid;
+  gap: var(--as-space-2);
+}
+
+.panel input, .panel select {
+  max-width: 100%;
+  min-width: 0;
+  font: inherit;
+}
+
+.panel dt {
+  color: var(--as-color-text-muted);
+}
+
+.panel dd {
+  margin: 0;
+  padding-bottom: var(--as-space-2);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--as-space-2);
+  margin-bottom: var(--as-space-2);
+}
+
+.preview {
+  margin-top: var(--as-space-4);
+  border-top: 1px solid var(--as-color-line);
+}
+
+@media (max-width: 48rem) {
+  .columns { grid-template-columns: minmax(0, 1fr); }
+}

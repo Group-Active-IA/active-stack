@@ -113,3 +113,40 @@ func TestChatRoutesRequireBothFactorsBeforeDispatch(t *testing.T) {
 		})
 	}
 }
+
+func TestUsageRoutesRequireBothFactorsBeforeDispatch(t *testing.T) {
+	s, err := New(Options{
+		Listener: fakeListener{ip: "127.0.0.1", port: 7420},
+		Usage: func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusNoContent)
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	session := signIn(t, s)
+	for _, item := range []struct{ method, path string }{
+		{http.MethodGet, "/api/v1/usage"},
+		{http.MethodGet, "/api/v1/usage/quota"},
+		{http.MethodPost, "/api/v1/usage/evidence"},
+	} {
+		for _, row := range []struct {
+			cookie, header bool
+			want           int
+		}{
+			{true, false, http.StatusUnauthorized}, {false, true, http.StatusUnauthorized},
+			{true, true, http.StatusNoContent},
+		} {
+			req := request(s, item.method, item.path, "{}")
+			if row.cookie {
+				req.AddCookie(session.Cookie)
+			}
+			if row.header {
+				req.Header.Set(SessionHeader, session.token)
+			}
+			if response := serve(s, req); response.Code != row.want {
+				t.Fatalf("%s responded %d instead of %d", item.path, response.Code, row.want)
+			}
+		}
+	}
+}
