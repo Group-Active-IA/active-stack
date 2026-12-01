@@ -122,19 +122,16 @@ func (m *Manager) startChat(project, agent string, choice DirectoryChoice, allow
 		session, err = driver.Start(ctx, spec)
 	}
 	if err != nil {
-		if tree != nil {
-			tree.removeClean()
-		}
 		return nil, ErrUnavailable
 	}
 	c := &chat{id: id, project: project, directory: directory, running: true, session: session,
 		capabilities: driver.Capabilities(), approvalTTL: approvalLifetime, approvalsSeen: make(map[string]struct{}), done: make(chan struct{})}
 	m.chats[id] = c
-	go m.watchChat(c, tree)
+	go m.watchChat(c)
 	return c, nil
 }
 
-func (m *Manager) watchChat(c *chat, tree *ownedWorktree) {
+func (m *Manager) watchChat(c *chat) {
 	defer close(c.done)
 	rejected := make(chan string, 8)
 	defer close(rejected)
@@ -190,11 +187,6 @@ events:
 	}
 	c.mu.Unlock()
 	_ = c.session.Close()
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if tree != nil && m.countInDirectory(tree.path) == 0 {
-		tree.removeClean()
-	}
 }
 
 // appendEvent is called with the chat mutex held.

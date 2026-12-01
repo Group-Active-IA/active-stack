@@ -2,7 +2,7 @@
 
 - [x] 1.1 Leer la carpeta actual y detectar terminales que ya la usan.
 - [x] 1.2 Crear un worktree separado tras confirmación y preservar cambios al cerrar.
-- [x] 1.3 Cubrir carpeta compartida y la limpieza Git con regresiones aisladas.
+- [x] 1.3 Cubrir carpeta compartida y la retención de worktrees Git con regresiones aisladas.
 
 ## 2. Interfaz
 
