@@ -16,7 +16,7 @@ interface Arnés {
 interface ProyectoResumen {
   schemaVersion: 1;
   name: string;
-  git: {available: boolean; branch?: string; detached: boolean; worktrees: number | null};
+  git: {available: boolean; branch?: string; detached: boolean; worktrees: number | null; linkedMetadata?: boolean};
   foundation: {status: EstadoFundacion; version?: number; step?: string; phases: {id: string; status: string}[]};
   files: {roadmap: boolean; openSpec: boolean; memory: boolean; handoffs: boolean; design: boolean};
   harnesses: {own: Arnés[]; inherited: Arnés[]; inheritedAvailable: boolean};
@@ -27,6 +27,7 @@ const texto = {
     resumen: "Resumen", arneses: "Arneses", seleccion: "Elegí un proyecto registrado para continuar.", proyectos: "Ver proyectos",
     cargar: "Cargando proyecto", error: "No se pudo leer el proyecto.", repositorio: "Repositorio", rama: "Rama actual",
     worktrees: "Worktrees", detached: "HEAD separado", disponible: "Detectado", noDisponible: "No disponible",
+    gitEnlazado: "La carpeta usa metadatos de Git enlazados. La rama y el conteo sólo están disponibles con metadatos en la carpeta registrada.",
     fundacion: "Fundación", etapa: "Etapa registrada", incompatible: "Versión de fundación no soportada",
     carpeta: "Estado en la carpeta", memoria: "Memoria", handoffs: "Fichas de entrega", diseno: "Sistema de diseño",
     propios: "Propios del proyecto", heredados: "Heredados de la máquina", ausencia: "Sin arneses detectados.",
@@ -40,6 +41,7 @@ const texto = {
     resumen: "Summary", arneses: "Harnesses", seleccion: "Choose a registered project to continue.", proyectos: "View projects",
     cargar: "Loading project", error: "The project could not be read.", repositorio: "Repository", rama: "Current branch",
     worktrees: "Worktrees", detached: "Detached HEAD", disponible: "Detected", noDisponible: "Unavailable",
+    gitEnlazado: "This folder uses linked Git metadata. The branch and count require metadata in the registered folder.",
     fundacion: "Foundation", etapa: "Recorded phase", incompatible: "Unsupported foundation version",
     carpeta: "Folder status", memoria: "Memory", handoffs: "Handoffs", diseno: "Design system",
     propios: "In this project", heredados: "Inherited from this machine", ausencia: "No harnesses detected.",
@@ -79,6 +81,7 @@ function Resumen({ datos }: { datos: ProyectoResumen }) {
   function fase(id: string) { return t.fases[id as keyof typeof t.fases] ?? id; }
   return <div className={estilos.resumen}>
     <section className={estilos.panel}><h2>{t.repositorio}</h2>
+      {git.linkedMetadata && <Aviso tono="info">{t.gitEnlazado}</Aviso>}
       <dl><div><dt>{t.rama}</dt><dd>{git.available ? git.detached ? t.detached : git.branch : t.noDisponible}</dd></div>
         <div><dt>{t.worktrees}</dt><dd>{git.worktrees ?? t.noDisponible}</dd></div></dl>
     </section>

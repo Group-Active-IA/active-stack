@@ -272,7 +272,9 @@ func (r *ProjectRegistry) addInFolder(ctx context.Context, req ProjectRequest, f
 	cleanup := func(failure error) (Project, error) {
 		current, err := parent.Lstat(name)
 		if err == nil && os.SameFile(reserved, current) {
-			return Project{}, errors.Join(failure, parent.RemoveAll(name))
+			// Only remove an empty reservation. Once files exist, their
+			// ownership cannot be inferred from the directory identity.
+			return Project{}, errors.Join(failure, parent.Remove(name))
 		}
 		return Project{}, failure
 	}
