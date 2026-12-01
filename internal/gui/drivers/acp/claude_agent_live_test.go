@@ -81,7 +81,8 @@ func TestLiveClaudeAgentACP(t *testing.T) {
 		if err := s.Send(ctx, drivers.Message{Text: msg}); err != nil {
 			t.Fatal(err)
 		}
-		requested, resolved, responded, complete := false, false, false, false
+		var requestID string
+		resolved, responded, complete := false, false, false
 		for !complete {
 			select {
 			case <-ctx.Done():
@@ -93,32 +94,38 @@ func TestLiveClaudeAgentACP(t *testing.T) {
 				switch e.Type {
 				case "approval.requested":
 					a := e.Approval
-					if requested || a == nil || a.Path != tc.file || a.Operation != drivers.CreateFile ||
+					if requestID != "" || a == nil || a.ID == "" || a.Path != tc.file || a.Operation != drivers.CreateFile ||
 						a.Before != "" || strings.TrimSpace(a.After) != tc.marker {
 						t.Fatal("unexpected file approval or diff")
 					}
 					if _, err := os.Stat(filepath.Join(dir, tc.file)); !errors.Is(err, os.ErrNotExist) {
 						t.Fatalf("file already present before decision: %v", err)
 					}
-					requested = true
+					requestID = a.ID
 					t.Logf("diff: create %s with %q; decision: %s", a.Path, a.After, tc.decision)
 					if err := s.Decide(ctx, a.ID, tc.decision); err != nil {
 						t.Fatal(err)
 					}
 				case "approval.resolved":
-					resolved = e.Decision == tc.decision
+					resolved = requestID != "" && e.RequestID == requestID && e.Decision == tc.decision
 				case "assistant.completed":
 					responded = strings.TrimSpace(e.Text) != ""
 					t.Logf("assistant: %s", e.Text)
 				case "turn.completed":
 					complete = true
-				case "turn.failed", "turn.cancelled":
+				case "turn.cancelled":
+					if tc.decision != drivers.Deny || !resolved {
+						t.Fatal("ACP cancelled before the expected rejection was resolved")
+					}
+					t.Log("ACP cancelled the turn after rejecting the requested edit")
+					complete = true
+				case "turn.failed":
 					t.Fatalf("%s: %s", e.Type, e.Reason)
 				}
 			}
 		}
-		if !requested || !resolved || !responded {
-			t.Fatalf("incomplete evidence: requested=%t resolved=%t response=%t", requested, resolved, responded)
+		if requestID == "" || !resolved {
+			t.Fatalf("incomplete permission evidence: requested=%t resolved=%t", requestID != "", resolved)
 		}
 		data, err := os.ReadFile(filepath.Join(dir, tc.file))
 		if tc.decision == drivers.Allow && (err != nil || strings.TrimSpace(string(data)) != tc.marker) ||
@@ -126,5 +133,8 @@ func TestLiveClaudeAgentACP(t *testing.T) {
 			t.Fatalf("unexpected on-disk result for %s: %v", tc.file, err)
 		}
 		t.Logf("disk check passed for %s", tc.file)
+		if !responded {
+			t.Fatalf("response criterion not met for %s: no assistant response; the decision and disk result were verified", tc.file)
+		}
 	}
 }
