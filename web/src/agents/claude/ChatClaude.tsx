@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { fetchAPI } from "../../generic/api";
+import { EstadoDecision, PermisoPendiente, PermisosAmplios, type DecisionCambio, type SolicitudCambio } from "../../generic/chat/PermisoPendiente";
 import { useIdioma } from "../../i18n/idioma";
 import type { DirectorioSesion } from "../../screens/terminalApi";
 import { Aviso, Boton, EstadoCarga } from "../../ui";
@@ -12,7 +13,7 @@ const textos = {
     error: "Claude Code no pudo continuar el chat. Podés abrir la terminal.",
     lectura: "Chat sin herramientas de escritura", envio: "Enviar", mensaje: "Mensaje", usuario: "Vos",
     terminal: "Abrir en terminal", cierre: "Cerrar chat", detener: "Interrumpir", perdidos: "Parte del historial ya no está disponible.",
-    autorizar: "Autorizar este cambio", rechazar: "Rechazar", sinAutorizacion: "La edición dirigida requiere verificación con Claude Code.",
+    sinAutorizacion: "La edición dirigida requiere verificación con Claude Code.",
   },
   en: {
     conversacion: "Conversation", sesion: "Session", carga: "Connecting to Claude Code",
@@ -20,13 +21,12 @@ const textos = {
     error: "Claude Code could not continue the chat. You can open a terminal.",
     lectura: "Chat with write tools disabled", envio: "Send", mensaje: "Message", usuario: "You",
     terminal: "Open terminal", cierre: "Close chat", detener: "Interrupt", perdidos: "Part of the conversation is no longer available.",
-    autorizar: "Allow this change", rechazar: "Deny", sinAutorizacion: "Mediated edits require verification with Claude Code.",
+    sinAutorizacion: "Mediated edits require verification with Claude Code.",
   },
 } as const;
 
-interface Approval {id: string; tool: string; path: string; before?: string; after?: string}
-interface Event {sequence: number; type: string; text?: string}
-interface Frame {id: string; events: Event[]; pending?: Approval; running: boolean; dropped: boolean}
+interface Event extends DecisionCambio {sequence: number; type: string; text?: string}
+interface Frame {id: string; events: Event[]; pending?: SolicitudCambio; running: boolean; dropped: boolean}
 
 async function pedir<T>(route: string, init?: RequestInit): Promise<T> {
   const response = await fetchAPI("/api/v1/chat" + route, init);
@@ -51,13 +51,15 @@ export function ChatClaude({projectId, directoryChoice, allowShared, onClose, on
   const [id, setId] = useState("");
   const [message, setMessage] = useState("");
   const [events, setEvents] = useState<Event[]>([]);
-  const [approval, setApproval] = useState<Approval>();
+  const [approval, setApproval] = useState<SolicitudCambio>();
+  const [resultado, setResultado] = useState<DecisionCambio>();
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
   const [failed, setFailed] = useState(false);
   const [dropped, setDropped] = useState(false);
   const [canEdit, setCanEdit] = useState(false);
+  const [broadPermissions, setBroadPermissions] = useState(false);
 
   useEffect(() => {
     const stop = new AbortController();
@@ -83,6 +85,8 @@ export function ChatClaude({projectId, directoryChoice, allowShared, onClose, on
               setSending(false);
             }
             if (event.type === "turn.failed") setFailed(true);
+            if (event.type === "approval.decision") setResultado(event);
+            if (event.type === "approval.requested") setResultado(undefined);
           }
         }
         setApproval(next.pending);
@@ -95,9 +99,10 @@ export function ChatClaude({projectId, directoryChoice, allowShared, onClose, on
     }
     async function start() {
       try {
-        const profiles = await pedir<Record<string, {approvals: boolean}>>("/drivers", {signal: stop.signal});
+        const profiles = await pedir<Record<string, {approvals: boolean; diff: boolean; broadPermissions?: boolean}>>("/drivers", {signal: stop.signal});
         if (stop.signal.aborted) return;
-        setCanEdit(profiles.claude?.approvals === true);
+        setCanEdit(profiles.claude?.approvals === true && profiles.claude.diff === true);
+        setBroadPermissions(profiles.claude?.broadPermissions === true);
         const first = await enviar<Frame>("/start", {projectId, agent: "claude", directoryChoice, allowShared});
         current = first.id;
         if (stop.signal.aborted) {
@@ -131,14 +136,8 @@ export function ChatClaude({projectId, directoryChoice, allowShared, onClose, on
     }
   }
 
-  async function decide(decision: "allow" | "deny") {
-    if (!approval) return;
-    try {
-      await enviar("/decision", {projectId, id, requestId: approval.id, decision});
-      setApproval(undefined);
-    } catch {
-      setFailed(true);
-    }
+  async function decide(requestId: string, decision: "allow" | "deny") {
+    await enviar("/decision", {projectId, id, requestId, decision});
   }
 
   return <div className={styles.columns}>
@@ -164,13 +163,10 @@ export function ChatClaude({projectId, directoryChoice, allowShared, onClose, on
       <p>Claude Code</p>
       {!canEdit && <><p>{t.lectura}</p><p>{t.sinAutorizacion}</p></>}
       <p>{t.aviso}</p>
-      {canEdit && approval && <div>
-        <h3>{approval.tool} · {approval.path}</h3>
-        {approval.before !== undefined && <pre>{approval.before}</pre>}
-        {approval.after !== undefined && <pre>{approval.after}</pre>}
-        <Boton variante="primario" onClick={() => void decide("allow")}>{t.autorizar}</Boton>
-        <Boton onClick={() => void decide("deny")}>{t.rechazar}</Boton>
-      </div>}
+      {broadPermissions && <PermisosAmplios />}
+      {canEdit && !unavailable && approval &&
+        <PermisoPendiente key={approval.id} solicitud={approval} decidir={decide} />}
+      {resultado && <EstadoDecision resultado={resultado} />}
       <div className={styles.buttons}>
         <Boton onClick={onTerminal}>{t.terminal}</Boton>
         <Boton onClick={onClose}>{t.cierre}</Boton>

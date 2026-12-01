@@ -64,7 +64,7 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 			case "/api/v1/chat/send":
 				err = c.session.Send(r.Context(), drivers.Message{Text: input.Text})
 			case "/api/v1/chat/decision":
-				err = c.session.Decide(r.Context(), input.RequestID, input.Decision)
+				err = c.decide(r.Context(), input.RequestID, input.Decision)
 			case "/api/v1/chat/interrupt":
 				err = c.session.Interrupt(r.Context())
 			case "/api/v1/chat/close":

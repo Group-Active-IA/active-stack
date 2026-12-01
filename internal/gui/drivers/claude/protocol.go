@@ -204,11 +204,13 @@ func reviewableApproval(dir string, e wireEvent) (drivers.Approval, bool) {
 		if !os.IsNotExist(err) {
 			return drivers.Approval{}, false
 		}
+		result.Operation = drivers.CreateFile
 		result.After = input.Content
 	case "Edit":
 		if err != nil || !info.Mode().IsRegular() || input.Before == "" {
 			return drivers.Approval{}, false
 		}
+		result.Operation = drivers.EditFile
 		result.Before, result.After = input.Before, input.After
 	default:
 		return drivers.Approval{}, false

@@ -1,0 +1,11 @@
+.chat .mensajes { min-width:0; }
+.chat .mensaje { margin:10px 0; padding:12px; border-radius:var(--as-radius-md); background:var(--as-color-surface-sunken); }
+.chat .usuario { background:var(--as-color-accent-soft); }
+.chat .mensaje p { margin:4px 0 0; }
+.chat label { display:block; }
+.chat textarea { min-width:0; resize:vertical; }
+.chat .acciones { display:flex; flex-wrap:wrap; gap:8px; }
+.chat .acciones button { margin-left:0; }
+.chat .alternativa { background:var(--as-color-surface-sunken); color:var(--as-color-text); }
+.chat .cambio { min-height:unset; background:var(--as-color-ok-bg); color:var(--as-color-ok-strong); }
+.chat .aviso { margin:12px 0; }

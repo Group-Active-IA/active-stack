@@ -32,14 +32,15 @@ type Session interface {
 }
 
 type Capabilities struct {
-	Chat      bool `json:"chat"`
-	Approvals bool `json:"approvals"`
-	Diff      bool `json:"diff"`
-	Usage     bool `json:"usage"`
-	Quota     bool `json:"quota"`
-	Subagents bool `json:"subagents"`
-	Effort    bool `json:"effort"`
-	Resume    bool `json:"resume"`
+	Chat             bool `json:"chat"`
+	Approvals        bool `json:"approvals"`
+	Diff             bool `json:"diff"`
+	Usage            bool `json:"usage"`
+	Quota            bool `json:"quota"`
+	Subagents        bool `json:"subagents"`
+	Effort           bool `json:"effort"`
+	Resume           bool `json:"resume"`
+	BroadPermissions bool `json:"broadPermissions,omitempty"`
 }
 
 type SessionSpec struct {
@@ -65,15 +66,24 @@ type Event struct {
 	Approval  *Approval `json:"approval,omitempty"`
 	RequestID string    `json:"requestId,omitempty"`
 	Decision  Decision  `json:"decision,omitempty"`
+	Reason    string    `json:"reason,omitempty"`
 	Usage     *Usage    `json:"usage,omitempty"`
 }
 
+type FileOperation string
+
+const (
+	CreateFile FileOperation = "create"
+	EditFile   FileOperation = "edit"
+)
+
 type Approval struct {
-	ID     string `json:"id"`
-	Tool   string `json:"tool"`
-	Path   string `json:"path"`
-	Before string `json:"before,omitempty"`
-	After  string `json:"after,omitempty"`
+	ID        string        `json:"id"`
+	Operation FileOperation `json:"operation"`
+	Tool      string        `json:"tool"`
+	Path      string        `json:"path"`
+	Before    string        `json:"before,omitempty"`
+	After     string        `json:"after,omitempty"`
 }
 
 type Usage struct {
