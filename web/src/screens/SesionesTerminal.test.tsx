@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ProveedorIdioma } from "../i18n/idioma";
 import { SesionesTerminal } from "./SesionesTerminal";
@@ -38,5 +38,36 @@ it("shows the selected SDD context and closes the session", async () => {
   expect(await screen.findByText("Todavía no hay sesiones abiertas.")).toBeDefined();
   expect(fetcher).toHaveBeenCalledWith("/api/v1/sessions/close", expect.objectContaining({
     method:"POST",body:JSON.stringify({id:"terminal"}),
+  }));
+});
+
+it("preserves last selected terminal on a fresh mount and defaults recording to off", async () => {
+  sessionStorage.setItem("active-stack.terminal-selection.project","later");
+  const fetcher = vi.fn().mockImplementation(async () => Response.json({...vista, sessions:[
+    {...sesion,id:"first",agentName:"First"},
+    {...sesion,id:"later",agentName:"Later"},
+  ]}));
+  vi.stubGlobal("fetch",fetcher);
+  const componente = render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  expect((await screen.findByRole("button",{name:"Later · 2"})).getAttribute("aria-pressed")).toBe("true");
+  expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
+  componente.unmount();
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  expect((await screen.findByRole("button",{name:"Later · 2"})).getAttribute("aria-pressed")).toBe("true");
+  sessionStorage.removeItem("active-stack.terminal-selection.project");
+});
+
+it("writes opt-in only in response to user action", async () => {
+  const fetcher = vi.fn().mockResolvedValueOnce(Response.json({...vista,captureEnabled:false}))
+    .mockResolvedValueOnce(new Response(null,{status:204}));
+  vi.stubGlobal("fetch",fetcher);
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  const registro = await screen.findByRole("checkbox") as HTMLInputElement;
+  expect(registro.checked).toBe(false);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  fireEvent.click(registro);
+  await waitFor(() => expect(registro.checked).toBe(true));
+  expect(fetcher).toHaveBeenCalledWith("/api/v1/sessions/content",expect.objectContaining({
+    method:"POST",body:JSON.stringify({projectId:"project",enabled:true}),
   }));
 });

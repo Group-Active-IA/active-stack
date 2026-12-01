@@ -51,6 +51,7 @@ type Session struct {
 	AgentName string `json:"agentName"`
 	Mode      string `json:"mode"`
 	Running   bool   `json:"running"`
+	Archived  bool   `json:"archived"`
 }
 
 type Output struct {
@@ -64,6 +65,7 @@ type active struct {
 	mu    sync.Mutex
 	info  Session
 	proc  process
+	store *ContentStore
 	input chan []byte
 	done  chan struct{}
 	start uint64
@@ -76,10 +78,14 @@ type Manager struct {
 	programs map[string]Program
 	sessions map[string]*active
 	closed   bool
+	store    *ContentStore
 }
 
-func NewManager(resolver projectResolver, programs []Program) *Manager {
+func NewManager(resolver projectResolver, programs []Program, store ...*ContentStore) *Manager {
 	m := &Manager{resolver: resolver, programs: make(map[string]Program), sessions: make(map[string]*active)}
+	if len(store) != 0 {
+		m.store = store[0]
+	}
 	for _, program := range programs {
 		m.programs[program.ID] = program
 	}
@@ -104,11 +110,20 @@ func (m *Manager) List(projectID string) []Session {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	out := []Session{}
+	seen := make(map[string]bool)
 	for _, s := range m.sessions {
 		if s.info.ProjectID == projectID {
 			s.mu.Lock()
 			out = append(out, s.info)
+			seen[s.info.ID] = true
 			s.mu.Unlock()
+		}
+	}
+	if m.store != nil {
+		for _, info := range m.store.List(projectID) {
+			if !seen[info.ID] {
+				out = append(out, info)
+			}
 		}
 	}
 	slices.SortFunc(out, func(a, b Session) int { return strings.Compare(a.ID, b.ID) })
@@ -145,7 +160,10 @@ func (m *Manager) Start(projectID, agent, mode string) (Session, error) {
 		return Session{}, ErrUnavailable
 	}
 	info := Session{ID: id, ProjectID: projectID, Directory: root.Name(), Agent: agent, AgentName: program.Name, Mode: mode, Running: true}
-	s := &active{info: info, proc: terminal, input: make(chan []byte, 32), done: make(chan struct{})}
+	if m.store != nil {
+		_ = m.store.Record(info)
+	}
+	s := &active{info: info, proc: terminal, store: m.store, input: make(chan []byte, 32), done: make(chan struct{})}
 	m.sessions[id] = s
 	go s.run()
 	return info, nil
@@ -167,6 +185,9 @@ func (s *active) run() {
 					s.start += uint64(excess)
 				}
 				s.mu.Unlock()
+				if s.store != nil {
+					_ = s.store.Append(s.info.ProjectID, s.info.ID, buf[:n])
+				}
 			}
 			if err != nil {
 				return
