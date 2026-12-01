@@ -8,6 +8,7 @@ export const es = {
   "nav.grupo.maquina": "Esta máquina",
   "ruta.proyectos": "Proyectos",
   "ruta.proyectosNuevo": "Agregar proyecto",
+  "ruta.proyectosIntencion": "¿Qué querés resolver?",
   "ruta.catalogo": "Catálogo",
   "ruta.resumen": "Resumen",
   "ruta.trabajo": "Trabajo",

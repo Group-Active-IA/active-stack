@@ -49,7 +49,8 @@ func (m *Manager) ServeTerminals(w http.ResponseWriter, r *http.Request) {
 			Supported      bool      `json:"supported"`
 			CaptureEnabled bool      `json:"captureEnabled"`
 			Workspace      Workspace `json:"workspace"`
-		}{m.Programs(), m.List(id), terminalSupported(), m.store != nil && m.store.Enabled(id), workspace}, nil)
+			DefaultAgent   string    `json:"defaultAgent,omitempty"`
+		}{m.Programs(), m.List(id), terminalSupported(), m.store != nil && m.store.Enabled(id), workspace, m.preferredAgent()}, nil)
 	case "POST /api/v1/sessions":
 		choice := request.DirectoryChoice
 		if choice == "" {

@@ -8,6 +8,9 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"slices"
+
+	"github.com/Group-Active-IA/active-stack/internal/gui/preferences"
 	"strings"
 	"time"
 
@@ -33,6 +36,13 @@ func (d Driver) Capabilities() drivers.Capabilities {
 }
 
 func (d Driver) Start(ctx context.Context, spec drivers.SessionSpec) (drivers.Session, error) {
+	return d.StartWithModel(ctx, spec, "")
+}
+
+func (d Driver) StartWithModel(ctx context.Context, spec drivers.SessionSpec, model string) (drivers.Session, error) {
+	if model != "" && !slices.Contains(preferences.Models(string(d.Agent())), model) {
+		return nil, drivers.ErrInvalid
+	}
 	info, err := os.Stat(spec.Directory)
 	if err != nil || !info.IsDir() {
 		return nil, drivers.ErrInvalid
@@ -52,6 +62,9 @@ func (d Driver) Start(ctx context.Context, spec drivers.SessionSpec) (drivers.Se
 			"--settings", `{"disableAllHooks":true,"permissions":{"ask":["Edit","Write"]}}`)
 	} else {
 		args = append(args, "--permission-mode", "plan", "--tools", "", "--settings", `{"disableAllHooks":true}`)
+	}
+	if model != "" {
+		args = append(args, "--model", model)
 	}
 	cmd := exec.CommandContext(ctx, path, args...)
 	cmd.Dir = spec.Directory

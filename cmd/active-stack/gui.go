@@ -125,7 +125,10 @@ func runGUI(args []string, env guiEnv) int {
 	restart := make(chan string, 1)
 	machineActions := providers.MachineActions(c)
 	projects := providers.NewProjectRegistry(env.home)
-	terminals := session.NewManager(projects, providers.TerminalPrograms(c), session.NewContentStore(env.home))
+	programs := providers.TerminalPrograms(c)
+	guiPreferences, preferenceHandler := providers.GUIPreferences(env.home, programs)
+	terminals := session.NewManager(projects, programs, session.NewContentStore(env.home))
+	terminals.ConfigurePreferences(guiPreferences)
 	defer terminals.Close()
 	terminals.ConfigureClaudeChat()
 	srv, err := server.New(server.Options{
@@ -151,6 +154,7 @@ func runGUI(args []string, env guiEnv) int {
 			}
 		},
 		ModelAssignments: providers.ModelAssignments(),
+		GUIPreferences:   preferenceHandler,
 		Page: server.PageText{
 			Lang:       string(o.lang),
 			Title:      i18n.T(o.lang, "gui.page.title"),

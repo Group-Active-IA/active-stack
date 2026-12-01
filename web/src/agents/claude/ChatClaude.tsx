@@ -39,17 +39,19 @@ function enviar<T>(route: string, body: object) {
   return pedir<T>(route, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
 }
 
-export function ChatClaude({projectId, directoryChoice, allowShared, onClose, onTerminal}: {
+export function ChatClaude({projectId, directoryChoice, allowShared, onClose, onTerminal, initialMessage, onSendInitial}: {
   projectId: string;
   directoryChoice: DirectorioSesion;
   allowShared: boolean;
   onClose: () => void;
   onTerminal: () => void;
+  initialMessage?: string;
+  onSendInitial?: () => void;
 }) {
   const {idioma} = useIdioma();
   const t = textos[idioma];
   const [id, setId] = useState("");
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(initialMessage ?? "");
   const [events, setEvents] = useState<Event[]>([]);
   const [approval, setApproval] = useState<SolicitudCambio>();
   const [resultado, setResultado] = useState<DecisionCambio>();
@@ -130,6 +132,7 @@ export function ChatClaude({projectId, directoryChoice, allowShared, onClose, on
     try {
       await enviar("/send", {projectId, id, text: message});
       setMessage("");
+      if (initialMessage) onSendInitial?.();
     } catch {
       setFailed(true);
       setSending(false);

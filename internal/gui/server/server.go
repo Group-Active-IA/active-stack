@@ -46,6 +46,7 @@ type Options struct {
 	CatalogJSON []byte
 	// ModelAssignments serves the durable preferences behind the API gate.
 	ModelAssignments http.Handler
+	GUIPreferences   http.Handler
 	// MachineJSON is the display-only machine snapshot supplied by the caller.
 	MachineJSON func() ([]byte, error)
 	// Projects is the project provider supplied by the command.
@@ -81,6 +82,7 @@ type Server struct {
 	chat             http.HandlerFunc
 	now              func() time.Time
 	modelAssignments http.Handler
+	guiPreferences   http.Handler
 	maintenance      http.Handler
 	// firstCode is kept for URL only; access decides whether it still works.
 	firstCode    string
@@ -130,6 +132,7 @@ func New(o Options) (*Server, error) {
 		firstCode:        code,
 		accessNotice:     o.AccessNotice,
 		modelAssignments: o.ModelAssignments,
+		guiPreferences:   o.GUIPreferences,
 		maintenance:      o.MachineMaintenance,
 	}
 	if s.now == nil {
@@ -160,6 +163,13 @@ func (s *Server) routes() []route {
 	if len(s.catalogJSON) != 0 {
 		routes = append(routes, route{http.MethodGet, "/api/v1/catalog", false, s.serveCatalog})
 	}
+	if s.guiPreferences != nil {
+		routes = append(routes,
+			route{http.MethodGet, "/api/v1/machine/gui-preferences", false, s.guiPreferences.ServeHTTP},
+			route{http.MethodPost, "/api/v1/machine/gui-preferences", false, s.guiPreferences.ServeHTTP},
+		)
+	}
+
 	if s.modelAssignments != nil {
 		routes = append(routes,
 			route{http.MethodGet, "/api/v1/machine/model-assignments", false, s.modelAssignments.ServeHTTP},

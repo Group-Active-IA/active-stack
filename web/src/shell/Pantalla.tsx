@@ -8,6 +8,8 @@ import { OperacionesMaquina } from "../screens/OperacionesMaquina";
 import { Maquina } from "../screens/Maquina";
 import { Catalogo } from "../screens/Catalogo";
 import { ListaProyectos, RegistroProyectos } from "../screens/RegistroProyectos";
+import { ConfiguracionGUI } from "../screens/ConfiguracionGUI";
+import { IntencionGUI } from "../screens/IntencionGUI";
 import { ModelosFase } from "../screens/ModelosFase";
 import { Aviso } from "../ui/Aviso";
 import { RUTA_INICIAL, buscarRuta } from "./rutas";
@@ -80,6 +82,10 @@ export function Pantalla({ actual }: { actual: string }) {
     );
   }
 
+  if (ruta.ruta === "proyectos/intencion") {
+    return <><h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1><IntencionGUI /></>;
+  }
+
   if (ruta.ruta === "proyectos" || ruta.ruta === "proyectos/nuevo") {
     return (
       <>
@@ -103,7 +109,7 @@ export function Pantalla({ actual }: { actual: string }) {
     return (
       <>
         <h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1>
-        <p><a href="#/maquina/configuracion/modelos">{t("ruta.modelosFase")}</a></p>
+        <ConfiguracionGUI />
       </>
     );
   }

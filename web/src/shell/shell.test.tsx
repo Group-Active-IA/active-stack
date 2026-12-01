@@ -18,7 +18,7 @@ afterEach(() => {
 // Rutas del spec gui-web-shell: Proyectos (con Agregar o crear), Catálogo, Esta máquina;
 // dentro de un proyecto, Resumen..Documentos; dentro de Esta máquina, Agentes..Uso.
 const RUTAS_DEL_SPEC = [
-  "proyectos", "proyectos/nuevo", "catalogo",
+  "proyectos", "proyectos/nuevo", "proyectos/intencion", "catalogo",
   "resumen", "trabajo", "sesiones", "fundacion", "arneses", "documentos",
   "maquina/agentes", "maquina/actualizaciones", "maquina/operaciones", "maquina/backups", "maquina/configuracion", "maquina/configuracion/modelos", "maquina/uso",
 ];
@@ -55,6 +55,8 @@ describe("recorrido de la navegación", () => {
         expect(screen.getByText(DICCIONARIOS.es[r === "maquina/operaciones" ? "operacion.descripcion" : r === "maquina/actualizaciones" ? "actualizacion.descripcion" : "maquina.descripcion"])).toBeDefined();
       } else if (r === "proyectos") {
         expect(screen.getByRole("link", { name: "Agregar proyecto" })).toBeDefined();
+      } else if (r === "proyectos/intencion") {
+        expect(screen.getByLabelText("Describí el problema")).toBeDefined();
       } else if (r === "proyectos/nuevo") {
         expect(screen.getByRole("group", { name: "Origen del proyecto" })).toBeDefined();
       } else if (r === "resumen" || r === "arneses" || r === "sesiones") {

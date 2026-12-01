@@ -23,6 +23,7 @@ export interface SesionTerminal {
 }
 interface VistaTerminal {
   supported: boolean;
+  defaultAgent?: string;
   captureEnabled: boolean;
   programs: {id: string; name: string}[];
   sessions: SesionTerminal[];

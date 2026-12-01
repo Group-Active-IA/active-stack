@@ -93,7 +93,7 @@ var commandRules = map[string]rules{
 			internalPackages + "gui/session":              {"NewManager", "NewContentStore"},
 			"encoding/json":                               {"Marshal"},
 			internalPackages + "catalog":                  {"Load"},
-			internalPackages + "gui/providers":            {"ProjectCatalog", "MachineJSON", "MachineActions", "MachineMaintenance", "RestartPanel", "ModelAssignments", "NewProjectRegistry", "TerminalPrograms"},
+			internalPackages + "gui/providers":            {"ProjectCatalog", "MachineJSON", "MachineActions", "MachineMaintenance", "RestartPanel", "ModelAssignments", "GUIPreferences", "NewProjectRegistry", "TerminalPrograms"},
 			"github.com/Group-Active-IA/active-stack/web": {"Assets"},
 			"fmt":                           {"Errorf", "Fprint", "Fprintf", "Fprintln"},
 			"net":                           {"Listener", "TCPAddr"},
