@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"sync"
 	"syscall"
+	"time"
 
 	"github.com/creack/pty"
 )
@@ -15,6 +16,7 @@ type unixTerminal struct {
 	*os.File
 	cmd       *exec.Cmd
 	closeOnce sync.Once
+	stopOnce  sync.Once
 }
 
 func terminalSupported() bool { return true }
@@ -36,12 +38,33 @@ func (p *unixTerminal) Resize(cols, rows uint16) error {
 
 func (p *unixTerminal) Wait() error { return p.cmd.Wait() }
 
+// After the leader exits, stop any remaining members of its process group
+// so the slave can close. Keep the master open long enough to drain its
+// output. Bound the wait in case another process still holds the slave.
+func (p *unixTerminal) drainAfterExit(readDone <-chan struct{}) {
+	p.stopGroup()
+	drainTerminalOutput(readDone)
+}
+
+func drainTerminalOutput(readDone <-chan struct{}) {
+	timer := time.NewTimer(time.Second)
+	defer timer.Stop()
+	select {
+	case <-readDone:
+	case <-timer.C:
+	}
+}
+
+func (p *unixTerminal) stopGroup() {
+	p.stopOnce.Do(func() {
+		_ = syscall.Kill(-p.cmd.Process.Pid, syscall.SIGKILL)
+	})
+}
+
 func (p *unixTerminal) Close() error {
 	var err error
 	p.closeOnce.Do(func() {
-		// pty starts a session leader. Kill that group even if the leader
-		// already exited, so a child keeping the console open is also reaped.
-		_ = syscall.Kill(-p.cmd.Process.Pid, syscall.SIGKILL)
+		p.stopGroup()
 		err = p.File.Close()
 	})
 	return err
