@@ -9,4 +9,4 @@
 - [x] 2.2 Integrar los respaldos del motor y guardar el mismo recibo que la TUI.
 - [x] 2.3 Cubrir rollback, equivalencia del recibo y uso único con fixtures aislados.
 - [x] 2.4 Implementar la vista de operaciones y la confirmación del [mockup aprobado](mockups/approved/index.html).
-- [ ] 2.5 Verificar las [capturas aprobadas](mockups/approved/previews/) a 390 × 844 y 1440 × 900.
+- [x] 2.5 Verificar las [capturas aprobadas](mockups/approved/previews/) a 390 × 844 y 1440 × 900.
