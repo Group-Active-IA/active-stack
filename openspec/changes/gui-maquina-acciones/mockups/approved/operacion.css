@@ -1,0 +1,9 @@
+.operacion { display:grid; grid-template-columns:2fr 1fr; gap:16px; align-items:start; }
+.operacion label { display:block; margin:12px 0 4px; }
+.operacion select { width:100%; padding:9px; border:1px solid var(--as-color-line); border-radius:var(--as-radius-md); color:var(--as-color-text); background:var(--as-color-surface); }
+.operacion + section { margin-top:16px; }
+.maquina dialog { color:var(--as-color-text); width:min(92%,680px); padding:20px; border:1px solid var(--as-color-line); border-radius:var(--as-radius-lg); }
+.maquina dialog form { display:flex; justify-content:flex-end; gap:10px; flex-wrap:wrap; }
+.maquina dialog button[value=cancelar] { background:var(--as-color-surface-sunken); color:var(--as-color-text); }
+.maquina dialog button[value=aplicar] { background:var(--as-color-accent); color:var(--as-color-on-accent); margin-left:0; }
+@media(max-width:850px) { .operacion { grid-template-columns:1fr; } }

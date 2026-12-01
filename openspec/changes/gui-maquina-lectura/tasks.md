@@ -7,4 +7,4 @@
 ## 2. Verificación
 
 - [x] 2.1 Aplicar el [mockup aprobado](mockups/approved/index.html) y sus [capturas](mockups/approved/previews/).
-- [ ] 2.2 Verificar el producto a 390 × 844 y 1440 × 900.
+- [x] 2.2 Verificar el producto a 390 × 844 y 1440 × 900.

@@ -13,4 +13,4 @@ Las pestañas reutilizan el componente de teclado. La ruta de Backups abre direc
 - Mockups: [HTML aprobado y capturas](mockups/approved/index.html), basado en Fusión, propuesta p05 y p07
 - Approval: approved (2026-12-01, by Matías Torres)
 - Preview: rendered (2026-12-01, mockups/approved/previews/)
-- Visual verify: pending
+- Visual verify: differences (2026-12-01, mockups/verify/)

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/Group-Active-IA/active-stack/internal/backup"
 	"github.com/Group-Active-IA/active-stack/internal/harness/autosync"
@@ -97,6 +98,11 @@ func BuildPlan(cat Catalog, intent Intent, opts Options) (Plan, error) {
 	snapshotPaths, err := collectUninstallPaths(adapters, opts.HomeDir, selected)
 	if err != nil {
 		return empty, fmt.Errorf("uninstall: collect snapshot paths: %w", err)
+	}
+	for _, path := range opts.AdditionalSnapshotPaths {
+		if path != "" && !slices.Contains(snapshotPaths, path) {
+			snapshotPaths = append(snapshotPaths, path)
+		}
 	}
 	snapshotDir := filepath.Join(opts.HomeDir, ".active-stack", "backups", "uninstall")
 	prepareSteps := []pipeline.Step{
