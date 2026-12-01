@@ -275,9 +275,13 @@ func TestACPProcess(t *testing.T) {
 			{"optionId": "fixture-always", "kind": "allow_always"},
 			{"optionId": "fixture-deny", "kind": "reject_once"},
 		}
-		send(map[string]any{"id": id, "method": "session/request_permission", "params": map[string]any{
+		request := map[string]any{"id": id, "method": "session/request_permission", "params": map[string]any{
 			"sessionId": "fixture", "toolCall": map[string]any{"toolCallId": id, "kind": kind, "content": content}, "options": options,
-		}})
+		}}
+		send(request)
+		if id == "allow-file" {
+			send(request)
+		}
 		answer := read("")
 		var result struct {
 			Outcome struct {
@@ -286,6 +290,9 @@ func TestACPProcess(t *testing.T) {
 		}
 		if json.Unmarshal(answer.Result, &result) != nil || string(answer.ID) != `"`+id+`"` || result.Outcome.Option != want {
 			t.Fatalf("permission reply: %+v %s", answer, answer.Result)
+		}
+		if id == "allow-file" {
+			send(request)
 		}
 		if want == "fixture-allow" {
 			if err := os.WriteFile(absolute, []byte("new"), 0o600); err != nil {

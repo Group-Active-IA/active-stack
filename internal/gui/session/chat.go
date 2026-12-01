@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"os"
 	"sync"
 	"time"
 
@@ -46,7 +47,11 @@ type chatOutput struct {
 // ConfigureClaudeChat uses the CLI program selected from the catalog.
 func (m *Manager) ConfigureClaudeChat() {
 	if program, ok := m.programs["claude"]; ok {
-		m.AddDriver(claude.New(program.Bin))
+		driver := claude.New(program.Bin)
+		if os.Getenv("ACTIVE_STACK_CLAUDE_VERIFY_PERMISSIONS") == "1" {
+			driver = claude.NewPermissionVerification(program.Bin)
+		}
+		m.AddDriver(driver)
 	}
 }
 

@@ -84,6 +84,25 @@ func TestMediatedApprovalFixture(t *testing.T) {
 	expectDecision(t, s, drivers.Allow)
 }
 
+func TestApprovalUsesPortablePathForNestedFile(t *testing.T) {
+	s, _, _ := fixture(t)
+	relative := filepath.Join("docs", "README.md")
+	absolute := filepath.Join(s.directory, relative)
+	if err := os.Mkdir(filepath.Dir(absolute), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(absolute, []byte("original"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, path := range []string{relative, absolute} {
+		approval, ok := reviewableApproval(s.directory, editRequest(t, "nested", path))
+		if !ok || approval.Path != "docs/README.md" {
+			t.Errorf("approval for %q = %+v, valid = %v", path, approval, ok)
+		}
+	}
+}
+
 func TestEditExpiresAndUnsafeInputsAreDenied(t *testing.T) {
 	s, p, file := fixture(t)
 	s.approvalTTL = -time.Second
