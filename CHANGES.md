@@ -30,7 +30,7 @@ Empezá por el [índice de la interfaz](docs/gui/index.md). [Propuesta](docs/gui
 | [GUI-20](knowledge-base/entrega/GUI-20.md) | Chat con Claude Code (`gui-driver-claude`) | GUI-16, GUI-17 | Matías Torres | PR abierto ([PR #135](https://github.com/Group-Active-IA/active-stack/pull/135)) |
 | [GUI-21](knowledge-base/entrega/GUI-21.md) | Aprobar y rechazar viendo el cambio (`gui-autorizaciones`) | GUI-20 | Matías Torres | PR abierto ([PR #136](https://github.com/Group-Active-IA/active-stack/pull/136)) |
 | [GUI-22](knowledge-base/entrega/GUI-22.md) | Chat con Codex (`gui-driver-codex`) | GUI-21 | Matías Torres | pendiente |
-| [GUI-23](knowledge-base/entrega/GUI-23.md) | Driver común ACP (`gui-driver-acp`) | GUI-21 | Matías Torres | pendiente |
+| [GUI-23](knowledge-base/entrega/GUI-23.md) | Driver común ACP (`gui-driver-acp`) | GUI-21 | Matías Torres | PR abierto ([PR #137](https://github.com/Group-Active-IA/active-stack/pull/137)) |
 | [GUI-24](knowledge-base/entrega/GUI-24.md) | Chat con OpenCode (`gui-driver-opencode`) | GUI-23 | Matías Torres | pendiente |
 | [GUI-25](knowledge-base/entrega/GUI-25.md) | Consumo y evidencia de uso (`gui-uso-y-evidencia`) | GUI-22, GUI-24 | Matías Torres | pendiente |
 | [GUI-26](knowledge-base/entrega/GUI-26.md) | Elegir modelos por fase sin perderlos al reinstalar (`motor-modelos-por-fase`) | GUI-11 | Matías Torres | PR abierto ([PR #130](https://github.com/Group-Active-IA/active-stack/pull/130)) |
