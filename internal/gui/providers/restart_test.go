@@ -6,9 +6,11 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -29,6 +31,10 @@ func runDisposablePanel(port string) {
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("X-Frame-Options", "DENY")
 		fmt.Fprint(w, `<p data-app="true"></p><script src="/access.js"></script>`)
+	})
+	mux.HandleFunc("GET /access.js", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		fmt.Fprint(w, "console.log('fixture')")
 	})
 	mux.HandleFunc("GET /stop", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(204)
@@ -151,5 +157,37 @@ func TestReplacementStartsAfterOldProcessReleasesPort(t *testing.T) {
 	restored, err := RestartPanel(exe, port, "es", true, io.Discard, io.Discard)
 	if err != nil || restored {
 		t.Fatalf("replacement: recovered=%t error=%v", restored, err)
+	}
+}
+
+func TestReadyPanelRequiresPublicBootstrap(t *testing.T) {
+	tests := []struct {
+		name, contentType, body string
+		status                  int
+		want                    bool
+	}{
+		{"missing", "text/javascript", "", http.StatusNotFound, false},
+		{"html fallback", "text/html", "<html></html>", http.StatusOK, false},
+		{"blank", "text/javascript", " ", http.StatusOK, false},
+		{"oversized", "text/javascript", strings.Repeat("x", (64<<10)+1), http.StatusOK, false},
+		{"valid", "text/javascript; charset=utf-8", "init();", http.StatusOK, true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/access.js" {
+					w.Header().Set("Content-Type", test.contentType)
+					w.WriteHeader(test.status)
+					fmt.Fprint(w, test.body)
+					return
+				}
+				w.Header().Set("X-Frame-Options", "DENY")
+				fmt.Fprint(w, `<p data-app="true"></p><script src="/access.js"></script>`)
+			}))
+			defer srv.Close()
+			if got := readyPanel(context.Background(), srv.Client(), srv.URL+"/"); got != test.want {
+				t.Fatalf("ready = %t, want %t", got, test.want)
+			}
+		})
 	}
 }
