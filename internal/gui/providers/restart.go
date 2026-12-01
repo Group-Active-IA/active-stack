@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"os/exec"
 	"strconv"
@@ -90,18 +91,33 @@ func startPanel(exe string, args []string, port int, output, diagnostic io.Write
 }
 
 func readyPanel(ctx context.Context, client *http.Client, address string) bool {
+	body, header, ok := readPanelResource(ctx, client, address, 64<<10)
+	if !ok || header.Get("X-Frame-Options") != "DENY" ||
+		!bytes.Contains(body, []byte(`data-app="true"`)) ||
+		!bytes.Contains(body, []byte(`src="/access.js"`)) {
+		return false
+	}
+	// The app marker is emitted only after the candidate validates its
+	// embedded entrypoint. Fetch the public bootstrap itself without auth.
+	script, header, ok := readPanelResource(ctx, client, address+"access.js", 64<<10)
+	mediaType, _, err := mime.ParseMediaType(header.Get("Content-Type"))
+	return ok && len(bytes.TrimSpace(script)) > 0 && err == nil &&
+		(mediaType == "text/javascript" || mediaType == "application/javascript")
+}
+
+func readPanelResource(ctx context.Context, client *http.Client, address string, limit int64) ([]byte, http.Header, bool) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
-		return false
+		return nil, nil, false
 	}
 	response, err := client.Do(request)
 	if err != nil {
-		return false
+		return nil, nil, false
 	}
 	defer response.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(response.Body, 64<<10))
-	return err == nil && response.StatusCode == http.StatusOK &&
-		response.Header.Get("X-Frame-Options") == "DENY" &&
-		bytes.Contains(body, []byte(`data-app="true"`)) &&
-		bytes.Contains(body, []byte(`src="/access.js"`))
+	if response.StatusCode != http.StatusOK {
+		return nil, nil, false
+	}
+	body, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
+	return body, response.Header, err == nil && int64(len(body)) <= limit
 }

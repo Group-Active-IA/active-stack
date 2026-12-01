@@ -196,6 +196,38 @@ func TestMachineOperationCreatesAndRestoresReviewedBackups(t *testing.T) {
 	}
 }
 
+func TestMachineOperationRequiresFreshRestorePreviewAfterSourceChanges(t *testing.T) {
+	m, settings := actionFixture(t, t.TempDir())
+	create := prepareGUIPlan(t, m, actionRequest{Action: "backup", Agent: model.AgentClaude})
+	if got := applyGUIPlan(t, m, create); got.Status != "applied" {
+		t.Fatalf("backup = %+v", got)
+	}
+	store := backup.NewOperations(m.home)
+	items, err := store.List()
+	if err != nil || len(items) != 1 {
+		t.Fatalf("backups = %+v, %v", items, err)
+	}
+	plan := prepareGUIPlan(t, m, actionRequest{Action: "restore", BackupID: items[0].ID})
+	sources, err := store.ReviewedSourcePaths(items[0])
+	if err != nil || len(sources) < 2 {
+		t.Fatalf("sources = %v, %v", sources, err)
+	}
+	original, err := os.ReadFile(settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(sources[1], []byte("updated snapshot"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got := applyGUIPlan(t, m, plan); got.Status == "applied" {
+		t.Fatalf("restore applied a changed source: %+v", got)
+	}
+	current, err := os.ReadFile(settings)
+	if err != nil || !bytes.Equal(current, original) {
+		t.Fatalf("destination changed: %q, %v", current, err)
+	}
+}
+
 func TestMachineOperationRejectsExpiredAndRepeatedConfirmation(t *testing.T) {
 	m, _ := actionFixture(t, t.TempDir())
 	expired := prepareGUIPlan(t, m, permissionsRequest())
@@ -212,5 +244,43 @@ func TestMachineOperationRejectsExpiredAndRepeatedConfirmation(t *testing.T) {
 	}
 	if rec := actionPost(m, "/apply", map[string]string{"id": plan.ID}); rec.Code != http.StatusConflict {
 		t.Fatalf("repeated confirmation: %d", rec.Code)
+	}
+}
+
+func TestMachineOperationReinstallIncludesSavedPresetAndExtras(t *testing.T) {
+	m, _ := actionFixture(t, t.TempDir())
+	agents := []model.Agent{model.AgentClaude}
+	const extra = "design-mockups" // Full only, so absent from the Lite preset.
+	preset := install.Intent{Agents: agents, Mode: model.ModeLite, Tier: model.TierEstricto}
+	if err := update.SaveIntent(m.home, preset); err != nil {
+		t.Fatal(err)
+	}
+	if err := update.SaveIntent(m.home, install.Intent{
+		Agents: agents, Mode: model.ModeCustom, Custom: []string{extra}, Tier: preset.Tier,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	m.buildInstall = func(c install.Catalog, selection install.Intent, opts install.Options) (install.Plan, error) {
+		presetHarnesses, err := install.SelectHarnesses(c, preset)
+		if err != nil {
+			t.Fatal(err)
+		}
+		reinstallHarnesses, err := install.SelectHarnesses(c, selection)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, harness := range append(presetHarnesses, model.Harness{ID: extra}) {
+			if !slices.ContainsFunc(reinstallHarnesses, func(selected model.Harness) bool { return selected.ID == harness.ID }) {
+				t.Errorf("reinstall omits saved harness %q", harness.ID)
+			}
+		}
+		if selection.Tier != preset.Tier {
+			t.Errorf("reinstall tier = %q, want %q", selection.Tier, preset.Tier)
+		}
+		return install.BuildPlan(c, selection, opts)
+	}
+	plan := prepareGUIPlan(t, m, actionRequest{Agent: model.AgentClaude, Action: "reinstall"})
+	if rec := actionPost(m, "/cancel", map[string]string{"id": plan.ID}); rec.Code != http.StatusNoContent {
+		t.Fatalf("cancel: HTTP %d", rec.Code)
 	}
 }

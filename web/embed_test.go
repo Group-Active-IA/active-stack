@@ -21,24 +21,10 @@ func TestAssetsFromSinFrontend(t *testing.T) {
 }
 
 func TestAssetsFromConFrontend(t *testing.T) {
-	var contents bytes.Buffer
-	writer := zip.NewWriter(&contents)
-	for name, data := range map[string]string{
-		"index.html":      "<!doctype html>",
-		"assets/index.js": "console.log(1)",
-	} {
-		entry, err := writer.Create(name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := entry.Write([]byte(data)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := writer.Close(); err != nil {
-		t.Fatal(err)
-	}
-	root := fstest.MapFS{"bundle/frontend.zip": {Data: contents.Bytes()}}
+	const index = `<!doctype html><script type="module" crossorigin src="./assets/index.js"></script><link rel="stylesheet" href="./assets/index.css">`
+	root := bundleFixture(t, map[string]string{
+		IndexFile: index, "assets/index.js": "console.log(1)", "assets/index.css": "body{}",
+	})
 
 	fsys, ok := assetsFrom(root)
 	if !ok {
@@ -48,7 +34,7 @@ func TestAssetsFromConFrontend(t *testing.T) {
 	if err != nil {
 		t.Fatalf("leer %s: %v", IndexFile, err)
 	}
-	if string(got) != "<!doctype html>" {
+	if string(got) != index {
 		t.Fatalf("contenido de %s = %q", IndexFile, got)
 	}
 	if _, err := fs.Stat(fsys, "assets/index.js"); err != nil {
@@ -76,5 +62,58 @@ func TestAssetsFromConBundleInvalido(t *testing.T) {
 	}
 	if fsys, ok := assetsFrom(root); ok || fsys != nil {
 		t.Fatal("un bundle inválido se trató como frontend disponible")
+	}
+}
+
+func bundleFixture(t *testing.T, files map[string]string) fstest.MapFS {
+	t.Helper()
+	var contents bytes.Buffer
+	writer := zip.NewWriter(&contents)
+	for name, data := range files {
+		entry, err := writer.CreateHeader(&zip.FileHeader{Name: name, Method: zip.Store})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := entry.Write([]byte(data)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return fstest.MapFS{"bundle/frontend.zip": {Data: contents.Bytes()}}
+}
+
+func TestAssetsFromRejectsUnreadableEntrypoint(t *testing.T) {
+	const index = `<script type="module" src="./assets/index.js"></script>`
+	tests := map[string]map[string]string{
+		"html alone":                {IndexFile: "<!doctype html>"},
+		"missing referenced script": {IndexFile: index, "assets/other.js": "console.log(1)"},
+		"empty script":              {IndexFile: index, "assets/index.js": ""},
+		"missing stylesheet":        {IndexFile: index + `<link href="./assets/index.css" rel="stylesheet">`, "assets/index.js": "console.log(1)"},
+	}
+	for name, files := range tests {
+		t.Run(name, func(t *testing.T) {
+			if fsys, ok := assetsFrom(bundleFixture(t, files)); ok || fsys != nil {
+				t.Fatal("invalid entrypoint accepted")
+			}
+		})
+	}
+}
+
+func TestAssetsFromRejectsCorruptScript(t *testing.T) {
+	const payload = "fixture-script-payload"
+	root := bundleFixture(t, map[string]string{
+		IndexFile:         `<script type="module" src="./assets/index.js"></script>`,
+		"assets/index.js": payload,
+	})
+	archive := root["bundle/frontend.zip"]
+	corrupt := bytes.Replace(archive.Data, []byte(payload), []byte("fixture-script-payloae"), 1)
+	if bytes.Equal(corrupt, archive.Data) {
+		t.Fatal("fixture did not corrupt the ZIP entry")
+	}
+	archive.Data = corrupt
+	if fsys, ok := assetsFrom(root); ok || fsys != nil {
+		t.Fatal("accepted script with invalid checksum")
 	}
 }
