@@ -178,6 +178,12 @@ func (s *Server) routes() []route {
 			route{http.MethodGet, "/api/v1/projects/inspect", false, s.projects.ServeProjectInspection},
 		)
 	}
+	if work, ok := s.projects.(interface {
+		ServeProjectWork(http.ResponseWriter, *http.Request)
+	}); ok {
+		routes = append(routes, route{http.MethodGet, "/api/v1/projects/work", false, work.ServeProjectWork})
+	}
+
 	if summary, ok := s.projects.(interface {
 		ServeProjectSummary(http.ResponseWriter, *http.Request)
 	}); ok {

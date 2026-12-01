@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { Trabajo } from "../screens/Trabajo";
 import { SesionesTerminal } from "../screens/SesionesTerminal";
 import { VistaProyecto } from "../harnesses/Proyecto";
 import { proyectoActivo } from "../screens/proyectosApi";
@@ -102,6 +103,11 @@ export function Pantalla({ actual }: { actual: string }) {
   if (ruta.ruta === "resumen" || ruta.ruta === "arneses") {
     const id = proyectoActivo();
     return <VistaProyecto key={id} id={id} vista={ruta.ruta} titulo={titulo} />;
+  }
+
+  if (ruta.ruta === "trabajo") {
+    const id = proyectoActivo();
+    return <><h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1><Trabajo key={id} projectId={id} /></>;
   }
 
   if (ruta.ruta === "sesiones") {
