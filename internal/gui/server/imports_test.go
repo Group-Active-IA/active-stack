@@ -91,11 +91,11 @@ var commandRules = map[string]rules{
 		selectors: map[string][]string{
 			"encoding/json":                               {"Marshal"},
 			internalPackages + "catalog":                  {"Load"},
-			internalPackages + "gui/providers":            {"ProjectCatalog", "MachineJSON"},
+			internalPackages + "gui/providers":            {"ProjectCatalog", "MachineJSON", "NewProjectRegistry"},
 			"github.com/Group-Active-IA/active-stack/web": {"Assets"},
 			"fmt":                           {"Errorf", "Fprint", "Fprintf", "Fprintln"},
 			"net":                           {"Listener", "TCPAddr"},
-			"os":                            {"Interrupt", "Stderr", "Stdin", "Stdout"},
+			"os":                            {"Interrupt", "Stderr", "Stdin", "Stdout", "UserHomeDir"},
 			"os/signal":                     {"NotifyContext"},
 			"syscall":                       {"SIGTERM"},
 			internalPackages + "gui/server": {"Listen", "New", "Options", "PageText", "AccessEvent", "AccessRedeemed", "AccessRevoked"},

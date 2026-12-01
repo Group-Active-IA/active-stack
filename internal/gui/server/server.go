@@ -26,6 +26,14 @@ const (
 	shutdownTimeout = 3 * time.Second
 )
 
+// ProjectEndpoints supplies project registry handlers behind the server's
+// normal API authentication and provenance checks.
+type ProjectEndpoints interface {
+	ServeProjects(http.ResponseWriter, *http.Request)
+	ServeProjectDirectories(http.ResponseWriter, *http.Request)
+	ServeProjectInspection(http.ResponseWriter, *http.Request)
+}
+
 // Options configures a Server.
 type Options struct {
 	// Listener must be bound to the loopback address; see Listen.
@@ -38,6 +46,8 @@ type Options struct {
 	CatalogJSON []byte
 	// MachineJSON is the display-only machine snapshot supplied by the caller.
 	MachineJSON func() ([]byte, error)
+	// Projects is the project provider supplied by the command.
+	Projects ProjectEndpoints
 	// Page holds the texts of the access page.
 	Page PageText
 	// Now is the clock; nil means time.Now.
@@ -55,6 +65,7 @@ type Server struct {
 	frontend    fs.FS
 	catalogJSON []byte
 	machineJSON func() ([]byte, error)
+	projects    ProjectEndpoints
 	now         func() time.Time
 	// firstCode is kept for URL only; access decides whether it still works.
 	firstCode    string
@@ -96,6 +107,7 @@ func New(o Options) (*Server, error) {
 		frontend:     o.Frontend,
 		catalogJSON:  append([]byte(nil), o.CatalogJSON...),
 		machineJSON:  o.MachineJSON,
+		projects:     o.Projects,
 		now:          o.Now,
 		firstCode:    code,
 		accessNotice: o.AccessNotice,
@@ -130,6 +142,14 @@ func (s *Server) routes() []route {
 	}
 	if s.machineJSON != nil {
 		routes = append(routes, route{http.MethodGet, "/api/v1/machine", false, s.serveMachine})
+	}
+	if s.projects != nil {
+		routes = append(routes,
+			route{http.MethodGet, "/api/v1/projects", false, s.projects.ServeProjects},
+			route{http.MethodPost, "/api/v1/projects", false, s.projects.ServeProjects},
+			route{http.MethodGet, "/api/v1/projects/directories", false, s.projects.ServeProjectDirectories},
+			route{http.MethodGet, "/api/v1/projects/inspect", false, s.projects.ServeProjectInspection},
+		)
 	}
 	return routes
 }

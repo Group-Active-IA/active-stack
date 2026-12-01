@@ -49,6 +49,10 @@ describe("recorrido de la navegación", () => {
         expect(screen.getByText(DICCIONARIOS.es["catalogo.descripcion"])).toBeDefined();
       } else if (fichaMaquina) {
         expect(screen.getByText(DICCIONARIOS.es["maquina.descripcion"])).toBeDefined();
+      } else if (r === "proyectos") {
+        expect(screen.getByRole("link", { name: "Agregar proyecto" })).toBeDefined();
+      } else if (r === "proyectos/nuevo") {
+        expect(screen.getByRole("group", { name: "Origen del proyecto" })).toBeDefined();
       } else {
         expect(screen.getByRole("status").textContent).toContain(DICCIONARIOS.es["pantalla.pendiente.titulo"]);
       }
@@ -74,9 +78,9 @@ describe("recorrido de la navegación", () => {
     expect(document.activeElement).toBe(document.body);
   });
 
-  it("Proyectos ofrece el enlace a Agregar o crear", () => {
+  it("Proyectos ofrece el enlace a Agregar proyecto", () => {
     render(<App />);
-    const enlace = screen.getByRole("link", { name: "Agregar o crear" });
+    const enlace = screen.getByRole("link", { name: "Agregar proyecto" });
     expect(enlace.getAttribute("href")).toBe("#/proyectos/nuevo");
   });
 });

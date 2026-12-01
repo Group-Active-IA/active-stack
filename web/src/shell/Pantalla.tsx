@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { useIdioma } from "../i18n/idioma";
 import { Maquina } from "../screens/Maquina";
 import { Catalogo } from "../screens/Catalogo";
+import { ListaProyectos, RegistroProyectos } from "../screens/RegistroProyectos";
 import { Aviso } from "../ui/Aviso";
 import { RUTA_INICIAL, buscarRuta } from "./rutas";
 
@@ -46,6 +47,15 @@ export function Pantalla({ actual }: { actual: string }) {
     );
   }
 
+  if (ruta.ruta === "proyectos" || ruta.ruta === "proyectos/nuevo") {
+    return (
+      <>
+        <h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1>
+        {ruta.ruta === "proyectos" ? <ListaProyectos /> : <RegistroProyectos />}
+      </>
+    );
+  }
+
   if (ruta.ruta === "catalogo") {
     return (
       <>
@@ -63,11 +73,6 @@ export function Pantalla({ actual }: { actual: string }) {
       <Aviso tono="info" titulo={t("pantalla.pendiente.titulo")}>
         {t("pantalla.pendiente.cuerpo")}
       </Aviso>
-      {ruta.ruta === "proyectos" && (
-        <p>
-          <a href="#/proyectos/nuevo">{t("ruta.proyectosNuevo")}</a>
-        </p>
-      )}
     </>
   );
 }

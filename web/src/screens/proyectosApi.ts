@@ -1,3 +1,5 @@
+import { fetchAPI } from "../generic/api";
+
 export interface Proyecto {
   id: string;
   name: string;
@@ -44,7 +46,7 @@ export interface AltaProyecto {
 
 export function crearApiProyectos(enviar: typeof fetch = fetch) {
   async function consultar<T>(recurso: string, init?: RequestInit): Promise<T> {
-    const respuesta = await enviar(`/api/v1/projects${recurso}`, init);
+    const respuesta = await fetchAPI(`/api/v1/projects${recurso}`, init, enviar);
     if (!respuesta.ok) {
       const cuerpo: { error?: string } = await respuesta.json().catch(() => ({}));
       throw new ProyectoError(cuerpo.error ?? "registry");
