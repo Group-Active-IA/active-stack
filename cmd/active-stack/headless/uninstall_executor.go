@@ -1,13 +1,38 @@
 package headless
 
 import (
+	"context"
 	"fmt"
 	"io"
 
+	"github.com/Group-Active-IA/active-stack/internal/app"
 	"github.com/Group-Active-IA/active-stack/internal/backup"
 	"github.com/Group-Active-IA/active-stack/internal/pipeline"
 	"github.com/Group-Active-IA/active-stack/internal/uninstall"
 )
+
+// headlessUninstallObserver renders app.Uninstall's progress events as
+// terminal text, in the exact order and with the exact glyphs
+// RunHeadlessUninstall always printed (design.md D4, mirrors headlessObserver
+// in executor.go).
+type headlessUninstallObserver struct {
+	w io.Writer
+}
+
+func (o *headlessUninstallObserver) OnProgress(e pipeline.ProgressEvent) {
+	switch e.Status {
+	case pipeline.StepStatusRunning:
+		fmt.Fprintf(o.w, "  → %s running...\n", e.StepID)
+	case pipeline.StepStatusSucceeded:
+		fmt.Fprintf(o.w, "  ✓ %s\n", e.StepID)
+	case pipeline.StepStatusFailed:
+		fmt.Fprintf(o.w, "  ✗ %s: %v\n", e.StepID, e.Err)
+	case pipeline.StepStatusDegraded:
+		fmt.Fprintf(o.w, "  ⚠ %s: %v\n", e.StepID, e.Err)
+	case pipeline.StepStatusRolledBack:
+		fmt.Fprintf(o.w, "  ↩ %s (rolled back)\n", e.StepID)
+	}
+}
 
 // RunHeadlessUninstall executes the headless uninstall flow and returns the
 // process exit code:
@@ -16,9 +41,15 @@ import (
 //
 // It writes progress and error output to w (typically os.Stderr).
 //
+// RunHeadlessUninstall is a text renderer over app.Uninstall (design.md D3,
+// D4, D5, tasks.md 7.2): it reads the restore manifest from disk exactly as
+// before (same "error: read manifest: ..." message on failure), builds an
+// UninstallRequest, calls app.Uninstall, and renders its UninstallOutcome.
+// No uninstall/pipeline logic lives here anymore.
+//
 // This is a slimmer sibling of RunHeadless (D2): it carries no dependency gate,
 // no verify hook, and no injectable BuildPlanFn — the uninstall engine needs none
-// of these. The function calls uninstall.BuildPlan directly.
+// of these.
 //
 // When params.DryRun is true, RunHeadlessUninstall prints the plan steps and
 // returns 0 without executing anything (no side-effects).
@@ -26,31 +57,18 @@ import (
 // The function is EXPORTED so the future tui-menu-hub change can reuse the exact
 // execution path from its ScreenUninstall screen.
 func RunHeadlessUninstall(params ParsedUninstallFlags, cat uninstall.Catalog, reg uninstall.Registry, w io.Writer) int {
-	// ── Build the progress function ─────────────────────────────────────────
-	progressFn := func(e pipeline.ProgressEvent) {
-		switch e.Status {
-		case pipeline.StepStatusRunning:
-			fmt.Fprintf(w, "  → %s running...\n", e.StepID)
-		case pipeline.StepStatusSucceeded:
-			fmt.Fprintf(w, "  ✓ %s\n", e.StepID)
-		case pipeline.StepStatusFailed:
-			fmt.Fprintf(w, "  ✗ %s: %v\n", e.StepID, e.Err)
-		case pipeline.StepStatusDegraded:
-			fmt.Fprintf(w, "  ⚠ %s: %v\n", e.StepID, e.Err)
-		case pipeline.StepStatusRolledBack:
-			fmt.Fprintf(w, "  ↩ %s (rolled back)\n", e.StepID)
-		}
-	}
+	obs := &headlessUninstallObserver{w: w}
 
-	// ── Build uninstall options ──────────────────────────────────────────────
-	opts := uninstall.Options{
+	req := app.UninstallRequest{
 		HomeDir:         params.HomeDir,
-		Registry:        reg,
-		OnProgress:      progressFn,
+		Intent:          params.Intent,
+		DryRun:          params.DryRun,
 		OverwriteEdited: params.OverwriteEdited,
+		Lang:            params.Lang,
+		OnSuccess:       params.OnSuccess,
 	}
 
-	// Wire RestoreManifest when strategy is restore (D6).
+	// Wire RestoreManifest when strategy is restore (D6/D5).
 	// The executor reads the manifest from RestoreManifestPath so that
 	// RunHeadlessUninstall is self-contained and reusable by the TUI hub.
 	// The dispatch layer validates that the path is non-empty before calling us
@@ -62,52 +80,42 @@ func RunHeadlessUninstall(params ParsedUninstallFlags, cat uninstall.Catalog, re
 			fmt.Fprintf(w, "error: read manifest: %v\n", err)
 			return 1
 		}
-		opts.RestoreManifest = &m
+		req.RestoreManifest = &m
 	}
 
-	// ── Build the plan ───────────────────────────────────────────────────────
-	plan, err := uninstall.BuildPlan(cat, params.Intent, opts)
-	if err != nil {
-		fmt.Fprintf(w, "error: build plan: %v\n", err)
+	outcome := app.Uninstall(context.Background(), req, cat, reg, obs)
+
+	switch outcome.Kind {
+	case app.UninstallPlanFailed:
+		fmt.Fprintf(w, "error: build plan: %v\n", outcome.PlanErr)
 		return 1
-	}
 
-	// ── Dry-run: print plan steps and exit without executing ─────────────────
-	if params.DryRun {
+	case app.UninstallDryRun:
 		fmt.Fprintln(w, "Dry-run: plan steps (not executed):")
-		for _, s := range plan.Prepare {
-			fmt.Fprintf(w, "  [prepare] %s\n", s.ID())
+		for _, s := range outcome.PrepareSteps {
+			fmt.Fprintf(w, "  [prepare] %s\n", s.ID)
 		}
-		for _, s := range plan.Apply {
-			fmt.Fprintf(w, "  [apply]   %s\n", s.ID())
+		for _, s := range outcome.ApplySteps {
+			fmt.Fprintf(w, "  [apply]   %s\n", s.ID)
 		}
 		return 0
-	}
 
-	// ── Execute the plan via the orchestrator ───────────────────────────────
-	orch := pipeline.NewOrchestrator(
-		pipeline.DefaultRollbackPolicy(),
-		pipeline.WithProgressFunc(progressFn),
-	)
-	result := orch.Execute(plan.StagePlan)
-
-	if result.Err != nil {
-		fmt.Fprintf(w, "\nUninstall failed: %v\n", result.Err)
-		if result.Rollback.Stage == pipeline.StageRollback {
-			if result.Rollback.Success {
+	case app.UninstallExecutionFailed:
+		fmt.Fprintf(w, "\nUninstall failed: %v\n", outcome.ExecResult.Err)
+		if outcome.ExecResult.Rollback.Stage == pipeline.StageRollback {
+			if outcome.ExecResult.Rollback.Success {
 				fmt.Fprintln(w, "Rollback: succeeded")
 			} else {
-				fmt.Fprintf(w, "Rollback: failed (%v)\n", result.Rollback.Err)
+				fmt.Fprintf(w, "Rollback: failed (%v)\n", outcome.ExecResult.Rollback.Err)
 			}
 		}
 		return 1
-	}
-	if params.OnSuccess != nil {
-		if err := params.OnSuccess(params.Intent); err != nil {
-			fmt.Fprintf(w, "error: update installation state: %v\n", err)
-			return 1
-		}
-	}
 
-	return 0
+	case app.UninstallOnSuccessFailed:
+		fmt.Fprintf(w, "error: update installation state: %v\n", outcome.OnSuccessErr)
+		return 1
+
+	default: // app.UninstallSucceeded
+		return 0
+	}
 }

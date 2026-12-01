@@ -1,0 +1,1 @@
+error: read manifest: unmarshal manifest "<HOME>/bad-manifest.json": unexpected end of JSON input

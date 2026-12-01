@@ -1,0 +1,9 @@
+{"type":"phase_started","phase":"install","message":"Starting installation.","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"Dry-run: plan steps (not executed):","details":"Dry-run: plan steps (not executed):","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"[prepare] snapshot","details":"[prepare] snapshot","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"[apply]   external:harness-a","details":"[apply]   external:harness-a","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"[apply]   external:harness-b","details":"[apply]   external:harness-b","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"[apply]   mcp:mcp-1/claude","details":"[apply]   mcp:mcp-1/claude","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"[apply]   mcp:mcp-2/claude","details":"[apply]   mcp:mcp-2/claude","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"[apply]   self-install","details":"[apply]   self-install","timestamp":"<TS>"}
+{"type":"starter_finished","phase":"install","message":"Installation finished successfully.","success":true,"timestamp":"<TS>"}

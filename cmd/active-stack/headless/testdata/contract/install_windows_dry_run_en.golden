@@ -1,0 +1,6 @@
+{"type":"phase_started","phase":"install","message":"Starting installation.","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"Dry-run: plan steps (not executed):","details":"Dry-run: plan steps (not executed):","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"[prepare] snapshot","details":"[prepare] snapshot","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"[apply]   skill:best-effort-h","details":"[apply]   skill:best-effort-h","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"[apply]   external:ext-ok","details":"[apply]   external:ext-ok","timestamp":"<TS>"}
+{"type":"install_finished","phase":"install","message":"Installation finished successfully.","success":true,"timestamp":"<TS>"}

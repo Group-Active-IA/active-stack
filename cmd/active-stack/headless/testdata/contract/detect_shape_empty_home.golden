@@ -1,0 +1,1 @@
+{"detected_agents":[],"dependencies":{"dependencies":"<machine: array of dependency entries>","all_present":"<machine: bool>","missing_required":"<machine: array|null>","missing_optional":"<machine: array|null>"}}

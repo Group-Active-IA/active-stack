@@ -1,0 +1,38 @@
+{"type":"phase_started","phase":"install","message":"Starting installation.","timestamp":"<TS>"}
+{"type":"phase_started","phase":"prepare","message":"Preparing installation.","timestamp":"<TS>"}
+{"type":"step_started","phase":"prepare","step_id":"snapshot","message":"Step started.","timestamp":"<TS>"}
+{"type":"step_succeeded","phase":"prepare","step_id":"snapshot","message":"Step completed.","timestamp":"<TS>"}
+{"type":"phase_started","phase":"apply","message":"Applying installation steps.","timestamp":"<TS>"}
+{"type":"step_started","phase":"apply","step_id":"external:harness-a","message":"Step started.","timestamp":"<TS>"}
+{"type":"download_started","phase":"apply","step_id":"external:harness-a","message":"starting \u003cdownload\u003e \u0026 unpack","details":"https://example.invalid/harness-a.tar.gz","timestamp":"<TS>"}
+{"type":"download_progress","phase":"apply","step_id":"external:harness-a","message":"50%","details":"https://example.invalid/harness-a.tar.gz","timestamp":"<TS>"}
+{"type":"download_finished","phase":"apply","step_id":"external:harness-a","message":"done","details":"https://example.invalid/harness-a.tar.gz","timestamp":"<TS>"}
+{"type":"step_succeeded","phase":"apply","step_id":"external:harness-a","message":"Step completed.","timestamp":"<TS>"}
+{"type":"step_started","phase":"apply","step_id":"external:harness-b","message":"Step started.","timestamp":"<TS>"}
+{"type":"download_started","phase":"apply","step_id":"external:harness-b","message":"starting \u003cdownload\u003e \u0026 unpack","details":"https://example.invalid/harness-b.tar.gz","timestamp":"<TS>"}
+{"type":"download_progress","phase":"apply","step_id":"external:harness-b","message":"50%","details":"https://example.invalid/harness-b.tar.gz","timestamp":"<TS>"}
+{"type":"download_finished","phase":"apply","step_id":"external:harness-b","message":"done","details":"https://example.invalid/harness-b.tar.gz","timestamp":"<TS>"}
+{"type":"step_succeeded","phase":"apply","step_id":"external:harness-b","message":"Step completed.","timestamp":"<TS>"}
+{"type":"step_started","phase":"apply","step_id":"mcp:mcp-1/claude","message":"Step started.","timestamp":"<TS>"}
+{"type":"step_succeeded","phase":"apply","step_id":"mcp:mcp-1/claude","message":"Step completed.","timestamp":"<TS>"}
+{"type":"step_started","phase":"apply","step_id":"mcp:mcp-2/claude","message":"Step started.","timestamp":"<TS>"}
+{"type":"step_succeeded","phase":"apply","step_id":"mcp:mcp-2/claude","message":"Step completed.","timestamp":"<TS>"}
+{"type":"step_started","phase":"apply","step_id":"self-install","message":"Step started.","timestamp":"<TS>"}
+{"type":"step_failed","phase":"apply","step_id":"self-install","message":"Step failed.","details":"self-install: resolve executable path: exec path unavailable (skipping)","timestamp":"<TS>"}
+{"type":"step_succeeded","phase":"apply","step_id":"self-install","message":"Step completed.","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"→ snapshot running...","details":"→ snapshot running...","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"✓ snapshot","details":"✓ snapshot","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"→ external:harness-a running...","details":"→ external:harness-a running...","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"✓ external:harness-a","details":"✓ external:harness-a","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"→ external:harness-b running...","details":"→ external:harness-b running...","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"✓ external:harness-b","details":"✓ external:harness-b","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"→ mcp:mcp-1/claude running...","details":"→ mcp:mcp-1/claude running...","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"✓ mcp:mcp-1/claude","details":"✓ mcp:mcp-1/claude","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"→ mcp:mcp-2/claude running...","details":"→ mcp:mcp-2/claude running...","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"✓ mcp:mcp-2/claude","details":"✓ mcp:mcp-2/claude","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"→ self-install running...","details":"→ self-install running...","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"✗ self-install: self-install: resolve executable path: exec path unavailable (skipping)","details":"✗ self-install: self-install: resolve executable path: exec path unavailable (skipping)","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"✓ self-install","details":"✓ self-install","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"Verification checks: 0 passed, 0 failed, 0 warnings, 0 skipped","details":"Verification checks: 0 passed, 0 failed, 0 warnings, 0 skipped","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"Installation verified. You're ready to start building.","details":"Installation verified. You're ready to start building.","timestamp":"<TS>"}
+{"type":"starter_finished","phase":"install","message":"Installation finished successfully.","success":true,"timestamp":"<TS>"}

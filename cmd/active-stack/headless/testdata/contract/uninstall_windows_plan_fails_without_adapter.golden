@@ -1,0 +1,3 @@
+{"type":"phase_started","phase":"uninstall","message":"Starting uninstall.","timestamp":"<TS>"}
+{"type":"step_failed","phase":"uninstall","message":"Uninstall plan failed.","details":"uninstall: no adapter registered for agent \"claude\"","timestamp":"<TS>"}
+{"type":"uninstall_finished","phase":"uninstall","message":"Uninstall failed.","timestamp":"<TS>"}

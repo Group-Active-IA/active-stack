@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Group-Active-IA/active-stack/internal/app"
 	"github.com/Group-Active-IA/active-stack/internal/i18n"
 	"github.com/Group-Active-IA/active-stack/internal/install"
 	"github.com/Group-Active-IA/active-stack/internal/model"
@@ -123,42 +124,29 @@ type windowsInstallEvent struct {
 }
 
 func RunWindowsDetect(homeDir string, reg install.Registry, w io.Writer) error {
-	supported := detectSupportedAgents(homeDir, reg)
-
-	detection, err := system.Detect(context.Background())
-	if err != nil {
-		detection = system.DetectionResult{}
-	}
+	machine := app.DetectMachine(context.Background(), homeDir, reg, app.MachineDeps{})
 
 	return json.NewEncoder(w).Encode(windowsDetectResponse{
-		DetectedAgents: supported,
-		Dependencies:   toWindowsDependenciesResponse(detection.Dependencies, detection.System.Profile),
+		DetectedAgents: agentsToStrings(machine.Agents),
+		Dependencies:   toWindowsDependenciesResponse(machine.Detection.Dependencies, machine.Detection.System.Profile),
 	})
 }
 
 // detectAgents scans homeDir for agent configs and returns the detected agent
-// ids as strings, WITHOUT filtering by adapter registration. Extracted from
-// RunWindowsDetect (design D6, windows-contract-hub-operations).
-//
-// Prefer detectSupportedAgents over this in any caller whose result feeds
-// back into BuildPlan (install or uninstall) — see its doc comment for why.
+// ids as strings, WITHOUT filtering by adapter registration. Kept as an
+// unexported wrapper over app.DetectAgents with the same signature so
+// windows_detect_agents_test.go (package headless) keeps passing unedited
+// (design.md D2).
 func detectAgents(homeDir string) []string {
-	states := system.ScanConfigs(homeDir)
-	detected := make([]string, 0, len(states))
-	for _, state := range states {
-		if !state.Exists || !state.IsDirectory {
-			continue
-		}
-		if agent, ok := configStateAgent(state.Agent); ok {
-			detected = append(detected, string(agent))
-		}
-	}
-	return detected
+	return agentsToStrings(app.DetectAgents(homeDir))
 }
 
 // detectSupportedAgents is detectAgents filtered down to agents that have a
 // registered adapter. Shared by RunWindowsDetect (install) and
-// RunWindowsUninstallOptions (uninstall) so the two paths cannot drift.
+// RunWindowsUninstallOptions (uninstall) so the two paths cannot drift. Kept
+// as an unexported wrapper over app.SupportedAgents with the same signature
+// so windows_detect_agents_test.go (package headless) keeps passing unedited
+// (design.md D2).
 //
 // This mirrors tui.AvailableAgentsList and prevents "no adapter registered
 // for agent X" failures in BuildPlan when the user selects an agent detected
@@ -170,59 +158,82 @@ func detectAgents(homeDir string) []string {
 // removal steps — after having already removed whatever the user DID intend
 // to uninstall, i.e. a targeted uninstall would look like it entirely failed.
 func detectSupportedAgents(homeDir string, reg install.Registry) []string {
-	all := detectAgents(homeDir)
-	if reg == nil {
-		return all
+	return agentsToStrings(app.SupportedAgents(homeDir, reg))
+}
+
+// agentsToStrings converts []model.Agent to []string, preserving order and
+// nilness isn't load-bearing here: all callers only ever build an empty
+// slice via make(..., 0, ...), never nil (app.DetectAgents and
+// app.SupportedAgents both do the same), so the JSON wire shape keeps
+// emitting [] rather than null.
+func agentsToStrings(agents []model.Agent) []string {
+	out := make([]string, 0, len(agents))
+	for _, a := range agents {
+		out = append(out, string(a))
 	}
-	supported := make([]string, 0, len(all))
-	for _, id := range all {
-		if _, ok := reg.Get(model.Agent(id)); ok {
-			supported = append(supported, id)
-		}
-	}
-	return supported
+	return out
 }
 
 func RunWindowsOptions(cat install.Catalog, agents []model.Agent, lang i18n.Lang, w io.Writer) error {
-	// D5 (windows-contract-tier-multiagent): the picker universe is "what can
-	// be picked", not "what will be installed" — install.SelectHarnesses with
-	// an empty Custom intent only ever force-adds the permissions harness, so
-	// custom_components was structurally always empty. CustomPickerHarnesses
-	// answers the right question and is the single source of truth shared
-	// with the TUI Custom picker (internal/tui/model.go).
-	customHarnesses := install.CustomPickerHarnesses(cat, agents)
+	opts := app.InstallOptions(cat, agents, lang)
 
 	resp := windowsOptionsResponse{
-		Modes:             windowsModeOptions(lang),
-		ForcedComponents:  make([]windowsComponentOption, 0, 1),
-		CustomComponents:  make([]windowsComponentOption, 0, len(customHarnesses)),
-		TierCapable:       model.TierCapable(agents),
-		TierCapableAgents: tierCapableAgentIDs(agents),
-		PermissionTiers:   windowsPermissionTiers(lang, agents),
-	}
-
-	seen := make(map[string]bool, len(customHarnesses))
-	for _, h := range customHarnesses {
-		if seen[h.ID] {
-			continue
-		}
-		seen[h.ID] = true
-
-		item := windowsComponentOption{
-			ID:              h.ID,
-			Label:           h.Name,
-			Description:     windowsComponentDescription(lang, h),
-			Recommended:     h.InMode(model.ModeLite) || h.InMode(model.ModeFull),
-			LongDescription: h.LongDescription.Localized(string(lang)),
-		}
-		if h.ID == install.SecurityFirstHarnessID {
-			resp.ForcedComponents = append(resp.ForcedComponents, item)
-			continue
-		}
-		resp.CustomComponents = append(resp.CustomComponents, item)
+		Modes:             toWindowsModeOptions(opts.Modes),
+		ForcedComponents:  toWindowsComponentOptions(opts.ForcedComponents),
+		CustomComponents:  toWindowsComponentOptions(opts.CustomComponents),
+		TierCapable:       opts.TierCapable,
+		TierCapableAgents: agentsToStrings(opts.TierCapableAgents),
+		PermissionTiers:   toWindowsPermissionTiers(opts.PermissionTiers),
 	}
 
 	return json.NewEncoder(w).Encode(resp)
+}
+
+// toWindowsModeOptions, toWindowsComponentOptions and toWindowsPermissionTiers
+// map internal/app's localized, JSON-tag-free option types to headless's own
+// wire DTOs field by field, preserving field order and nilness (design.md D6:
+// the DTOs stay the single source of the JSON shape; app never grows JSON
+// tags).
+func toWindowsModeOptions(in []app.ModeOption) []windowsModeOption {
+	out := make([]windowsModeOption, 0, len(in))
+	for _, m := range in {
+		out = append(out, windowsModeOption{
+			ID:              string(m.ID),
+			Label:           m.Label,
+			Description:     m.Description,
+			LongDescription: m.LongDescription,
+		})
+	}
+	return out
+}
+
+func toWindowsComponentOptions(in []app.ComponentOption) []windowsComponentOption {
+	out := make([]windowsComponentOption, 0, len(in))
+	for _, c := range in {
+		out = append(out, windowsComponentOption{
+			ID:              c.ID,
+			Label:           c.Label,
+			Description:     c.Description,
+			Recommended:     c.Recommended,
+			LongDescription: c.LongDescription,
+		})
+	}
+	return out
+}
+
+func toWindowsPermissionTiers(in []app.PermissionTierOption) []windowsPermissionTier {
+	out := make([]windowsPermissionTier, 0, len(in))
+	for _, t := range in {
+		out = append(out, windowsPermissionTier{
+			ID:              string(t.ID),
+			Label:           t.Label,
+			Description:     t.Description,
+			Default:         t.Default,
+			Warning:         t.Warning,
+			LongDescription: t.LongDescription,
+		})
+	}
+	return out
 }
 
 func RunWindowsInstall(params ParsedFlags, cat install.Catalog, reg install.Registry, w io.Writer) int {
@@ -313,6 +324,18 @@ func runWindowsPipeline(params ParsedFlags, cat install.Catalog, reg install.Reg
 	return exitCode
 }
 
+// windowsProgressObserver adapts a pipeline.ProgressFunc to app.Observer, so
+// RunWindowsUninstall's existing progressFn (which emits JSON events
+// directly) can be passed to app.Uninstall without RunWindowsUninstall
+// needing any other observer shape (tasks.md 7.3).
+type windowsProgressObserver struct {
+	fn pipeline.ProgressFunc
+}
+
+func (o *windowsProgressObserver) OnProgress(e pipeline.ProgressEvent) {
+	o.fn(e)
+}
+
 func RunWindowsUninstall(params ParsedUninstallFlags, cat uninstall.Catalog, reg uninstall.Registry, w io.Writer) int {
 	enc := json.NewEncoder(w)
 	emit := func(event windowsInstallEvent) {
@@ -342,25 +365,42 @@ func RunWindowsUninstall(params ParsedUninstallFlags, cat uninstall.Catalog, reg
 	}
 
 	params2 := params
+	// plain is never written to: app.Uninstall's Observer emits straight to
+	// emit() via progressFn, same as before this move. This buffer, and the
+	// step_output loop below that reads it, are DEAD CODE kept verbatim
+	// (design.md D5, windows.go:418-429 pre-move): it never produced any
+	// step_output event before this move either, because nothing ever wrote
+	// to plain. The defect is tracked for a change of its own in main; fixing
+	// it here would change observable behavior.
 	var plain bytes.Buffer
 	if params2.Intent.Strategy == "" {
 		params2.Intent.Strategy = uninstall.StrategyTargeted
 	}
 
-	// Mirror RunHeadlessUninstall, but with JSON-stream output instead of text.
-	opts := uninstall.Options{
-		HomeDir:    params2.HomeDir,
-		Registry:   reg,
-		OnProgress: progressFn,
+	// Mirror RunHeadlessUninstall, but with JSON-stream output instead of
+	// text, now as a renderer over app.Uninstall (design.md D3, D5,
+	// tasks.md 7.3). No manifest and no OverwriteEdited are wired here: the
+	// Windows path never completes them, so --strategy restore still fails
+	// in app.Uninstall's call to uninstall.BuildPlan, exactly as before this
+	// move (internal/uninstall/plan.go:52-53).
+	obs := &windowsProgressObserver{fn: progressFn}
+
+	req := app.UninstallRequest{
+		HomeDir:   params2.HomeDir,
+		Intent:    params2.Intent,
+		DryRun:    params2.DryRun,
+		OnSuccess: params2.OnSuccess,
 	}
 
-	plan, err := uninstall.BuildPlan(cat, params2.Intent, opts)
-	if err != nil {
+	outcome := app.Uninstall(context.Background(), req, cat, reg, obs)
+
+	switch outcome.Kind {
+	case app.UninstallPlanFailed:
 		emit(windowsInstallEvent{
 			Type:    "step_failed",
 			Phase:   "uninstall",
 			Message: i18n.T(lang, "windows.uninstall.plan_failed"),
-			Details: err.Error(),
+			Details: outcome.PlanErr.Error(),
 		})
 		emit(windowsInstallEvent{
 			Type:    "uninstall_finished",
@@ -369,34 +409,33 @@ func RunWindowsUninstall(params ParsedUninstallFlags, cat uninstall.Catalog, reg
 			Message: i18n.T(lang, "windows.uninstall.finished_fail"),
 		})
 		return 1
-	}
 
-	if params2.DryRun {
-		for _, s := range plan.Prepare {
+	case app.UninstallDryRun:
+		for _, s := range outcome.PrepareSteps {
 			emit(windowsInstallEvent{
 				Type:    "step_started",
 				Phase:   string(pipeline.StagePrepare),
-				StepID:  s.ID(),
+				StepID:  s.ID,
 				Message: i18n.T(lang, "windows.dryrun.planned"),
 			})
 			emit(windowsInstallEvent{
 				Type:    "step_succeeded",
 				Phase:   string(pipeline.StagePrepare),
-				StepID:  s.ID(),
+				StepID:  s.ID,
 				Message: i18n.T(lang, "windows.dryrun.listed"),
 			})
 		}
-		for _, s := range plan.Apply {
+		for _, s := range outcome.ApplySteps {
 			emit(windowsInstallEvent{
 				Type:    "step_started",
 				Phase:   string(pipeline.StageApply),
-				StepID:  s.ID(),
+				StepID:  s.ID,
 				Message: i18n.T(lang, "windows.dryrun.planned"),
 			})
 			emit(windowsInstallEvent{
 				Type:    "step_succeeded",
 				Phase:   string(pipeline.StageApply),
-				StepID:  s.ID(),
+				StepID:  s.ID,
 				Message: i18n.T(lang, "windows.dryrun.listed"),
 			})
 		}
@@ -407,14 +446,8 @@ func RunWindowsUninstall(params ParsedUninstallFlags, cat uninstall.Catalog, reg
 			Message: i18n.T(lang, "windows.uninstall.finished_ok"),
 		})
 		return 0
-	}
 
-	orch := pipeline.NewOrchestrator(
-		pipeline.DefaultRollbackPolicy(),
-		pipeline.WithProgressFunc(progressFn),
-	)
-	result := orch.Execute(plan.StagePlan)
-	if result.Err != nil {
+	case app.UninstallExecutionFailed:
 		for _, line := range strings.Split(strings.ReplaceAll(plain.String(), "\r\n", "\n"), "\n") {
 			line = strings.TrimSpace(line)
 			if line == "" {
@@ -432,25 +465,23 @@ func RunWindowsUninstall(params ParsedUninstallFlags, cat uninstall.Catalog, reg
 			Phase:   "uninstall",
 			Success: false,
 			Message: i18n.T(lang, "windows.uninstall.finished_fail"),
-			Details: result.Err.Error(),
+			Details: outcome.ExecResult.Err.Error(),
 		})
 		return 1
-	}
 
-	if params2.OnSuccess != nil {
-		if err := params2.OnSuccess(params2.Intent); err != nil {
-			emit(windowsInstallEvent{Type: "uninstall_finished", Phase: "uninstall", Success: false, Message: i18n.T(lang, "windows.uninstall.finished_fail"), Details: err.Error()})
-			return 1
-		}
-	}
-	emit(windowsInstallEvent{
-		Type:    "uninstall_finished",
-		Phase:   "uninstall",
-		Success: true,
-		Message: i18n.T(lang, "windows.uninstall.finished_ok"),
-	})
+	case app.UninstallOnSuccessFailed:
+		emit(windowsInstallEvent{Type: "uninstall_finished", Phase: "uninstall", Success: false, Message: i18n.T(lang, "windows.uninstall.finished_fail"), Details: outcome.OnSuccessErr.Error()})
+		return 1
 
-	return 0
+	default: // app.UninstallSucceeded
+		emit(windowsInstallEvent{
+			Type:    "uninstall_finished",
+			Phase:   "uninstall",
+			Success: true,
+			Message: i18n.T(lang, "windows.uninstall.finished_ok"),
+		})
+		return 0
+	}
 }
 
 func mapProgressEvent(lang i18n.Lang, e pipeline.ProgressEvent) windowsInstallEvent {
@@ -507,102 +538,6 @@ func windowsUninstallPhaseMessage(lang i18n.Lang, stage pipeline.Stage) string {
 		return i18n.T(lang, "windows.uninstall.phase.rollback")
 	default:
 		return i18n.T(lang, "windows.uninstall.phase.default")
-	}
-}
-
-func configStateAgent(id string) (model.Agent, bool) {
-	switch id {
-	case "claude-code":
-		return model.AgentClaude, true
-	case "opencode":
-		return model.AgentOpenCode, true
-	case "gemini-cli":
-		return model.AgentGemini, true
-	case "cursor":
-		return model.AgentCursor, true
-	case "vscode-copilot":
-		return model.AgentVSCode, true
-	case "codex":
-		return model.AgentCodex, true
-	case "antigravity":
-		return model.AgentAntigravity, true
-	case "windsurf":
-		return model.AgentWindsurf, true
-	default:
-		return "", false
-	}
-}
-
-func windowsComponentDescription(lang i18n.Lang, h model.Harness) string {
-	switch {
-	case h.ID == install.SecurityFirstHarnessID:
-		return i18n.T(lang, "component.fallback.security")
-	case h.Description.Localized(string(lang)) != "":
-		return h.Description.Localized(string(lang))
-	case h.Type == model.HarnessExternal:
-		return i18n.T(lang, "component.fallback.external")
-	case h.Type == model.HarnessConfig:
-		return i18n.T(lang, "component.fallback.config")
-	case h.Type == model.HarnessSkill:
-		return i18n.T(lang, "component.fallback.skill")
-	default:
-		return i18n.Tf(lang, "component.fallback.generic_fmt", h.Name)
-	}
-}
-
-// tierCapableAgentIDs returns the subset of the requested agents that are
-// tier-capable, as agent id strings, in the order they were requested. This
-// lets the GUI recompute capability locally when the user toggles agents,
-// avoiding a re-query (D3, design.md).
-func tierCapableAgentIDs(agents []model.Agent) []string {
-	out := make([]string, 0, len(agents))
-	for _, a := range agents {
-		if model.TierCapable([]model.Agent{a}) {
-			out = append(out, string(a))
-		}
-	}
-	return out
-}
-
-// windowsPermissionTiers lists the three permission tiers in display order
-// (estricto, balanceado, bypass), with balanceado marked as the default and
-// bypass carrying its autonomy warning (D3, design.md; mirrors the TUI's
-// tierOrder / bypassWarning in internal/tui/permissions_screen.go). Labels,
-// descriptions, long descriptions, and the bypass warning are sourced from
-// the i18n tables so they stay language-consistent (D5, i18n-engine-locales):
-// under en the labels are Strict/Balanced/Bypass; under es they are
-// Estricto/Balanceado/Bypass. Tier ids never change.
-func windowsPermissionTiers(lang i18n.Lang, agents []model.Agent) []windowsPermissionTier {
-	strictDescription := i18n.T(lang, "tier.estricto.desc")
-	strictLongDescription := i18n.T(lang, "tier.estricto.long")
-	for _, agent := range agents {
-		if agent == model.AgentCodex {
-			strictDescription = i18n.T(lang, "tier.estricto.codex.desc")
-			strictLongDescription = i18n.T(lang, "tier.estricto.codex.long")
-			break
-		}
-	}
-	return []windowsPermissionTier{
-		{
-			ID:              string(model.TierEstricto),
-			Label:           i18n.T(lang, "tier.estricto.label"),
-			Description:     strictDescription,
-			LongDescription: strictLongDescription,
-		},
-		{
-			ID:              string(model.TierBalanceado),
-			Label:           i18n.T(lang, "tier.balanceado.label"),
-			Description:     i18n.T(lang, "tier.balanceado.desc"),
-			LongDescription: i18n.T(lang, "tier.balanceado.long"),
-			Default:         true,
-		},
-		{
-			ID:              string(model.TierBypass),
-			Label:           i18n.T(lang, "tier.bypass.label"),
-			Description:     i18n.T(lang, "tier.bypass.desc"),
-			LongDescription: i18n.T(lang, "tier.bypass.long"),
-			Warning:         i18n.T(lang, "tier.bypass.warning"),
-		},
 	}
 }
 

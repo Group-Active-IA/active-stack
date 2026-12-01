@@ -1,0 +1,24 @@
+{"type":"phase_started","phase":"install","message":"Starting installation.","timestamp":"<TS>"}
+{"type":"phase_started","phase":"prepare","message":"Preparing installation.","timestamp":"<TS>"}
+{"type":"step_started","phase":"prepare","step_id":"snapshot","message":"Step started.","timestamp":"<TS>"}
+{"type":"step_succeeded","phase":"prepare","step_id":"snapshot","message":"Step completed.","timestamp":"<TS>"}
+{"type":"phase_started","phase":"apply","message":"Applying installation steps.","timestamp":"<TS>"}
+{"type":"step_started","phase":"apply","step_id":"external:ext-a-ok","message":"Step started.","timestamp":"<TS>"}
+{"type":"download_started","phase":"apply","step_id":"external:ext-a-ok","message":"starting \u003cdownload\u003e \u0026 unpack","details":"https://example.invalid/ext-a-ok.tar.gz","timestamp":"<TS>"}
+{"type":"download_progress","phase":"apply","step_id":"external:ext-a-ok","message":"50%","details":"https://example.invalid/ext-a-ok.tar.gz","timestamp":"<TS>"}
+{"type":"download_finished","phase":"apply","step_id":"external:ext-a-ok","message":"done","details":"https://example.invalid/ext-a-ok.tar.gz","timestamp":"<TS>"}
+{"type":"step_succeeded","phase":"apply","step_id":"external:ext-a-ok","message":"Step completed.","timestamp":"<TS>"}
+{"type":"step_started","phase":"apply","step_id":"external:ext-z-fail","message":"Step started.","timestamp":"<TS>"}
+{"type":"download_started","phase":"apply","step_id":"external:ext-z-fail","message":"starting \u003cdownload\u003e \u0026 unpack","details":"https://example.invalid/ext-z-fail.tar.gz","timestamp":"<TS>"}
+{"type":"download_progress","phase":"apply","step_id":"external:ext-z-fail","message":"50%","details":"https://example.invalid/ext-z-fail.tar.gz","timestamp":"<TS>"}
+{"type":"download_finished","phase":"apply","step_id":"external:ext-z-fail","message":"done","details":"https://example.invalid/ext-z-fail.tar.gz","timestamp":"<TS>"}
+{"type":"step_failed","phase":"apply","step_id":"external:ext-z-fail","message":"Step failed.","details":"install failed","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"→ snapshot running...","details":"→ snapshot running...","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"✓ snapshot","details":"✓ snapshot","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"→ external:ext-a-ok running...","details":"→ external:ext-a-ok running...","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"✓ external:ext-a-ok","details":"✓ external:ext-a-ok","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"→ external:ext-z-fail running...","details":"→ external:ext-z-fail running...","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"✗ external:ext-z-fail: install failed","details":"✗ external:ext-z-fail: install failed","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"Installation failed: rollback step \"external:ext-a-ok\": restore broke","details":"Installation failed: rollback step \"external:ext-a-ok\": restore broke","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"Rollback: failed (rollback step \"external:ext-a-ok\": restore broke)","details":"Rollback: failed (rollback step \"external:ext-a-ok\": restore broke)","timestamp":"<TS>"}
+{"type":"install_finished","phase":"install","message":"Installation failed.","timestamp":"<TS>"}

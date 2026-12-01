@@ -1,0 +1,7 @@
+  → snapshot running...
+  ✓ snapshot
+  → external:ext-ok running...
+  ✓ external:ext-ok
+Verification checks: 0 passed, 0 failed, 0 warnings, 0 skipped
+Installation verified. You're ready to start building.
+error: save installation selection: cannot save selection

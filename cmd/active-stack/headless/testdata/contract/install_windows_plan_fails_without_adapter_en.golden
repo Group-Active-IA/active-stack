@@ -1,0 +1,3 @@
+{"type":"phase_started","phase":"install","message":"Starting installation.","timestamp":"<TS>"}
+{"type":"step_output","phase":"install","message":"error: build plan: install: no adapter registered for agent \"claude\"","details":"error: build plan: install: no adapter registered for agent \"claude\"","timestamp":"<TS>"}
+{"type":"install_finished","phase":"install","message":"Installation failed.","timestamp":"<TS>"}

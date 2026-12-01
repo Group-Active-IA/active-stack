@@ -1,0 +1,2 @@
+Dry-run: plan steps (not executed):
+  [apply]   restore-from-backup

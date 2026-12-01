@@ -1,0 +1,10 @@
+{"type":"phase_started","phase":"uninstall","message":"Starting uninstall.","timestamp":"<TS>"}
+{"type":"phase_started","phase":"prepare","message":"Preparing uninstall.","timestamp":"<TS>"}
+{"type":"step_started","phase":"prepare","step_id":"uninstall-snapshot","message":"Step started.","timestamp":"<TS>"}
+{"type":"step_succeeded","phase":"prepare","step_id":"uninstall-snapshot","message":"Step completed.","timestamp":"<TS>"}
+{"type":"phase_started","phase":"apply","message":"Removing installed items.","timestamp":"<TS>"}
+{"type":"step_started","phase":"apply","step_id":"marker:sdd-orchestrator","message":"Step started.","timestamp":"<TS>"}
+{"type":"step_succeeded","phase":"apply","step_id":"marker:sdd-orchestrator","message":"Step completed.","timestamp":"<TS>"}
+{"type":"step_started","phase":"apply","step_id":"marker:engram","message":"Step started.","timestamp":"<TS>"}
+{"type":"step_failed","phase":"apply","step_id":"marker:engram","message":"Step failed.","details":"marker removal for harness \"engram\" on agent \"claude\": simulated marker removal failure","timestamp":"<TS>"}
+{"type":"uninstall_finished","phase":"uninstall","message":"Uninstall failed.","details":"marker removal for harness \"engram\" on agent \"claude\": simulated marker removal failure","timestamp":"<TS>"}
