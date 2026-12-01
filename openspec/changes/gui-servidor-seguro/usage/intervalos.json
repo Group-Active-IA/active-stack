@@ -1,0 +1,40 @@
+{
+  "branch": "ui02-gui-servidor-seguro-UI",
+  "intervals": [
+    {
+      "start": "2026-12-01T00:17:48Z",
+      "end": "2026-12-01T00:21:37Z",
+      "source": "hora del pedido de inicio en el registro de sesión y reloj al suspender"
+    },
+    {
+      "start": "2026-12-01T00:30:07Z",
+      "end": "2026-12-01T00:59:49Z",
+      "source": "hora de la aprobación en el registro de sesión y reloj al capturar"
+    },
+    {
+      "start": "2026-12-01T01:03:56Z",
+      "end": "2026-12-01T01:21:45Z",
+      "source": "hora del pedido de revisión en el registro de sesión y reloj al capturar"
+    },
+    {
+      "start": "2026-12-01T01:28:19Z",
+      "end": "2026-12-01T01:45:25Z",
+      "source": "hora del pedido de los arreglos en el registro de sesión y reloj al capturar"
+    },
+    {
+      "start": "2026-12-01T01:46:28Z",
+      "end": "2026-12-01T01:46:45Z",
+      "source": "pedido y última respuesta en el registro de sesión"
+    },
+    {
+      "start": "2026-12-01T01:47:39Z",
+      "end": "2026-12-01T01:47:52Z",
+      "source": "pedido y última respuesta en el registro de sesión"
+    },
+    {
+      "start": "2026-12-01T01:48:08Z",
+      "end": "2026-12-01T01:48:43Z",
+      "source": "hora del pedido de entrega en el registro de sesión y reloj al capturar"
+    }
+  ]
+}
