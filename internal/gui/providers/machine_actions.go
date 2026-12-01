@@ -275,19 +275,11 @@ func (m *machineActions) prepare(req actionRequest) (pendingAction, error) {
 	case "uninstall":
 		if configured {
 			intent.Mode, intent.Custom = current.Mode, current.Custom
-			if intent.Mode != model.ModeCustom && len(intent.Custom) != 0 {
-				selected, err := install.SelectHarnesses(m.cat, intent)
-				if err != nil {
-					return pendingAction{}, err
-				}
-				intent.Mode = model.ModeCustom
-				intent.Custom = slices.Clone(intent.Custom)
-				for _, harness := range selected {
-					if !slices.Contains(intent.Custom, harness.ID) {
-						intent.Custom = append(intent.Custom, harness.ID)
-					}
-				}
+			combined, err := m.withSavedExtras(intent)
+			if err != nil {
+				return pendingAction{}, err
 			}
+			intent = combined
 		}
 		return m.prepareUninstall(intent)
 	case "install":
@@ -300,14 +292,38 @@ func (m *machineActions) prepare(req actionRequest) (pendingAction, error) {
 	if intent.Tier == "" {
 		intent.Tier = model.TierBalanceado
 	}
-	if _, err := install.SelectHarnesses(m.cat, intent); err != nil {
-		return pendingAction{}, err
-	}
 	saved := intent
+	if req.Action == "reinstall" {
+		combined, err := m.withSavedExtras(intent)
+		if err != nil {
+			return pendingAction{}, err
+		}
+		intent = combined
+	}
 	if req.Action == "permissions" && configured {
 		saved.Mode, saved.Custom = current.Mode, current.Custom
 	}
 	return m.prepareInstall(intent, saved, adapter)
+}
+
+// withSavedExtras translates a preset plus previously installed custom
+// harnesses into one explicit selection for the engine.
+func (m *machineActions) withSavedExtras(intent install.Intent) (install.Intent, error) {
+	if intent.Mode == model.ModeCustom || len(intent.Custom) == 0 {
+		return intent, nil
+	}
+	preset, err := install.SelectHarnesses(m.cat, intent)
+	if err != nil {
+		return install.Intent{}, err
+	}
+	intent.Mode = model.ModeCustom
+	intent.Custom = slices.Clone(intent.Custom)
+	for _, harness := range preset {
+		if !slices.Contains(intent.Custom, harness.ID) {
+			intent.Custom = append(intent.Custom, harness.ID)
+		}
+	}
+	return intent, nil
 }
 
 func (m *machineActions) prepareInstall(intent, saved install.Intent, adapter agents.Adapter) (pendingAction, error) {
@@ -410,7 +426,11 @@ func (m *machineActions) prepareRestore(id string) (pendingAction, error) {
 		for _, entry := range snapshot.Entries {
 			targets = append(targets, entry.OriginalPath)
 		}
-		watched := append(slices.Clone(targets), filepath.Join(snapshot.RootDir, backup.ManifestFilename))
+		sources, err := store.ReviewedSourcePaths(snapshot)
+		if err != nil {
+			return pendingAction{}, err
+		}
+		watched := append(slices.Clone(targets), sources...)
 		return prepareBackupPlanWithGuard("backup:restore", targets, watched, func() error {
 			_, err := store.Restore(id)
 			return err
