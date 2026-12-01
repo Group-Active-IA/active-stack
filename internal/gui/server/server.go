@@ -159,6 +159,11 @@ func (s *Server) routes() []route {
 			route{http.MethodGet, "/api/v1/projects/inspect", false, s.projects.ServeProjectInspection},
 		)
 	}
+	if summary, ok := s.projects.(interface {
+		ServeProjectSummary(http.ResponseWriter, *http.Request)
+	}); ok {
+		routes = append(routes, route{http.MethodGet, "/api/v1/projects/summary", false, summary.ServeProjectSummary})
+	}
 	if s.machineActions != nil {
 		root := "/api/v1/machine/operations"
 		routes = append(routes,

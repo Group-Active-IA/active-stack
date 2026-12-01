@@ -53,6 +53,8 @@ describe("recorrido de la navegación", () => {
         expect(screen.getByRole("link", { name: "Agregar proyecto" })).toBeDefined();
       } else if (r === "proyectos/nuevo") {
         expect(screen.getByRole("group", { name: "Origen del proyecto" })).toBeDefined();
+      } else if (r === "resumen" || r === "arneses") {
+        expect(screen.getByRole("link", {name: "Ver proyectos"})).toBeDefined();
       } else {
         expect(screen.getByRole("status").textContent).toContain(DICCIONARIOS.es["pantalla.pendiente.titulo"]);
       }
