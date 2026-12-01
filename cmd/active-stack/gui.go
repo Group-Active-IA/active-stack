@@ -119,11 +119,12 @@ func runGUI(args []string, env guiEnv) int {
 		return code
 	}
 	srv, err := server.New(server.Options{
-		Listener:    listener,
-		Version:     env.version,
-		Frontend:    frontend,
-		CatalogJSON: catalogJSON,
-		MachineJSON: providers.MachineJSON(c),
+		Listener:       listener,
+		Version:        env.version,
+		Frontend:       frontend,
+		CatalogJSON:    catalogJSON,
+		MachineJSON:    providers.MachineJSON(c),
+		MachineActions: providers.MachineActions(c),
 		AccessNotice: func(event server.AccessEvent) {
 			if event == server.AccessRedeemed {
 				fmt.Fprintln(env.stderr, i18n.T(o.lang, "gui.session.redeemed"))
