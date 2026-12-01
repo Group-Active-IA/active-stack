@@ -147,7 +147,9 @@ func ApplyPatch(dir, patch string) error {
 	if err != nil {
 		return err
 	}
-	cmd := exec.Command("git", "apply", "--whitespace=nowarn", abs)
+	// The revision fixture was frozen with CRLF in the patched file.
+	// Reproduce those bytes independently of the runner's Git configuration.
+	cmd := exec.Command("git", "-c", "core.autocrlf=true", "apply", "--whitespace=nowarn", abs)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GIT_CEILING_DIRECTORIES="+filepath.Dir(dir))
 	if out, err := cmd.CombinedOutput(); err != nil {

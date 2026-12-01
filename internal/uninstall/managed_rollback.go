@@ -76,7 +76,7 @@ func (r *managedRollback) restore(manifest backup.Manifest) error {
 				break
 			}
 			now, err := os.Lstat(dir)
-			if err != nil && !os.IsNotExist(err) || err == nil && (before == nil || !os.SameFile(before, now)) {
+			if err != nil && !os.IsNotExist(err) || err == nil && (!now.IsDir() || before == nil || !os.SameFile(before, now)) {
 				conflicts = errors.Join(conflicts, fmt.Errorf("preserved \"%s\" because rollback parent \"%s\" changed; backup at \"%s\"", path, dir, manifest.RootDir))
 				valid = false
 				break

@@ -74,7 +74,8 @@ func shells() []shell {
 	if p, err := exec.LookPath("powershell"); err == nil && runtime.GOOS == "windows" {
 		out = append(out, shell{name: "powershell-5.1", bin: p, args: psArgs, script: recipes.PowerShellScript, quote: psQuote})
 	}
-	if p, err := exec.LookPath("pwsh"); err == nil {
+	// The Windows recipe invokes cmd.exe even under PowerShell 7.
+	if p, err := exec.LookPath("pwsh"); err == nil && runtime.GOOS == "windows" {
 		out = append(out, shell{name: "pwsh-7", bin: p, args: psArgs, script: recipes.PowerShellScript, quote: psQuote})
 	}
 	return out

@@ -1,10 +1,12 @@
 package main
 
-import "testing"
+import (
+	"path/filepath"
+	"testing"
+)
 
 func TestWindowsBundleThemeContainsMinimalInstallerPages(t *testing.T) {
-	root := "..\\.."
-	themeFile := root + "\\installer\\windows\\theme\\ActiveStackTheme.xml"
+	themeFile := filepath.Join("..", "..", "installer", "windows", "theme", "ActiveStackTheme.xml")
 
 	assertFileContains(t, themeFile, "<Page Name=\"Install\">")
 	assertFileContains(t, themeFile, "<Page Name=\"Progress\">")
