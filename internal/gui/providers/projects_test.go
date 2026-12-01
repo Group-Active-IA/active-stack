@@ -141,3 +141,26 @@ func TestProjectRegistryChooserListsOnlyVisibleDirectories(t *testing.T) {
 		}
 	}
 }
+
+func TestProjectRegistryRejectsAReplacedRoot(t *testing.T) {
+	parent := t.TempDir()
+	project := filepath.Join(parent, "project")
+	if err := os.Mkdir(project, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	reg := NewProjectRegistry(t.TempDir())
+	p, err := reg.Add(context.Background(), ProjectRequest{Action: "open", Path: project})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(project, filepath.Join(parent, "original")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(t.TempDir(), project); err != nil {
+		t.Skip(err)
+	}
+	if root, err := reg.OpenProject(p.ID); err == nil {
+		root.Close()
+		t.Fatal("accepted a replaced project root symlink")
+	}
+}

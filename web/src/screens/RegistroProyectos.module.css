@@ -80,6 +80,8 @@
   margin: 0;
 }
 
+.campo input { text-overflow: ellipsis; }
+
 .campo button { flex: none; }
 
 .panel dl > div {

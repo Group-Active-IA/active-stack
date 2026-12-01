@@ -162,7 +162,7 @@ export function RegistroProyectos({ enviar }: { enviar?: typeof fetch }) {
         {origen === "clone" && <label>{texto.url}<input type="url" value={url} onChange={e => cambiarURL(e.target.value)} required /></label>}
         <div className={estilos.campo}>
           <label>{origen === "open" ? texto.directory : origen === "create" ? texto.parent : texto.destination}
-            <input value={seleccion?.display ?? ""} readOnly />
+            <input value={seleccion?.display ?? ""} title={seleccion?.display} readOnly />
           </label>
           <Boton onClick={abrirSelector} disabled={ocupado}>{texto.choose}</Boton>
         </div>

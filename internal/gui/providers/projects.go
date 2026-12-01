@@ -160,7 +160,10 @@ func (r *ProjectRegistry) OpenProject(id string) (*os.Root, error) {
 	if err != nil {
 		return nil, err
 	}
-	if actual, resolveErr := filepath.EvalSymlinks(folder); resolveErr != nil || actual != folder {
+	actual, resolveErr := filepath.EvalSymlinks(folder)
+	openedInfo, openedErr := root.Stat(".")
+	pathInfo, pathErr := os.Lstat(folder)
+	if resolveErr != nil || actual != folder || openedErr != nil || pathErr != nil || !os.SameFile(openedInfo, pathInfo) {
 		root.Close()
 		return nil, ErrProjectUnavailable
 	}
@@ -190,6 +193,13 @@ func (r *ProjectRegistry) ReadFile(id, name string, limit int64) ([]byte, error)
 		return nil, err
 	}
 	defer file.Close()
+	opened, err := file.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !opened.Mode().IsRegular() || !os.SameFile(info, opened) {
+		return nil, ErrProjectUnavailable
+	}
 	data, err := io.ReadAll(io.LimitReader(file, limit+1))
 	if err != nil {
 		return nil, err
@@ -277,6 +287,10 @@ func (r *ProjectRegistry) addInFolder(ctx context.Context, req ProjectRequest, f
 	if err := ctx.Err(); err != nil {
 		return cleanup(err)
 	}
+	current, pathErr = os.Lstat(dest)
+	if pathErr != nil || !os.SameFile(reserved, current) {
+		return cleanup(ErrProjectUnavailable)
+	}
 	p, err := r.register(dest)
 	if err != nil {
 		return cleanup(err)
@@ -298,11 +312,17 @@ func (r *ProjectRegistry) register(folder string) (Project, error) {
 		return Project{}, ErrProjectInput
 	}
 	p := Project{ID: projectID(folder), Name: filepath.Base(folder), Path: folder}
+	file := filepath.Join(store, p.ID+".json")
+	if _, err := os.Lstat(file); err == nil {
+		return loadProject(store, p.ID)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return Project{}, err
+	}
 	data, err := json.Marshal(p)
 	if err != nil {
 		return Project{}, err
 	}
-	_, err = filemerge.WriteFileAtomicPreservingParent(filepath.Join(store, p.ID+".json"), data, 0o600)
+	_, err = filemerge.WriteFileAtomicPreservingParent(file, data, 0o600)
 	return p, err
 }
 
