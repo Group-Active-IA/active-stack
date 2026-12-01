@@ -108,6 +108,9 @@ func startTerminal(path string, args []string, dir string, cols, rows uint16) (p
 	var info windows.ProcessInformation
 	startup := windows.StartupInfoEx{ProcThreadAttributeList: attrs.List()}
 	startup.Cb = uint32(unsafe.Sizeof(startup))
+	// With zero standard handles, ConPTY supplies its console handles even
+	// when the parent has redirected stdin, stdout, or stderr.
+	startup.Flags = windows.STARTF_USESTDHANDLES
 	// Assign the process to a job before it can launch children.
 	flags := uint32(windows.EXTENDED_STARTUPINFO_PRESENT | windows.CREATE_SUSPENDED)
 	if err := windows.CreateProcess(app, commandLine, nil, nil, false, flags, nil, folder, &startup.StartupInfo, &info); err != nil {
