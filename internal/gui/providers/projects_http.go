@@ -23,6 +23,9 @@ type ProjectDirectory struct {
 // directorySelection resolves the chooser's home-relative path. Only visible
 // real directories enter the chooser, and the root handle confines lookups.
 func (r *ProjectRegistry) directorySelection(selection string) (string, *os.Root, error) {
+	if !filepath.IsAbs(r.home) {
+		return "", nil, ErrProjectUnavailable
+	}
 	if selection == "" {
 		selection = "."
 	}

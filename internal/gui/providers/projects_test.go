@@ -164,3 +164,24 @@ func TestProjectRegistryRejectsAReplacedRoot(t *testing.T) {
 		t.Fatal("accepted a replaced project root symlink")
 	}
 }
+
+func TestProjectRegistryConcurrentRegistrationsRetainBothProjects(t *testing.T) {
+	home := t.TempDir()
+	p1, p2 := t.TempDir(), t.TempDir()
+	done := make(chan error, 2)
+	for _, folder := range []string{p1, p2} {
+		go func() {
+			_, err := NewProjectRegistry(home).Add(context.Background(), ProjectRequest{Action: "open", Path: folder})
+			done <- err
+		}()
+	}
+	for range 2 {
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+	}
+	list, err := NewProjectRegistry(home).List()
+	if err != nil || len(list) != 2 || list[0].ID == list[1].ID {
+		t.Fatalf("project list = %+v, %v", list, err)
+	}
+}
