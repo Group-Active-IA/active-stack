@@ -214,3 +214,41 @@ func TestMachineOperationRejectsExpiredAndRepeatedConfirmation(t *testing.T) {
 		t.Fatalf("repeated confirmation: %d", rec.Code)
 	}
 }
+
+func TestMachineOperationReinstallIncludesSavedPresetAndExtras(t *testing.T) {
+	m, _ := actionFixture(t, t.TempDir())
+	agents := []model.Agent{model.AgentClaude}
+	const extra = "design-mockups" // Full only, so absent from the Lite preset.
+	preset := install.Intent{Agents: agents, Mode: model.ModeLite, Tier: model.TierEstricto}
+	if err := update.SaveIntent(m.home, preset); err != nil {
+		t.Fatal(err)
+	}
+	if err := update.SaveIntent(m.home, install.Intent{
+		Agents: agents, Mode: model.ModeCustom, Custom: []string{extra}, Tier: preset.Tier,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	m.buildInstall = func(c install.Catalog, selection install.Intent, opts install.Options) (install.Plan, error) {
+		presetHarnesses, err := install.SelectHarnesses(c, preset)
+		if err != nil {
+			t.Fatal(err)
+		}
+		reinstallHarnesses, err := install.SelectHarnesses(c, selection)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, harness := range append(presetHarnesses, model.Harness{ID: extra}) {
+			if !slices.ContainsFunc(reinstallHarnesses, func(selected model.Harness) bool { return selected.ID == harness.ID }) {
+				t.Errorf("reinstall omits saved harness %q", harness.ID)
+			}
+		}
+		if selection.Tier != preset.Tier {
+			t.Errorf("reinstall tier = %q, want %q", selection.Tier, preset.Tier)
+		}
+		return install.BuildPlan(c, selection, opts)
+	}
+	plan := prepareGUIPlan(t, m, actionRequest{Agent: model.AgentClaude, Action: "reinstall"})
+	if rec := actionPost(m, "/cancel", map[string]string{"id": plan.ID}); rec.Code != http.StatusNoContent {
+		t.Fatalf("cancel: HTTP %d", rec.Code)
+	}
+}
