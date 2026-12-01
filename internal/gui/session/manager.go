@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"sync"
+
+	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
 )
 
 const (
@@ -80,6 +82,8 @@ type Manager struct {
 	resolver        projectResolver
 	programs        map[string]Program
 	sessions        map[string]*active
+	chats           map[string]*chat
+	drivers         map[string]drivers.AgentDriver
 	store           *ContentStore
 	closed          bool
 	workspacePolicy workspacePolicy
@@ -89,6 +93,8 @@ type Manager struct {
 func NewManager(resolver projectResolver, programs []Program, store ...*ContentStore) *Manager {
 	home, _ := os.UserHomeDir()
 	m := &Manager{startProcess: startTerminal, workspacePolicy: workspacePolicy{home}, resolver: resolver, programs: make(map[string]Program), sessions: make(map[string]*active)}
+	m.chats = make(map[string]*chat)
+	m.drivers = make(map[string]drivers.AgentDriver)
 	if len(store) != 0 {
 		m.store = store[0]
 	}
@@ -147,6 +153,13 @@ func (m *Manager) describeWorkspace(directory string) Workspace {
 // countInDirectory is called only while m.mu is held.
 func (m *Manager) countInDirectory(directory string) int {
 	count := 0
+	for _, c := range m.chats {
+		c.mu.Lock()
+		if c.running && sameDirectory(directory, c.directory) {
+			count++
+		}
+		c.mu.Unlock()
+	}
 	for _, s := range m.sessions {
 		s.mu.Lock()
 		running, other := s.info.Running, s.info.Directory
@@ -184,7 +197,7 @@ func (m *Manager) StartIn(projectID, agent, mode string, choice DirectoryChoice,
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.closed || len(m.sessions) >= maxSessions {
+	if m.closed || len(m.sessions)+len(m.chats) >= maxSessions {
 		return Session{}, ErrBusy
 	}
 	directory := root.Name()
@@ -359,11 +372,18 @@ func (m *Manager) Stop(id string) error {
 func (m *Manager) Close() {
 	m.mu.Lock()
 	m.closed = true
+	chats := make([]*chat, 0, len(m.chats))
+	for _, c := range m.chats {
+		chats = append(chats, c)
+	}
 	active := make([]*active, 0, len(m.sessions))
 	for _, current := range m.sessions {
 		active = append(active, current)
 	}
 	m.mu.Unlock()
+	for _, c := range chats {
+		_ = m.stopChat(c)
+	}
 	for _, s := range active {
 		_ = s.proc.Close()
 	}

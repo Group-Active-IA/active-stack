@@ -1,0 +1,206 @@
+package claude
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
+)
+
+func fixture(t *testing.T) (*conversation, *protocolState, string) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	dir := t.TempDir()
+	file := filepath.Join(dir, "README.md")
+	if err := os.WriteFile(file, []byte("original"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	return &conversation{ctx: ctx, cancel: cancel, directory: dir, edit: true,
+			events: make(chan drivers.Event, 10), write: make(chan any, 10), approvalTTL: time.Minute},
+		&protocolState{turn: true, seen: make(map[string]bool)}, file
+}
+
+func editRequest(t *testing.T, id, path string) wireEvent {
+	t.Helper()
+	var event wireEvent
+	event.Type, event.RequestID = "control_request", id
+	event.Request.Subtype, event.Request.Tool = "can_use_tool", "Edit"
+	event.Request.Input, _ = json.Marshal(map[string]string{"file_path": path, "old_string": "original", "new_string": "updated"})
+	return event
+}
+
+func expectDecision(t *testing.T, s *conversation, expect drivers.Decision) {
+	t.Helper()
+	select {
+	case result := <-s.write:
+		data, _ := json.Marshal(result)
+		if !strings.Contains(string(data), `"behavior":"`+string(expect)+`"`) {
+			t.Fatalf("response = %s", data)
+		}
+		if strings.Contains(string(data), "updatedInput") != (expect == drivers.Allow) {
+			t.Fatalf("response input = %s", data)
+		}
+	default:
+		t.Fatal("missing decision")
+	}
+}
+
+func TestMediatedApprovalFixture(t *testing.T) {
+	s, p, file := fixture(t)
+	event := editRequest(t, "edit-one", file)
+	if !p.decode(s, event) || !p.decode(s, event) {
+		t.Fatal("valid request failed")
+	}
+	first := <-s.events
+	if first.Type != "approval.requested" || first.Approval.Path != "README.md" ||
+		first.Approval.Before != "original" || first.Approval.After != "updated" {
+		t.Fatalf("unexpected approval %+v", first)
+	}
+	if len(s.events) != 0 || len(s.write) != 0 {
+		t.Fatal("duplicate prompt or premature response")
+	}
+	if err := p.handle(s, action{requestID: "edit-one", decision: drivers.Deny}); err != nil {
+		t.Fatal(err)
+	}
+	expectDecision(t, s, drivers.Deny)
+	got, _ := os.ReadFile(file)
+	if string(got) != "original" {
+		t.Fatal("reject changed the fixture")
+	}
+	if err := p.handle(s, action{requestID: "edit-one", decision: drivers.Allow}); !errors.Is(err, drivers.ErrRequestGone) {
+		t.Fatalf("replay = %v", err)
+	}
+	if !p.decode(s, editRequest(t, "edit-two", file)) ||
+		p.handle(s, action{requestID: "edit-two", decision: drivers.Allow}) != nil {
+		t.Fatal("fresh allow failed")
+	}
+	expectDecision(t, s, drivers.Allow)
+}
+
+func TestEditExpiresAndUnsafeInputsAreDenied(t *testing.T) {
+	s, p, file := fixture(t)
+	s.approvalTTL = -time.Second
+	if !p.decode(s, editRequest(t, "expired", file)) {
+		t.Fatal("request failed")
+	}
+	if err := p.handle(s, action{requestID: "expired", decision: drivers.Allow}); !errors.Is(err, drivers.ErrRequestGone) {
+		t.Fatalf("expired = %v", err)
+	}
+	expectDecision(t, s, drivers.Deny)
+	if !p.decode(s, editRequest(t, "outside", filepath.Join("..", "sibling"))) {
+		t.Fatal("deny should preserve the session")
+	}
+	expectDecision(t, s, drivers.Deny)
+	s.edit = false
+	if p.decode(s, editRequest(t, "unexpected", file)) {
+		t.Fatal("read-only profile accepted a tool request")
+	}
+	if len(s.write) > 0 {
+		t.Fatal("unexpected decision was sent")
+	}
+}
+
+func TestDefaultDriverIsConversationOnly(t *testing.T) {
+	c := New("claude").Capabilities()
+	if !c.Chat || !c.Usage || c.Approvals || c.Diff || c.Quota || c.Resume {
+		t.Fatalf("capabilities = %+v", c)
+	}
+}
+
+func TestStartedProcessCanRespondAndUnexpectedExitClosesSession(t *testing.T) {
+	if os.PathSeparator == '\\' {
+		t.Skip("POSIX subprocess fixture")
+	}
+	dir := t.TempDir()
+	cli := filepath.Join(dir, "claude")
+	script := `#!/bin/sh
+IFS= read -r prompt || exit 9
+case "$prompt" in
+  *'"role":"user"'*'"type":"user"'*) ;;
+  *) exit 9 ;;
+esac
+printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"text","text":"Hola"}]}}' '{"type":"result","subtype":"success","usage":{"output_tokens":2}}'
+exit 7
+`
+	if err := os.WriteFile(cli, []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	s, err := New(cli).Start(ctx, drivers.SessionSpec{Directory: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+	if err := s.Send(ctx, drivers.Message{Text: "hola"}); err != nil {
+		t.Fatal(err)
+	}
+	var types []string
+	for event := range s.Events() {
+		types = append(types, event.Type)
+		if event.Type == "usage.reported" && (event.Usage.OutputTokens == nil || *event.Usage.OutputTokens != 2 || event.Usage.InputTokens != nil) {
+			t.Fatal("usage must preserve missing values")
+		}
+	}
+	want := "user.message,turn.started,assistant.completed,usage.reported,turn.completed,turn.failed"
+	if strings.Join(types, ",") != want {
+		t.Fatalf("events = %v", types)
+	}
+}
+
+func TestFixtureOnlyWritesFollowingAnExplicitAllow(t *testing.T) {
+	if os.PathSeparator == '\\' {
+		t.Skip("POSIX subprocess fixture")
+	}
+	dir := t.TempDir()
+	cli := filepath.Join(dir, "claude")
+	script := `#!/bin/sh
+IFS= read -r prompt || exit 6
+printf '%s\n' '{"type":"control_request","request_id":"change","request":{"subtype":"can_use_tool","tool_name":"Write","input":{"file_path":"created.txt","content":"approved"}}}'
+IFS= read -r decision || exit 7
+case "$decision" in
+  *'"behavior":"allow"'*'"updatedInput"'*) printf approved > created.txt ;;
+  *'"behavior":"deny"'*) ;;
+  *) exit 8 ;;
+esac
+printf '%s\n' '{"type":"result","subtype":"success"}'
+`
+	if err := os.WriteFile(cli, []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, decision := range []drivers.Decision{drivers.Deny, drivers.Allow} {
+		t.Run(string(decision), func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			s, err := (Driver{binary: cli, edit: true}).Start(ctx, drivers.SessionSpec{Directory: dir})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer s.Close()
+			if err := s.Send(ctx, drivers.Message{Text: "fixture"}); err != nil {
+				t.Fatal(err)
+			}
+			authorized := false
+			for event := range s.Events() {
+				if event.Type == "approval.requested" {
+					authorized = true
+					if err := s.Decide(ctx, event.Approval.ID, decision); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			actual, err := os.ReadFile(filepath.Join(dir, "created.txt"))
+			if !authorized || (decision == drivers.Deny && !os.IsNotExist(err)) ||
+				(decision == drivers.Allow && (err != nil || string(actual) != "approved")) {
+				t.Fatalf("unsafe fixture outcome: prompted=%v file=%q err=%v", authorized, actual, err)
+			}
+		})
+	}
+}

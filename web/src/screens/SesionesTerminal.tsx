@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ChatClaude } from "../agents/claude/ChatClaude";
 import { GuardarSesion } from "./GuardarSesion";
 import { useIdioma } from "../i18n/idioma";
 import { Aviso, Boton, EstadoCarga } from "../ui";
@@ -10,7 +11,7 @@ import estilos from "./SesionesTerminal.module.css";
 const textos = {
   es: {
     proyecto:"Elegí un proyecto registrado para iniciar una sesión.", volver:"Ver proyectos", carga:"Cargando sesiones",
-    nueva:"Nueva sesión", cerrar:"Cerrar terminal", agente:"Agente detectado", modo:"Modo de trabajo", iniciar:"Abrir terminal",
+    nueva:"Nueva sesión", clase:"Interfaz de sesión", chat:"Chat con Claude Code", elegirTerminal:"Terminal", ventana:"Este chat enviará los mensajes a Claude Code.", cerrar:"Cerrar terminal", agente:"Agente detectado", modo:"Modo de trabajo", iniciar:"Abrir terminal",
     cancelar:"Cancelar", vacio:"Todavía no hay sesiones abiertas.", activos:"Sesiones del proyecto",
     terminal:"Agente en terminal", carpeta:"Carpeta", accion:"Acción", finalizada:"La terminal terminó.",
     error:"No se pudo completar la operación de terminal.", noInstalado:"No se detectó un agente con CLI interactiva.",
@@ -21,7 +22,7 @@ const textos = {
   },
   en: {
     proyecto:"Choose a registered project to start a session.", volver:"View projects", carga:"Loading sessions",
-    nueva:"New session", cerrar:"Close terminal", agente:"Detected agent", modo:"Work mode", iniciar:"Open terminal",
+    nueva:"New session", clase:"Session interface", chat:"Chat with Claude Code", elegirTerminal:"Terminal", ventana:"This chat sends messages to Claude Code.", cerrar:"Close terminal", agente:"Detected agent", modo:"Work mode", iniciar:"Open terminal",
     cancelar:"Cancel", vacio:"No open sessions yet.", activos:"Project sessions",
     terminal:"Agent terminal", carpeta:"Folder", accion:"Action", finalizada:"The terminal exited.",
     error:"The terminal operation could not be completed.", noInstalado:"No interactive agent CLI was detected.",
@@ -51,6 +52,8 @@ export function SesionesTerminal({projectId}: {projectId: string | null}) {
   const [incompleta,setIncompleta] = useState(false);
   const [reintento,setReintento] = useState(0);
   const [historial,setHistorial] = useState(0);
+  const [usarChat,setUsarChat] = useState(false);
+  const [chat,setChat] = useState<{projectId:string; directoryChoice:DirectorioSesion; allowShared:boolean}>();
   const clave = `active-stack.terminal-selection.${projectId ?? ""}`;
 
   function seleccionar(id:string) {
@@ -82,9 +85,15 @@ export function SesionesTerminal({projectId}: {projectId: string | null}) {
   if (!lista) return <EstadoCarga etiqueta={t.carga} />;
   const sesion = lista.find(s => s.id === actual);
   const proyecto = projectId;
+  const chatActivo = chat?.projectId === proyecto ? chat : undefined;
 
   async function abrir() {
     if (ocupado || !agente) return;
+    if (usarChat && agente === "claude") {
+      setChat({projectId: proyecto, directoryChoice: workspace ? carpeta : "current", allowShared: Boolean(workspace && carpeta === "current" && workspace.shared > 0)});
+      setMostrando(false);
+      return;
+    }
     setOcupado(true); setError(false);
     try {
       const nueva = await terminalAPI.abrir(proyecto, agente, modo, workspace ? carpeta : undefined,
@@ -127,11 +136,13 @@ export function SesionesTerminal({projectId}: {projectId: string | null}) {
   return <>
     <div role="group" aria-label={t.activos} className={estilos.sesiones}>
       {lista.map((s, i) => <Boton key={s.id} aria-pressed={s.id === actual}
-        variante={s.id === actual ? "primario" : "secundario"} onClick={() => seleccionar(s.id)}>
+        variante={s.id === actual ? "primario" : "secundario"} onClick={() => {setChat(undefined); seleccionar(s.id);}}>
         {s.agentName} · {i+1}
       </Boton>)}
-      <Boton disabled={!soportado || !programas.length} onClick={() => setMostrando(!mostrando)}>{t.nueva}</Boton>
+      <Boton disabled={!soportado || !programas.length || Boolean(chatActivo)} onClick={() => setMostrando(!mostrando)}>{t.nueva}</Boton>
     </div>
+    {chatActivo && <ChatClaude key={proyecto} projectId={proyecto} directoryChoice={chatActivo.directoryChoice} allowShared={chatActivo.allowShared}
+      onClose={() => setChat(undefined)} onTerminal={() => {setChat(undefined); setAgente("claude"); setUsarChat(false); setMostrando(true);}} />}
     {error && <Aviso tono="error">{t.error}</Aviso>}
     {!error && (!soportado ? <Aviso tono="atencion">{t.noSoportado}</Aviso>
       : programas.length === 0 ? <Aviso tono="info">{t.noInstalado}</Aviso> : null)}
@@ -143,13 +154,17 @@ export function SesionesTerminal({projectId}: {projectId: string | null}) {
       <label>{t.modo}<select value={modo} onChange={e => setModo(e.target.value === "ODD" ? "ODD" : "SDD")}>
         <option>SDD</option><option>ODD</option>
       </select></label>
+      {agente === "claude" && <label>{t.clase}<select value={usarChat ? "chat" : "terminal"} onChange={e => setUsarChat(e.target.value === "chat")}>
+        <option value="terminal">{t.elegirTerminal}</option><option value="chat">{t.chat}</option>
+      </select></label>}
+      {agente === "claude" && usarChat && <Aviso tono="info">{t.ventana}</Aviso>}
       {workspace && <SeleccionCarpeta estado={workspace} seleccion={carpeta} cambiar={setCarpeta} ocupado={ocupado} continuar={abrir} />}
       <div className={estilos.sesiones}>
         {!workspace && <Boton variante="primario" type="submit" enCurso={ocupado}>{t.iniciar}</Boton>}
         <Boton onClick={() => setMostrando(false)} disabled={ocupado}>{t.cancelar}</Boton>
       </div>
     </form>}
-    {sesion ? <div className={estilos.columnas}>
+    {!chatActivo && (sesion ? <div className={estilos.columnas}>
       <section className={estilos.panel}>
         <h2>{t.terminal}</h2>
         <p className={estilos.carpeta}>{t.carpeta}: {sesion.directory}{sesion.branch ? " · " + sesion.branch : ""}</p>
@@ -171,6 +186,6 @@ export function SesionesTerminal({projectId}: {projectId: string | null}) {
             : <><h3>{t.oddTitulo}</h3><p>{t.odd}</p></>}
         </section>
       </div>
-    </div> : <>{!mostrando && <p>{t.vacio}</p>}{guardado}</>}
+    </div> : <>{!mostrando && <p>{t.vacio}</p>}{guardado}</>)}
   </>;
 }

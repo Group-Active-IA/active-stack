@@ -50,6 +50,8 @@ type Options struct {
 	Projects ProjectEndpoints
 	// Terminals handles console IO behind the same session checks.
 	Terminals http.HandlerFunc
+	// Chat handles structured agent sessions behind both local access factors.
+	Chat http.HandlerFunc
 	// MachineActions exposes only the guarded operation routes.
 	MachineActions http.Handler
 	// Page holds the texts of the access page.
@@ -72,6 +74,7 @@ type Server struct {
 	machineActions http.Handler
 	projects       ProjectEndpoints
 	terminals      http.HandlerFunc
+	chat           http.HandlerFunc
 	now            func() time.Time
 	// firstCode is kept for URL only; access decides whether it still works.
 	firstCode    string
@@ -116,6 +119,7 @@ func New(o Options) (*Server, error) {
 		machineActions: o.MachineActions,
 		projects:       o.Projects,
 		terminals:      o.Terminals,
+		chat:           o.Chat,
 		now:            o.Now,
 		firstCode:      code,
 		accessNotice:   o.AccessNotice,
@@ -185,6 +189,18 @@ func (s *Server) routes() []route {
 			route{http.MethodPost, "/api/v1/sessions/erase", false, s.terminals},
 		)
 	}
+	if s.chat != nil {
+		routes = append(routes,
+			route{http.MethodGet, "/api/v1/chat/drivers", false, s.chat},
+			route{http.MethodGet, "/api/v1/chat/events", false, s.chat},
+			route{http.MethodPost, "/api/v1/chat/start", false, s.chat},
+			route{http.MethodPost, "/api/v1/chat/send", false, s.chat},
+			route{http.MethodPost, "/api/v1/chat/decision", false, s.chat},
+			route{http.MethodPost, "/api/v1/chat/interrupt", false, s.chat},
+			route{http.MethodPost, "/api/v1/chat/close", false, s.chat},
+		)
+	}
+
 	return routes
 }
 

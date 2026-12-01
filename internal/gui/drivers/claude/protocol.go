@@ -1,0 +1,217 @@
+package claude
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
+)
+
+type wireEvent struct {
+	Type      string `json:"type"`
+	Subtype   string `json:"subtype"`
+	IsError   bool   `json:"is_error"`
+	RequestID string `json:"request_id"`
+	Request   struct {
+		Subtype string          `json:"subtype"`
+		Tool    string          `json:"tool_name"`
+		Input   json.RawMessage `json:"input"`
+	} `json:"request"`
+	Message struct {
+		Content []struct {
+			Type string `json:"type"`
+			Text string `json:"text"`
+		} `json:"content"`
+	} `json:"message"`
+	Usage *struct {
+		Input  *int64 `json:"input_tokens"`
+		Output *int64 `json:"output_tokens"`
+	} `json:"usage"`
+}
+
+type protocolState struct {
+	pending *approval
+	seen    map[string]bool
+	turn    bool
+}
+
+type approval struct {
+	id      string
+	input   json.RawMessage
+	expires time.Time
+}
+
+func controlResponse(id string, decision drivers.Decision, input json.RawMessage) any {
+	response := map[string]any{"behavior": string(decision)}
+	if decision == drivers.Allow {
+		response["updatedInput"] = input
+	} else {
+		response["message"] = "The user did not authorize this change."
+	}
+	return map[string]any{"type": "control_response", "response": map[string]any{
+		"subtype": "success", "request_id": id, "response": response,
+	}}
+}
+
+func (p *protocolState) resolve(s *conversation, d drivers.Decision) error {
+	a := p.pending
+	p.pending = nil
+	if err := s.enqueue(controlResponse(a.id, d, a.input)); err != nil {
+		return err
+	}
+	s.emit(drivers.Event{Type: "approval.resolved", RequestID: a.id, Decision: d})
+	return nil
+}
+
+func (p *protocolState) expire(s *conversation) {
+	if p.pending != nil && !time.Now().Before(p.pending.expires) {
+		_ = p.resolve(s, drivers.Deny)
+	}
+}
+
+func (p *protocolState) handle(s *conversation, a action) error {
+	if a.decision != "" {
+		if !s.edit {
+			return drivers.ErrUnsupported
+		}
+		p.expire(s)
+		if p.pending == nil || a.requestID != p.pending.id {
+			return drivers.ErrRequestGone
+		}
+		return p.resolve(s, a.decision)
+	}
+	if p.turn {
+		return drivers.ErrPending
+	}
+	msg := map[string]any{
+		"type": "user", "message": map[string]any{"role": "user", "content": a.text},
+		"parent_tool_use_id": nil, "session_id": "default",
+	}
+	if err := s.enqueue(msg); err != nil {
+		return err
+	}
+	p.turn = true
+	s.emit(drivers.Event{Type: "user.message", Text: a.text})
+	s.emit(drivers.Event{Type: "turn.started"})
+	return nil
+}
+
+func (p *protocolState) decode(s *conversation, e wireEvent) bool {
+	switch e.Type {
+	case "invalid", "":
+		return false
+	case "assistant":
+		if !p.turn {
+			return false
+		}
+		for _, part := range e.Message.Content {
+			if part.Type == "text" && part.Text != "" {
+				text := part.Text
+				if len(text) > 32<<10 {
+					text = strings.ToValidUTF8(text[:32<<10], "") + "…"
+				}
+				if !s.emit(drivers.Event{Type: "assistant.completed", Text: text}) {
+					return false
+				}
+			}
+		}
+	case "control_request":
+		return p.permission(s, e)
+	case "result":
+		if !p.turn || p.pending != nil {
+			return false
+		}
+		p.turn = false
+		if e.Usage != nil {
+			s.emit(drivers.Event{Type: "usage.reported", Usage: &drivers.Usage{
+				InputTokens: e.Usage.Input, OutputTokens: e.Usage.Output,
+			}})
+		}
+		if e.IsError || e.Subtype != "success" {
+			return s.emit(drivers.Event{Type: "turn.failed"})
+		}
+		return s.emit(drivers.Event{Type: "turn.completed"})
+	}
+	return true
+}
+
+func (p *protocolState) permission(s *conversation, e wireEvent) bool {
+	if !s.edit || !p.turn || e.RequestID == "" || len(e.RequestID) > 128 || len(p.seen) >= 256 {
+		return false
+	}
+	if p.seen[e.RequestID] {
+		return true
+	}
+	p.seen[e.RequestID] = true
+	request, ok := reviewableApproval(s.directory, e)
+	if !ok || p.pending != nil {
+		return s.enqueue(controlResponse(e.RequestID, drivers.Deny, nil)) == nil
+	}
+	p.pending = &approval{e.RequestID, e.Request.Input, time.Now().Add(s.approvalTTL)}
+	return s.emit(drivers.Event{Type: "approval.requested", Approval: &request})
+}
+
+func reviewableApproval(dir string, e wireEvent) (drivers.Approval, bool) {
+	if e.Request.Subtype != "can_use_tool" || len(e.Request.Input) > 32<<10 {
+		return drivers.Approval{}, false
+	}
+	var input struct {
+		Path       string `json:"file_path"`
+		Content    string `json:"content"`
+		Before     string `json:"old_string"`
+		After      string `json:"new_string"`
+		ReplaceAll bool   `json:"replace_all"`
+	}
+	d := json.NewDecoder(strings.NewReader(string(e.Request.Input)))
+	// New tool fields require their own review semantics.
+	d.DisallowUnknownFields()
+	if d.Decode(&input) != nil || input.Path == "" || input.ReplaceAll {
+		return drivers.Approval{}, false
+	}
+	path := input.Path
+	if filepath.IsAbs(path) {
+		rel, err := filepath.Rel(dir, path)
+		if err != nil {
+			return drivers.Approval{}, false
+		}
+		path = rel
+	}
+	path = filepath.Clean(path)
+	if !filepath.IsLocal(path) || path == "." {
+		return drivers.Approval{}, false
+	}
+	parent, err := filepath.EvalSymlinks(filepath.Join(dir, filepath.Dir(path)))
+	if err != nil {
+		return drivers.Approval{}, false
+	}
+	root, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return drivers.Approval{}, false
+	}
+	rel, err := filepath.Rel(root, parent)
+	if err != nil || !filepath.IsLocal(rel) || filepath.Clean(parent) != filepath.Join(root, filepath.Dir(path)) {
+		return drivers.Approval{}, false
+	}
+	result := drivers.Approval{ID: e.RequestID, Tool: e.Request.Tool, Path: path}
+	// A Write may replace a file. Refuse overwrites; only Edit can change
+	// existing regular files and shows both old and new text.
+	info, err := os.Lstat(filepath.Join(dir, path))
+	switch e.Request.Tool {
+	case "Write":
+		if !os.IsNotExist(err) {
+			return drivers.Approval{}, false
+		}
+		result.After = input.Content
+	case "Edit":
+		if err != nil || !info.Mode().IsRegular() || input.Before == "" {
+			return drivers.Approval{}, false
+		}
+		result.Before, result.After = input.Before, input.After
+	default:
+		return drivers.Approval{}, false
+	}
+	return result, true
+}
