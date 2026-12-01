@@ -17,7 +17,7 @@ describe("catálogo web", () => {
   it("carga el contrato autenticado y conserva un tipo desconocido", async () => {
     const pedir = vi.fn<typeof fetch>().mockResolvedValue(Response.json(datos));
     const catalogo = await cargarCatalogo(pedir);
-    expect(pedir).toHaveBeenCalledWith("/api/v1/catalog", { credentials: "same-origin", signal: undefined });
+    expect(pedir).toHaveBeenCalledWith("/api/v1/catalog", expect.objectContaining({ credentials: "same-origin", redirect: "error", signal: undefined }));
     expect(entradasCatalogo(catalogo)).toEqual([
       { ...arnes, grupo: "arnes" },
       { ...starter, grupo: "starter", type: "starter" },

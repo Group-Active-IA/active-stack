@@ -174,6 +174,8 @@ var tableEN = map[string]string{
 	"gui.usage":            "Usage: active-stack gui [--port N] [--no-open] [--lang es|en]\n\nOpens the Active Stack panel on this machine (127.0.0.1 only).\n  --port N      local port, from 1 to 65535 (default %d)\n  --no-open     do not open the browser; only show the address\n  --lang es|en  language of the messages",
 	"gui.listening":        "Panel address: %s",
 	"gui.stop":             "The address works once and expires in 2 minutes. Press Ctrl+C to stop.",
+	"gui.session.redeemed": "The panel access code was redeemed.",
+	"gui.session.revoked":  "Panel access was revoked because an already used code was received. Restart the panel to regain access.",
 	"gui.stopped":          "Panel stopped.",
 	"gui.failed":           "Could not serve the panel: %v",
 	"gui.browser.failed":   "Could not open the browser: %v. Open the address above yourself.",

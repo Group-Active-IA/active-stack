@@ -46,4 +46,6 @@ type ProgressFunc func(ProgressEvent)
 type StagePlan struct {
 	Prepare []Step
 	Apply   []Step
+	// Targets contains local paths known when the plan is built.
+	Targets []string
 }

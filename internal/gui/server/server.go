@@ -36,10 +36,14 @@ type Options struct {
 	Frontend fs.FS
 	// CatalogJSON is the validated display projection of the embedded catalog.
 	CatalogJSON []byte
+	// MachineJSON is the display-only machine snapshot supplied by the caller.
+	MachineJSON func() ([]byte, error)
 	// Page holds the texts of the access page.
 	Page PageText
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
+	// AccessNotice receives successful exchanges and revocations, without secrets.
+	AccessNotice func(AccessEvent)
 }
 
 // Server serves the panel for one run of the command.
@@ -50,10 +54,12 @@ type Server struct {
 	page        []byte
 	frontend    fs.FS
 	catalogJSON []byte
+	machineJSON func() ([]byte, error)
 	now         func() time.Time
 	// firstCode is kept for URL only; access decides whether it still works.
-	firstCode string
-	access    access
+	firstCode    string
+	accessNotice func(AccessEvent)
+	access       access
 }
 
 type route struct {
@@ -83,14 +89,16 @@ func New(o Options) (*Server, error) {
 		return nil, err
 	}
 	s := &Server{
-		listener:    o.Listener,
-		port:        addr.Port,
-		version:     o.Version,
-		page:        renderPage(o.Page, o.Frontend != nil),
-		frontend:    o.Frontend,
-		catalogJSON: append([]byte(nil), o.CatalogJSON...),
-		now:         o.Now,
-		firstCode:   code,
+		listener:     o.Listener,
+		port:         addr.Port,
+		version:      o.Version,
+		page:         renderPage(o.Page, o.Frontend != nil),
+		frontend:     o.Frontend,
+		catalogJSON:  append([]byte(nil), o.CatalogJSON...),
+		machineJSON:  o.MachineJSON,
+		now:          o.Now,
+		firstCode:    code,
+		accessNotice: o.AccessNotice,
 	}
 	if s.now == nil {
 		s.now = time.Now
@@ -119,6 +127,9 @@ func (s *Server) routes() []route {
 	}
 	if len(s.catalogJSON) != 0 {
 		routes = append(routes, route{http.MethodGet, "/api/v1/catalog", false, s.serveCatalog})
+	}
+	if s.machineJSON != nil {
+		routes = append(routes, route{http.MethodGet, "/api/v1/machine", false, s.serveMachine})
 	}
 	return routes
 }
