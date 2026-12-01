@@ -45,7 +45,9 @@ describe("recorrido de la navegación", () => {
       const titulo = DICCIONARIOS.es[ruta.texto];
       const fichaMaquina = r === "maquina/agentes" || r === "maquina/backups";
       expect(screen.getByRole("heading", { level: 1, name: fichaMaquina ? DICCIONARIOS.es["nav.grupo.maquina"] : titulo })).toBeDefined();
-      if (r === "catalogo") {
+      if (r === "documentos") {
+        expect(screen.getByRole("link", { name: "Ir a Proyectos" })).toBeDefined();
+      } else if (r === "catalogo") {
         expect(screen.getByText(DICCIONARIOS.es["catalogo.descripcion"])).toBeDefined();
       } else if (fichaMaquina) {
         expect(screen.getByText(DICCIONARIOS.es["maquina.descripcion"])).toBeDefined();

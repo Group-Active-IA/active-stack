@@ -134,6 +134,11 @@ func (s *Server) routes() []route {
 		{http.MethodPost, "/api/v1/auth/exchange", true, s.exchange},
 		{http.MethodGet, "/api/v1/meta", false, s.serveMeta},
 	}
+	if documents, ok := s.projects.(interface {
+		ServeProjectDocuments(http.ResponseWriter, *http.Request)
+	}); ok {
+		routes = append(routes, route{http.MethodGet, "/api/v1/projects/{id}/documents", false, documents.ServeProjectDocuments})
+	}
 	if s.frontend != nil {
 		routes = append(routes, route{http.MethodGet, "/app/", false, s.serveFrontend})
 	}

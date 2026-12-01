@@ -3,6 +3,7 @@ import { useIdioma } from "../i18n/idioma";
 import { Maquina } from "../screens/Maquina";
 import { Catalogo } from "../screens/Catalogo";
 import { ListaProyectos, RegistroProyectos } from "../screens/RegistroProyectos";
+import { DocumentosProyecto } from "../screens/DocumentosProyecto";
 import { Aviso } from "../ui/Aviso";
 import { RUTA_INICIAL, buscarRuta } from "./rutas";
 
@@ -61,6 +62,15 @@ export function Pantalla({ actual }: { actual: string }) {
       <>
         <h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1>
         <Catalogo />
+      </>
+    );
+  }
+
+  if (ruta.ruta === "documentos") {
+    return (
+      <>
+        <h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1>
+        <DocumentosProyecto />
       </>
     );
   }
