@@ -19,6 +19,7 @@
 
 - [ ] Un arnés de prueba agregado al catálogo aparece sin tocar el frontend.
 - [ ] El esquema JSON de la salida queda fijado por pruebas.
+- [ ] El ejecutable generado por `release.yml` incluye el frontend. Verificar que `active-stack gui`, ejecutado desde el artefacto de release, sirve el `index.html` compilado y sus recursos embebidos sin depender de `web/dist` en disco. Registrar la corrida y el resultado. Esta comprobación completa la prueba 4 iniciada en [GUI-04](GUI-04.md).
 
 ## Cómo retomar
 
