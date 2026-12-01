@@ -1,12 +1,17 @@
 import { useEffect, useRef } from "react";
+import { Trabajo } from "../screens/Trabajo";
 import { SesionesTerminal } from "../screens/SesionesTerminal";
 import { VistaProyecto } from "../harnesses/Proyecto";
 import { proyectoActivo } from "../screens/proyectosApi";
 import { useIdioma } from "../i18n/idioma";
+import { Actualizaciones } from "../screens/Actualizaciones";
 import { OperacionesMaquina } from "../screens/OperacionesMaquina";
 import { Maquina } from "../screens/Maquina";
 import { Catalogo } from "../screens/Catalogo";
+import { ModelosFase } from "../screens/ModelosFase";
 import { ListaProyectos, RegistroProyectos } from "../screens/RegistroProyectos";
+import { FundacionProyecto } from "../screens/FundacionProyecto";
+import { DocumentosProyecto } from "../screens/DocumentosProyecto";
 import { Aviso } from "../ui/Aviso";
 import { RUTA_INICIAL, buscarRuta } from "./rutas";
 
@@ -42,6 +47,15 @@ export function Pantalla({ actual }: { actual: string }) {
     );
   }
 
+  if (ruta.ruta === "maquina/actualizaciones") {
+    return (
+      <>
+        <h1 ref={titulo} tabIndex={-1}>{t("nav.grupo.maquina")}</h1>
+        <Actualizaciones />
+      </>
+    );
+  }
+
   if (ruta.ruta === "maquina/operaciones") {
     return (
       <>
@@ -60,6 +74,15 @@ export function Pantalla({ actual }: { actual: string }) {
     );
   }
 
+  if (ruta.ruta === "maquina/configuracion/modelos") {
+    return (
+      <>
+        <h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1>
+        <ModelosFase />
+      </>
+    );
+  }
+
   if (ruta.ruta === "proyectos" || ruta.ruta === "proyectos/nuevo") {
     return (
       <>
@@ -69,9 +92,23 @@ export function Pantalla({ actual }: { actual: string }) {
     );
   }
 
+  if (ruta.ruta === "maquina/configuracion") {
+    return (
+      <>
+        <h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1>
+        <p><a href="#/maquina/configuracion/modelos">{t("ruta.modelosFase")}</a></p>
+      </>
+    );
+  }
+
   if (ruta.ruta === "resumen" || ruta.ruta === "arneses") {
     const id = proyectoActivo();
     return <VistaProyecto key={id} id={id} vista={ruta.ruta} titulo={titulo} />;
+  }
+
+  if (ruta.ruta === "trabajo") {
+    const id = proyectoActivo();
+    return <><h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1><Trabajo key={id} projectId={id} /></>;
   }
 
   if (ruta.ruta === "sesiones") {
@@ -79,11 +116,29 @@ export function Pantalla({ actual }: { actual: string }) {
     return <><h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1><SesionesTerminal key={id} projectId={id} /></>;
   }
 
+  if (ruta.ruta === "fundacion") {
+    return (
+      <>
+        <h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1>
+        <FundacionProyecto />
+      </>
+    );
+  }
+
   if (ruta.ruta === "catalogo") {
     return (
       <>
         <h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1>
         <Catalogo />
+      </>
+    );
+  }
+
+  if (ruta.ruta === "documentos") {
+    return (
+      <>
+        <h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1>
+        <DocumentosProyecto />
       </>
     );
   }

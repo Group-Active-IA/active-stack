@@ -41,6 +41,33 @@ it("shows the selected SDD context and closes the session", async () => {
   }));
 });
 
+it("warns about a shared folder and confirms an isolated worktree without changing the original", async () => {
+  Object.defineProperties(HTMLDialogElement.prototype, {
+    showModal: {configurable:true, value:function(this: HTMLDialogElement) { this.open = true; }},
+    close: {configurable:true, value:function(this: HTMLDialogElement) { this.open = false; }},
+  });
+  const fetcher = vi.fn().mockResolvedValueOnce(Response.json({
+    ...vista, workspace:{directory:"/fixture", branch:"main", shared:1, createAllowed:true},
+  })).mockResolvedValueOnce(Response.json({
+    ...sesion, id:"isolated", branch:"active-stack/gui-fixture", directory:"/worktrees/fixture", isolated:true,
+  }));
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  fireEvent.click(await screen.findByRole("button", {name:"Nueva sesión"}));
+  expect(screen.getByText("La carpeta actual ya tiene una sesión abierta.")).toBeDefined();
+  expect((screen.getByRole("radio", {name:"Crear un worktree separado"}) as HTMLInputElement).checked).toBe(true);
+  fireEvent.click(screen.getByRole("button", {name:"Revisar y continuar"}));
+  expect(screen.getByRole("dialog")).toBeDefined();
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", {name:"Abrir sesión"}));
+  expect(await screen.findByText(/\/worktrees\/fixture · active-stack\/gui-fixture/)).toBeDefined();
+  expect(fetcher).toHaveBeenCalledWith("/api/v1/sessions", expect.objectContaining({
+    method:"POST", body:JSON.stringify({
+      projectId:"project", agent:"codex", mode:"SDD", directoryChoice:"isolated", allowShared:false,
+    }),
+  }));
+});
+
 it("preserves last selected terminal on a fresh mount and defaults recording to off", async () => {
   sessionStorage.setItem("active-stack.terminal-selection.project","later");
   const fetcher = vi.fn().mockImplementation(async () => Response.json({...vista, sessions:[
@@ -69,32 +96,5 @@ it("writes opt-in only in response to user action", async () => {
   await waitFor(() => expect(registro.checked).toBe(true));
   expect(fetcher).toHaveBeenCalledWith("/api/v1/sessions/content",expect.objectContaining({
     method:"POST",body:JSON.stringify({projectId:"project",enabled:true}),
-  }));
-});
-
-it("warns about a shared folder and confirms an isolated worktree without changing the original", async () => {
-  Object.defineProperties(HTMLDialogElement.prototype, {
-    showModal: {configurable:true, value:function(this: HTMLDialogElement) { this.open = true; }},
-    close: {configurable:true, value:function(this: HTMLDialogElement) { this.open = false; }},
-  });
-  const fetcher = vi.fn().mockResolvedValueOnce(Response.json({
-    ...vista, workspace:{directory:"/fixture", branch:"main", shared:1, createAllowed:true},
-  })).mockResolvedValueOnce(Response.json({
-    ...sesion, id:"isolated", branch:"active-stack/gui-fixture", directory:"/worktrees/fixture", isolated:true,
-  }));
-  vi.stubGlobal("fetch", fetcher);
-  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
-  fireEvent.click(await screen.findByRole("button", {name:"Nueva sesión"}));
-  expect(screen.getByText("La carpeta actual ya tiene una sesión abierta.")).toBeDefined();
-  expect((screen.getByRole("radio", {name:"Crear un worktree separado"}) as HTMLInputElement).checked).toBe(true);
-  fireEvent.click(screen.getByRole("button", {name:"Revisar y continuar"}));
-  expect(screen.getByRole("dialog")).toBeDefined();
-  expect(fetcher).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByRole("button", {name:"Abrir sesión"}));
-  expect(await screen.findByText(/\/worktrees\/fixture · active-stack\/gui-fixture/)).toBeDefined();
-  expect(fetcher).toHaveBeenCalledWith("/api/v1/sessions", expect.objectContaining({
-    method:"POST", body:JSON.stringify({
-      projectId:"project", agent:"codex", mode:"SDD", directoryChoice:"isolated", allowShared:false,
-    }),
   }));
 });

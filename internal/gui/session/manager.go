@@ -175,8 +175,13 @@ func (m *Manager) Start(projectID, agent, mode string) (Session, error) {
 }
 
 func (m *Manager) StartIn(projectID, agent, mode string, choice DirectoryChoice, allowShared bool) (Session, error) {
+	return m.start(projectID, agent, mode, nil, choice, allowShared)
+}
+
+func (m *Manager) start(projectID, agent, mode string, args []string, choice DirectoryChoice, allowShared bool) (Session, error) {
 	program, ok := m.programs[agent]
-	if !ok || (mode != "SDD" && mode != "ODD") || (choice != DirectoryCurrent && choice != DirectoryIsolated) {
+	modeAllowed := mode == "SDD" || mode == "ODD" || (mode == ModeFoundation && len(args) != 0)
+	if !ok || !modeAllowed || (choice != DirectoryCurrent && choice != DirectoryIsolated) {
 		return Session{}, ErrInvalid
 	}
 	path, err := exec.LookPath(program.Bin)
@@ -214,7 +219,7 @@ func (m *Manager) StartIn(projectID, agent, mode string, choice DirectoryChoice,
 	} else {
 		branch = m.workspacePolicy.describe(directory).Branch
 	}
-	terminal, err := m.startProcess(path, nil, directory, 100, 28)
+	terminal, err := m.startProcess(path, args, directory, 100, 28)
 	if err != nil {
 		return Session{}, ErrUnavailable
 	}

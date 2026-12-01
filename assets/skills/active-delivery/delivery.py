@@ -436,11 +436,82 @@ def inspect(root, args, state):
         return _failure("Evidence does not match the team delivery input format.")
 
 
+_WORK_ROW = re.compile(r"^\[([A-Z][A-Z0-9]*-\d+)\]\(knowledge-base/entrega/\1\.md\)$")
+
+
+def work_json(root, args, state):
+    """Expose read-only delivery identity and assigned roadmap rows."""
+    args.clickup_id = args.select = None
+    answer = identity(root, args, state)
+    if not answer["ok"]:
+        return answer
+    member_id = answer["me"]
+    if member_id is None and args.confirm and args.confirm == answer["suggested"]:
+        member_id = answer["me"] = args.confirm
+        answer["mode"] = "identified"
+    members, error = _members(root)
+    if error:
+        return _failure(error)
+    member = members.get(member_id, {})
+    answer["tracking"] = state["tracking"]
+    answer["fichas"] = []
+    roadmap = root / "CHANGES.md"
+    answer["roadmap"] = "available" if roadmap.is_file() else "unavailable"
+    if not member or not roadmap.is_file():
+        return answer
+
+    snapshot, _ = team._read_json(root / ".active-stack/roadmap-state.json")
+    snapshots = snapshot.get("tasks", {}) if isinstance(snapshot, dict) else {}
+    columns = {}
+    for line in roadmap.read_text(encoding="utf-8", errors="replace").splitlines():
+        if not line.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in re.split(r"(?<!\\)\|", line.strip("|"))]
+        if {"Ficha", "Resultado", "Responsable", "Estado"}.issubset(cells):
+            columns = {name: cells.index(name) for name in cells}
+            continue
+        if not columns or len(cells) <= max(columns.values()):
+            continue
+        match = _WORK_ROW.fullmatch(cells[columns["Ficha"]])
+        if not match:
+            continue
+        item = match[1]
+        source = "roadmap"
+        date = None
+        status = cells[columns["Estado"]]
+        owner = cells[columns["Responsable"]].casefold()
+        assigned = owner in {str(member_id).casefold(), str(member.get("name")).casefold()}
+        if state["tracking"] == "clickup" and isinstance(snapshots, dict):
+            stored = snapshots.get(item)
+            observed = stored.get("observed") if isinstance(stored, dict) else None
+            if isinstance(observed, dict) and isinstance(observed.get("at"), str) and isinstance(observed.get("assignees"), list) and member.get("clickup_id") is not None:
+                assigned = str(member["clickup_id"]) in {str(value) for value in observed["assignees"]}
+                source, date = "clickupSnapshot", observed["at"]
+                status = observed.get("status") if isinstance(observed.get("status"), str) else ""
+        if assigned:
+            mode = cells[columns["Modo"]] if "Modo" in columns else None
+            if not mode:
+                ficha = root / "knowledge-base" / "entrega" / (item + ".md")
+                if ficha.is_file():
+                    match = re.search(r"^\s*- \*\*Modo:\*\*\s+(SDD|ODD)\s*$",
+                                      ficha.read_text(encoding="utf-8", errors="replace"), re.MULTILINE)
+                    mode = match[1] if match else None
+            answer["fichas"].append({
+                "id": item, "title": cells[columns["Resultado"]], "status": status,
+                "mode": mode,
+                "source": source, "observedAt": date,
+            })
+    return answer
+
+
 def add_commands(sub):
     who = sub.add_parser("identity", help="inspect or explicitly select the local team identity")
     who.add_argument("--github")
     who.add_argument("--clickup-id", type=int)
     who.add_argument("--select")
+    work = sub.add_parser("work-json", help="list project work as read-only JSON")
+    work.add_argument("--github")
+    work.add_argument("--confirm")
     space = sub.add_parser("workspace", help="preview or explicitly create a ficha worktree")
     space.add_argument("--id", required=True)
     space.add_argument("--branch", required=True)
@@ -461,5 +532,5 @@ def run(args):
     state = team.validate_project(root)
     if not state["ok"] or not state["team_mode"]:
         return state
-    action = {"identity": identity, "workspace": workspace}.get(args.command, inspect)
+    action = {"identity": identity, "workspace": workspace, "work-json": work_json}.get(args.command, inspect)
     return action(root, args, state)
