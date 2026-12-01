@@ -79,3 +79,79 @@ func TestSessionWorkspaceRequiresAcknowledgedSharingAndKeepsDirtyIsolation(t *te
 		t.Fatalf("session shutdown lost local work: %v", err)
 	}
 }
+
+func TestWorktreeAndBranchPersistAfterTerminalStops(t *testing.T) {
+	for _, test := range []struct{ name, file, flag string }{
+		{name: "clean"},
+		{name: "edited", file: "checked.txt"},
+		{name: "untracked", file: "new.txt"},
+		{name: "ignored", file: "ignored.txt"},
+		{name: "assume unchanged", file: "checked.txt", flag: "--assume-unchanged"},
+		{name: "skip worktree", file: "checked.txt", flag: "--skip-worktree"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			policy, repo := worktreeFixture(t)
+			exe, err := os.Executable()
+			if err != nil {
+				t.Fatal(err)
+			}
+			m := NewManager(workspaceResolver{repo}, []Program{{ID: "fixture", Bin: exe}})
+			m.workspacePolicy = policy
+			m.startProcess = func(string, []string, string, uint16, uint16) (process, error) {
+				return &workspaceProcess{closed: make(chan struct{})}, nil
+			}
+			t.Cleanup(m.Close)
+			if err := os.WriteFile(filepath.Join(repo, ".git", "info", "exclude"), []byte("ignored.txt\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			s, err := m.StartIn("project", "fixture", "SDD", DirectoryIsolated, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if test.flag != "" {
+				runFixtureGit(t, s.Directory, "update-index", test.flag, "--", test.file)
+			}
+			file := filepath.Join(s.Directory, test.file)
+			if test.file != "" {
+				if err := os.WriteFile(file, []byte("preserve"), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := m.Stop(s.ID); err != nil {
+				t.Fatal(err)
+			}
+			if branch := strings.TrimSpace(runFixtureGit(t, s.Directory, "branch", "--show-current")); branch != s.Branch {
+				t.Fatalf("retained worktree points at %q, want %q", branch, s.Branch)
+			}
+			runFixtureGit(t, repo, "show-ref", "--verify", "refs/heads/"+s.Branch)
+			if test.file != "" {
+				if data, err := os.ReadFile(file); err != nil || string(data) != "preserve" {
+					t.Fatalf("session shutdown changed worktree file: %q, %v", data, err)
+				}
+			}
+		})
+	}
+}
+
+func TestCreatedWorktreePersistsWhenTerminalCannotStart(t *testing.T) {
+	policy, repo := worktreeFixture(t)
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := NewManager(workspaceResolver{repo}, []Program{{ID: "fixture", Name: "Fixture", Bin: exe}})
+	m.workspacePolicy = policy
+	var directory string
+	m.startProcess = func(_ string, _ []string, cwd string, _, _ uint16) (process, error) {
+		directory = cwd
+		return nil, ErrUnavailable
+	}
+	t.Cleanup(m.Close)
+	if _, err := m.StartIn("project", "fixture", "SDD", DirectoryIsolated, false); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("expected start failure, got %v", err)
+	}
+	data, err := os.ReadFile(filepath.Join(directory, "checked.txt"))
+	if err != nil || string(data) != "original" {
+		t.Fatalf("failed start must keep its worktree, got %q, %v", data, err)
+	}
+}
