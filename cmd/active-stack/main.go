@@ -7,6 +7,7 @@
 //	active-stack install --headless   Non-interactive install (also implied by --mode/--agent).
 //	active-stack install --dry-run    Print the install plan; do not execute.
 //	active-stack install --help       Show all available flags.
+//	active-stack gui                  Serve the visual interface on this machine (127.0.0.1 only).
 //	active-stack memory branch        Show the memory mode and tag of the current Git branch.
 //	active-stack memory hook <name>   Agent hook (session-start, pre-read): event JSON on stdin.
 //	active-stack memory init          Set a project up for team memory (.engram files and .gitignore); proposes the commit, never runs it.
@@ -101,6 +102,8 @@ func main() {
 			fmt.Fprintf(os.Stderr, "error: %v\n", err)
 			os.Exit(1)
 		}
+	case "gui":
+		os.Exit(runGUICommand(os.Args[2:]))
 	case "memory":
 		if code := runMemoryDispatch(os.Args[2:], os.Stdout, os.Stderr); code != 0 {
 			os.Exit(code)

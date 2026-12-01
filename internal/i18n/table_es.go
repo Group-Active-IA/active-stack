@@ -168,6 +168,21 @@ var tableES = map[string]string{
 	"verify.cloud.project.desc":     "los archivos .engram/config.json y .engram/active-stack.json del proyecto son válidos",
 	"verify.cloud.project.invalid":  "%s no es válido: %s",
 	"verify.cloud.status_error":     "no se pudo leer el estado: %v",
+
+	// Visual interface (active-stack gui).
+	"gui.usage":            "Uso: active-stack gui [--port N] [--no-open] [--lang es|en]\n\nAbre el panel de Active Stack en esta máquina (solo 127.0.0.1).\n  --port N      puerto local, de 1 a 65535 (predeterminado %d)\n  --no-open     no abre el navegador; solo muestra la dirección\n  --lang es|en  idioma de los mensajes",
+	"gui.listening":        "Dirección del panel: %s",
+	"gui.stop":             "La dirección sirve una sola vez y vence en 2 minutos. Para apagarlo, Ctrl+C.",
+	"gui.stopped":          "Panel apagado.",
+	"gui.failed":           "No se pudo servir el panel: %v",
+	"gui.browser.failed":   "No se pudo abrir el navegador: %v. Abrí vos la dirección de arriba.",
+	"gui.port.unavailable": "El puerto %d no está disponible: %v",
+	"gui.port.offer":       "¿Usar el puerto %d? [s/N] ",
+	"gui.port.declined":    "No se inició nada. Para usar ese puerto, ejecutá: active-stack gui --port %d",
+	"gui.page.title":       "Panel de Active Stack",
+	"gui.page.connecting":  "Conectando…",
+	"gui.page.connected":   "Conectado a Active Stack",
+	"gui.page.failed":      "No hay acceso. La dirección sirve una sola vez y vence en 2 minutos: cerrá el comando y volvé a ejecutar `active-stack gui`.",
 }
 
 func init() {
