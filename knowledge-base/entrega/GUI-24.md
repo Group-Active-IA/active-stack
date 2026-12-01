@@ -11,7 +11,7 @@
 - **Depende de:** GUI-23.
 - **Zona:** `internal/gui/drivers/opencode/`.
 - **Modo:** SDD
-- **Responsable:** Giuliano Espejo Mezzabotta (`Giuliano-Espejo`)
+- **Responsable:** Matías Torres (`MatyAlts`)
 - **Revisa:** Emiliano Caceres (`cachi001`)
 - **Governance:** medio.
 
@@ -19,6 +19,8 @@
 
 - [ ] OpenCode usa el driver ACP si pasó la prueba 5.
 - [ ] Ninguna pantalla cambia por nombre de agente.
+
+Los proveedores y modelos salen de OpenCode. Si Claude Agent no funciona por ACP, se ofrece terminal para ese proveedor. La prueba usa OpenCode v2 y una cuenta conectada en la CLI oficial.
 
 ## Cómo retomar
 

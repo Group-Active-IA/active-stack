@@ -1,7 +1,7 @@
 # GUI-02 · `active-stack gui` levanta un servidor local seguro
 
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F1 (hito A) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
-- Estado: pendiente. Reparto aprobado el 2026-11-30.
+- Estado: **fusionada** ([PR #107](https://github.com/Group-Active-IA/active-stack/pull/107)).
 - Change de OpenSpec: `gui-servidor-seguro`, todavía sin crear.
 - Rama: `ui02-gui-servidor-seguro-UI` desde `main-UI`, PR a `main-UI`.
 

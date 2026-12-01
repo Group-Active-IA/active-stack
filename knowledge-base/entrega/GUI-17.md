@@ -11,7 +11,7 @@
 - **Depende de:** GUI-15.
 - **Zona:** `internal/gui/session/`, `web/src/screens/`.
 - **Modo:** SDD
-- **Responsable:** Gianfranco Canciani (`Gianfranco05`)
+- **Responsable:** Matías Torres (`MatyAlts`)
 - **Revisa:** Giuliano Espejo Mezzabotta (`Giuliano-Espejo`)
 - **Governance:** alto.
 

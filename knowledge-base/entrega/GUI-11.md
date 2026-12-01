@@ -11,7 +11,7 @@
 - **Depende de:** GUI-10.
 - **Zona:** `internal/gui/`, `internal/verify/`, `web/src/screens/`.
 - **Modo:** SDD
-- **Responsable:** Gianfranco Canciani (`Gianfranco05`)
+- **Responsable:** Matías Torres (`MatyAlts`)
 - **Revisa:** Giuliano Espejo Mezzabotta (`Giuliano-Espejo`)
 - **Governance:** alto.
 

@@ -1,7 +1,7 @@
 # GUI-04 · Aplicación web embebida, navegación y componentes base
 
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F1 (hito A) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
-- Estado: **en revisión**. Implementada el 2026-12-01 (25 de 25 tareas del change); [PR #111](https://github.com/Group-Active-IA/active-stack/pull/111) a `main-UI`. Matías Torres pidió dos cambios el 2026-12-01 (foco en las pestañas y alcance de la prueba 4); ya están resueltos y la revisión actual es de Gianfranco Canciani. Reparto aprobado el 2026-11-30.
+- Estado: **fusionada** ([PR #111](https://github.com/Group-Active-IA/active-stack/pull/111)).
 - Change de OpenSpec: `gui-frontend-base`, creado y válido (`openspec validate --strict`). Sin archivar: se archiva después del merge, con la evidencia de uso.
 - Rama: `ui04-gui-frontend-base-UI` desde `main-UI`, [PR #111](https://github.com/Group-Active-IA/active-stack/pull/111) a `main-UI`.
 

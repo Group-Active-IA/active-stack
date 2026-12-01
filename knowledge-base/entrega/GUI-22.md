@@ -11,8 +11,8 @@
 - **Depende de:** GUI-21.
 - **Zona:** `internal/gui/drivers/codex/`.
 - **Modo:** SDD
-- **Responsable:** Emiliano Caceres (`cachi001`)
-- **Revisa:** Matías Torres (`MatyAlts`)
+- **Responsable:** Matías Torres (`MatyAlts`)
+- **Revisa:** Emiliano Caceres (`cachi001`)
 - **Governance:** medio.
 
 ## Criterios de aceptación
@@ -22,7 +22,7 @@
 
 ## Antes de empezar
 
-Primer paso: prueba 2.
+La prueba 2 usa la sesión de ChatGPT en la CLI oficial mediante app-server, sin API key. La consulta de términos sigue pendiente para el eventual pase de main-UI a main. El chat puede desactivarse desde la interfaz.
 
 ## Cómo retomar
 

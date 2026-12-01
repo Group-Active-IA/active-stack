@@ -1,7 +1,7 @@
 # GUI-03 · Capa de aplicación común extraída de `headless`
 
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F1 (hito A) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
-- Estado: en revisión. PR [#113](https://github.com/Group-Active-IA/active-stack/pull/113) abierto hacia `main-UI`, revisión pedida a Emiliano Caceres.
+- Estado: **fusionada** ([PR #113](https://github.com/Group-Active-IA/active-stack/pull/113)).
 - Change de OpenSpec: `gui-capa-compartida`, activo, con archivo pendiente tras la integración.
 - Rama: `ui03-gui-capa-compartida-UI` desde `main-UI`, PR a `main-UI`.
 

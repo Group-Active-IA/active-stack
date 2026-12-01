@@ -11,7 +11,7 @@
 - **Depende de:** GUI-21.
 - **Zona:** `internal/gui/drivers/acp/`.
 - **Modo:** SDD
-- **Responsable:** Giuliano Espejo Mezzabotta (`Giuliano-Espejo`)
+- **Responsable:** Matías Torres (`MatyAlts`)
 - **Revisa:** Emiliano Caceres (`cachi001`)
 - **Governance:** medio.
 
@@ -22,7 +22,7 @@
 
 ## Antes de empezar
 
-Primer paso: prueba 5.
+La prueba 5 usa OpenCode v2 y Claude Agent a través de ACP, sin API key. Verifica mensaje, respuesta, diff, un permiso aprobado y otro rechazado. Registrar la salida real. Si solo Claude Agent queda fuera de ACP, ese proveedor se ofrece en terminal.
 
 ## Cómo retomar
 

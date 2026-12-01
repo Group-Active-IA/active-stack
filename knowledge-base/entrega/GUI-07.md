@@ -11,8 +11,8 @@
 - **Depende de:** GUI-06.
 - **Zona:** `internal/gui/providers/`, `web/src/agents/`.
 - **Modo:** SDD
-- **Responsable:** Emiliano Caceres (`cachi001`)
-- **Revisa:** Matías Torres (`MatyAlts`)
+- **Responsable:** Matías Torres (`MatyAlts`)
+- **Revisa:** Emiliano Caceres (`cachi001`)
 - **Governance:** medio.
 
 ## Criterios de aceptación

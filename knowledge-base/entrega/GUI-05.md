@@ -11,7 +11,7 @@
 - **Depende de:** GUI-02, GUI-03, GUI-04.
 - **Zona:** `internal/gui/providers/`, `web/src/generic/`, `web/src/screens/`.
 - **Modo:** SDD
-- **Responsable:** Giuliano Espejo Mezzabotta (`Giuliano-Espejo`)
+- **Responsable:** Matías Torres (`MatyAlts`)
 - **Revisa:** Emiliano Caceres (`cachi001`)
 - **Governance:** medio.
 

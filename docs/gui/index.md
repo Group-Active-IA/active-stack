@@ -9,7 +9,7 @@ Punto de entrada para cualquier persona o agente que quiera trabajar en la inter
 | Preparación del repo | Ordenar el repo y dejar propuesta y método | Juan Cruz Robledo | Integrada ([PR #97](https://github.com/Group-Active-IA/active-stack/pull/97)) |
 | [GUI-00](../../knowledge-base/entrega/GUI-00.md) | Decisiones, términos de uso, pruebas técnicas y **división de las tareas** | Juan Cruz Robledo | Cerrada para el desarrollo; consulta y archivo pendientes |
 
-**El reparto está aprobado:** 27 fichas, GUI-01 a GUI-27, en [CHANGES.md](../../CHANGES.md). **Ya se pueden tomar GUI-01 a GUI-04, en paralelo.** Las demás esperan sus dependencias.
+GUI-01 a GUI-04 están fusionadas. Matías Torres tiene a cargo GUI-05 a GUI-27. El alcance y las dependencias se mantienen en [CHANGES.md](../../CHANGES.md).
 
 ```mermaid
 flowchart LR

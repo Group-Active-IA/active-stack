@@ -11,8 +11,8 @@
 - **Depende de:** GUI-13.
 - **Zona:** `internal/gui/session/`, `web/src/screens/`.
 - **Modo:** SDD
-- **Responsable:** Emiliano Caceres (`cachi001`)
-- **Revisa:** Matías Torres (`MatyAlts`)
+- **Responsable:** Matías Torres (`MatyAlts`)
+- **Revisa:** Emiliano Caceres (`cachi001`)
 - **Governance:** alto.
 
 ## Criterios de aceptación
