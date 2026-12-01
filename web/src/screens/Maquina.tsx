@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { EstadoConfiguracion, EstadoPrograma, EstadoSesion } from "../agents/EstadosAgente";
 import { useIdioma } from "../i18n/idioma";
 import { Aviso, Boton, EstadoCarga, EstadoVacio, Insignia, Pestanas } from "../ui";
 import { cargarMaquina, type LecturaMaquina } from "./datosMaquina";
@@ -43,13 +44,16 @@ export function Maquina({ mostrarBackups = false }: { mostrarBackups?: boolean }
       contenido: (
         <section className={estilos.tarjeta}>
           <h2>{t("ruta.agentes")}</h2>
+          <p className={estilos.descripcion}>{t("agente.registro")}</p>
           {agents.length === 0 ? <EstadoVacio titulo={t("maquina.sinAgentes")} /> : (
             <table role="table" className={estilos.tabla}>
-              <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">{t("maquina.agente")}</th><th scope="col" role="columnheader">{t("maquina.programa")}</th></tr></thead>
+              <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">{t("maquina.agente")}</th><th scope="col" role="columnheader">{t("maquina.programa")}</th><th scope="col" role="columnheader">{t("agente.sesion")}</th><th scope="col" role="columnheader">Active Stack</th></tr></thead>
               <tbody role="rowgroup">{agents.map(agente => (
                 <tr key={agente.id} role="row">
                   <th scope="row" role="rowheader">{agente.name}</th>
-                  <td role="cell"><span aria-hidden="true" className={estilos.etiquetaMovil}>{t("maquina.programa")}</span><Insignia tono={agente.installed ? "ok" : "info"}>{t(agente.installed ? "maquina.instalado" : "maquina.noDetectado")}</Insignia></td>
+                  <td role="cell"><span aria-hidden="true" className={estilos.etiquetaMovil}>{t("maquina.programa")}</span><EstadoPrograma instalado={agente.installed} /></td>
+                  <td role="cell"><span aria-hidden="true" className={estilos.etiquetaMovil}>{t("agente.sesion")}</span><EstadoSesion estado={agente.session} /></td>
+                  <td role="cell"><span aria-hidden="true" className={estilos.etiquetaMovil}>Active Stack</span><EstadoConfiguracion estado={agente.configuration} /></td>
                 </tr>
               ))}</tbody>
             </table>

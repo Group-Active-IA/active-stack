@@ -48,6 +48,15 @@ export const es = {
   "maquina.sinDependencias": "Sin dependencias registradas.",
   "maquina.sinBackups": "No hay respaldos.",
   "maquina.backupsNoDisponibles": "No se pudieron consultar los respaldos.",
+  "agente.sesion": "Sesión",
+  "agente.sesionIniciada": "Iniciada",
+  "agente.sesionNoIniciada": "Sin iniciar",
+  "agente.noAplica": "No aplica",
+  "agente.noDisponible": "No disponible",
+  "agente.noInstalado": "No instalado",
+  "agente.configurado": "Configurado",
+  "agente.sinConfigurar": "Sin configurar",
+  "agente.registro": "La configuración se muestra según el registro de Active Stack.",
   "idioma.etiqueta": "Idioma",
 } as const;
 

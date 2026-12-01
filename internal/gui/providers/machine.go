@@ -13,6 +13,7 @@ import (
 	"github.com/Group-Active-IA/active-stack/internal/i18n"
 	"github.com/Group-Active-IA/active-stack/internal/model"
 	"github.com/Group-Active-IA/active-stack/internal/system"
+	"github.com/Group-Active-IA/active-stack/internal/update"
 )
 
 // MachineSnapshot contains only data intended for the machine overview.
@@ -25,9 +26,11 @@ type MachineSnapshot struct {
 }
 
 type MachineAgent struct {
-	ID        model.Agent `json:"id"`
-	Name      string      `json:"name"`
-	Installed bool        `json:"installed"`
+	ID            model.Agent          `json:"id"`
+	Name          string               `json:"name"`
+	Installed     bool                 `json:"installed"`
+	Session       MachineSession       `json:"session"`
+	Configuration MachineConfiguration `json:"configuration"`
 }
 
 type MachineDependency struct {
@@ -41,15 +44,15 @@ type MachineBackup struct {
 	FileCount int       `json:"fileCount"`
 }
 
-// MachineJSON serves fresh data when requested. The checks resolve programs
-// on PATH without launching them or inspecting credential/config files.
+// MachineJSON resolves binaries, delegates supported login status to the
+// agent CLI, and reads the Active Stack installation receipt.
 func MachineJSON(c *catalog.Catalog) func() ([]byte, error) {
 	return func() ([]byte, error) {
 		home, _ := os.UserHomeDir()
 		return json.Marshal(inspectMachine(c, home, func(program string) bool {
 			_, err := exec.LookPath(program)
 			return err == nil
-		}))
+		}, func(id model.Agent) MachineSession { return probeSession(home, id) }))
 	}
 }
 
@@ -66,7 +69,7 @@ var agentPrograms = map[model.Agent]machineProgram{
 	model.AgentAntigravity: {"Antigravity", "antigravity"},
 }
 
-func inspectMachine(c *catalog.Catalog, home string, hasProgram func(string) bool) MachineSnapshot {
+func inspectMachine(c *catalog.Catalog, home string, hasProgram func(string) bool, session func(model.Agent) MachineSession) MachineSnapshot {
 	out := MachineSnapshot{
 		SchemaVersion: 1,
 		Agents:        []MachineAgent{},
@@ -79,9 +82,30 @@ func inspectMachine(c *catalog.Catalog, home string, hasProgram func(string) boo
 			ids[id] = true
 		}
 	}
+	var configurados map[model.Agent]update.AgentSelection
+	if home != "" {
+		if state, err := update.LoadState(home); err == nil {
+			configurados = state.Agents
+		}
+	}
 	for id := range ids {
 		if program, known := agentPrograms[id]; known {
-			out.Agents = append(out.Agents, MachineAgent{id, program.name, hasProgram(program.executable)})
+			installed := hasProgram(program.executable)
+			status := SessionNotApplicable
+			if installed {
+				status = session(id)
+			}
+			configuration := ConfigurationUnknown
+			if configurados != nil {
+				configuration = ConfigurationUnmanaged
+				if _, ok := configurados[id]; ok {
+					configuration = ConfigurationManaged
+				}
+			}
+			out.Agents = append(out.Agents, MachineAgent{
+				ID: id, Name: program.name, Installed: installed,
+				Session: status, Configuration: configuration,
+			})
 		}
 	}
 	slices.SortFunc(out.Agents, func(a, b MachineAgent) int {

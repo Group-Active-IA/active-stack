@@ -35,10 +35,21 @@ func TestInspectMachineProjectsOnlyReadOnlyMetadata(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	machine := inspectMachine(c, home, func(program string) bool { return program == "codex" || program == "git" })
+	receipt := filepath.Join(home, ".active-stack", "installation.json")
+	if err := os.WriteFile(receipt, []byte(`{"version":1,"agents":{"claude":{"mode":"lite"}}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	machine := inspectMachine(c, home,
+		func(program string) bool { return program == "codex" || program == "git" },
+		func(id model.Agent) MachineSession {
+			if id != model.AgentCodex {
+				t.Fatalf("status probe ran for missing program %s", id)
+			}
+			return SessionStarted
+		})
 	if !reflect.DeepEqual(machine.Agents, []MachineAgent{
-		{ID: model.AgentClaude, Name: "Claude Code", Installed: false},
-		{ID: model.AgentCodex, Name: "Codex", Installed: true},
+		{ID: model.AgentClaude, Name: "Claude Code", Installed: false, Session: SessionNotApplicable, Configuration: ConfigurationManaged},
+		{ID: model.AgentCodex, Name: "Codex", Installed: true, Session: SessionStarted, Configuration: ConfigurationUnmanaged},
 	}) {
 		t.Fatalf("agents = %+v", machine.Agents)
 	}
@@ -63,9 +74,26 @@ func TestInspectMachineProjectsOnlyReadOnlyMetadata(t *testing.T) {
 
 func TestInspectMachineEmptyHomeCreatesNothing(t *testing.T) {
 	home := t.TempDir()
-	machine := inspectMachine(&catalog.Catalog{}, home, func(string) bool { return false })
+	machine := inspectMachine(&catalog.Catalog{}, home, func(string) bool { return false }, func(model.Agent) MachineSession { return SessionUnknown })
 	dir, err := os.ReadDir(home)
 	if err != nil || len(dir) != 0 || !machine.BackupsAvailable || len(machine.Backups) != 0 {
 		t.Fatalf("home=%v snapshot=%+v error=%v", dir, machine, err)
+	}
+}
+
+func TestInspectMachineUnreadableReceiptLeavesConfigurationUnknown(t *testing.T) {
+	home := t.TempDir()
+	dir := filepath.Join(home, ".active-stack")
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "installation.json"), []byte(`{"version":99}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	c := &catalog.Catalog{Harnesses: []model.Harness{{Agents: []model.Agent{model.AgentOpenCode}}}}
+	snapshot := inspectMachine(c, home, func(string) bool { return true }, func(model.Agent) MachineSession { return SessionUnknown })
+	agent := snapshot.Agents[0]
+	if !agent.Installed || agent.Session != SessionUnknown || agent.Configuration != ConfigurationUnknown {
+		t.Fatalf("agent = %+v", agent)
 	}
 }
