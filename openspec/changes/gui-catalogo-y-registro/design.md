@@ -28,7 +28,7 @@ GUI-02 aporta acceso local con validaciones de Host, origen y sesión. GUI-04 ap
 
 Design system revision: 2.
 Decision: yes (2026-12-01).
-Mockups: mockups/.
-Approval: pending.
-Preview: revisión y capturas de la versión final pendientes.
+Mockups: [Catálogo HTML y capturas](mockups/README.md).
+Approval: approved (2026-12-01, by Matías Torres).
+Preview: rendered (2026-12-01, 390 × 844 y 1440 × 900).
 Visual verify: pending.

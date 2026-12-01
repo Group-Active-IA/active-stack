@@ -25,6 +25,15 @@ export const es = {
   "pantalla.noEncontrada.titulo": "No se encontró la página",
   "pantalla.noEncontrada.cuerpo": "La dirección no corresponde a ninguna pantalla.",
   "pantalla.volver": "Volver al inicio",
+  "catalogo.descripcion": "Todos los arneses disponibles, generados desde el catálogo.",
+  "catalogo.todos": "Todos",
+  "catalogo.todosAgentes": "Todos los agentes",
+  "catalogo.tipo": "Tipo de arnés",
+  "catalogo.cargando": "Cargando catálogo",
+  "catalogo.error": "No se pudo cargar el catálogo.",
+  "catalogo.reintentar": "Reintentar",
+  "catalogo.vacio": "El catálogo está vacío.",
+  "catalogo.sinTipo": "Sin arneses de este tipo.",
   "idioma.etiqueta": "Idioma",
 } as const;
 

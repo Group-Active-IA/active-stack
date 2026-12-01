@@ -8,9 +8,9 @@
 
 ## 2. Catálogo y registro web
 
-- [ ] 2.1 Aprobar y guardar el mockup con capturas de escritorio y móvil.
-- [ ] 2.2 Consumir el contrato y añadir el registro con tarjeta y fila genéricas.
-- [ ] 2.3 Probar un arnés nuevo, referencias de registro válidas y estados de carga, vacío y error.
+- [x] 2.1 Aprobar y guardar el [mockup con capturas de escritorio y móvil](mockups/README.md).
+- [x] 2.2 Consumir el contrato y añadir el registro con tarjeta y fila genéricas.
+- [x] 2.3 Probar un arnés nuevo, referencias de registro válidas y estados de carga, vacío y error.
 
 ## 3. Verificación
 

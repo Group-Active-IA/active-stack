@@ -38,13 +38,17 @@ describe("tabla de rutas", () => {
 
 describe("recorrido de la navegación", () => {
   for (const r of RUTAS_DEL_SPEC) {
-    it(`abre ${r}: título, entrada actual y aviso de pantalla pendiente`, async () => {
+    it(`abre ${r}: título, entrada actual y contenido`, async () => {
       window.location.hash = `#/${r}`;
       render(<App />);
       const ruta = RUTAS.find((x) => x.ruta === r)!;
       const titulo = DICCIONARIOS.es[ruta.texto];
       expect(screen.getByRole("heading", { level: 1, name: titulo })).toBeDefined();
-      expect(screen.getByRole("status").textContent).toContain(DICCIONARIOS.es["pantalla.pendiente.titulo"]);
+      if (r === "catalogo") {
+        expect(screen.getByText(DICCIONARIOS.es["catalogo.descripcion"])).toBeDefined();
+      } else {
+        expect(screen.getByRole("status").textContent).toContain(DICCIONARIOS.es["pantalla.pendiente.titulo"]);
+      }
       const actual = document.querySelector('nav [aria-current="page"]');
       if (ruta.grupo) expect(actual?.textContent).toBe(titulo);
       else expect(actual).toBeNull();
