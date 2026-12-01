@@ -42,6 +42,7 @@ describe("modelos por fase", () => {
     expect(await screen.findByText("Selección guardada.")).toBeDefined();
     expect(JSON.parse(enviar.mock.calls[1]?.[1]?.body)).toEqual({
       confirmed: true,
+      reviewed: { explore:"haiku", verify:"opus" },
       overrides: { verify:"opus" },
     });
   });

@@ -26,10 +26,11 @@ const (
 )
 
 var (
-	ErrModelAssignment = errors.New("invalid phase model assignment")
-	modelPhases        = []string{"orchestrator", "explore", "propose", "apply", "verify", "archive", "default"}
-	claudeAliases      = []string{"haiku", "sonnet", "opus"}
-	modelPreferencesMu sync.Mutex
+	ErrModelAssignment        = errors.New("invalid phase model assignment")
+	ErrModelAssignmentChanged = errors.New("phase model assignments changed since review")
+	modelPhases               = []string{"orchestrator", "explore", "propose", "apply", "verify", "archive", "default"}
+	claudeAliases             = []string{"haiku", "sonnet", "opus"}
+	modelPreferencesMu        sync.Mutex
 )
 
 type ModelAssignmentPhase struct {
@@ -134,6 +135,19 @@ func LoadModelAssignments(home string) (map[string]string, error) {
 // SaveModelAssignments snapshots the previous preference through the GUI
 // backup store before atomically publishing the new document.
 func SaveModelAssignments(home string, assignments map[string]string) (ModelAssignmentSave, error) {
+	return saveModelAssignments(home, assignments, nil)
+}
+
+// SaveModelAssignmentsIfCurrent saves only if the choices reviewed by the
+// caller still match the persisted choices.
+func SaveModelAssignmentsIfCurrent(home string, assignments, reviewed map[string]string) (ModelAssignmentSave, error) {
+	if reviewed == nil {
+		return ModelAssignmentSave{}, ErrModelAssignment
+	}
+	return saveModelAssignments(home, assignments, reviewed)
+}
+
+func saveModelAssignments(home string, assignments, reviewed map[string]string) (ModelAssignmentSave, error) {
 	if !filepath.IsAbs(home) {
 		return ModelAssignmentSave{}, ErrModelAssignment
 	}
@@ -146,6 +160,9 @@ func SaveModelAssignments(home string, assignments map[string]string) (ModelAssi
 	old, err := LoadModelAssignments(home)
 	if err != nil {
 		return ModelAssignmentSave{}, err
+	}
+	if reviewed != nil && !maps.Equal(old, reviewed) {
+		return ModelAssignmentSave{}, ErrModelAssignmentChanged
 	}
 	if maps.Equal(old, assignments) {
 		return ModelAssignmentSave{}, nil
