@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -13,8 +14,11 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/Group-Active-IA/active-stack/internal/catalog"
+	"github.com/Group-Active-IA/active-stack/internal/gui/providers"
 	"github.com/Group-Active-IA/active-stack/internal/gui/server"
 	"github.com/Group-Active-IA/active-stack/internal/i18n"
+	"github.com/Group-Active-IA/active-stack/web"
 )
 
 const guiDefaultPort = 7420
@@ -98,13 +102,27 @@ func runGUI(args []string, env guiEnv) int {
 		return 0
 	}
 
+	c, err := catalog.Load()
+	if err != nil {
+		fmt.Fprintln(env.stderr, i18n.Tf(o.lang, "gui.failed", err))
+		return 1
+	}
+	catalogJSON, err := json.Marshal(providers.ProjectCatalog(c))
+	if err != nil {
+		fmt.Fprintln(env.stderr, i18n.Tf(o.lang, "gui.failed", err))
+		return 1
+	}
+	frontend, _ := web.Assets()
+
 	listener, code := guiListen(o, env)
 	if listener == nil {
 		return code
 	}
 	srv, err := server.New(server.Options{
-		Listener: listener,
-		Version:  env.version,
+		Listener:    listener,
+		Version:     env.version,
+		Frontend:    frontend,
+		CatalogJSON: catalogJSON,
 		Page: server.PageText{
 			Lang:       string(o.lang),
 			Title:      i18n.T(o.lang, "gui.page.title"),

@@ -46,6 +46,7 @@ var serverRules = rules{
 		"errors",
 		"html",
 		"io",
+		"io/fs",
 		"log",
 		"net",
 		"net/http",
@@ -59,13 +60,15 @@ var serverRules = rules{
 		"log": {"New"},
 		// Listening only: no connection ever starts here.
 		"net": {"Listen", "Listener", "ParseIP", "TCPAddr"},
-		// Serving only: neither the client nor anything that serves files.
+		// The only filesystem access is to the caller-provided embedded frontend.
+		"io/fs": {"FS", "ReadFile", "ValidPath"},
+		// Serving only: no client or on-disk file serving.
 		"net/http": {
 			"Cookie", "ErrServerClosed", "Error", "Handler", "HandlerFunc",
 			"MaxBytesReader", "MethodGet", "MethodHead", "MethodPost",
 			"NewServeMux", "Request", "ResponseWriter", "SameSiteStrictMode",
 			"Server", "SetCookie", "StatusBadRequest", "StatusForbidden",
-			"StatusInternalServerError", "StatusNoContent", "StatusUnauthorized",
+			"StatusInternalServerError", "StatusNoContent", "StatusUnauthorized", "StatusNotFound",
 		},
 	},
 }
@@ -77,12 +80,19 @@ var commandRules = map[string]rules{
 	// browser launcher.
 	"gui.go": {
 		imports: []string{
-			"bufio", "context", "errors", "flag", "fmt", "io", "net", "os",
+			"bufio", "context", "encoding/json", "errors", "flag", "fmt", "io", "net", "os",
 			"os/signal", "strings", "syscall",
+			internalPackages + "catalog",
+			internalPackages + "gui/providers",
 			internalPackages + "gui/server",
 			internalPackages + "i18n",
+			"github.com/Group-Active-IA/active-stack/web",
 		},
 		selectors: map[string][]string{
+			"encoding/json":                               {"Marshal"},
+			internalPackages + "catalog":                  {"Load"},
+			internalPackages + "gui/providers":            {"ProjectCatalog"},
+			"github.com/Group-Active-IA/active-stack/web": {"Assets"},
 			"fmt":                           {"Errorf", "Fprint", "Fprintf", "Fprintln"},
 			"net":                           {"Listener", "TCPAddr"},
 			"os":                            {"Interrupt", "Stderr", "Stdin", "Stdout"},

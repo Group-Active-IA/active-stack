@@ -68,7 +68,7 @@ func TestFrontendEmbebido(t *testing.T) {
 	}
 	fsys, ok := Assets()
 	if !ok {
-		t.Fatalf("el binario no lleva el frontend: falta dist/%s; compilá web/ antes (npm run build)", IndexFile)
+		t.Fatalf("el binario no lleva el frontend: falta %s en bundle/frontend.zip; compilá web/ antes (npm run build)", IndexFile)
 	}
 	html, err := fs.ReadFile(fsys, IndexFile)
 	if err != nil {

@@ -282,6 +282,13 @@ func checkScript(t *testing.T, script string) {
 	if want := `"/api/v1/auth/exchange" "/api/v1/meta"`; strings.Join(targets, " ") != want {
 		t.Errorf("script requests %v, want %s", targets, want)
 	}
+	// After authenticating, the only navigation is to the fixed same-origin
+	// frontend path. Keep rejecting a second redirect or computed destination.
+	const allowedNavigation = `location.replace("/app/");`
+	if strings.Count(code, allowedNavigation) != 1 {
+		t.Error("script must use one literal redirect to the frontend")
+	}
+	code = strings.Replace(code, allowedNavigation, "", 1)
 	for _, banned := range []string{
 		"console.", "localStorage", "sessionStorage", "indexedDB", "document.cookie", "innerHTML",
 		"XMLHttpRequest", "sendBeacon", "WebSocket", "EventSource", "Image(", "import(", "eval(",
