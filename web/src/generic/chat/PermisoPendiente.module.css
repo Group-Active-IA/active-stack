@@ -1,0 +1,18 @@
+.permiso { display: grid; gap: var(--as-space-3); }
+.permiso h3, .permiso p { margin: 0; }
+.diff {
+  padding: var(--as-space-3);
+  border: 1px solid var(--as-color-line);
+  border-radius: var(--as-radius-md);
+  background: var(--as-color-surface-sunken);
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 36vh;
+  overflow: auto;
+}
+.antes, .despues { display: block; }
+.antes { color: var(--as-color-danger); }
+.despues { color: var(--as-color-ok); }
+.hora { color: var(--as-color-text-muted); }
+.acciones { display: flex; gap: var(--as-space-2); flex-wrap: wrap; }

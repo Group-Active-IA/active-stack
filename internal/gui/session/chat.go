@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"sync"
+	"time"
 
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers/claude"
@@ -13,16 +14,19 @@ import (
 const maxChatEvents = 128
 
 type chat struct {
-	mu        sync.Mutex
-	id        string
-	project   string
-	directory string
-	running   bool
-	session   drivers.Session
-	events    []chatEvent
-	sequence  uint64
-	pending   *drivers.Approval
-	done      chan struct{}
+	mu            sync.Mutex
+	id            string
+	project       string
+	directory     string
+	running       bool
+	session       drivers.Session
+	events        []chatEvent
+	sequence      uint64
+	pending       *pendingChatApproval
+	capabilities  drivers.Capabilities
+	approvalsSeen map[string]struct{}
+	approvalTTL   time.Duration
+	done          chan struct{}
 }
 
 type chatEvent struct {
@@ -31,11 +35,11 @@ type chatEvent struct {
 }
 
 type chatOutput struct {
-	ID      string            `json:"id"`
-	Events  []chatEvent       `json:"events"`
-	Pending *drivers.Approval `json:"pending,omitempty"`
-	Running bool              `json:"running"`
-	Dropped bool              `json:"dropped"`
+	ID      string               `json:"id"`
+	Events  []chatEvent          `json:"events"`
+	Pending *pendingChatApproval `json:"pending,omitempty"`
+	Running bool                 `json:"running"`
+	Dropped bool                 `json:"dropped"`
 }
 
 // ConfigureClaudeChat uses the CLI program selected from the catalog.
@@ -106,7 +110,8 @@ func (m *Manager) startChat(project, agent string, choice DirectoryChoice, allow
 		}
 		return nil, ErrUnavailable
 	}
-	c := &chat{id: id, project: project, directory: directory, running: true, session: session, done: make(chan struct{})}
+	c := &chat{id: id, project: project, directory: directory, running: true, session: session,
+		capabilities: driver.Capabilities(), approvalTTL: approvalLifetime, approvalsSeen: make(map[string]struct{}), done: make(chan struct{})}
 	m.chats[id] = c
 	go m.watchChat(c, tree)
 	return c, nil
@@ -114,30 +119,75 @@ func (m *Manager) startChat(project, agent string, choice DirectoryChoice, allow
 
 func (m *Manager) watchChat(c *chat, tree *ownedWorktree) {
 	defer close(c.done)
+	rejected := make(chan string, 8)
+	defer close(rejected)
+	go func() {
+		for id := range rejected {
+			denyChatApproval(c.session, id)
+		}
+	}()
+events:
 	for event := range c.session.Events() {
 		c.mu.Lock()
-		c.sequence++
-		if len(c.events) == maxChatEvents {
-			c.events = append(c.events[:0], c.events[1:]...)
+		if event.Type == "approval.requested" {
+			register, deny := c.trackApproval(event.Approval)
+			if register {
+				// The validated preview is exposed only while pending.
+				c.appendEvent(drivers.Event{Type: event.Type, RequestID: event.Approval.ID})
+			}
+			c.mu.Unlock()
+			if deny {
+				// Drivers may wait for Events() to be drained before accepting a decision.
+				select {
+				case rejected <- event.Approval.ID:
+				default:
+					break events
+				}
+			}
+			continue
 		}
-		c.events = append(c.events, chatEvent{c.sequence, event})
 		switch event.Type {
-		case "approval.requested":
-			c.pending = event.Approval
-		case "approval.resolved", "turn.failed", "turn.cancelled":
-			c.pending = nil
+		case "approval.resolved":
+			if c.pending != nil && c.pending.ID == event.RequestID {
+				c.clearApproval()
+				c.recordDecision(event.RequestID, event.Decision, "driver")
+			}
+		case "turn.completed", "turn.failed", "turn.cancelled":
+			if c.pending != nil {
+				id := c.pending.ID
+				c.clearApproval()
+				c.recordDecision(id, "", "turnEnded")
+			}
+			c.appendEvent(event)
+		default:
+			c.appendEvent(event)
 		}
 		c.mu.Unlock()
 	}
+	c.mu.Lock()
+	c.running = false
+	if c.pending != nil {
+		id := c.pending.ID
+		c.clearApproval()
+		c.recordDecision(id, "", "closed")
+	}
+	c.mu.Unlock()
 	_ = c.session.Close()
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	c.mu.Lock()
-	c.running, c.pending = false, nil
-	c.mu.Unlock()
 	if tree != nil && m.countInDirectory(tree.path) == 0 {
 		tree.removeClean()
 	}
+}
+
+// appendEvent is called with the chat mutex held.
+func (c *chat) appendEvent(event drivers.Event) {
+	event.Approval = nil
+	c.sequence++
+	if len(c.events) == maxChatEvents {
+		c.events = append(c.events[:0], c.events[1:]...)
+	}
+	c.events = append(c.events, chatEvent{c.sequence, event})
 }
 
 func (m *Manager) getChat(project, id string) (*chat, error) {

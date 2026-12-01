@@ -195,7 +195,7 @@ func reviewableApproval(dir string, e wireEvent) (drivers.Approval, bool) {
 	if err != nil || !filepath.IsLocal(rel) || filepath.Clean(parent) != filepath.Join(root, filepath.Dir(path)) {
 		return drivers.Approval{}, false
 	}
-	result := drivers.Approval{ID: e.RequestID, Tool: e.Request.Tool, Path: path}
+	result := drivers.Approval{ID: e.RequestID, Tool: e.Request.Tool, Path: filepath.ToSlash(path)}
 	// A Write may replace a file. Refuse overwrites; only Edit can change
 	// existing regular files and shows both old and new text.
 	info, err := os.Lstat(filepath.Join(dir, path))
@@ -204,11 +204,13 @@ func reviewableApproval(dir string, e wireEvent) (drivers.Approval, bool) {
 		if !os.IsNotExist(err) {
 			return drivers.Approval{}, false
 		}
+		result.Operation = drivers.CreateFile
 		result.After = input.Content
 	case "Edit":
 		if err != nil || !info.Mode().IsRegular() || input.Before == "" {
 			return drivers.Approval{}, false
 		}
+		result.Operation = drivers.EditFile
 		result.Before, result.After = input.Before, input.After
 	default:
 		return drivers.Approval{}, false
