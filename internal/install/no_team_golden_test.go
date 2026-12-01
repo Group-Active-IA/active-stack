@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"testing"
 
 	"github.com/Group-Active-IA/active-stack/internal/install"
@@ -70,6 +71,13 @@ func TestInstallWithoutTeamFunctionsIsByteIdentical(t *testing.T) {
 	var want map[string]map[string]string
 	if err := json.Unmarshal(raw, &want); err != nil {
 		t.Fatal(err)
+	}
+	if runtime.GOOS == "windows" {
+		// Codex records native path separators in its managed inventory.
+		const inventory = ".agents/skills/sdd-orchestrator/.active-stack-managed.json"
+		const windowsHash = "35cb4ea3b95ac267e5abec0cc731508c40c85fc8c4568d0b96d2bf81064e69b4"
+		want["lite/codex"][inventory] = windowsHash
+		want["custom-sin-cloud/codex"][inventory] = windowsHash
 	}
 	for name, hashes := range got {
 		if !reflect.DeepEqual(hashes, want[name]) {
