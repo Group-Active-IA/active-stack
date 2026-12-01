@@ -93,7 +93,7 @@ func (m *Manager) startChat(request context.Context, project, agent string, choi
 	id := hex.EncodeToString(random[:])
 	life, cancel := context.WithCancel(context.Background())
 	reservation := chatReservation{directory: root.Name(), cancel: cancel, done: make(chan struct{})}
-	driver, tree, err := m.reserveChat(id, agent, choice, allowShared, &reservation)
+	driver, err := m.reserveChat(id, agent, choice, allowShared, &reservation)
 	if err != nil {
 		cancel()
 		return nil, err
@@ -115,7 +115,7 @@ func (m *Manager) startChat(request context.Context, project, agent string, choi
 			capabilities: driver.Capabilities(), approvalTTL: approvalLifetime, approvalsSeen: make(map[string]struct{}), done: make(chan struct{})}
 		delete(m.startingChats, id)
 		m.chats[id] = c
-		go m.watchChat(c, tree)
+		go m.watchChat(c)
 		m.mu.Unlock()
 		return c, nil
 	}
@@ -127,44 +127,39 @@ func (m *Manager) startChat(request context.Context, project, agent string, choi
 	}
 	m.mu.Lock()
 	delete(m.startingChats, id)
-	if tree != nil && m.countInDirectory(tree.path) == 0 {
-		tree.removeClean()
-	}
 	m.mu.Unlock()
 	return nil, ErrUnavailable
 }
 
-func (m *Manager) reserveChat(id, agent string, choice DirectoryChoice, allowShared bool, start *chatReservation) (drivers.AgentDriver, *ownedWorktree, error) {
+func (m *Manager) reserveChat(id, agent string, choice DirectoryChoice, allowShared bool, start *chatReservation) (drivers.AgentDriver, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	driver := m.drivers[agent]
 	if driver == nil || !driver.Capabilities().Chat {
-		return nil, nil, ErrUnavailable
+		return nil, ErrUnavailable
 	}
 	if m.closed || len(m.sessions)+len(m.chats)+len(m.startingChats) >= maxSessions {
-		return nil, nil, ErrBusy
+		return nil, ErrBusy
 	}
-	var tree *ownedWorktree
 	switch choice {
 	case DirectoryCurrent:
 		if !allowShared && m.countInDirectory(start.directory) != 0 {
-			return nil, nil, ErrSharedDirectory
+			return nil, ErrSharedDirectory
 		}
 	case DirectoryIsolated:
-		var err error
-		tree, err = m.workspacePolicy.create(start.directory, id)
+		tree, err := m.workspacePolicy.create(start.directory, id)
 		if err != nil {
-			return nil, nil, ErrUnavailable
+			return nil, ErrUnavailable
 		}
 		start.directory = tree.path
 	default:
-		return nil, nil, ErrInvalid
+		return nil, ErrInvalid
 	}
 	m.startingChats[id] = *start
-	return driver, tree, nil
+	return driver, nil
 }
 
-func (m *Manager) watchChat(c *chat, tree *ownedWorktree) {
+func (m *Manager) watchChat(c *chat) {
 	defer close(c.done)
 	defer c.cancel()
 	rejected := make(chan string, 8)
@@ -221,11 +216,6 @@ events:
 	}
 	c.mu.Unlock()
 	_ = c.session.Close()
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if tree != nil && m.countInDirectory(tree.path) == 0 {
-		tree.removeClean()
-	}
 }
 
 // appendEvent is called with the chat mutex held.

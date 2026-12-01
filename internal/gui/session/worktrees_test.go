@@ -46,48 +46,6 @@ func TestWorktreePreviewLeavesHomeUntouched(t *testing.T) {
 	}
 }
 
-func TestWorktreeCleanupRetainsChangesAndUnknownFiles(t *testing.T) {
-	for _, name := range []string{"checked.txt", "new.txt", "ignored.txt"} {
-		t.Run(name, func(t *testing.T) {
-			policy, repo := worktreeFixture(t)
-			ignore := filepath.Join(repo, ".git", "info", "exclude")
-			if err := os.WriteFile(ignore, []byte("ignored.txt\n"), 0600); err != nil {
-				t.Fatal(err)
-			}
-			tree, err := policy.create(repo, strings.Repeat("a1", 16))
-			if err != nil {
-				t.Fatal(err)
-			}
-			path := filepath.Join(tree.path, name)
-			if err := os.WriteFile(path, []byte("preserve"), 0600); err != nil {
-				t.Fatal(err)
-			}
-			if tree.removeClean() {
-				t.Fatal("automatically removed worktree containing local changes")
-			}
-			if data, err := os.ReadFile(path); err != nil || string(data) != "preserve" {
-				t.Fatalf("missing file after attempted cleanup: %v", err)
-			}
-		})
-	}
-}
-
-func TestWorktreeCleanupRemovesOnlyOwnedCleanDirectoryAndRetainsBranch(t *testing.T) {
-	policy, repo := worktreeFixture(t)
-	tree, err := policy.create(repo, strings.Repeat("b2", 16))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !tree.removeClean() {
-		t.Fatal("clean owned worktree not removed")
-	}
-	if _, err := os.Stat(tree.path); !os.IsNotExist(err) {
-		t.Fatalf("worktree still exists: %v", err)
-	}
-	runFixtureGit(t, repo, "show-ref", "--verify", "refs/heads/"+tree.branch)
-	runFixtureGit(t, repo, "rev-parse", "--verify", "HEAD")
-}
-
 func TestWorktreeCreationRefusesNestedRegisteredPath(t *testing.T) {
 	policy, repo := worktreeFixture(t)
 	subdir := filepath.Join(repo, "nested")
@@ -96,28 +54,5 @@ func TestWorktreeCreationRefusesNestedRegisteredPath(t *testing.T) {
 	}
 	if _, err := policy.create(subdir, strings.Repeat("c3", 16)); err == nil {
 		t.Fatal("worktree creation escaped the registered directory")
-	}
-}
-
-func TestWorktreeCleanupRetainsChangesHiddenByIndexFlags(t *testing.T) {
-	for _, flag := range []string{"--assume-unchanged", "--skip-worktree"} {
-		t.Run(flag, func(t *testing.T) {
-			policy, repo := worktreeFixture(t)
-			tree, err := policy.create(repo, strings.Repeat("d4", 16))
-			if err != nil {
-				t.Fatal(err)
-			}
-			runFixtureGit(t, tree.path, "update-index", flag, "--", "checked.txt")
-			modified := filepath.Join(tree.path, "checked.txt")
-			if err := os.WriteFile(modified, []byte("hidden change"), 0600); err != nil {
-				t.Fatal(err)
-			}
-			if tree.removeClean() {
-				t.Fatal("cleanup removed a worktree with index-hidden changes")
-			}
-			if data, err := os.ReadFile(modified); err != nil || string(data) != "hidden change" {
-				t.Fatalf("file altered during cleanup: %v", err)
-			}
-		})
 	}
 }
