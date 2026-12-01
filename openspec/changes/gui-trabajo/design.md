@@ -12,3 +12,7 @@ GitHub CLI recibe el destino explícito derivado de origin, limitado a GitHub.co
 - Approval: approved (2026-12-01, by Matías Torres).
 - Preview: rendered (2026-12-01, [desktop](mockups/GUI-18/previews/desktop.png), [mobile](mockups/GUI-18/previews/mobile.png)).
 - Visual verify: differences (2026-12-01), [capturas y evaluación](verificacion.md).
+
+## Metadatos Git enlazados
+
+Trabajo reconoce un gitfile regular en el proyecto y explica el límite para consultar revisiones. El origen de GitHub se toma únicamente del directorio Git dentro del proyecto registrado. La identificación con GitHub CLI sigue disponible por separado.

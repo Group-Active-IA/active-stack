@@ -41,3 +41,12 @@ it("explica por separado las dependencias ausentes", async () => {
   expect(await screen.findByText(/Se necesita Python/)).toBeDefined();
   expect(screen.getByText(/Se necesita GitHub CLI/)).toBeDefined();
 });
+
+it("explains the linked Git metadata limit without claiming the origin is missing", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+    python: "available", github: "linkedMetadata", linkedGitMetadata: true, reviews: [],
+  })));
+  renderWork();
+  expect(await screen.findByText(/usa metadatos de Git enlazados/)).toBeDefined();
+  expect(screen.queryByText(/no tiene un origen de GitHub/)).toBeNull();
+});

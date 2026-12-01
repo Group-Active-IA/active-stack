@@ -67,3 +67,31 @@ func TestProjectWorkRecognizesOnlyGitHubRepositoryOrigins(t *testing.T) {
 		}
 	}
 }
+
+func TestProjectWorkRecognizesConfinedGitfile(t *testing.T) {
+	dir := t.TempDir()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	if projectHasLinkedReviewMetadata(root) {
+		t.Fatal("missing Git metadata must not look linked")
+	}
+	// The target need not exist. Detection reads only the file in the project.
+	if err := root.WriteFile(".git", []byte("gitdir: ../external/.git/worktrees/fixture\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", t.TempDir())
+	var work ProjectWork
+	projectGitHub(context.Background(), root, dir, &work)
+	if !work.LinkedGitMetadata || work.GitHub != "missing" || len(work.Reviews) != 0 {
+		t.Fatalf("expected known linked metadata and missing GitHub CLI, got %+v", work)
+	}
+	if err := root.WriteFile(".git", []byte("gitdir: \n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if projectHasLinkedReviewMetadata(root) {
+		t.Fatal("empty Git target must not look linked")
+	}
+}

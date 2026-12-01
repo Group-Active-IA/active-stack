@@ -19,11 +19,12 @@ import (
 )
 
 type ProjectWork struct {
-	Identity json.RawMessage `json:"identity,omitempty"`
-	Python   string          `json:"python"`
-	GitHub   string          `json:"github"`
-	Account  string          `json:"account,omitempty"`
-	Reviews  []WorkReview    `json:"reviews"`
+	Identity          json.RawMessage `json:"identity,omitempty"`
+	Python            string          `json:"python"`
+	GitHub            string          `json:"github"`
+	Account           string          `json:"account,omitempty"`
+	Reviews           []WorkReview    `json:"reviews"`
+	LinkedGitMetadata bool            `json:"linkedGitMetadata,omitempty"`
 }
 
 type WorkReview struct {
@@ -108,7 +109,15 @@ func workCommandInput(ctx context.Context, dir, binary string, stdin []byte, arg
 	return cmd.Output()
 }
 
+// A regular gitfile identifies linked metadata without authorizing its target.
+func projectHasLinkedReviewMetadata(root *os.Root) bool {
+	gitfile, err := readSummaryFile(root, ".git", 4096)
+	target, linked := strings.CutPrefix(strings.TrimRight(string(gitfile), "\r\n"), "gitdir: ")
+	return err == nil && linked && target != "" && !strings.ContainsAny(target, "\r\n\x00")
+}
+
 func projectGitHub(ctx context.Context, root *os.Root, dir string, out *ProjectWork) {
+	out.LinkedGitMetadata = projectHasLinkedReviewMetadata(root)
 	gh, err := exec.LookPath("gh")
 	if err != nil {
 		out.GitHub = "missing"
@@ -120,6 +129,10 @@ func projectGitHub(ctx context.Context, root *os.Root, dir string, out *ProjectW
 		return
 	}
 	out.Account = strings.TrimSpace(string(account))
+	if out.LinkedGitMetadata {
+		out.GitHub = "linkedMetadata"
+		return
+	}
 	out.GitHub = "noRemote"
 	config, err := readSummaryFile(root, ".git/config", 128<<10)
 	if err != nil {

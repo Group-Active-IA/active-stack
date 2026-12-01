@@ -15,7 +15,8 @@ interface Ficha {
 
 interface TrabajoDatos {
   python: "available" | "unavailable" | "missing";
-  github: "available" | "unavailable" | "missing" | "noRemote";
+  github: "available" | "unavailable" | "missing" | "noRemote" | "linkedMetadata";
+  linkedGitMetadata?: boolean;
   account?: string;
   identity?: {
     ok: boolean;
@@ -32,6 +33,7 @@ interface TrabajoDatos {
 
 const texto = {
   es: {
+    gitEnlazado: "La carpeta usa metadatos de Git enlazados. La consulta de revisiones requiere un remoto en el directorio Git de la carpeta registrada.",
     abrir: "Seleccioná un proyecto para ver su trabajo.", elegir: "Ver proyectos", cargando: "Consultando trabajo",
     error: "No se pudo consultar el trabajo del proyecto.", identidad: "Identidad", fichas: "Mis fichas",
     revisiones: "Revisiones pedidas", confirmar: "Confirmar identidad en esta pestaña",
@@ -45,9 +47,10 @@ const texto = {
       unavailable: "No se pudo consultar la identidad con Python.", available: "" },
     github: { missing: "Se necesita GitHub CLI (gh) para consultar la cuenta y las revisiones.",
       unavailable: "No se pudo consultar GitHub. Verificá tu sesión con gh auth status.",
-      noRemote: "El proyecto no tiene un origen de GitHub disponible para consultar revisiones.", available: "" },
+      noRemote: "El proyecto no tiene un origen de GitHub disponible para consultar revisiones.", linkedMetadata: "", available: "" },
   },
   en: {
+    gitEnlazado: "This folder uses linked Git metadata. Review lookup requires a remote in the registered folder’s Git directory.",
     abrir: "Select a project to see its work.", elegir: "View projects", cargando: "Loading work",
     error: "Project work could not be loaded.", identidad: "Identity", fichas: "My work items",
     revisiones: "Review requests", confirmar: "Confirm identity for this tab",
@@ -60,7 +63,7 @@ const texto = {
       unavailable: "The identity lookup with Python failed.", available: "" },
     github: { missing: "GitHub CLI (gh) is required to look up your account and reviews.",
       unavailable: "GitHub could not be reached. Check your session with gh auth status.",
-      noRemote: "The project does not have a usable GitHub origin for review lookup.", available: "" },
+      noRemote: "The project does not have a usable GitHub origin for review lookup.", linkedMetadata: "", available: "" },
   },
 };
 
@@ -135,13 +138,14 @@ export function Trabajo({ projectId }: { projectId: string | null }) {
       </section>
       <section className={`${styles.panel} ${styles.revisiones}`}>
         <h2>{t.revisiones}</h2>
+        {data.linkedGitMetadata && <p>{t.gitEnlazado}</p>}
         {data.github === "available" ? (
           data.reviews.length ? (
             <ul className={styles.lista}>{data.reviews.map((review) => (
               <li key={review.number}><a href={review.url} target="_blank" rel="noreferrer">#{review.number} · {review.title}</a></li>
             ))}</ul>
           ) : <p>{t.sinRevisiones}</p>
-        ) : <p>{t.github[data.github]}</p>}
+        ) : data.github !== "linkedMetadata" && <p>{t.github[data.github]}</p>}
       </section>
     </div>
   );
