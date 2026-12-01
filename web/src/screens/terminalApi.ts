@@ -1,6 +1,14 @@
 import { fetchAPI } from "../generic/api";
 
 export type ModoTrabajo = "SDD" | "ODD";
+export type DirectorioSesion = "current" | "isolated";
+export interface CarpetaTrabajo {
+  directory: string;
+  branch?: string;
+  shared: number;
+  createAllowed: boolean;
+}
+export class ErrorCarpetaCompartida extends Error {}
 export interface SesionTerminal {
   id: string;
   projectId: string;
@@ -9,17 +17,26 @@ export interface SesionTerminal {
   agentName: string;
   mode: ModoTrabajo;
   running: boolean;
+  branch?: string;
+  isolated?: boolean;
 }
 interface VistaTerminal {
   supported: boolean;
   programs: {id: string; name: string}[];
   sessions: SesionTerminal[];
+  workspace?: CarpetaTrabajo;
 }
 interface Salida {data: string; offset: number; running: boolean; dropped: boolean}
 
 async function pedir<T>(ruta: string, init?: RequestInit): Promise<T> {
   const respuesta = await fetchAPI(`/api/v1/sessions${ruta}`, init);
-  if (!respuesta.ok) throw Error("Terminal no disponible");
+  if (!respuesta.ok) {
+    if (respuesta.status === 409 && respuesta.headers.get("Content-Type")?.includes("application/json")) {
+      const dato = await respuesta.json();
+      if (dato.code === "shared_directory") throw new ErrorCarpetaCompartida();
+    }
+    throw Error("Terminal no disponible");
+  }
   if (respuesta.status === 204) return undefined as T;
   return await respuesta.json() as T;
 }
@@ -33,8 +50,8 @@ function enviar<T>(ruta: string, cuerpo: object, signal?: AbortSignal) {
 export const terminalAPI = {
   listar: (projectId: string, signal: AbortSignal) =>
     pedir<VistaTerminal>(`?${new URLSearchParams({projectId})}`, {signal}),
-  abrir: (projectId: string, agent: string, mode: ModoTrabajo) =>
-    enviar<SesionTerminal>("", {projectId, agent, mode}),
+  abrir: (projectId: string, agent: string, mode: ModoTrabajo, directoryChoice?: DirectorioSesion, allowShared?: boolean) =>
+    enviar<SesionTerminal>("", {projectId, agent, mode, directoryChoice, allowShared}),
   salida: (id: string, offset: number, signal: AbortSignal) =>
     pedir<Salida>(`/output?${new URLSearchParams({id, offset:String(offset)})}`, {signal}),
   escribir: (id: string, data: string, signal: AbortSignal) => enviar<void>("/input", {id,data}, signal),

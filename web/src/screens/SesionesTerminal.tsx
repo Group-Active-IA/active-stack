@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useIdioma } from "../i18n/idioma";
 import { Aviso, Boton, EstadoCarga } from "../ui";
-import { terminalAPI, type ModoTrabajo, type SesionTerminal } from "./terminalApi";
+import { ErrorCarpetaCompartida, terminalAPI, type CarpetaTrabajo, type DirectorioSesion, type ModoTrabajo, type SesionTerminal } from "./terminalApi";
+import { SeleccionCarpeta } from "./SeleccionCarpeta";
 import { TerminalViewport } from "./TerminalViewport";
 import estilos from "./SesionesTerminal.module.css";
 
@@ -38,6 +39,8 @@ export function SesionesTerminal({projectId}: {projectId: string | null}) {
   const [mostrando, setMostrando] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState(false);
+  const [workspace, setWorkspace] = useState<CarpetaTrabajo>();
+  const [carpeta, setCarpeta] = useState<DirectorioSesion>("current");
 
   useEffect(() => {
     if (!projectId) return;
@@ -45,6 +48,8 @@ export function SesionesTerminal({projectId}: {projectId: string | null}) {
     void terminalAPI.listar(projectId, control.signal).then(datos => {
       if (control.signal.aborted) return;
       setLista(datos.sessions);
+      setWorkspace(datos.workspace);
+      if (datos.workspace?.createAllowed && datos.workspace.shared > 0) setCarpeta("isolated");
       setProgramas(datos.programs);
       setSoportado(datos.supported);
       setAgente(datos.programs[0]?.id ?? "");
@@ -64,9 +69,25 @@ export function SesionesTerminal({projectId}: {projectId: string | null}) {
     if (ocupado || !agente) return;
     setOcupado(true); setError(false);
     try {
-      const nueva = await terminalAPI.abrir(proyecto, agente, modo);
+      const nueva = await terminalAPI.abrir(proyecto, agente, modo, workspace ? carpeta : undefined,
+        workspace ? carpeta === "current" && workspace.shared > 0 : undefined);
       setLista(anteriores => [...(anteriores ?? []), nueva]); setActual(nueva.id); setMostrando(false);
-    } catch { setError(true); } finally { setOcupado(false); }
+      if (!nueva.isolated) {
+        setWorkspace(dato => dato ? { ...dato, shared: dato.shared + 1 } : dato);
+        if (workspace?.createAllowed) setCarpeta("isolated");
+      }
+    } catch (e) {
+      if (e instanceof ErrorCarpetaCompartida) {
+        const controlador = new AbortController();
+        try {
+          const datos = await terminalAPI.listar(proyecto, controlador.signal);
+          if (datos.workspace) {
+            setWorkspace(datos.workspace);
+            setCarpeta(datos.workspace.createAllowed ? "isolated" : "current");
+          }
+        } catch { setError(true); }
+      } else setError(true);
+    } finally { setOcupado(false); }
   }
 
   async function cerrar(id: string) {
@@ -74,6 +95,8 @@ export function SesionesTerminal({projectId}: {projectId: string | null}) {
     setOcupado(true); setError(false);
     try {
       await terminalAPI.cerrar(id);
+      const cerrada = lista?.find(s => s.id === id);
+      if (cerrada?.running && !cerrada.isolated) setWorkspace(dato => dato ? { ...dato, shared: Math.max(0, dato.shared - 1) } : dato);
       const siguientes = lista?.filter(s => s.id !== id) ?? [];
       setLista(siguientes); setActual(siguientes[0]?.id ?? "");
     } catch { setError(true); } finally { setOcupado(false); }
@@ -90,7 +113,7 @@ export function SesionesTerminal({projectId}: {projectId: string | null}) {
     {error && <Aviso tono="error">{t.error}</Aviso>}
     {!soportado ? <Aviso tono="atencion">{t.noSoportado}</Aviso>
       : programas.length === 0 ? <Aviso tono="info">{t.noInstalado}</Aviso> : null}
-    {mostrando && <form className={estilos.panel} onSubmit={e => {e.preventDefault(); void abrir();}}>
+    {mostrando && <form className={estilos.panel} onSubmit={e => {e.preventDefault(); if (!workspace) void abrir();}}>
       <h2>{t.nueva}</h2>
       <label>{t.agente}<select value={agente} onChange={e => setAgente(e.target.value)}>
         {programas.map(programa => <option key={programa.id} value={programa.id}>{programa.name}</option>)}
@@ -98,15 +121,16 @@ export function SesionesTerminal({projectId}: {projectId: string | null}) {
       <label>{t.modo}<select value={modo} onChange={e => setModo(e.target.value === "ODD" ? "ODD" : "SDD")}>
         <option>SDD</option><option>ODD</option>
       </select></label>
+      {workspace && <SeleccionCarpeta estado={workspace} seleccion={carpeta} cambiar={setCarpeta} ocupado={ocupado} continuar={abrir} />}
       <div className={estilos.sesiones}>
-        <Boton variante="primario" type="submit" enCurso={ocupado}>{t.iniciar}</Boton>
+        {!workspace && <Boton variante="primario" type="submit" enCurso={ocupado}>{t.iniciar}</Boton>}
         <Boton onClick={() => setMostrando(false)} disabled={ocupado}>{t.cancelar}</Boton>
       </div>
     </form>}
     {sesion ? <div className={estilos.columnas}>
       <section className={estilos.panel}>
         <h2>{t.terminal}</h2>
-        <p className={estilos.carpeta}>{t.carpeta}: {sesion.directory}</p>
+        <p className={estilos.carpeta}>{t.carpeta}: {sesion.directory}{sesion.branch ? " · " + sesion.branch : ""}</p>
         <TerminalViewport key={sesion.id} sesion={sesion} etiqueta={t.terminal} alError={() => setError(true)}
           alParar={() => setLista(actuales => actuales?.map(s => s.id === sesion.id ? {...s,running:false} : s) ?? [])} />
         {!sesion.running && <p role="status">{t.finalizada}</p>}

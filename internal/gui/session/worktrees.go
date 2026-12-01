@@ -158,6 +158,17 @@ func (w *ownedWorktree) removeClean() bool {
 	if err != nil || strings.TrimSpace(current) != w.branch {
 		return false
 	}
+	// assume-unchanged and skip-worktree can hide modifications from both
+	// status and worktree remove. Such a tree cannot be cleaned automatically.
+	index, err := workspaceGit(ctx, w.path, "ls-files", "-v", "-z")
+	if err != nil {
+		return false
+	}
+	for _, entry := range strings.Split(index, "\x00") {
+		if entry != "" && (entry[0] == 'S' || (entry[0] >= 'a' && entry[0] <= 'z')) {
+			return false
+		}
+	}
 	status, err := workspaceGit(ctx, w.path, "status", "--porcelain=v1", "--untracked-files=all", "--ignored=matching", "--ignore-submodules=none")
 	if err != nil || status != "" {
 		return false

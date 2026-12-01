@@ -9,13 +9,15 @@ import (
 )
 
 type input struct {
-	ProjectID string `json:"projectId"`
-	Agent     string `json:"agent"`
-	Mode      string `json:"mode"`
-	ID        string `json:"id"`
-	Data      []byte `json:"data"`
-	Columns   uint16 `json:"columns"`
-	Rows      uint16 `json:"rows"`
+	ProjectID       string          `json:"projectId"`
+	Agent           string          `json:"agent"`
+	Mode            string          `json:"mode"`
+	DirectoryChoice DirectoryChoice `json:"directoryChoice"`
+	AllowShared     bool            `json:"allowShared"`
+	ID              string          `json:"id"`
+	Data            []byte          `json:"data"`
+	Columns         uint16          `json:"columns"`
+	Rows            uint16          `json:"rows"`
 }
 
 // ServeTerminals is called only by the authenticated local router.
@@ -38,14 +40,20 @@ func (m *Manager) ServeTerminals(w http.ResponseWriter, r *http.Request) {
 			writeReply(w, nil, ErrUnavailable)
 			return
 		}
+		workspace := m.describeWorkspace(root.Name())
 		root.Close()
 		writeReply(w, struct {
 			Programs  []Program `json:"programs"`
 			Sessions  []Session `json:"sessions"`
 			Supported bool      `json:"supported"`
-		}{m.Programs(), m.List(id), terminalSupported()}, nil)
+			Workspace Workspace `json:"workspace"`
+		}{m.Programs(), m.List(id), terminalSupported(), workspace}, nil)
 	case "POST /api/v1/sessions":
-		session, err := m.Start(request.ProjectID, request.Agent, request.Mode)
+		choice := request.DirectoryChoice
+		if choice == "" {
+			choice = DirectoryCurrent
+		}
+		session, err := m.StartIn(request.ProjectID, request.Agent, request.Mode, choice, request.AllowShared)
 		writeReply(w, session, err)
 	case "GET /api/v1/sessions/output":
 		offset, err := strconv.ParseUint(r.URL.Query().Get("offset"), 10, 64)
@@ -74,6 +82,11 @@ func writeReply(w http.ResponseWriter, payload any, err error) {
 			status = http.StatusBadRequest
 		case errors.Is(err, ErrNotFound):
 			status = http.StatusNotFound
+		case errors.Is(err, ErrSharedDirectory):
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusConflict)
+			_ = json.NewEncoder(w).Encode(map[string]string{"code": "shared_directory"})
+			return
 		case errors.Is(err, ErrBusy):
 			status = http.StatusConflict
 		}

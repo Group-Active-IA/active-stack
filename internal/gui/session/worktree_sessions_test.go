@@ -1,0 +1,81 @@
+package session
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+)
+
+type workspaceResolver struct{ directory string }
+
+func (r workspaceResolver) OpenProject(string) (*os.Root, error) { return os.OpenRoot(r.directory) }
+
+type workspaceProcess struct {
+	closed chan struct{}
+	once   sync.Once
+}
+
+func (p *workspaceProcess) Read([]byte) (int, error)       { <-p.closed; return 0, io.EOF }
+func (p *workspaceProcess) Write(data []byte) (int, error) { return len(data), nil }
+func (p *workspaceProcess) Close() error                   { p.once.Do(func() { close(p.closed) }); return nil }
+func (p *workspaceProcess) Wait() error                    { <-p.closed; return nil }
+func (p *workspaceProcess) Resize(uint16, uint16) error    { return nil }
+
+func TestSessionWorkspaceRequiresAcknowledgedSharingAndKeepsDirtyIsolation(t *testing.T) {
+	policy, repo := worktreeFixture(t)
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := NewManager(workspaceResolver{repo}, []Program{{ID: "fixture", Name: "Fixture", Bin: exe}})
+	m.workspacePolicy = policy
+	m.startProcess = func(string, []string, string, uint16, uint16) (process, error) {
+		return &workspaceProcess{closed: make(chan struct{})}, nil
+	}
+	t.Cleanup(m.Close)
+
+	if _, err := m.Start("project", "fixture", "SDD"); err != nil {
+		t.Fatal(err)
+	}
+	workspace := m.describeWorkspace(repo)
+	if workspace.Shared != 1 {
+		t.Fatalf("shared count = %d", workspace.Shared)
+	}
+	rr := httptest.NewRecorder()
+	m.ServeTerminals(rr, httptest.NewRequest(http.MethodPost, "/api/v1/sessions",
+		strings.NewReader(`{"projectId":"project","agent":"fixture","mode":"ODD","directoryChoice":"current"}`)))
+	var rejection map[string]string
+	if err := json.Unmarshal(rr.Body.Bytes(), &rejection); err != nil || rr.Code != http.StatusConflict || rejection["code"] != "shared_directory" {
+		t.Fatalf("shared HTTP response %d %s", rr.Code, rr.Body)
+	}
+	if _, err := m.StartIn("project", "fixture", "ODD", DirectoryCurrent, true); err != nil {
+		t.Fatalf("acknowledged sharing: %v", err)
+	}
+	if shared := m.describeWorkspace(repo).Shared; shared != 2 {
+		t.Fatalf("shared count = %d, want 2", shared)
+	}
+	if _, err := m.Start("project", "fixture", "ODD"); !errors.Is(err, ErrSharedDirectory) {
+		t.Fatalf("third session unexpectedly started: %v", err)
+	}
+	isolated, err := m.StartIn("project", "fixture", "ODD", DirectoryIsolated, false)
+	if err != nil || !isolated.Isolated || sameDirectory(isolated.Directory, repo) || isolated.Branch == workspace.Branch {
+		t.Fatalf("isolated session: %+v, %v", isolated, err)
+	}
+	dirty := filepath.Join(isolated.Directory, "pending.txt")
+	if err := os.WriteFile(dirty, []byte("local change"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Stop(isolated.ID); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(dirty); err != nil || string(data) != "local change" {
+		t.Fatalf("session shutdown lost local work: %v", err)
+	}
+}

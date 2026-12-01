@@ -98,3 +98,26 @@ func TestWorktreeCreationRefusesNestedRegisteredPath(t *testing.T) {
 		t.Fatal("worktree creation escaped the registered directory")
 	}
 }
+
+func TestWorktreeCleanupRetainsChangesHiddenByIndexFlags(t *testing.T) {
+	for _, flag := range []string{"--assume-unchanged", "--skip-worktree"} {
+		t.Run(flag, func(t *testing.T) {
+			policy, repo := worktreeFixture(t)
+			tree, err := policy.create(repo, strings.Repeat("d4", 16))
+			if err != nil {
+				t.Fatal(err)
+			}
+			runFixtureGit(t, tree.path, "update-index", flag, "--", "checked.txt")
+			modified := filepath.Join(tree.path, "checked.txt")
+			if err := os.WriteFile(modified, []byte("hidden change"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			if tree.removeClean() {
+				t.Fatal("cleanup removed a worktree with index-hidden changes")
+			}
+			if data, err := os.ReadFile(modified); err != nil || string(data) != "hidden change" {
+				t.Fatalf("file altered during cleanup: %v", err)
+			}
+		})
+	}
+}
