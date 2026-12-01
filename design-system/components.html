@@ -30,13 +30,15 @@
   .btn-primary { background: var(--as-color-accent); border-color: var(--as-color-accent); color: var(--as-color-on-accent); }
   .btn-primary:hover { background: var(--as-color-accent-deep); }
   .btn[disabled] { opacity: .5; cursor: not-allowed; }
-  .btn.is-focus { box-shadow: var(--as-focus-ring); }
+  .btn.is-focus { outline: 2px solid transparent; outline-offset: 2px; box-shadow: var(--as-focus-ring); }
+  .btn[aria-busy="true"] { cursor: progress; opacity: .85; display: inline-flex; align-items: center; gap: var(--as-space-2); }
+  .btn[aria-busy="true"] .spin { width: 1rem; height: 1rem; border-color: var(--as-color-accent-line); border-top-color: var(--as-color-on-accent); }
+  .menu-btn { display: none; font: inherit; font-weight: var(--as-weight-medium); background: var(--as-color-side-raised); color: var(--as-color-side-strong); border: 1px solid var(--as-color-side-line); border-radius: var(--as-radius-md); padding: var(--as-space-2) var(--as-space-3); cursor: pointer; }
   .badge { display: inline-flex; align-items: center; gap: var(--as-space-1); padding: 0 var(--as-space-2); border-radius: var(--as-radius-pill); font-size: var(--as-text-xs); font-weight: var(--as-weight-medium); }
   .b-ok { background: var(--as-color-ok-bg); color: var(--as-color-ok); }
   .b-warn { background: var(--as-color-warn-bg-strong); color: var(--as-color-warn); }
   .b-danger { background: var(--as-color-danger-bg-strong); color: var(--as-color-danger); }
   .b-info { background: var(--as-color-info-bg); color: var(--as-color-info); }
-  .b-accent { background: var(--as-color-accent-soft); color: var(--as-color-accent); }
   [role="tablist"] { display: flex; gap: var(--as-space-1); border-bottom: 1px solid var(--as-color-line); }
   [role="tab"] { font: inherit; background: none; border: 0; border-bottom: 2px solid transparent; padding: var(--as-space-2) var(--as-space-3); color: var(--as-color-text-muted); cursor: pointer; }
   [role="tab"][aria-selected="true"] { color: var(--as-color-accent); border-bottom-color: var(--as-color-accent); font-weight: var(--as-weight-medium); }
@@ -59,8 +61,10 @@
   @media (max-width: 48rem) {
     .page { grid-template-columns: 1fr; }
     .side { flex-direction: row; flex-wrap: wrap; align-items: center; padding: var(--as-space-3); }
-    .side .nav-group { display: none; }
-    .local { margin-top: 0; margin-left: auto; }
+    .menu-btn { display: inline-block; margin-left: auto; }
+    .side .nav-group { display: none; flex-basis: 100%; order: 3; }
+    .side .nav-group.is-open { display: block; }
+    .local { margin-top: 0; order: 2; flex-basis: 100%; }
     main { padding: var(--as-space-4); }
   }
 </style>
@@ -69,7 +73,8 @@
 <div class="page">
   <aside class="side">
     <div class="brand"><img src="assets/logo.svg" alt=""><span data-brand-name>Active Stack</span></div>
-    <nav class="nav nav-group" aria-label="Navegación principal">
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav-principal">Menú</button>
+    <nav class="nav nav-group" id="nav-principal" aria-label="Navegación principal">
       <div class="nav-title">Proyecto</div>
       <a href="#" aria-current="page">Sesiones</a>
       <a href="#">Resumen</a>
@@ -80,7 +85,7 @@
   </aside>
   <main>
     <header>
-      <h1><span data-brand-name>Active Stack</span> · Componentes <span class="tbd">revisión 1 · TBD: logo, radios, sombras</span></h1>
+      <h1><span data-brand-name>Active Stack</span> · Componentes <span class="tbd">revisión 2 · TBD: logo, radios, sombras</span></h1>
     </header>
 
     <section aria-labelledby="c-btn"><h2 id="c-btn">Botón</h2>
@@ -89,6 +94,7 @@
         <button class="btn">Secundario</button>
         <button class="btn btn-primary" disabled>Deshabilitado</button>
         <button class="btn btn-primary is-focus">Foco visible</button>
+        <button class="btn btn-primary" aria-busy="true" aria-disabled="true"><span class="spin" aria-hidden="true"></span>En curso</button>
       </div>
     </section>
 
@@ -98,7 +104,8 @@
         <span class="badge b-warn">Atención</span>
         <span class="badge b-danger">Error</span>
         <span class="badge b-info">Información</span>
-        <span class="badge b-accent">SDD</span>
+        <span class="badge b-info">SDD</span>
+        <span class="badge b-info">ODD</span>
       </div>
     </section>
 
@@ -141,5 +148,18 @@
     </section>
   </main>
 </div>
+<script>
+  (function () {
+    var btn = document.querySelector(".menu-btn"), nav = document.getElementById("nav-principal");
+    btn.addEventListener("click", function () {
+      var open = nav.classList.toggle("is-open");
+      btn.setAttribute("aria-expanded", String(open));
+    });
+    document.addEventListener("click", function (e) {
+      var b = e.target.closest('[aria-disabled="true"]');
+      if (b) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
+  })();
+</script>
 </body>
 </html>

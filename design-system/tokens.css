@@ -1,4 +1,4 @@
-/* Active Stack — tokens de diseño. Revisión 1.
+/* Active Stack — tokens de diseño. Revisión 2.
    Fuente: archivo de Figma "Interfaz Active Stack", sección "Fusión · Active Stack UI",
    pantalla "Proyecto · Sesiones · SDD" (39 colores leídos el 2026-12-01).
    Valores marcados (TBD) no se pudieron leer de Figma y son provisorios. */
@@ -12,7 +12,8 @@
   --as-color-text: #16181d;
   --as-color-text-secondary: #454d5b;
   --as-color-text-muted: #5b6472;
-  --as-color-text-faint: #9aa1b2;
+  /* Más oscuro que el 9aa1b2 de Figma (2,59:1): ahora 4,66:1 o más sobre bg, surface y sunken. */
+  --as-color-text-faint: #636b7a;
   --as-color-line: #e3e6eb;
   --as-color-line-strong: #d2d6de;
 
@@ -95,8 +96,10 @@
   --as-bp-narrow: 48rem;
 }
 
+/* El contorno transparente no se ve normalmente, pero el modo de alto contraste de Windows lo pinta. */
 :focus-visible {
-  outline: none;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
   box-shadow: var(--as-focus-ring);
 }
 
