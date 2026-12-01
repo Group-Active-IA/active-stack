@@ -7,7 +7,7 @@ export interface Pestana {
   contenido: ReactNode;
 }
 
-const ENFOCABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [contenteditable="true"], [tabindex]:not([tabindex="-1"])';
+const CANDIDATOS_TAB = 'a[href], button, input:not([type="hidden"]), select, textarea, summary, [contenteditable="true"], [tabindex]';
 
 // Panel de una pestaña. Si no tiene nada enfocable adentro (por ejemplo, solo texto), el propio
 // panel recibe una parada de Tab: sin ella el teclado salta del tab al contenido siguiente y
@@ -18,8 +18,17 @@ function Panel({ id, etiquetadoPor, oculto, children }: { id: string; etiquetado
 
   // Sin lista de dependencias a propósito: el contenido puede cambiar entre renders.
   useLayoutEffect(() => {
-    const vacio = ref.current ? ref.current.querySelector(ENFOCABLE) === null : false;
-    setSinEnfocables((anterior) => (anterior === vacio ? anterior : vacio));
+    const panel = ref.current;
+    if (oculto || !panel) return;
+
+    const contieneParada = Array.from(panel.querySelectorAll<HTMLElement>(CANDIDATOS_TAB)).some(
+      (elemento) =>
+        elemento.tabIndex >= 0 &&
+        !elemento.matches(":disabled") &&
+        !elemento.closest("[hidden], [inert]") &&
+        (elemento.checkVisibility?.({ visibilityProperty: true }) ?? true),
+    );
+    setSinEnfocables(!contieneParada);
   });
 
   return (

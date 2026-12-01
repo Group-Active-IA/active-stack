@@ -199,6 +199,15 @@ describe("Pestanas", () => {
       expect(paradasDeTab(container)).toEqual([screen.getByRole("tab", { name: "Dos" }), panel]);
     });
 
+    it.each([
+      ["un botón con tabIndex negativo", <button tabIndex={-1}>Acción</button>],
+      ["un botón dentro de contenido oculto", <div hidden><button>Acción</button></div>],
+    ])("el panel es una parada de Tab si solo contiene %s", (_, control) => {
+      render(<Pestanas etiqueta="Ejemplo" pestanas={[{ id: "a", etiqueta: "Uno", contenido: control }]} />);
+      const panel = screen.getByRole("tabpanel");
+      expect(panel.tabIndex).toBe(0);
+    });
+
     it("sigue sin violaciones de accesibilidad", async () => {
       const { container } = render(<Pestanas etiqueta="Ejemplo" pestanas={pestanas} />);
       expect(await violaciones(container)).toEqual([]);
