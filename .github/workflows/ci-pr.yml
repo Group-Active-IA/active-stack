@@ -1,0 +1,95 @@
+name: Pull request CI
+
+on:
+  pull_request:
+    branches: [main, main-UI]
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    name: Go (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Run Go tests
+        id: tests
+        run: go test ./...
+      - name: Run Go vet
+        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
+        run: go vet ./...
+
+  openspec:
+    name: OpenSpec
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - name: Install OpenSpec
+        run: npm install --global @fission-ai/openspec@2.2.0
+      - name: Test change detection
+        run: python3 -B .github/scripts/test_validate_openspec.py
+      - name: Validate affected changes
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: python3 -B .github/scripts/validate_openspec.py "$PR_BASE" "$PR_HEAD"
+
+  web:
+    name: Interface build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        if: ${{ hashFiles('web/package.json') != '' }}
+        with:
+          node-version: '26'
+      - name: Build interface
+        if: ${{ hashFiles('web/package.json') != '' }}
+        working-directory: web
+        shell: bash
+        run: |
+          npm ci
+          npm run build
+      - name: Report that the interface build entry point is absent
+        if: ${{ hashFiles('web/package.json') == '' }}
+        run: echo "web/package.json is absent in this checkout."
+
+  required:
+    name: Required PR CI
+    if: ${{ always() }}
+    needs: [go, openspec, web]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every prerequisite to succeed
+        env:
+          GO_RESULT: ${{ needs.go.result }}
+          OPENSPEC_RESULT: ${{ needs.openspec.result }}
+          WEB_RESULT: ${{ needs.web.result }}
+        run: |
+          printf 'Go=%s OpenSpec=%s interface=%s\n' "$GO_RESULT" "$OPENSPEC_RESULT" "$WEB_RESULT"
+          test "$GO_RESULT" = success &&
+          test "$OPENSPEC_RESULT" = success &&
+          test "$WEB_RESULT" = success
