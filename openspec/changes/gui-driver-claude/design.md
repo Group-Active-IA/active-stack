@@ -25,3 +25,11 @@ Referencias: [CLI oficial](https://code.claude.com/docs/en/cli-reference), [perm
 - Approval: approved (2026-12-01, by Matías Torres)
 - Preview: rendered (2026-12-01, mockups/approved/previews/)
 - Visual verify: differences (2026-12-01, [comparación y capturas](mockups/README.md))
+
+## Prueba real de permisos
+
+El modo de verificación se habilita sólo con `ACTIVE_STACK_CLAUDE_VERIFY_PERMISSIONS=1`. El panel conserva el perfil oficial de sesión, quita las variables de API y exige que `claude auth status` confirme una suscripción de primera parte. El perfil restringe las herramientas a Edit y Write con solicitud explícita. El chat normal mantiene la configuración sin herramientas.
+
+En un clon en el HEAD del PR, con Node 26, ejecutá `npm ci` y `npm run build` en `web/`. Desde la raíz ejecutá `go build -o active-stack-test.exe ./cmd/active-stack`. En PowerShell definí `$env:ACTIVE_STACK_CLAUDE_VERIFY_PERMISSIONS = '1'` y ejecutá `./active-stack-test.exe gui`. Usá el binario oficial `claude` en PATH con la suscripción iniciada y un proyecto Git descartable sin otra sesión escribiendo. No uses un intermediario que altere los argumentos o las respuestas de la CLI.
+
+Desde Sesiones, abrí el chat de Claude. Pedí crear `gui20-approve.txt` con la línea `GUI20-APPROVE`. Comprobá el diff, aprobá una vez y verificá el archivo en disco. Pedí crear `gui20-deny.txt` con `GUI20-DENY`, rechazá y verificá que el archivo no exista. Registrá ambas respuestas, la versión, el SHA y los resultados de permiso y disco. Si la CLI no emite una solicitud o el panel no muestra el diff, registrá el evento o error exacto como prueba incompleta. Eliminá la variable al cerrar el binario.

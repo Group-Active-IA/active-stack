@@ -155,6 +155,10 @@ func (c *chat) decide(ctx context.Context, id string, decision drivers.Decision)
 		c.mu.Unlock()
 		return drivers.ErrRequestGone
 	}
+	if err := ctx.Err(); err != nil {
+		c.mu.Unlock()
+		return err
+	}
 	c.clearApproval()
 	reason := ""
 	if !time.Now().Before(pending.ExpiresAt) {
@@ -169,8 +173,14 @@ func (c *chat) decide(ctx context.Context, id string, decision drivers.Decision)
 		return drivers.ErrRequestGone
 	}
 	c.mu.Unlock()
-	// A consumed approval is never retried, even after a transport failure.
-	err := c.session.Decide(ctx, id, decision)
+	// Deliver the consumed decision once even if the initiating browser
+	// disconnects. Keep delivery bounded and close on an ambiguous timeout.
+	delivery, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	err := c.session.Decide(delivery, id, decision)
+	if err != nil && delivery.Err() != nil {
+		_ = c.session.Close()
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if err != nil {
