@@ -114,7 +114,8 @@ func TestProjectSummaryMatchesGitBranchAndWorktreeCount(t *testing.T) {
 	}
 	run("init", "--initial-branch=fixture", "--template=", ".")
 	run("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "--allow-empty", "-m", "fixture")
-	run("worktree", "add", "-b", "other", filepath.Join(registry.home, "other"))
+	worktree := filepath.Join(registry.home, "other")
+	run("worktree", "add", "-b", "other", worktree)
 	gitOut := func(args ...string) string {
 		t.Helper()
 		argv := append([]string{"-C", project.Path}, args...)
@@ -129,6 +130,14 @@ func TestProjectSummaryMatchesGitBranchAndWorktreeCount(t *testing.T) {
 	got, err := registry.Summary(project.ID, c)
 	if err != nil || !got.Git.Available || got.Git.Branch != branch || got.Git.Worktrees == nil || *got.Git.Worktrees != worktrees {
 		t.Fatalf("summary Git=%+v, branch=%q, count=%d, error=%v", got.Git, branch, worktrees, err)
+	}
+	linked, err := registry.Add(context.Background(), ProjectRequest{Action: "open", Path: worktree})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err = registry.Summary(linked.ID, c)
+	if err != nil || !got.Git.LinkedMetadata || got.Git.Available || got.Git.Worktrees != nil || got.Git.Branch != "" {
+		t.Fatalf("linked metadata must be recognized without disclosing its contents: %+v, %v", got.Git, err)
 	}
 }
 

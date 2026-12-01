@@ -282,6 +282,9 @@ func (s *active) run() {
 		}
 	}()
 	_ = s.proc.Wait()
+	if terminal, ok := s.proc.(interface{ drainAfterExit(<-chan struct{}) }); ok {
+		terminal.drainAfterExit(readDone)
+	}
 	_ = s.proc.Close()
 	<-readDone
 	s.mu.Lock()

@@ -65,13 +65,10 @@ func TestProjectRegistryRejectsSymlinkOutsideProject(t *testing.T) {
 	}
 }
 
-func TestProjectRegistryFailedCloneCleansOnlyItsDestination(t *testing.T) {
+func TestProjectRegistryFailedCloneRemovesEmptyDestination(t *testing.T) {
 	parent := t.TempDir()
 	reg := NewProjectRegistry(t.TempDir())
-	reg.runGit = func(_ context.Context, dir string, _ ...string) error {
-		if err := os.WriteFile(filepath.Join(dir, "partial"), []byte("partial"), 0o600); err != nil {
-			t.Fatal(err)
-		}
+	reg.runGit = func(context.Context, string, ...string) error {
 		return errors.New("clone failed")
 	}
 	req := ProjectRequest{Action: "clone", Path: parent, URL: "https://example.org/team/demo.git", Confirmed: true}
@@ -94,6 +91,33 @@ func TestProjectRegistryFailedCloneCleansOnlyItsDestination(t *testing.T) {
 	list, err := reg.List()
 	if len(list) != 0 || err != nil {
 		t.Fatalf("failed operation left project: %v %v", list, err)
+	}
+}
+
+func TestProjectRegistryFailedGitPreservesForeignFiles(t *testing.T) {
+	for _, action := range []string{"create", "clone"} {
+		t.Run(action, func(t *testing.T) {
+			parent := t.TempDir()
+			reg := NewProjectRegistry(t.TempDir())
+			reg.runGit = func(_ context.Context, dir string, _ ...string) error {
+				if err := os.WriteFile(filepath.Join(dir, "external.txt"), []byte("keep me"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				return errors.New("git failed")
+			}
+			req := ProjectRequest{Action: action, Path: parent, Name: "demo", URL: "https://example.org/team/demo.git", Confirmed: true}
+			if _, err := reg.Add(context.Background(), req); !errors.Is(err, ErrProjectGit) {
+				t.Fatalf("git failure = %v", err)
+			}
+			data, err := os.ReadFile(filepath.Join(parent, "demo", "external.txt"))
+			if err != nil || string(data) != "keep me" {
+				t.Fatalf("foreign file = %q, %v", data, err)
+			}
+			got, err := reg.List()
+			if err != nil || len(got) != 0 {
+				t.Fatalf("registered failed project: %v, %v", got, err)
+			}
+		})
 	}
 }
 
