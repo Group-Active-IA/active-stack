@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os/exec"
 	"path/filepath"
@@ -20,7 +21,9 @@ import (
 )
 
 type Driver struct {
-	command func(context.Context) *exec.Cmd
+	command              func(context.Context) *exec.Cmd
+	modelForVerification string
+	verificationResult   chan error
 }
 
 func NewOpenCode() *Driver { return NewOpenCodeAt("opencode") }
@@ -50,12 +53,13 @@ type wireMessage struct {
 }
 
 type session struct {
-	cancel context.CancelFunc
-	closed <-chan struct{}
-	stdin  io.WriteCloser
-	stdout io.ReadCloser
-	cmd    *exec.Cmd
-	dir    string
+	cancel               context.CancelFunc
+	closed               <-chan struct{}
+	stdin                io.WriteCloser
+	stdout               io.ReadCloser
+	cmd                  *exec.Cmd
+	dir                  string
+	modelForVerification string
 
 	events chan drivers.Event
 	done   chan struct{}
@@ -106,7 +110,8 @@ func (d *Driver) Start(ctx context.Context, spec drivers.SessionSpec) (drivers.S
 		cmd: cmd, dir: spec.Directory, stdin: in, stdout: out, cancel: cancel, closed: life.Done(),
 		events: make(chan drivers.Event, 64), done: make(chan struct{}), ready: make(chan struct{}), sequence: 2,
 	}
-	go s.read(out)
+	s.modelForVerification = d.modelForVerification
+	go s.read(out, d.verificationResult)
 	startup, stop := context.WithTimeout(ctx, 12*time.Second)
 	defer stop()
 	select {
@@ -120,7 +125,7 @@ func (d *Driver) Start(ctx context.Context, spec drivers.SessionSpec) (drivers.S
 	}
 }
 
-func (s *session) read(stdout io.Reader) {
+func (s *session) read(stdout io.Reader, verificationResult chan error) {
 	defer close(s.done)
 	defer func() {
 		s.eventMu.Lock()
@@ -147,10 +152,19 @@ func (s *session) read(stdout io.Reader) {
 		Options   []configOption `json:"configOptions"`
 	}
 	if !s.handshake(scan, 2, "session/new", map[string]any{"cwd": s.dir, "mcpServers": []any{}}, &start) ||
-		start.SessionID == "" || !s.setModel(start.Options) {
+		start.SessionID == "" {
 		return
 	}
 	s.id = start.SessionID
+	if s.modelForVerification != "" {
+		err := s.selectVerificationModel(scan, start.Options, s.modelForVerification)
+		verificationResult <- err
+		if err != nil {
+			return
+		}
+	} else if !s.setModel(start.Options) {
+		return
+	}
 	close(s.ready)
 
 	var response strings.Builder
@@ -180,28 +194,69 @@ func (s *session) read(stdout io.Reader) {
 }
 
 func (s *session) handshake(scan *bufio.Scanner, id uint64, method string, params, result any) bool {
+	return s.handshakeResult(scan, id, method, params, result) == nil
+}
+
+func (s *session) handshakeResult(scan *bufio.Scanner, id uint64, method string, params, result any) error {
 	if s.write(map[string]any{"id": id, "method": method, "params": params}) != nil {
-		return false
+		return errors.New("ACP exchange ended before its expected reply")
 	}
 	for scan.Scan() {
 		var message wireMessage
 		if json.Unmarshal(scan.Bytes(), &message) != nil || message.JSONRPC != "2.0" {
-			return false
+			return errors.New("ACP exchange ended before its expected reply")
 		}
 		var answerID uint64
 		if message.Method == "" && json.Unmarshal(message.ID, &answerID) == nil && answerID == id {
-			return len(message.Error) == 0 && json.Unmarshal(message.Result, result) == nil
+			if len(message.Error) != 0 {
+				var rpc struct {
+					Code int `json:"code"`
+				}
+				if json.Unmarshal(message.Error, &rpc) != nil {
+					return errors.New("invalid ACP error reply")
+				}
+				return fmt.Errorf("ACP %s returned JSON-RPC error code %d", method, rpc.Code)
+			}
+			return json.Unmarshal(message.Result, result)
 		}
 		if len(message.ID) > 0 {
-			return false
+			return errors.New("ACP exchange ended before its expected reply")
 		}
 	}
-	return false
+	return errors.New("ACP exchange ended before its expected reply")
 }
 
 type configOption struct {
+	ID       string `json:"id"`
 	Category string `json:"category"`
 	Current  string `json:"currentValue"`
+}
+
+func (s *session) selectVerificationModel(scan *bufio.Scanner, options []configOption, modelID string) error {
+	for _, option := range options {
+		if option.Category != "model" || option.ID == "" {
+			continue
+		}
+		if option.Current == modelID {
+			return nil
+		}
+		s.sequence++
+		var result struct {
+			Options []configOption `json:"configOptions"`
+		}
+		if err := s.handshakeResult(scan, s.sequence, "session/set_config_option", map[string]any{
+			"sessionId": s.id, "configId": option.ID, "value": modelID,
+		}, &result); err != nil {
+			return err
+		}
+		for _, changed := range result.Options {
+			if changed.ID == option.ID && changed.Current == modelID {
+				return nil
+			}
+		}
+		return errors.New("ACP returned a different current model")
+	}
+	return errors.New("ACP did not expose a model config option")
 }
 
 var modelID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}/[A-Za-z0-9][A-Za-z0-9._+/#:-]{0,127}$`)

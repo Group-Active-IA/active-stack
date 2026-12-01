@@ -107,6 +107,44 @@ func TestACPTransportAndFileDecisions(t *testing.T) {
 	nextEvent(t, s, "turn.cancelled")
 }
 
+func TestPermissionVerificationSelectsClaudeAgent(t *testing.T) {
+	for _, scenario := range []string{"select-claude-agent", "change-claude-agent"} {
+		t.Run(scenario, func(t *testing.T) { testVerificationModelUpdate(t, scenario) })
+	}
+}
+
+func testVerificationModelUpdate(t *testing.T, scenario string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	d := fixtureDriver(scenario)
+	d.modelForVerification = "claude-agent/fixture"
+	d.verificationResult = make(chan error, 1)
+	s, err := d.Start(ctx, drivers.SessionSpec{Directory: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if err := <-d.verificationResult; err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Send(ctx, drivers.Message{Text: "Verify config update during a turn"}); err != nil {
+		t.Fatal(err)
+	}
+	nextEvent(t, s, "user.message")
+	nextEvent(t, s, "turn.started")
+	if scenario == "change-claude-agent" {
+		if got := nextEvent(t, s, "turn.failed"); got.Reason != "terminal_required" {
+			t.Fatalf("unexpected stop reason: %q", got.Reason)
+		}
+		return
+	}
+	if got := nextEvent(t, s, "assistant.completed"); got.Text != "Fixture response after model update" {
+		t.Fatalf("unexpected response: %q", got.Text)
+	}
+	nextEvent(t, s, "turn.completed")
+}
+
 func TestACPStartupFallback(t *testing.T) {
 	for _, scenario := range []string{"claude-agent", "no-model", "version", "client-version", "exited", "silent"} {
 		t.Run(scenario, func(t *testing.T) {
@@ -183,7 +221,7 @@ func TestACPProcess(t *testing.T) {
 	if err := json.Unmarshal(setup.Params, &params); err != nil || !filepath.IsAbs(params.CWD) {
 		t.Fatal("expected absolute working directory")
 	}
-	options := []configOption{{Category: "model", Current: "fixture/example"}}
+	options := []configOption{{ID: "model", Category: "model", Current: "fixture/example"}}
 	switch scenario {
 	case "no-model":
 		options = nil
@@ -191,6 +229,36 @@ func TestACPProcess(t *testing.T) {
 		options[0].Current = "claude-agent/opus"
 	}
 	send(map[string]any{"id": setup.ID, "result": map[string]any{"sessionId": "fixture", "configOptions": options}})
+	if scenario == "select-claude-agent" || scenario == "change-claude-agent" {
+		req := read("session/set_config_option")
+		var params struct {
+			Session string `json:"sessionId"`
+			Config  string `json:"configId"`
+			Value   string `json:"value"`
+		}
+		if json.Unmarshal(req.Params, &params) != nil || params.Session != "fixture" ||
+			params.Config != "model" || params.Value != "claude-agent/fixture" {
+			t.Fatal("unexpected model selection")
+		}
+		options[0].Current = params.Value
+		send(map[string]any{"id": req.ID, "result": map[string]any{"configOptions": options}})
+		prompt := read("session/prompt")
+		if scenario == "change-claude-agent" {
+			options[0].Current = "claude-agent/other"
+		}
+		notify := func(update map[string]any) {
+			send(map[string]any{"method": "session/update", "params": map[string]any{
+				"sessionId": "fixture", "update": update,
+			}})
+		}
+		notify(map[string]any{"sessionUpdate": "config_option_update", "configOptions": options})
+		notify(map[string]any{"sessionUpdate": "agent_message_chunk", "content": map[string]string{
+			"type": "text", "text": "Fixture response after model update",
+		}})
+		send(map[string]any{"id": prompt.ID, "result": map[string]string{"stopReason": "end_turn"}})
+		os.Exit(0)
+	}
+
 	if scenario != "turn" {
 		os.Exit(0)
 	}
