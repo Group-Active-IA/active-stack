@@ -38,6 +38,7 @@ func (h modelAssignmentsHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		var form struct {
 			Confirmed bool              `json:"confirmed"`
 			Overrides map[string]string `json:"overrides"`
+			Reviewed  map[string]string `json:"reviewed"`
 		}
 		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10))
 		decoder.DisallowUnknownFields()
@@ -45,8 +46,12 @@ func (h modelAssignmentsHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 			writeModelAssignments(w, http.StatusBadRequest, map[string]string{"error": "invalid"})
 			return
 		}
-		saved, err := cfg.SaveModelAssignments(home, form.Overrides)
+		saved, err := cfg.SaveModelAssignmentsIfCurrent(home, form.Overrides, form.Reviewed)
 		if err != nil {
+			if errors.Is(err, cfg.ErrModelAssignmentChanged) {
+				writeModelAssignments(w, http.StatusConflict, map[string]string{"error": "changed"})
+				return
+			}
 			if errors.Is(err, cfg.ErrModelAssignment) {
 				writeModelAssignments(w, http.StatusBadRequest, map[string]string{"error": "invalid"})
 				return
