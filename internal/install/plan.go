@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/Group-Active-IA/active-stack/internal/backup"
@@ -149,6 +150,11 @@ func BuildPlan(cat Catalog, intent Intent, opts Options) (Plan, error) {
 	// the step writes it (governance ALTO — binary in user bin dir).
 	if !opts.NoSelfInstall {
 		collectSelfInstallPath(opts.Profile.OS, &writePaths)
+	}
+	for _, path := range opts.AdditionalSnapshotPaths {
+		if path != "" && !slices.Contains(writePaths.Paths, path) {
+			writePaths.Paths = append(writePaths.Paths, path)
+		}
 	}
 	dirHints := writePaths.DirHints
 	prepareSteps := []pipeline.Step{

@@ -88,6 +88,8 @@ type Registry interface {
 
 // Options carries the dependencies and configuration for BuildPlan.
 type Options struct {
+	// AdditionalSnapshotPaths are extra application-owned state files in this transaction.
+	AdditionalSnapshotPaths []string
 	// HomeDir is the user's home directory, passed to adapters for machine-target
 	// path resolution and as the default base when Target is unspecified.
 	HomeDir string

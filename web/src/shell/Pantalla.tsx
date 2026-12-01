@@ -3,6 +3,7 @@ import { SesionesTerminal } from "../screens/SesionesTerminal";
 import { VistaProyecto } from "../harnesses/Proyecto";
 import { proyectoActivo } from "../screens/proyectosApi";
 import { useIdioma } from "../i18n/idioma";
+import { OperacionesMaquina } from "../screens/OperacionesMaquina";
 import { Maquina } from "../screens/Maquina";
 import { Catalogo } from "../screens/Catalogo";
 import { ListaProyectos, RegistroProyectos } from "../screens/RegistroProyectos";
@@ -37,6 +38,15 @@ export function Pantalla({ actual }: { actual: string }) {
         <p>
           <a href={`#/${RUTA_INICIAL}`}>{t("pantalla.volver")}</a>
         </p>
+      </>
+    );
+  }
+
+  if (ruta.ruta === "maquina/operaciones") {
+    return (
+      <>
+        <h1 ref={titulo} tabIndex={-1}>{t("nav.grupo.maquina")}</h1>
+        <OperacionesMaquina />
       </>
     );
   }

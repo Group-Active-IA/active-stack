@@ -126,13 +126,14 @@ func runGUI(args []string, env guiEnv) int {
 	terminals := session.NewManager(projects, providers.TerminalPrograms(c))
 	defer terminals.Close()
 	srv, err := server.New(server.Options{
-		Listener:    listener,
-		Version:     env.version,
-		Frontend:    frontend,
-		CatalogJSON: catalogJSON,
-		MachineJSON: providers.MachineJSON(c),
-		Projects:    projects,
-		Terminals:   terminals.ServeTerminals,
+		Listener:       listener,
+		Version:        env.version,
+		Frontend:       frontend,
+		CatalogJSON:    catalogJSON,
+		MachineJSON:    providers.MachineJSON(c),
+		MachineActions: providers.MachineActions(c),
+		Projects:       projects,
+		Terminals:      terminals.ServeTerminals,
 		AccessNotice: func(event server.AccessEvent) {
 			if event == server.AccessRedeemed {
 				fmt.Fprintln(env.stderr, i18n.T(o.lang, "gui.session.redeemed"))

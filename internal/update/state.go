@@ -31,10 +31,11 @@ type State struct {
 	ManagedSkills map[model.Agent][]string       `json:"managed_skills,omitempty"`
 }
 
-func statePath(home string) string { return filepath.Join(home, ".active-stack", "installation.json") }
+// StatePath locates the machine installation receipt.
+func StatePath(home string) string { return filepath.Join(home, ".active-stack", "installation.json") }
 
 func LoadState(home string) (State, error) {
-	data, err := os.ReadFile(statePath(home))
+	data, err := os.ReadFile(StatePath(home))
 	if os.IsNotExist(err) {
 		return State{Version: 1, Agents: make(map[model.Agent]AgentSelection), ManagedSkills: make(map[model.Agent][]string)}, nil
 	}
@@ -243,7 +244,7 @@ func saveState(home string, state State) error {
 		return err
 	}
 	data = append(data, '\n')
-	path := statePath(home)
+	path := StatePath(home)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}

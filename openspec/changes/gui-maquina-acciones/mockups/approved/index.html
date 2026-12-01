@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Operaciones · Active Stack</title><link rel="stylesheet" href="../preview.css"><link rel="stylesheet" href="../maquina.css"><link rel="stylesheet" href="operacion.css"><script src="../design-system/brand.js" defer></script><script src="operacion.js" defer></script></head>
+<body class="maquina"><aside><div class="brand"><img src="../design-system/assets/logo.svg" alt="Logo provisorio"><strong data-brand-name>Active Stack</strong></div><details><summary>Menú</summary><nav aria-label="Secciones"><span>Proyectos</span><span>Catálogo</span><span class="active" aria-current="page">Esta máquina</span></nav></details></aside>
+<main><header><small>Datos de ejemplo</small><h1>Esta máquina</h1><p>Revisá el plan y los archivos antes de aplicar cambios.</p></header>
+<div class="operacion">
+<section><h2>Agentes detectados</h2><dl><div><dt>Claude Code</dt><dd>Configurado</dd></div><div><dt>Codex</dt><dd>Instalado</dd></div><div><dt>OpenCode</dt><dd>No instalado</dd></div></dl></section>
+<section><h2>Operación</h2><label for="agente">Agente</label><select id="agente"><option>Claude Code</option><option>Codex</option></select>
+<label for="accion">Acción</label><select id="accion"><option>Instalar</option><option>Reinstalar</option><option>Desinstalar</option><option>Cambiar permisos</option></select><button id="revisar" type="button">Revisar plan</button>
+</section></div>
+<section id="resultado" hidden aria-live="polite"></section>
+<dialog><h2>Vista previa</h2><p id="seleccion"></p><dl><div><dt>Etapa 1</dt><dd>Respaldar la configuración actual</dd></div><div><dt>Etapa 2</dt><dd>Aplicar el plan revisado</dd></div><div><dt>Destinos de ejemplo</dt><dd><code>~/.claude/settings.json</code><br><code>~/Proyectos/ejemplo/CLAUDE.md</code></dd></div></dl><p>Si el destino cambió, se pedirá una vista previa nueva.</p><form method="dialog"><button value="cancelar">Cancelar</button><button value="aplicar">Aplicar plan</button></form></dialog>
+<footer>Logo, tema oscuro, tipografía, radios y sombras (TBD).</footer></main></body></html>

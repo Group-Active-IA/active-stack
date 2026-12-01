@@ -50,6 +50,8 @@ type Options struct {
 	Projects ProjectEndpoints
 	// Terminals handles console IO behind the same session checks.
 	Terminals http.HandlerFunc
+	// MachineActions exposes only the guarded operation routes.
+	MachineActions http.Handler
 	// Page holds the texts of the access page.
 	Page PageText
 	// Now is the clock; nil means time.Now.
@@ -60,16 +62,17 @@ type Options struct {
 
 // Server serves the panel for one run of the command.
 type Server struct {
-	listener    net.Listener
-	port        int
-	version     string
-	page        []byte
-	frontend    fs.FS
-	catalogJSON []byte
-	machineJSON func() ([]byte, error)
-	projects    ProjectEndpoints
-	terminals   http.HandlerFunc
-	now         func() time.Time
+	listener       net.Listener
+	port           int
+	version        string
+	page           []byte
+	frontend       fs.FS
+	catalogJSON    []byte
+	machineJSON    func() ([]byte, error)
+	machineActions http.Handler
+	projects       ProjectEndpoints
+	terminals      http.HandlerFunc
+	now            func() time.Time
 	// firstCode is kept for URL only; access decides whether it still works.
 	firstCode    string
 	accessNotice func(AccessEvent)
@@ -103,18 +106,19 @@ func New(o Options) (*Server, error) {
 		return nil, err
 	}
 	s := &Server{
-		listener:     o.Listener,
-		port:         addr.Port,
-		version:      o.Version,
-		page:         renderPage(o.Page, o.Frontend != nil),
-		frontend:     o.Frontend,
-		catalogJSON:  append([]byte(nil), o.CatalogJSON...),
-		machineJSON:  o.MachineJSON,
-		projects:     o.Projects,
-		terminals:    o.Terminals,
-		now:          o.Now,
-		firstCode:    code,
-		accessNotice: o.AccessNotice,
+		listener:       o.Listener,
+		port:           addr.Port,
+		version:        o.Version,
+		page:           renderPage(o.Page, o.Frontend != nil),
+		frontend:       o.Frontend,
+		catalogJSON:    append([]byte(nil), o.CatalogJSON...),
+		machineJSON:    o.MachineJSON,
+		machineActions: o.MachineActions,
+		projects:       o.Projects,
+		terminals:      o.Terminals,
+		now:            o.Now,
+		firstCode:      code,
+		accessNotice:   o.AccessNotice,
 	}
 	if s.now == nil {
 		s.now = time.Now
@@ -159,6 +163,15 @@ func (s *Server) routes() []route {
 		ServeProjectSummary(http.ResponseWriter, *http.Request)
 	}); ok {
 		routes = append(routes, route{http.MethodGet, "/api/v1/projects/summary", false, summary.ServeProjectSummary})
+	}
+	if s.machineActions != nil {
+		root := "/api/v1/machine/operations"
+		routes = append(routes,
+			route{http.MethodGet, root, false, s.machineActions.ServeHTTP},
+			route{http.MethodPost, root + "/preview", false, s.machineActions.ServeHTTP},
+			route{http.MethodPost, root + "/apply", false, s.machineActions.ServeHTTP},
+			route{http.MethodPost, root + "/cancel", false, s.machineActions.ServeHTTP},
+		)
 	}
 	if s.terminals != nil {
 		routes = append(routes,
