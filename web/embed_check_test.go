@@ -18,7 +18,6 @@ import (
 const requireWebEnv = "ACTIVE_STACK_REQUIRE_WEB"
 
 var (
-	scriptTag   = regexp.MustCompile(`(?is)<script\b([^>]*)>`)
 	srcAttr     = regexp.MustCompile(`(?i)\bsrc\s*=`)
 	externalRef = regexp.MustCompile(`(?i)\b(?:src|href)\s*=\s*["']?\s*(?:[a-z][a-z0-9+.-]*:)?//`)
 	inlineAsset = regexp.MustCompile(`(?i)data:(?:image|font)/`)

@@ -196,3 +196,18 @@ func mustWrite(t *testing.T, p, c string) {
 		t.Fatal(err)
 	}
 }
+
+func TestLocalReadsOnlyDoesNotLaunchClaudeVersionProbe(t *testing.T) {
+	f := installManaged(t)
+	original := verify.DetectClaudeVersion
+	verify.DetectClaudeVersion = func() claude.VersionCheck {
+		t.Fatal("local verification must not invoke Claude Code")
+		return claude.VersionCheck{}
+	}
+	defer func() { verify.DetectClaudeVersion = original }()
+	results := verify.RunChecks(context.Background(),
+		verify.ChecksForHarness(orchestrator, []verify.Adapter{f.adapter}, f.home, verify.WithLocalReadsOnly()))
+	if len(results) != 1 || results[0].Status != verify.CheckStatusSkipped {
+		t.Fatalf("local-only checks = %+v", results)
+	}
+}

@@ -13,6 +13,7 @@ func TestTerminalRoutesRequireBothSessionFactors(t *testing.T) {
 		{http.MethodGet, "/api/v1/sessions"}, {http.MethodPost, "/api/v1/sessions"},
 		{http.MethodGet, "/api/v1/sessions/output"}, {http.MethodPost, "/api/v1/sessions/input"},
 		{http.MethodPost, "/api/v1/sessions/size"}, {http.MethodPost, "/api/v1/sessions/close"},
+		{http.MethodPost, "/api/v1/sessions/content"}, {http.MethodPost, "/api/v1/sessions/erase"},
 	} {
 		r := request(s, route.method, route.path, "")
 		r.AddCookie(session.Cookie)

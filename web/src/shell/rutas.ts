@@ -31,6 +31,7 @@ export const RUTAS: readonly Ruta[] = [
   { ruta: "maquina/operaciones", texto: "operacion.titulo", grupo: "maquina", icono: "engranaje" },
   { ruta: "maquina/backups", texto: "ruta.backups", grupo: "maquina", icono: "guardar" },
   { ruta: "maquina/configuracion", texto: "ruta.configuracion", grupo: "maquina", icono: "engranaje" },
+  { ruta: "maquina/configuracion/modelos", texto: "ruta.modelosFase", grupo: null, icono: "engranaje" },
   { ruta: "maquina/uso", texto: "ruta.uso", grupo: "maquina", icono: "medidor" },
 ];
 

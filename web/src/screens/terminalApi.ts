@@ -19,9 +19,11 @@ export interface SesionTerminal {
   running: boolean;
   branch?: string;
   isolated?: boolean;
+  archived?: boolean;
 }
 interface VistaTerminal {
   supported: boolean;
+  captureEnabled: boolean;
   programs: {id: string; name: string}[];
   sessions: SesionTerminal[];
   workspace?: CarpetaTrabajo;
@@ -52,10 +54,12 @@ export const terminalAPI = {
     pedir<VistaTerminal>(`?${new URLSearchParams({projectId})}`, {signal}),
   abrir: (projectId: string, agent: string, mode: ModoTrabajo, directoryChoice?: DirectorioSesion, allowShared?: boolean) =>
     enviar<SesionTerminal>("", {projectId, agent, mode, directoryChoice, allowShared}),
-  salida: (id: string, offset: number, signal: AbortSignal) =>
-    pedir<Salida>(`/output?${new URLSearchParams({id, offset:String(offset)})}`, {signal}),
+  salida: (projectId: string, id: string, offset: number, signal: AbortSignal) =>
+    pedir<Salida>(`/output?${new URLSearchParams({projectId,id,offset:String(offset)})}`, {signal}),
   escribir: (id: string, data: string, signal: AbortSignal) => enviar<void>("/input", {id,data}, signal),
   ajustar: (id: string, columns: number, rows: number, signal: AbortSignal) =>
     enviar<void>("/size", {id,columns,rows}, signal),
+  guardar: (projectId: string, enabled: boolean) => enviar<void>("/content", {projectId,enabled}),
+  borrar: (projectId: string) => enviar<void>("/erase", {projectId}),
   cerrar: (id: string) => enviar<void>("/close", {id}),
 };

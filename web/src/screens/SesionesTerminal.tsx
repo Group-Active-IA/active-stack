@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { GuardarSesion } from "./GuardarSesion";
 import { useIdioma } from "../i18n/idioma";
 import { Aviso, Boton, EstadoCarga } from "../ui";
 import { ErrorCarpetaCompartida, terminalAPI, type CarpetaTrabajo, type DirectorioSesion, type ModoTrabajo, type SesionTerminal } from "./terminalApi";
@@ -15,6 +16,8 @@ const textos = {
     error:"No se pudo completar la operación de terminal.", noInstalado:"No se detectó un agente con CLI interactiva.",
     noSoportado:"La terminal integrada no está verificada para este entorno.", sdd:"Vinculá un change para consultar su progreso.",
     oddTitulo:"Criterios de entrega", odd:"Revisá los criterios acordados para esta sesión.",
+    reconectar:"Reconectar", interrumpida:"Conexión interrumpida. Podés reconectar.",
+    incompleta:"El búfer descartó parte de la salida anterior.", historial:"Sesión anterior", volverAbrir:"Nueva sesión",
   },
   en: {
     proyecto:"Choose a registered project to start a session.", volver:"View projects", carga:"Loading sessions",
@@ -24,6 +27,8 @@ const textos = {
     error:"The terminal operation could not be completed.", noInstalado:"No interactive agent CLI was detected.",
     noSoportado:"The integrated terminal is unverified for this environment.", sdd:"Link a change to see its task progress.",
     oddTitulo:"Delivery criteria", odd:"Review the criteria agreed for this session.",
+    reconectar:"Reconnect", interrumpida:"Connection interrupted. You can reconnect.",
+    incompleta:"The buffer dropped some earlier output.", historial:"Past session", volverAbrir:"New session",
   },
 } as const;
 
@@ -41,6 +46,17 @@ export function SesionesTerminal({projectId}: {projectId: string | null}) {
   const [error, setError] = useState(false);
   const [workspace, setWorkspace] = useState<CarpetaTrabajo>();
   const [carpeta, setCarpeta] = useState<DirectorioSesion>("current");
+  const [captura,setCaptura] = useState(false);
+  const [desconectada,setDesconectada] = useState(false);
+  const [incompleta,setIncompleta] = useState(false);
+  const [reintento,setReintento] = useState(0);
+  const [historial,setHistorial] = useState(0);
+  const clave = `active-stack.terminal-selection.${projectId ?? ""}`;
+
+  function seleccionar(id:string) {
+    setActual(id); setError(false); setDesconectada(false); setIncompleta(false);
+    sessionStorage.setItem(clave,id);
+  }
 
   useEffect(() => {
     if (!projectId) return;
@@ -53,7 +69,9 @@ export function SesionesTerminal({projectId}: {projectId: string | null}) {
       setProgramas(datos.programs);
       setSoportado(datos.supported);
       setAgente(datos.programs[0]?.id ?? "");
-      setActual(datos.sessions[0]?.id ?? "");
+      const anterior = sessionStorage.getItem(clave);
+      seleccionar(datos.sessions.find(item => item.id === anterior)?.id ?? datos.sessions[0]?.id ?? "");
+      setCaptura(datos.captureEnabled === true);
     }, () => {
       if (!control.signal.aborted) { setLista([]); setError(true); }
     });
@@ -71,7 +89,7 @@ export function SesionesTerminal({projectId}: {projectId: string | null}) {
     try {
       const nueva = await terminalAPI.abrir(proyecto, agente, modo, workspace ? carpeta : undefined,
         workspace ? carpeta === "current" && workspace.shared > 0 : undefined);
-      setLista(anteriores => [...(anteriores ?? []), nueva]); setActual(nueva.id); setMostrando(false);
+      setLista(anteriores => [...(anteriores ?? []), nueva]); seleccionar(nueva.id); setMostrando(false);
       if (!nueva.isolated) {
         setWorkspace(dato => dato ? { ...dato, shared: dato.shared + 1 } : dato);
         if (workspace?.createAllowed) setCarpeta("isolated");
@@ -98,21 +116,25 @@ export function SesionesTerminal({projectId}: {projectId: string | null}) {
       const cerrada = lista?.find(s => s.id === id);
       if (cerrada?.running && !cerrada.isolated) setWorkspace(dato => dato ? { ...dato, shared: Math.max(0, dato.shared - 1) } : dato);
       const siguientes = lista?.filter(s => s.id !== id) ?? [];
-      setLista(siguientes); setActual(siguientes[0]?.id ?? "");
+      setLista(siguientes); seleccionar(siguientes[0]?.id ?? "");
     } catch { setError(true); } finally { setOcupado(false); }
   }
 
+  const guardado = <GuardarSesion projectId={proyecto} activo={captura} alCambiar={(activar,borrar) => {
+    setCaptura(activar);
+    if (borrar) setHistorial(n => n+1);
+  }} />;
   return <>
     <div role="group" aria-label={t.activos} className={estilos.sesiones}>
       {lista.map((s, i) => <Boton key={s.id} aria-pressed={s.id === actual}
-        variante={s.id === actual ? "primario" : "secundario"} onClick={() => {setActual(s.id); setError(false);}}>
+        variante={s.id === actual ? "primario" : "secundario"} onClick={() => seleccionar(s.id)}>
         {s.agentName} · {i+1}
       </Boton>)}
       <Boton disabled={!soportado || !programas.length} onClick={() => setMostrando(!mostrando)}>{t.nueva}</Boton>
     </div>
     {error && <Aviso tono="error">{t.error}</Aviso>}
-    {!soportado ? <Aviso tono="atencion">{t.noSoportado}</Aviso>
-      : programas.length === 0 ? <Aviso tono="info">{t.noInstalado}</Aviso> : null}
+    {!error && (!soportado ? <Aviso tono="atencion">{t.noSoportado}</Aviso>
+      : programas.length === 0 ? <Aviso tono="info">{t.noInstalado}</Aviso> : null)}
     {mostrando && <form className={estilos.panel} onSubmit={e => {e.preventDefault(); if (!workspace) void abrir();}}>
       <h2>{t.nueva}</h2>
       <label>{t.agente}<select value={agente} onChange={e => setAgente(e.target.value)}>
@@ -131,16 +153,24 @@ export function SesionesTerminal({projectId}: {projectId: string | null}) {
       <section className={estilos.panel}>
         <h2>{t.terminal}</h2>
         <p className={estilos.carpeta}>{t.carpeta}: {sesion.directory}{sesion.branch ? " · " + sesion.branch : ""}</p>
-        <TerminalViewport key={sesion.id} sesion={sesion} etiqueta={t.terminal} alError={() => setError(true)}
+        {desconectada && <><Aviso tono="atencion">{t.interrumpida}</Aviso>
+          <Boton onClick={() => setReintento(n => n+1)}>{t.reconectar}</Boton></>}
+        {incompleta && <Aviso tono="atencion">{t.incompleta}</Aviso>}
+        <TerminalViewport key={`${sesion.id}:${sesion.archived ? historial : 0}`} sesion={sesion} etiqueta={t.terminal}
+          reintento={reintento} alError={() => setDesconectada(true)} alConectar={() => setDesconectada(false)}
+          alPerderSalida={() => setIncompleta(true)}
           alParar={() => setLista(actuales => actuales?.map(s => s.id === sesion.id ? {...s,running:false} : s) ?? [])} />
-        {!sesion.running && <p role="status">{t.finalizada}</p>}
-        <Boton enCurso={ocupado} onClick={() => void cerrar(sesion.id)}>{t.cerrar}</Boton>
+        {!sesion.running && <p role="status">{sesion.archived ? t.historial : t.finalizada}</p>}
+        {!sesion.archived && <Boton enCurso={ocupado} onClick={() => void cerrar(sesion.id)}>{t.cerrar}</Boton>}
       </section>
-      <section className={estilos.panel}>
-        <h2>{t.accion}</h2><p>{t.modo}: <strong>{sesion.mode}</strong></p>
-        {sesion.mode === "SDD" ? <><h3>OpenSpec</h3><p>{t.sdd}</p></>
-          : <><h3>{t.oddTitulo}</h3><p>{t.odd}</p></>}
-      </section>
-    </div> : !mostrando && <p>{t.vacio}</p>}
+      <div className={estilos.contexto}>
+        {guardado}
+        <section className={estilos.panel}>
+          <h2>{t.accion}</h2><p>{t.modo}: <strong>{sesion.mode}</strong></p>
+          {sesion.mode === "SDD" ? <><h3>OpenSpec</h3><p>{t.sdd}</p></>
+            : <><h3>{t.oddTitulo}</h3><p>{t.odd}</p></>}
+        </section>
+      </div>
+    </div> : <>{!mostrando && <p>{t.vacio}</p>}{guardado}</>}
   </>;
 }

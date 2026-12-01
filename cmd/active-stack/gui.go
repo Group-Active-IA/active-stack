@@ -123,17 +123,22 @@ func runGUI(args []string, env guiEnv) int {
 		return code
 	}
 	projects := providers.NewProjectRegistry(env.home)
-	terminals := session.NewManager(projects, providers.TerminalPrograms(c))
+	terminals := session.NewManager(projects, providers.TerminalPrograms(c), session.NewContentStore(env.home))
 	defer terminals.Close()
+	restart := make(chan string, 1)
+	machineActions := providers.MachineActions(c)
 	srv, err := server.New(server.Options{
 		Listener:       listener,
 		Version:        env.version,
 		Frontend:       frontend,
 		CatalogJSON:    catalogJSON,
 		MachineJSON:    providers.MachineJSON(c),
-		MachineActions: providers.MachineActions(c),
-		Projects:       projects,
-		Terminals:      terminals.ServeTerminals,
+		MachineActions: machineActions,
+		MachineMaintenance: providers.MachineMaintenance(machineActions, env.version, func(exe string) {
+			restart <- exe
+		}),
+		Projects:  projects,
+		Terminals: terminals.ServeTerminals,
 		AccessNotice: func(event server.AccessEvent) {
 			if event == server.AccessRedeemed {
 				fmt.Fprintln(env.stderr, i18n.T(o.lang, "gui.session.redeemed"))
@@ -143,6 +148,7 @@ func runGUI(args []string, env guiEnv) int {
 				fmt.Fprintln(env.stderr, i18n.T(o.lang, "gui.session.revoked"))
 			}
 		},
+		ModelAssignments: providers.ModelAssignments(),
 		Page: server.PageText{
 			Lang:       string(o.lang),
 			Title:      i18n.T(o.lang, "gui.page.title"),
@@ -179,7 +185,18 @@ func runGUI(args []string, env guiEnv) int {
 				fmt.Fprintln(env.stderr, i18n.Tf(o.lang, "gui.browser.failed", err))
 			}
 			opened = nil
+		case exe := <-restart:
+			stop()
+			if err := <-served; err != nil {
+				fmt.Fprintln(env.stderr, i18n.Tf(o.lang, "gui.failed", err))
+			}
+			return restartGUI(exe, listener.Addr().(*net.TCPAddr).Port, o, env)
 		case err := <-served:
+			select {
+			case exe := <-restart:
+				return restartGUI(exe, listener.Addr().(*net.TCPAddr).Port, o, env)
+			default:
+			}
 			if err != nil {
 				fmt.Fprintln(env.stderr, i18n.Tf(o.lang, "gui.failed", err))
 				return 1
@@ -188,6 +205,18 @@ func runGUI(args []string, env guiEnv) int {
 			return 0
 		}
 	}
+}
+
+func restartGUI(exe string, port int, o guiOptions, env guiEnv) int {
+	restored, err := providers.RestartPanel(exe, port, string(o.lang), o.noOpen, env.stdout, env.stderr)
+	if restored {
+		fmt.Fprintln(env.stderr, i18n.T(o.lang, "gui.update.restored"))
+	}
+	if err != nil {
+		fmt.Fprintln(env.stderr, i18n.Tf(o.lang, "gui.failed", err))
+		return 1
+	}
+	return 0
 }
 
 // guiListen opens the requested port. If it cannot, it offers a free one and
