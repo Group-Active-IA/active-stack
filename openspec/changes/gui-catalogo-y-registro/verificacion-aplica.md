@@ -30,4 +30,13 @@ Fecha: 2026-12-01. Base: main-UI en `4b63a28`. Plataforma local: darwin/amd64.
 - [Workflow de release `46692830354`](https://github.com/Group-Active-IA/active-stack/actions/runs/46692830354): `success`, sobre el código `09e35a3`, sin publicar un release.
 - El artefacto descargado pasó las seis comprobaciones del archivo SHA256SUMS. El ejecutable oficial darwin/amd64 ocupa 16.178.816 bytes y su SHA256 es `3f7bb066511491c8ec8166df53b393d2eb2ed69d16a9850f941b007acdd0d552`.
 - El ejecutable oficial, desde un directorio y HOME temporales sin `web/dist`, completó el canje y sirvió el HTML compilado, los recursos JS/CSS y el JSON con 55 arneses y 5 starters.
-- La pareja local de compilaciones finales darwin/amd64 con `-trimpath` y versión `v0.0.0` pesó 17.206.288 bytes con frontend y 17.034.240 bytes sin él. El incremento comprobado de **172.048 bytes** está debajo de 300.000 bytes. Solo se midió este delta en darwin/amd64.
+- Cada pareja local se compiló desde el mismo código con `-trimpath` y versión `v0.0.0`, con y sin el ZIP embebido. Los cuatro destinos de release quedan por debajo del tope de 300.000 bytes.
+
+| Destino | Con frontend (bytes) | Sin frontend (bytes) | Incremento (bytes) |
+|---|---:|---:|---:|
+| Windows amd64 | 17.338.880 | 17.169.408 | 169.472 |
+| Linux amd64 | 16.950.264 | 16.778.144 | 172.120 |
+| macOS amd64 | 17.206.288 | 17.034.240 | 172.048 |
+| macOS arm64 | 16.057.138 | 15.875.506 | 181.632 |
+
+Se ejecutó el artefacto oficial macOS amd64. Para los otros destinos se verificaron la compilación cruzada, la integridad de los artefactos oficiales y el incremento de tamaño. La prueba de ejecución de sus artefactos oficiales queda NO VERIFICADA.
