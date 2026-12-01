@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 
+	"github.com/Group-Active-IA/active-stack/internal/app"
 	"github.com/Group-Active-IA/active-stack/internal/i18n"
 	"github.com/Group-Active-IA/active-stack/internal/install"
 )
@@ -30,37 +31,21 @@ type windowsStartersListResponse struct {
 // mcp_count is len(ResolveStarterMCPs). An empty catalog yields
 // {"starters":[]} — never null.
 func RunWindowsStartersList(cat StarterCatalog, lang i18n.Lang, w io.Writer) error {
-	all := cat.AllStarters()
-	resp := windowsStartersListResponse{Starters: make([]windowsStarterEntry, 0, len(all))}
+	infos, err := app.ListStarters(cat, lang)
+	if err != nil {
+		return err
+	}
 
-	for _, s := range all {
-		harnesses, err := cat.ResolveStarter(s.ID)
-		if err != nil {
-			return err
-		}
-		harnessIDs := make([]string, 0, len(harnesses))
-		for _, h := range harnesses {
-			harnessIDs = append(harnessIDs, h.ID)
-		}
-
-		mcps, err := cat.ResolveStarterMCPs(s.ID)
-		if err != nil {
-			return err
-		}
-
-		includes := s.Includes
-		if includes == nil {
-			includes = []string{}
-		}
-
+	resp := windowsStartersListResponse{Starters: make([]windowsStarterEntry, 0, len(infos))}
+	for _, s := range infos {
 		resp.Starters = append(resp.Starters, windowsStarterEntry{
 			ID:              s.ID,
 			Name:            s.Name,
-			Description:     s.Description.Localized(string(lang)),
-			Includes:        includes,
-			Harnesses:       harnessIDs,
-			MCPCount:        len(mcps),
-			LongDescription: s.LongDescription.Localized(string(lang)),
+			Description:     s.Description,
+			Includes:        s.Includes,
+			Harnesses:       s.HarnessIDs,
+			MCPCount:        s.MCPCount,
+			LongDescription: s.LongDescription,
 		})
 	}
 
