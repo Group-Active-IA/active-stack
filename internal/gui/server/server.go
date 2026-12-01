@@ -36,6 +36,8 @@ type Options struct {
 	Frontend fs.FS
 	// CatalogJSON is the validated display projection of the embedded catalog.
 	CatalogJSON []byte
+	// ModelAssignments serves the durable preferences behind the API gate.
+	ModelAssignments http.Handler
 	// MachineJSON is the display-only machine snapshot supplied by the caller.
 	MachineJSON func() ([]byte, error)
 	// MachineActions exposes only the guarded operation routes.
@@ -52,16 +54,17 @@ type Options struct {
 
 // Server serves the panel for one run of the command.
 type Server struct {
-	listener       net.Listener
-	port           int
-	version        string
-	page           []byte
-	frontend       fs.FS
-	catalogJSON    []byte
-	machineJSON    func() ([]byte, error)
-	machineActions http.Handler
-	maintenance    http.Handler
-	now            func() time.Time
+	listener         net.Listener
+	port             int
+	version          string
+	page             []byte
+	frontend         fs.FS
+	catalogJSON      []byte
+	modelAssignments http.Handler
+	machineJSON      func() ([]byte, error)
+	machineActions   http.Handler
+	maintenance      http.Handler
+	now              func() time.Time
 	// firstCode is kept for URL only; access decides whether it still works.
 	firstCode    string
 	accessNotice func(AccessEvent)
@@ -95,18 +98,19 @@ func New(o Options) (*Server, error) {
 		return nil, err
 	}
 	s := &Server{
-		listener:       o.Listener,
-		port:           addr.Port,
-		version:        o.Version,
-		page:           renderPage(o.Page, o.Frontend != nil),
-		frontend:       o.Frontend,
-		catalogJSON:    append([]byte(nil), o.CatalogJSON...),
-		machineJSON:    o.MachineJSON,
-		machineActions: o.MachineActions,
-		maintenance:    o.MachineMaintenance,
-		now:            o.Now,
-		firstCode:      code,
-		accessNotice:   o.AccessNotice,
+		modelAssignments: o.ModelAssignments,
+		listener:         o.Listener,
+		port:             addr.Port,
+		version:          o.Version,
+		page:             renderPage(o.Page, o.Frontend != nil),
+		frontend:         o.Frontend,
+		catalogJSON:      append([]byte(nil), o.CatalogJSON...),
+		machineJSON:      o.MachineJSON,
+		machineActions:   o.MachineActions,
+		maintenance:      o.MachineMaintenance,
+		now:              o.Now,
+		firstCode:        code,
+		accessNotice:     o.AccessNotice,
 	}
 	if s.now == nil {
 		s.now = time.Now
@@ -135,6 +139,12 @@ func (s *Server) routes() []route {
 	}
 	if len(s.catalogJSON) != 0 {
 		routes = append(routes, route{http.MethodGet, "/api/v1/catalog", false, s.serveCatalog})
+	}
+	if s.modelAssignments != nil {
+		routes = append(routes,
+			route{http.MethodGet, "/api/v1/machine/model-assignments", false, s.modelAssignments.ServeHTTP},
+			route{http.MethodPost, "/api/v1/machine/model-assignments", false, s.modelAssignments.ServeHTTP},
+		)
 	}
 	if s.machineJSON != nil {
 		routes = append(routes, route{http.MethodGet, "/api/v1/machine", false, s.serveMachine})

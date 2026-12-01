@@ -4,6 +4,7 @@ import { Actualizaciones } from "../screens/Actualizaciones";
 import { OperacionesMaquina } from "../screens/OperacionesMaquina";
 import { Maquina } from "../screens/Maquina";
 import { Catalogo } from "../screens/Catalogo";
+import { ModelosFase } from "../screens/ModelosFase";
 import { Aviso } from "../ui/Aviso";
 import { RUTA_INICIAL, buscarRuta } from "./rutas";
 
@@ -62,6 +63,24 @@ export function Pantalla({ actual }: { actual: string }) {
       <>
         <h1 ref={titulo} tabIndex={-1}>{t("nav.grupo.maquina")}</h1>
         <Maquina key={ruta.ruta} mostrarBackups={ruta.ruta === "maquina/backups"} />
+      </>
+    );
+  }
+
+  if (ruta.ruta === "maquina/configuracion/modelos") {
+    return (
+      <>
+        <h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1>
+        <ModelosFase />
+      </>
+    );
+  }
+
+  if (ruta.ruta === "maquina/configuracion") {
+    return (
+      <>
+        <h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1>
+        <p><a href="#/maquina/configuracion/modelos">{t("ruta.modelosFase")}</a></p>
       </>
     );
   }

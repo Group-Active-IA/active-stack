@@ -21,6 +21,7 @@ export const en: Record<ClaveTexto, string> = {
   "ruta.actualizaciones": "Updates",
   "ruta.backups": "Backups",
   "ruta.configuracion": "Settings",
+  "ruta.modelosFase": "Per-phase models",
   "ruta.uso": "Usage",
   "pantalla.pendiente.titulo": "Not available yet",
   "pantalla.pendiente.cuerpo": "A later work item builds this screen. The route already exists and keeps the navigation.",

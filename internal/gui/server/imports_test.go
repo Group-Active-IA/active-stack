@@ -91,7 +91,7 @@ var commandRules = map[string]rules{
 		selectors: map[string][]string{
 			"encoding/json":                               {"Marshal"},
 			internalPackages + "catalog":                  {"Load"},
-			internalPackages + "gui/providers":            {"ProjectCatalog", "MachineJSON", "MachineActions", "MachineMaintenance", "RestartPanel"},
+			internalPackages + "gui/providers":            {"ProjectCatalog", "MachineJSON", "MachineActions", "MachineMaintenance", "RestartPanel", "ModelAssignments"},
 			"github.com/Group-Active-IA/active-stack/web": {"Assets"},
 			"fmt":                           {"Errorf", "Fprint", "Fprintf", "Fprintln"},
 			"net":                           {"Listener", "TCPAddr"},

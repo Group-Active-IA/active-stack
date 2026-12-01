@@ -19,6 +19,7 @@ export const es = {
   "ruta.actualizaciones": "Actualizaciones",
   "ruta.backups": "Backups",
   "ruta.configuracion": "Configuración",
+  "ruta.modelosFase": "Modelos por fase",
   "ruta.uso": "Uso",
   "pantalla.pendiente.titulo": "Todavía no está disponible",
   "pantalla.pendiente.cuerpo": "Esta pantalla la construye una ficha posterior. La ruta ya existe y conserva la navegación.",
