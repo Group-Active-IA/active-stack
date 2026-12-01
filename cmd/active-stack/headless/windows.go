@@ -324,6 +324,18 @@ func runWindowsPipeline(params ParsedFlags, cat install.Catalog, reg install.Reg
 	return exitCode
 }
 
+// windowsProgressObserver adapts a pipeline.ProgressFunc to app.Observer, so
+// RunWindowsUninstall's existing progressFn (which emits JSON events
+// directly) can be passed to app.Uninstall without RunWindowsUninstall
+// needing any other observer shape (tasks.md 7.3).
+type windowsProgressObserver struct {
+	fn pipeline.ProgressFunc
+}
+
+func (o *windowsProgressObserver) OnProgress(e pipeline.ProgressEvent) {
+	o.fn(e)
+}
+
 func RunWindowsUninstall(params ParsedUninstallFlags, cat uninstall.Catalog, reg uninstall.Registry, w io.Writer) int {
 	enc := json.NewEncoder(w)
 	emit := func(event windowsInstallEvent) {
@@ -353,25 +365,42 @@ func RunWindowsUninstall(params ParsedUninstallFlags, cat uninstall.Catalog, reg
 	}
 
 	params2 := params
+	// plain is never written to: app.Uninstall's Observer emits straight to
+	// emit() via progressFn, same as before this move. This buffer, and the
+	// step_output loop below that reads it, are DEAD CODE kept verbatim
+	// (design.md D5, windows.go:418-429 pre-move): it never produced any
+	// step_output event before this move either, because nothing ever wrote
+	// to plain. The defect is tracked for a change of its own in main; fixing
+	// it here would change observable behavior.
 	var plain bytes.Buffer
 	if params2.Intent.Strategy == "" {
 		params2.Intent.Strategy = uninstall.StrategyTargeted
 	}
 
-	// Mirror RunHeadlessUninstall, but with JSON-stream output instead of text.
-	opts := uninstall.Options{
-		HomeDir:    params2.HomeDir,
-		Registry:   reg,
-		OnProgress: progressFn,
+	// Mirror RunHeadlessUninstall, but with JSON-stream output instead of
+	// text, now as a renderer over app.Uninstall (design.md D3, D5,
+	// tasks.md 7.3). No manifest and no OverwriteEdited are wired here: the
+	// Windows path never completes them, so --strategy restore still fails
+	// in app.Uninstall's call to uninstall.BuildPlan, exactly as before this
+	// move (internal/uninstall/plan.go:52-53).
+	obs := &windowsProgressObserver{fn: progressFn}
+
+	req := app.UninstallRequest{
+		HomeDir:   params2.HomeDir,
+		Intent:    params2.Intent,
+		DryRun:    params2.DryRun,
+		OnSuccess: params2.OnSuccess,
 	}
 
-	plan, err := uninstall.BuildPlan(cat, params2.Intent, opts)
-	if err != nil {
+	outcome := app.Uninstall(context.Background(), req, cat, reg, obs)
+
+	switch outcome.Kind {
+	case app.UninstallPlanFailed:
 		emit(windowsInstallEvent{
 			Type:    "step_failed",
 			Phase:   "uninstall",
 			Message: i18n.T(lang, "windows.uninstall.plan_failed"),
-			Details: err.Error(),
+			Details: outcome.PlanErr.Error(),
 		})
 		emit(windowsInstallEvent{
 			Type:    "uninstall_finished",
@@ -380,34 +409,33 @@ func RunWindowsUninstall(params ParsedUninstallFlags, cat uninstall.Catalog, reg
 			Message: i18n.T(lang, "windows.uninstall.finished_fail"),
 		})
 		return 1
-	}
 
-	if params2.DryRun {
-		for _, s := range plan.Prepare {
+	case app.UninstallDryRun:
+		for _, s := range outcome.PrepareSteps {
 			emit(windowsInstallEvent{
 				Type:    "step_started",
 				Phase:   string(pipeline.StagePrepare),
-				StepID:  s.ID(),
+				StepID:  s.ID,
 				Message: i18n.T(lang, "windows.dryrun.planned"),
 			})
 			emit(windowsInstallEvent{
 				Type:    "step_succeeded",
 				Phase:   string(pipeline.StagePrepare),
-				StepID:  s.ID(),
+				StepID:  s.ID,
 				Message: i18n.T(lang, "windows.dryrun.listed"),
 			})
 		}
-		for _, s := range plan.Apply {
+		for _, s := range outcome.ApplySteps {
 			emit(windowsInstallEvent{
 				Type:    "step_started",
 				Phase:   string(pipeline.StageApply),
-				StepID:  s.ID(),
+				StepID:  s.ID,
 				Message: i18n.T(lang, "windows.dryrun.planned"),
 			})
 			emit(windowsInstallEvent{
 				Type:    "step_succeeded",
 				Phase:   string(pipeline.StageApply),
-				StepID:  s.ID(),
+				StepID:  s.ID,
 				Message: i18n.T(lang, "windows.dryrun.listed"),
 			})
 		}
@@ -418,14 +446,8 @@ func RunWindowsUninstall(params ParsedUninstallFlags, cat uninstall.Catalog, reg
 			Message: i18n.T(lang, "windows.uninstall.finished_ok"),
 		})
 		return 0
-	}
 
-	orch := pipeline.NewOrchestrator(
-		pipeline.DefaultRollbackPolicy(),
-		pipeline.WithProgressFunc(progressFn),
-	)
-	result := orch.Execute(plan.StagePlan)
-	if result.Err != nil {
+	case app.UninstallExecutionFailed:
 		for _, line := range strings.Split(strings.ReplaceAll(plain.String(), "\r\n", "\n"), "\n") {
 			line = strings.TrimSpace(line)
 			if line == "" {
@@ -443,25 +465,23 @@ func RunWindowsUninstall(params ParsedUninstallFlags, cat uninstall.Catalog, reg
 			Phase:   "uninstall",
 			Success: false,
 			Message: i18n.T(lang, "windows.uninstall.finished_fail"),
-			Details: result.Err.Error(),
+			Details: outcome.ExecResult.Err.Error(),
 		})
 		return 1
-	}
 
-	if params2.OnSuccess != nil {
-		if err := params2.OnSuccess(params2.Intent); err != nil {
-			emit(windowsInstallEvent{Type: "uninstall_finished", Phase: "uninstall", Success: false, Message: i18n.T(lang, "windows.uninstall.finished_fail"), Details: err.Error()})
-			return 1
-		}
-	}
-	emit(windowsInstallEvent{
-		Type:    "uninstall_finished",
-		Phase:   "uninstall",
-		Success: true,
-		Message: i18n.T(lang, "windows.uninstall.finished_ok"),
-	})
+	case app.UninstallOnSuccessFailed:
+		emit(windowsInstallEvent{Type: "uninstall_finished", Phase: "uninstall", Success: false, Message: i18n.T(lang, "windows.uninstall.finished_fail"), Details: outcome.OnSuccessErr.Error()})
+		return 1
 
-	return 0
+	default: // app.UninstallSucceeded
+		emit(windowsInstallEvent{
+			Type:    "uninstall_finished",
+			Phase:   "uninstall",
+			Success: true,
+			Message: i18n.T(lang, "windows.uninstall.finished_ok"),
+		})
+		return 0
+	}
 }
 
 func mapProgressEvent(lang i18n.Lang, e pipeline.ProgressEvent) windowsInstallEvent {
