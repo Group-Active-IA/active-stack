@@ -50,6 +50,8 @@ type Session struct {
 	Agent     string `json:"agent"`
 	AgentName string `json:"agentName"`
 	Mode      string `json:"mode"`
+	Branch    string `json:"branch,omitempty"`
+	Isolated  bool   `json:"isolated,omitempty"`
 	Running   bool   `json:"running"`
 	Archived  bool   `json:"archived"`
 }
@@ -73,16 +75,19 @@ type active struct {
 }
 
 type Manager struct {
-	mu       sync.Mutex
-	resolver projectResolver
-	programs map[string]Program
-	sessions map[string]*active
-	closed   bool
-	store    *ContentStore
+	mu              sync.Mutex
+	resolver        projectResolver
+	programs        map[string]Program
+	sessions        map[string]*active
+	closed          bool
+	workspacePolicy workspacePolicy
+	store           *ContentStore
+	startProcess    func(string, []string, string, uint16, uint16) (process, error)
 }
 
 func NewManager(resolver projectResolver, programs []Program, store ...*ContentStore) *Manager {
-	m := &Manager{resolver: resolver, programs: make(map[string]Program), sessions: make(map[string]*active)}
+	home, _ := os.UserHomeDir()
+	m := &Manager{startProcess: startTerminal, workspacePolicy: workspacePolicy{home}, resolver: resolver, programs: make(map[string]Program), sessions: make(map[string]*active)}
 	if len(store) != 0 {
 		m.store = store[0]
 	}
@@ -130,14 +135,40 @@ func (m *Manager) List(projectID string) []Session {
 	return out
 }
 
-func (m *Manager) Start(projectID, agent, mode string) (Session, error) {
-	return m.start(projectID, agent, mode, nil)
+func (m *Manager) describeWorkspace(directory string) Workspace {
+	status := m.workspacePolicy.describe(directory)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	status.Shared = m.countInDirectory(directory)
+	return status
 }
 
-func (m *Manager) start(projectID, agent, mode string, args []string) (Session, error) {
+// countInDirectory is called only while m.mu is held.
+func (m *Manager) countInDirectory(directory string) int {
+	count := 0
+	for _, s := range m.sessions {
+		s.mu.Lock()
+		running, other := s.info.Running, s.info.Directory
+		s.mu.Unlock()
+		if running && sameDirectory(directory, other) {
+			count++
+		}
+	}
+	return count
+}
+
+func (m *Manager) Start(projectID, agent, mode string) (Session, error) {
+	return m.StartIn(projectID, agent, mode, DirectoryCurrent, false)
+}
+
+func (m *Manager) StartIn(projectID, agent, mode string, choice DirectoryChoice, allowShared bool) (Session, error) {
+	return m.start(projectID, agent, mode, nil, choice, allowShared)
+}
+
+func (m *Manager) start(projectID, agent, mode string, args []string, choice DirectoryChoice, allowShared bool) (Session, error) {
 	program, ok := m.programs[agent]
 	modeAllowed := mode == "SDD" || mode == "ODD" || (mode == ModeFoundation && len(args) != 0)
-	if !ok || !modeAllowed {
+	if !ok || !modeAllowed || (choice != DirectoryCurrent && choice != DirectoryIsolated) {
 		return Session{}, ErrInvalid
 	}
 	path, err := exec.LookPath(program.Bin)
@@ -160,11 +191,29 @@ func (m *Manager) start(projectID, agent, mode string, args []string) (Session, 
 	if m.closed || len(m.sessions) >= maxSessions {
 		return Session{}, ErrBusy
 	}
-	terminal, err := startTerminal(path, args, root.Name(), 100, 28)
+	directory := root.Name()
+	if choice == DirectoryCurrent && !allowShared && m.countInDirectory(directory) != 0 {
+		return Session{}, ErrSharedDirectory
+	}
+	var tree *ownedWorktree
+	var branch string
+	if choice == DirectoryIsolated {
+		tree, err = m.workspacePolicy.create(directory, id)
+		if err != nil {
+			return Session{}, ErrUnavailable
+		}
+		directory, branch = tree.path, tree.branch
+	} else {
+		branch = m.workspacePolicy.describe(directory).Branch
+	}
+	terminal, err := m.startProcess(path, args, directory, 100, 28)
 	if err != nil {
 		return Session{}, ErrUnavailable
 	}
-	info := Session{ID: id, ProjectID: projectID, Directory: root.Name(), Agent: agent, AgentName: program.Name, Mode: mode, Running: true}
+	info := Session{
+		ID: id, ProjectID: projectID, Directory: directory, Agent: agent, AgentName: program.Name,
+		Mode: mode, Running: true, Branch: branch, Isolated: tree != nil,
+	}
 	if m.store != nil {
 		_ = m.store.Record(info)
 	}
@@ -219,8 +268,8 @@ func (s *active) run() {
 	<-readDone
 	s.mu.Lock()
 	s.info.Running = false
-	close(s.done)
 	s.mu.Unlock()
+	close(s.done)
 }
 
 func (m *Manager) get(id string) *active {
@@ -285,13 +334,15 @@ func (m *Manager) Resize(id string, cols, rows uint16) error {
 func (m *Manager) Stop(id string) error {
 	m.mu.Lock()
 	s := m.sessions[id]
-	delete(m.sessions, id)
 	m.mu.Unlock()
 	if s == nil {
 		return ErrNotFound
 	}
 	_ = s.proc.Close()
 	<-s.done
+	m.mu.Lock()
+	delete(m.sessions, id)
+	m.mu.Unlock()
 	return nil
 }
 
@@ -300,8 +351,10 @@ func (m *Manager) Stop(id string) error {
 func (m *Manager) Close() {
 	m.mu.Lock()
 	m.closed = true
-	active := m.sessions
-	m.sessions = nil
+	active := make([]*active, 0, len(m.sessions))
+	for _, current := range m.sessions {
+		active = append(active, current)
+	}
 	m.mu.Unlock()
 	for _, s := range active {
 		_ = s.proc.Close()
@@ -309,4 +362,7 @@ func (m *Manager) Close() {
 	for _, s := range active {
 		<-s.done
 	}
+	m.mu.Lock()
+	m.sessions = nil
+	m.mu.Unlock()
 }

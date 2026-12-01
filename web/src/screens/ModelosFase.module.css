@@ -1,0 +1,47 @@
+.panel,
+.dialogo {
+  min-width: 0;
+  color: var(--as-color-text);
+  background: var(--as-color-surface);
+  border: 1px solid var(--as-color-line);
+  border-radius: var(--as-radius-lg);
+  padding: var(--as-space-4);
+}
+
+.panel { max-width: 60rem; }
+.panel h2 { margin-top: 0; }
+.ayuda { color: var(--as-color-text-muted); }
+
+.fases { margin-bottom: var(--as-space-4); }
+.fase {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) minmax(0, 2fr);
+  align-items: center;
+  gap: var(--as-space-3);
+  border-bottom: 1px solid var(--as-color-line);
+  padding: var(--as-space-2) 0;
+}
+
+.fase:last-child { border-bottom: none; }
+.fase select {
+  min-width: 0;
+  width: 100%;
+  padding: var(--as-space-2);
+  font: inherit;
+  color: var(--as-color-text);
+  background: var(--as-color-surface);
+  border: 1px solid var(--as-color-line-strong);
+  border-radius: var(--as-radius-sm);
+}
+
+.dialogo { width: min(90vw, 29rem); }
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: var(--as-space-3);
+}
+
+@media (max-width: 43.75rem) {
+  .fase { grid-template-columns: minmax(0, 1fr); }
+}

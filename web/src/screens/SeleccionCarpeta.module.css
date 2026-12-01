@@ -1,0 +1,67 @@
+.columnas {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: var(--as-space-4);
+  margin-block: var(--as-space-4);
+  align-items: start;
+}
+
+.tarjeta, .dialogo {
+  padding: var(--as-space-4);
+  color: var(--as-color-text);
+  background: var(--as-color-surface);
+  border: 1px solid var(--as-color-line);
+  border-radius: var(--as-radius-lg);
+}
+
+.tarjeta h3, .dialogo h3 {
+  margin-block-start: 0;
+}
+
+.tarjeta fieldset {
+  margin-block: var(--as-space-3);
+  border: 1px solid var(--as-color-line);
+}
+
+.tarjeta fieldset label {
+  display: flex;
+  align-items: center;
+  gap: var(--as-space-2);
+  padding-block: var(--as-space-2);
+}
+
+.tarjeta dl div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--as-space-2);
+  padding-block: var(--as-space-2);
+  border-bottom: 1px solid var(--as-color-line);
+}
+
+.tarjeta dd {
+  margin: 0;
+}
+
+.ruta {
+  overflow-wrap: anywhere;
+}
+
+.dialogo {
+  width: min(92%, 38rem);
+  overflow-wrap: anywhere;
+}
+
+.botones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--as-space-2);
+}
+
+@media(max-width: 800px) {
+  .columnas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

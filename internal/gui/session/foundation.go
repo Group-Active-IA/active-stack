@@ -11,7 +11,7 @@ func (m *Manager) StartWithPrompt(projectID, agent, prompt string) (Session, err
 	if err != nil {
 		return Session{}, err
 	}
-	return m.start(projectID, agent, ModeFoundation, args)
+	return m.start(projectID, agent, ModeFoundation, args, DirectoryCurrent, false)
 }
 
 func foundationPromptArgs(agent, prompt string) ([]string, error) {
