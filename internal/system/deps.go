@@ -87,6 +87,17 @@ func defineDependencies(profile PlatformProfile) []Dependency {
 	return deps
 }
 
+// DependencyPrograms returns the executable names for the platform's
+// prerequisites without probing or executing them.
+func DependencyPrograms(profile PlatformProfile) []string {
+	deps := defineDependencies(profile)
+	names := make([]string, 0, len(deps))
+	for _, dep := range deps {
+		names = append(names, dep.DetectCmd[0])
+	}
+	return names
+}
+
 // DetectDependencies checks all prerequisites for the installer.
 // Checks run concurrently for speed.
 func DetectDependencies(ctx context.Context, profile PlatformProfile) DependencyReport {

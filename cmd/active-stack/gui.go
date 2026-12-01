@@ -123,6 +123,7 @@ func runGUI(args []string, env guiEnv) int {
 		Version:     env.version,
 		Frontend:    frontend,
 		CatalogJSON: catalogJSON,
+		MachineJSON: providers.MachineJSON(c),
 		Page: server.PageText{
 			Lang:       string(o.lang),
 			Title:      i18n.T(o.lang, "gui.page.title"),

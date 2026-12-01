@@ -36,6 +36,8 @@ type Options struct {
 	Frontend fs.FS
 	// CatalogJSON is the validated display projection of the embedded catalog.
 	CatalogJSON []byte
+	// MachineJSON is the display-only machine snapshot supplied by the caller.
+	MachineJSON func() ([]byte, error)
 	// Page holds the texts of the access page.
 	Page PageText
 	// Now is the clock; nil means time.Now.
@@ -50,6 +52,7 @@ type Server struct {
 	page        []byte
 	frontend    fs.FS
 	catalogJSON []byte
+	machineJSON func() ([]byte, error)
 	now         func() time.Time
 	// firstCode is kept for URL only; access decides whether it still works.
 	firstCode string
@@ -89,6 +92,7 @@ func New(o Options) (*Server, error) {
 		page:        renderPage(o.Page, o.Frontend != nil),
 		frontend:    o.Frontend,
 		catalogJSON: append([]byte(nil), o.CatalogJSON...),
+		machineJSON: o.MachineJSON,
 		now:         o.Now,
 		firstCode:   code,
 	}
@@ -119,6 +123,9 @@ func (s *Server) routes() []route {
 	}
 	if len(s.catalogJSON) != 0 {
 		routes = append(routes, route{http.MethodGet, "/api/v1/catalog", false, s.serveCatalog})
+	}
+	if s.machineJSON != nil {
+		routes = append(routes, route{http.MethodGet, "/api/v1/machine", false, s.serveMachine})
 	}
 	return routes
 }
