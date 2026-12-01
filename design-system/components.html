@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Componentes · Active Stack</title>
+<link rel="stylesheet" href="tokens.css">
+<script src="brand.js" defer></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--as-color-bg); color: var(--as-color-text); font: var(--as-weight-regular) var(--as-text-md)/var(--as-leading-body) var(--as-font-sans); }
+  .page { display: grid; grid-template-columns: var(--as-side-width) 1fr; min-height: 100vh; }
+  .side { background: var(--as-color-side-bg); color: var(--as-color-side-text); padding: var(--as-space-4); display: flex; flex-direction: column; gap: var(--as-space-4); }
+  .brand { display: flex; align-items: center; gap: var(--as-space-2); color: var(--as-color-side-strong); font-weight: var(--as-weight-bold); }
+  .brand img { height: 2rem; border-radius: var(--as-radius-md); }
+  .nav-title { font-size: var(--as-text-xs); text-transform: uppercase; letter-spacing: .06em; color: var(--as-color-side-muted); margin: var(--as-space-2) 0 var(--as-space-1); }
+  .nav a { display: block; padding: var(--as-space-2) var(--as-space-3); border-radius: var(--as-radius-md); color: var(--as-color-side-text); text-decoration: none; transition: background var(--as-motion-fast) var(--as-motion-ease); }
+  .nav a:hover { background: var(--as-color-side-raised); }
+  .nav a[aria-current="page"] { background: var(--as-color-side-selected); color: var(--as-color-side-strong); font-weight: var(--as-weight-medium); }
+  .local { margin-top: auto; font-size: var(--as-text-xs); color: var(--as-color-side-muted); font-family: var(--as-font-mono); display: flex; align-items: center; gap: var(--as-space-2); }
+  .dot { width: .5rem; height: .5rem; border-radius: var(--as-radius-pill); background: var(--as-color-ok-dot); display: inline-block; }
+  main { padding: var(--as-space-5); display: grid; gap: var(--as-space-5); align-content: start; }
+  h1 { margin: 0; font-size: var(--as-text-xl); line-height: var(--as-leading-tight); }
+  h2 { margin: 0 0 var(--as-space-3); font-size: var(--as-text-lg); }
+  .tbd { display: inline-block; background: var(--as-color-warn-bg); color: var(--as-color-warn); border-radius: var(--as-radius-sm); padding: 0 var(--as-space-2); font-size: var(--as-text-xs); font-weight: var(--as-weight-medium); }
+  section { background: var(--as-color-surface); border: 1px solid var(--as-color-line); border-radius: var(--as-radius-lg); box-shadow: var(--as-shadow-card); padding: var(--as-space-4); }
+  .row { display: flex; flex-wrap: wrap; gap: var(--as-space-3); align-items: center; }
+  .btn { font: inherit; font-weight: var(--as-weight-medium); border-radius: var(--as-radius-md); padding: var(--as-space-2) var(--as-space-4); border: 1px solid var(--as-color-line-strong); background: var(--as-color-surface); color: var(--as-color-text); cursor: pointer; transition: background var(--as-motion-fast) var(--as-motion-ease); }
+  .btn:hover { background: var(--as-color-surface-sunken); }
+  .btn-primary { background: var(--as-color-accent); border-color: var(--as-color-accent); color: var(--as-color-on-accent); }
+  .btn-primary:hover { background: var(--as-color-accent-deep); }
+  .btn[disabled] { opacity: .5; cursor: not-allowed; }
+  .btn.is-focus { box-shadow: var(--as-focus-ring); }
+  .badge { display: inline-flex; align-items: center; gap: var(--as-space-1); padding: 0 var(--as-space-2); border-radius: var(--as-radius-pill); font-size: var(--as-text-xs); font-weight: var(--as-weight-medium); }
+  .b-ok { background: var(--as-color-ok-bg); color: var(--as-color-ok); }
+  .b-warn { background: var(--as-color-warn-bg-strong); color: var(--as-color-warn); }
+  .b-danger { background: var(--as-color-danger-bg-strong); color: var(--as-color-danger); }
+  .b-info { background: var(--as-color-info-bg); color: var(--as-color-info); }
+  .b-accent { background: var(--as-color-accent-soft); color: var(--as-color-accent); }
+  [role="tablist"] { display: flex; gap: var(--as-space-1); border-bottom: 1px solid var(--as-color-line); }
+  [role="tab"] { font: inherit; background: none; border: 0; border-bottom: 2px solid transparent; padding: var(--as-space-2) var(--as-space-3); color: var(--as-color-text-muted); cursor: pointer; }
+  [role="tab"][aria-selected="true"] { color: var(--as-color-accent); border-bottom-color: var(--as-color-accent); font-weight: var(--as-weight-medium); }
+  .notice { display: flex; gap: var(--as-space-3); padding: var(--as-space-3); border-radius: var(--as-radius-md); margin-bottom: var(--as-space-2); }
+  .n-warn { background: var(--as-color-warn-bg); color: var(--as-color-warn); }
+  .n-danger { background: var(--as-color-danger-bg); color: var(--as-color-danger); }
+  .n-info { background: var(--as-color-info-bg); color: var(--as-color-info); }
+  .empty { text-align: center; padding: var(--as-space-6) var(--as-space-4); color: var(--as-color-text-muted); border: 1px dashed var(--as-color-line-strong); border-radius: var(--as-radius-lg); }
+  .empty strong { display: block; color: var(--as-color-text); margin-bottom: var(--as-space-1); }
+  .spin { width: 1.25rem; height: 1.25rem; border: 2px solid var(--as-color-line-strong); border-top-color: var(--as-color-accent); border-radius: var(--as-radius-pill); animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .lang { display: inline-flex; border: 1px solid var(--as-color-line-strong); border-radius: var(--as-radius-md); overflow: hidden; }
+  .lang button { font: inherit; border: 0; background: var(--as-color-surface); padding: var(--as-space-1) var(--as-space-3); cursor: pointer; }
+  .lang button[aria-pressed="true"] { background: var(--as-color-accent); color: var(--as-color-on-accent); }
+  code { font-family: var(--as-font-mono); font-size: var(--as-text-sm); background: var(--as-color-surface-sunken); padding: 0 var(--as-space-1); border-radius: var(--as-radius-sm); }
+  .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: var(--as-space-2); }
+  .sw { border: 1px solid var(--as-color-line); border-radius: var(--as-radius-md); overflow: hidden; font-size: var(--as-text-xs); }
+  .sw i { display: block; height: 2rem; }
+  .sw span { display: block; padding: var(--as-space-1) var(--as-space-2); font-family: var(--as-font-mono); }
+  @media (max-width: 48rem) {
+    .page { grid-template-columns: 1fr; }
+    .side { flex-direction: row; flex-wrap: wrap; align-items: center; padding: var(--as-space-3); }
+    .side .nav-group { display: none; }
+    .local { margin-top: 0; margin-left: auto; }
+    main { padding: var(--as-space-4); }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <aside class="side">
+    <div class="brand"><img src="assets/logo.svg" alt=""><span data-brand-name>Active Stack</span></div>
+    <nav class="nav nav-group" aria-label="Navegación principal">
+      <div class="nav-title">Proyecto</div>
+      <a href="#" aria-current="page">Sesiones</a>
+      <a href="#">Resumen</a>
+      <a href="#">Trabajo</a>
+      <a href="#">Arneses</a>
+    </nav>
+    <div class="local"><span class="dot"></span>Solo en esta máquina</div>
+  </aside>
+  <main>
+    <header>
+      <h1><span data-brand-name>Active Stack</span> · Componentes <span class="tbd">revisión 1 · TBD: logo, radios, sombras</span></h1>
+    </header>
+
+    <section aria-labelledby="c-btn"><h2 id="c-btn">Botón</h2>
+      <div class="row">
+        <button class="btn btn-primary">Primario</button>
+        <button class="btn">Secundario</button>
+        <button class="btn btn-primary" disabled>Deshabilitado</button>
+        <button class="btn btn-primary is-focus">Foco visible</button>
+      </div>
+    </section>
+
+    <section aria-labelledby="c-badge"><h2 id="c-badge">Insignia de estado</h2>
+      <div class="row">
+        <span class="badge b-ok">Listo</span>
+        <span class="badge b-warn">Atención</span>
+        <span class="badge b-danger">Error</span>
+        <span class="badge b-info">Información</span>
+        <span class="badge b-accent">SDD</span>
+      </div>
+    </section>
+
+    <section aria-labelledby="c-tabs"><h2 id="c-tabs">Pestañas</h2>
+      <div role="tablist" aria-label="Ejemplo">
+        <button role="tab" aria-selected="true">Acción</button>
+        <button role="tab" aria-selected="false">Detalles</button>
+      </div>
+    </section>
+
+    <section aria-labelledby="c-notice"><h2 id="c-notice">Aviso</h2>
+      <div class="notice n-info" role="status"><span class="badge b-info">Información</span> Datos de ejemplo.</div>
+      <div class="notice n-warn" role="status"><span class="badge b-warn">Atención</span> El cupo de uso está por agotarse.</div>
+      <div class="notice n-danger" role="alert"><span class="badge b-danger">Error</span> No se pudo leer la configuración.</div>
+    </section>
+
+    <section aria-labelledby="c-empty"><h2 id="c-empty">Estado vacío y de carga</h2>
+      <div class="row" style="align-items:stretch">
+        <div class="empty" style="flex:1 1 14rem"><strong>Todavía no hay sesiones</strong>Cuando inicies una, aparece acá.</div>
+        <div class="empty" style="flex:1 1 14rem"><div class="row" style="justify-content:center"><div class="spin" role="status" aria-label="Cargando"></div></div><strong>Cargando</strong></div>
+      </div>
+    </section>
+
+    <section aria-labelledby="c-lang"><h2 id="c-lang">Selector de idioma</h2>
+      <div class="lang" role="group" aria-label="Idioma"><button aria-pressed="true">ES</button><button aria-pressed="false">EN</button></div>
+      <p>Ruta de ejemplo: <code>C:\proyectos\active-stack</code></p>
+    </section>
+
+    <section aria-labelledby="c-color"><h2 id="c-color">Colores</h2>
+      <div class="swatches">
+        <div class="sw"><i style="background:var(--as-color-accent)"></i><span>accent</span></div>
+        <div class="sw"><i style="background:var(--as-color-accent-soft)"></i><span>accent-soft</span></div>
+        <div class="sw"><i style="background:var(--as-color-side-bg)"></i><span>side-bg</span></div>
+        <div class="sw"><i style="background:var(--as-color-bg)"></i><span>bg</span></div>
+        <div class="sw"><i style="background:var(--as-color-ok)"></i><span>ok</span></div>
+        <div class="sw"><i style="background:var(--as-color-warn-dot)"></i><span>warn</span></div>
+        <div class="sw"><i style="background:var(--as-color-danger)"></i><span>danger</span></div>
+        <div class="sw"><i style="background:var(--as-color-info)"></i><span>info</span></div>
+      </div>
+    </section>
+  </main>
+</div>
+</body>
+</html>

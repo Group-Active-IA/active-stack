@@ -14,9 +14,9 @@ Rama `ui04-gui-frontend-base-UI`, PR hacia `main-UI`. Revisa Matías Torres. Gov
 
 ## 2. Sistema de diseño (puerta de aprobación)
 
-- [ ] 2.1 Autenticar el conector de Figma y comprobar el acceso al archivo "Interfaz Active Stack". Verificar abriendo las secciones Fusión, v2 y Documentos. El enlace no se versiona (D14).
-- [ ] 2.2 Invocar la skill `design-system` con el modo ya decidido (`system-and-mockups`) para crear `design-system/` desde Figma (README, brand, tokens, componentes, assets). Verificar que `README.md` dice `Mode: system-and-mockups`, `Revision: 1` y `Approval: pending`.
-- [ ] 2.3 Renderizar `components.html` a 390x844 y 1440x900, guardar las capturas en `design-system/previews/` y revisarlas. Verificar mostrando las imágenes y el enlace al HTML.
+- [x] 2.1 Autenticar el conector de Figma y comprobar el acceso al archivo "Interfaz Active Stack". Verificar abriendo las secciones Fusión, v2 y Documentos. El enlace no se versiona (D14).
+- [x] 2.2 Invocar la skill `design-system` con el modo ya decidido (`system-and-mockups`) para crear `design-system/` desde Figma (README, brand, tokens, componentes, assets). Verificar que `README.md` dice `Mode: system-and-mockups`, `Revision: 1` y `Approval: pending`.
+- [x] 2.3 Renderizar `components.html` a 390x844 y 1440x900, guardar las capturas en `design-system/previews/` y revisarlas. Verificar mostrando las imágenes y el enlace al HTML.
 - [ ] 2.4 Obtener la aprobación explícita de Juan Cruz y registrarla (`Approval: approved (fecha, por Juan Cruz)`). Verificar leyendo el README.
 
 ## 3. Mockups de la navegación y los componentes base (puerta de aprobación)

@@ -1,0 +1,114 @@
+/* Active Stack — tokens de diseño. Revisión 1.
+   Fuente: archivo de Figma "Interfaz Active Stack", sección "Fusión · Active Stack UI",
+   pantalla "Proyecto · Sesiones · SDD" (39 colores leídos el 2026-12-01).
+   Valores marcados (TBD) no se pudieron leer de Figma y son provisorios. */
+
+:root {
+  /* Color: superficies y texto (tema claro; el oscuro no existe en Figma (TBD)) */
+  --as-color-bg: #f4f5f8;
+  --as-color-surface: #ffffff;
+  --as-color-surface-subtle: #fafbfc;
+  --as-color-surface-sunken: #edeff3;
+  --as-color-text: #16181d;
+  --as-color-text-secondary: #454d5b;
+  --as-color-text-muted: #5b6472;
+  --as-color-text-faint: #9aa1b2;
+  --as-color-line: #e3e6eb;
+  --as-color-line-strong: #d2d6de;
+
+  /* Color: acento */
+  --as-color-accent: #4b32b8;
+  --as-color-accent-bright: #7a5cf0;
+  --as-color-accent-deep: #1e1450;
+  --as-color-accent-soft: #eee9ff;
+  --as-color-accent-line: #d5cafb;
+  --as-color-on-accent: #ffffff;
+
+  /* Color: barra lateral (oscura) */
+  --as-color-side-bg: #14161c;
+  --as-color-side-raised: #272b38;
+  --as-color-side-selected: #2a2e3b;
+  --as-color-side-line: #3b4351;
+  --as-color-side-text: #b9bfcb;
+  --as-color-side-muted: #8a92a0;
+  --as-color-side-strong: #ffffff;
+
+  /* Color: estados */
+  --as-color-ok: #126b3e;
+  --as-color-ok-strong: #0f5a33;
+  --as-color-ok-bg: #ddf4e8;
+  --as-color-ok-bg-soft: #e6f6ec;
+  --as-color-ok-dot: #3dd68c;
+  --as-color-warn: #7a4b00;
+  --as-color-warn-bg: #fff3d6;
+  --as-color-warn-bg-strong: #ffe9c2;
+  --as-color-warn-dot: #e08a00;
+  --as-color-danger: #8a2a12;
+  --as-color-danger-bg: #fdecea;
+  --as-color-danger-bg-strong: #ffe3dc;
+  --as-color-info: #1b4fa8;
+  --as-color-info-bg: #e4eeff;
+
+  /* Tipografía */
+  --as-font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --as-font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace; /* (TBD) confirmar contra Figma */
+  --as-text-xs: 0.6875rem;
+  --as-text-sm: 0.75rem;
+  --as-text-md: 0.8125rem;
+  --as-text-lg: 0.9375rem;
+  --as-text-xl: 1.25rem;
+  --as-text-2xl: 1.625rem;
+  --as-weight-regular: 400;
+  --as-weight-medium: 500;
+  --as-weight-bold: 700;
+  --as-leading-tight: 1.25;
+  --as-leading-body: 1.5;
+
+  /* Espaciado (base 4 px) */
+  --as-space-1: 0.25rem;
+  --as-space-2: 0.5rem;
+  --as-space-3: 0.75rem;
+  --as-space-4: 1rem;
+  --as-space-5: 1.5rem;
+  --as-space-6: 2rem;
+  --as-space-7: 3rem;
+
+  /* Radios y sombras (TBD) confirmar contra Figma */
+  --as-radius-sm: 0.25rem;
+  --as-radius-md: 0.5rem;
+  --as-radius-lg: 0.75rem;
+  --as-radius-pill: 62.4375rem;
+  --as-shadow-card: 0 1px 2px rgb(22 24 29 / 6%);
+  --as-shadow-pop: 0 8px 24px rgb(22 24 29 / 14%);
+
+  /* Foco */
+  --as-focus-ring: 0 0 0 2px var(--as-color-surface), 0 0 0 4px var(--as-color-accent-bright);
+
+  /* Movimiento */
+  --as-motion-fast: 120ms;
+  --as-motion-base: 200ms;
+  --as-motion-ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Layout */
+  --as-side-width: 13.75rem;
+  --as-side-width-collapsed: 3.5rem;
+  --as-bp-narrow: 48rem;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--as-focus-ring);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --as-motion-fast: 0ms;
+    --as-motion-base: 0ms;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
