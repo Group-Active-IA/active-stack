@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agregar proyecto · Active Stack</title>
+<link rel="stylesheet" href="../preview.css">
+<link rel="stylesheet" href="../maquina.css">
+<link rel="stylesheet" href="proyecto.css">
+<script src="../design-system/brand.js" defer></script>
+<script src="proyecto.js" defer></script>
+</head>
+<body class="maquina registro">
+<aside><div class="brand"><img src="../design-system/assets/logo.svg" alt="Logo provisorio"><strong data-brand-name>Active Stack</strong></div><details open><summary>Menú</summary><nav aria-label="Secciones"><span class="active" aria-current="page">Proyectos</span><span>Catálogo</span><span>Esta máquina</span></nav></details></aside>
+<main>
+  <header><small>Datos de ejemplo</small><h1>Agregar proyecto</h1><p>Abrí una carpeta existente, creá una nueva o cloná un repositorio.</p></header>
+  <div class="origenes" role="group" aria-label="Origen del proyecto">
+    <button type="button" data-pick="abrir" aria-pressed="true"><strong>Abrir carpeta existente</strong><small>Inspeccionar y registrar</small></button>
+    <button type="button" data-pick="crear" aria-pressed="false"><strong>Crear carpeta nueva</strong><small>Elegir dónde empezar</small></button>
+    <button type="button" data-pick="clonar" aria-pressed="false"><strong>Clonar repositorio</strong><small>Usar una URL de Git</small></button>
+  </div>
+  <section id="abrir" data-origin>
+    <div class="campo"><label for="carpeta">Carpeta del proyecto</label><div><input id="carpeta" value="~/Proyectos/mi-proyecto" readonly><button type="button" id="elegir">Elegir carpeta</button></div></div>
+    <h2>Qué encontramos</h2>
+    <dl><div><dt>Git</dt><dd>Repositorio detectado</dd></div><div><dt>OpenSpec</dt><dd>Configurado</dd></div><div><dt>Fundación</dt><dd>Sin iniciar</dd></div></dl>
+    <p>Registrar la carpeta no modifica sus archivos.</p>
+    <div class="acciones"><button type="button" class="secundario cancelar">Cancelar</button><button type="button" data-action="Registrar carpeta">Agregar al panel</button></div>
+  </section>
+  <section id="crear" data-origin hidden>
+    <label for="nombre">Nombre del proyecto</label><input id="nombre" placeholder="mi-proyecto">
+    <label for="destino-nuevo">Carpeta superior</label><input id="destino-nuevo" value="~/Proyectos" readonly>
+    <div class="acciones"><button type="button" class="secundario cancelar">Cancelar</button><button type="button" data-action="Crear carpeta">Continuar</button></div>
+  </section>
+  <section id="clonar" data-origin hidden>
+    <label for="url">URL del repositorio</label><input id="url" type="url" placeholder="https://github.com/equipo/proyecto">
+    <label for="destino-clon">Carpeta de destino</label><input id="destino-clon" value="~/Proyectos" readonly>
+    <div class="acciones"><button type="button" class="secundario cancelar">Cancelar</button><button type="button" data-action="Clonar repositorio">Continuar</button></div>
+  </section>
+  <dialog><form method="dialog"><h2 id="dialog-title"></h2><p>Vista previa. El mockup no usa archivos ni realiza operaciones de Git.</p><button type="submit">Volver</button></form></dialog>
+  <footer>Logo, tema oscuro, tipografía, radios y sombras (TBD).</footer>
+</main>
+</body>
+</html>
