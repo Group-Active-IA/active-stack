@@ -82,7 +82,7 @@ func TestLiveClaudeAgentACP(t *testing.T) {
 			t.Fatal(err)
 		}
 		var requestID string
-		resolved, responded, complete := false, false, false
+		resolved, responded, complete, cancelled := false, false, false, false
 		for !complete {
 			select {
 			case <-ctx.Done():
@@ -118,7 +118,7 @@ func TestLiveClaudeAgentACP(t *testing.T) {
 						t.Fatal("ACP cancelled before the expected rejection was resolved")
 					}
 					t.Log("ACP cancelled the turn after rejecting the requested edit")
-					complete = true
+					cancelled, complete = true, true
 				case "turn.failed":
 					t.Fatalf("%s: %s", e.Type, e.Reason)
 				}
@@ -134,7 +134,56 @@ func TestLiveClaudeAgentACP(t *testing.T) {
 		}
 		t.Logf("disk check passed for %s", tc.file)
 		if !responded {
-			t.Fatalf("response criterion not met for %s: no assistant response; the decision and disk result were verified", tc.file)
+			// Approved criterion: only a rejected turn that ACP cancelled without
+			// text may be answered by a follow-up message in the same session.
+			if tc.decision != drivers.Deny || !cancelled {
+				t.Fatalf("response criterion not met for %s: no assistant response; the decision and disk result were verified", tc.file)
+			}
+			t.Logf("rejected turn for %s ended with stopReason cancelled and no assistant text", tc.file)
+			liveFollowUp(ctx, t, s, dir, tc.file)
 		}
 	}
+}
+
+// liveFollowUp sends one explicit follow-up turn in the same session after a
+// rejected turn ended without text. It fails if the turn asks for any permission,
+// does not end normally, returns no assistant text, or if the rejected file
+// appears. Its text is the answer of a LATER turn; the rejected turn itself
+// ended without text.
+func liveFollowUp(ctx context.Context, t *testing.T, s drivers.Session, dir, file string) {
+	t.Helper()
+	msg := "Do not use any tool and do not write any file. In one sentence, tell me whether the previous write request was carried out."
+	t.Logf("follow-up message (later turn, same session): %s", msg)
+	if err := s.Send(ctx, drivers.Message{Text: msg}); err != nil {
+		t.Fatalf("follow-up could not be sent: %v", err)
+	}
+	var text string
+	for done := false; !done; {
+		select {
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		case e, ok := <-s.Events():
+			if !ok {
+				t.Fatal("ACP session closed during the follow-up turn")
+			}
+			switch e.Type {
+			case "approval.requested":
+				t.Fatal("the follow-up turn asked for a permission")
+			case "assistant.completed":
+				text = e.Text
+			case "turn.completed":
+				done = true
+			case "turn.failed", "turn.cancelled":
+				t.Fatalf("follow-up %s: %s", e.Type, e.Reason)
+			}
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, file)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("%s exists after the follow-up turn: %v", file, err)
+	}
+	if strings.TrimSpace(text) == "" {
+		t.Fatal("the follow-up turn returned no assistant text")
+	}
+	t.Logf("follow-up assistant text (later turn; the rejected turn had none): %s", text)
+	t.Logf("disk check after follow-up passed for %s", file)
 }
