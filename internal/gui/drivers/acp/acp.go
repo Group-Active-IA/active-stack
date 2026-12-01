@@ -4,6 +4,7 @@ package acp
 import (
 	"bufio"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -159,6 +160,7 @@ func (s *session) read(stdout io.Reader, verificationResult chan error) {
 	close(s.ready)
 
 	var response strings.Builder
+	permissions := make(map[string][sha256.Size]byte)
 	for scan.Scan() {
 		var message wireMessage
 		if json.Unmarshal(scan.Bytes(), &message) != nil || message.JSONRPC != "2.0" {
@@ -166,6 +168,21 @@ func (s *session) read(stdout io.Reader, verificationResult chan error) {
 		}
 		switch {
 		case message.Method == "session/request_permission" && validWireID(message.ID):
+			key := permissionIDKey(message.ID)
+			fingerprint := sha256.Sum256(message.Params)
+			if previous, duplicate := permissions[key]; duplicate {
+				if previous == fingerprint {
+					continue
+				}
+				// An ID referring to two different requests has no safe answer.
+				s.emit(drivers.Event{Type: "turn.failed", Reason: "terminal_required"})
+				return
+			}
+			if len(permissions) >= 4096 {
+				s.emit(drivers.Event{Type: "turn.failed", Reason: "terminal_required"})
+				return
+			}
+			permissions[key] = fingerprint
 			if !s.requestPermission(message) {
 				return
 			}
