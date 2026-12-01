@@ -65,9 +65,19 @@ Límites decididos:
 - No es un editor de código ni se presenta como el producto de un proveedor.
 - Las pantallas no preguntan por nombres de agente ni de harness: los datos salen del catálogo.
 
-Rutas: `cmd/active-stack/gui.go`, `internal/gui/`, `web/` y la capa compartida `internal/app/`.
-El chat con agentes de la fase F6 depende de la respuesta sobre términos de uso `(TBD)`. Detalle:
-[propuesta](docs/gui/propuesta.md) (donde difiera de las
+Rutas:
+
+| Ruta | Qué es | Regla de dependencia |
+|------|--------|----------------------|
+| `cmd/active-stack/gui.go` | Entrypoint de `active-stack gui`, `package main` | Compone `internal/gui` y `internal/app`; no lo importa nadie |
+| `internal/gui/` | Servidor local (`127.0.0.1`) y assets de la interfaz | Importa `internal/app`; no lo importa `internal/app` (regla de un solo sentido, ver abajo) |
+| `web/` | Cliente web servido por `internal/gui` | Sin Go; no participa de la regla de dependencias |
+| `internal/app/` | Capa de aplicación compartida (GUI-03): detección, opciones, starters, backups, install/uninstall sin JSON ni flags | Importa solo el motor (`internal/{model,install,uninstall,backup,pipeline,system,verify,i18n}`); NUNCA importa `cmd/active-stack`, `cmd/active-stack/headless`, `internal/tui` ni `internal/gui` (ni sus subpaquetes). Verificado por una prueba (`internal/app/deps_test.go`, `go list -deps`) |
+
+`cmd/active-stack/headless/` (contrato JSON del instalador de Windows) consume `internal/app` de la
+misma manera que `internal/gui`: la dependencia es de un solo sentido, de los transportes hacia
+`internal/app`, nunca al revés. El chat con agentes de la fase F6 depende de la respuesta sobre
+términos de uso `(TBD)`. Detalle: [propuesta](docs/gui/propuesta.md) (donde difiera de las
 [reglas](docs/reglas-para-trabajar-en-la-ui.md) o de GUI-00, valen estas).
 
 ---
@@ -240,12 +250,29 @@ internal/
   pipeline/              ejecución por etapas + rollback              [PORT]
   verify/                health checks post-install                   [PORT]
   tui/                   Bubbletea (sin theme cosmético del viejo)    [PORT, slim]
+  app/                   capa de aplicación compartida (GUI-03): detección,    [NEW]
+                         opciones, starters, backups, install/uninstall sin
+                         JSON ni flags; headless y gui la consumen
+  gui/                   servidor local de la interfaz visual (GUI-02 en     [NEW]
+                         adelante), consume internal/app
 assets/                  catálogo + configs bundleadas (sdd-orchestrator, etc.)
 ```
 
 `[PORT]` = traer del repo actual y limpiar. `[NEW]` = construir.
 Se descarta: `components/gga`, `components/theme`, `components/persona`
 (marketing), `components/permissions` se mantiene (seguridad no es opcional).
+
+**Regla de dependencia de un solo sentido de `internal/app/` (GUI-03).** `internal/app` importa
+solo el motor (`internal/{model,install,uninstall,backup,pipeline,system,verify,i18n}`) y la
+biblioteca estándar; nunca importa `cmd/active-stack`, `cmd/active-stack/headless`, `internal/tui`
+ni `internal/gui` (ni sus subpaquetes). Los transportes (`cmd/active-stack/headless`, `internal/gui`
+y la raíz de composición en `package main`) importan `internal/app`, nunca al revés. Una prueba
+(`internal/app/deps_test.go`, `go list -deps -f '{{.ImportPath}}' .`) falla si aparece alguno de
+esos paquetes prohibidos, comparando por segmento completo de ruta (`internal/tui` coincide con
+`internal/tui/...`, pero no con `internal/tuiextra`). `internal/tui` no se migra a `internal/app`
+en GUI-03: sigue importando `cmd/active-stack/headless` solo por `ParsedUninstallFlags`, una
+dependencia invertida ya existente y aceptada (ver `openspec/changes/gui-capa-compartida/design.md`
+D10).
 
 ### 5.1 Memoria de equipo con Engram Cloud (`engram-cloud`)
 
