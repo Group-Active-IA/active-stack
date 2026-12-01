@@ -1,8 +1,8 @@
 # GUI-08 · Vista previa estructurada del motor
 
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F2 (hito A) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
-- Estado: pendiente. Reparto aprobado el 2026-11-30.
-- Change de OpenSpec: `motor-plan-estructurado`, todavía sin crear.
+- Estado: PR abierto a `main-UI`, pendiente de revisión agrupada ([PR #118](https://github.com/Group-Active-IA/active-stack/pull/118)).
+- Change de OpenSpec: `motor-plan-estructurado`.
 - Rama: `ui08-motor-plan-estructurado-UI` desde `main-UI`, PR a `main-UI`.
 
 ## Campos de equipo

@@ -1,8 +1,8 @@
 # GUI-12 · Agregar, crear y clonar proyectos
 
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F3 (hito A) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
-- Estado: pendiente. Reparto aprobado el 2026-11-30.
-- Change de OpenSpec: `gui-registro-de-proyectos`, todavía sin crear.
+- Estado: PR abierto a `main-UI`, pendiente de revisión agrupada ([PR #123](https://github.com/Group-Active-IA/active-stack/pull/123)).
+- Change de OpenSpec: `gui-registro-de-proyectos`.
 - Rama: `ui12-gui-registro-de-proyectos-UI` desde `main-UI`, PR a `main-UI`.
 
 ## Campos de equipo

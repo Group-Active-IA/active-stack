@@ -1,8 +1,8 @@
 # GUI-18 · Mis fichas y revisiones
 
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F5 (hito B) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
-- Estado: pendiente. Reparto aprobado el 2026-11-30.
-- Change de OpenSpec: `gui-trabajo`, todavía sin crear.
+- Estado: PR abierto a `main-UI`, pendiente de revisión agrupada ([PR #134](https://github.com/Group-Active-IA/active-stack/pull/134)). ClickUp se muestra desde la observación local fechada cuando está disponible.
+- Change de OpenSpec: `gui-trabajo`.
 - Rama: `ui18-gui-trabajo-UI` desde `main-UI`, PR a `main-UI`.
 
 ## Campos de equipo

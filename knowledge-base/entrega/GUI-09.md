@@ -1,8 +1,8 @@
 # GUI-09 · Backup manual, backup previo a restaurar y registro de operaciones
 
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F2 (hito A) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
-- Estado: pendiente. Reparto aprobado el 2026-11-30.
-- Change de OpenSpec: `motor-backup-manual-y-previo`, todavía sin crear.
+- Estado: PR abierto a `main-UI`, pendiente de revisión agrupada ([PR #117](https://github.com/Group-Active-IA/active-stack/pull/117)).
+- Change de OpenSpec: `motor-backup-manual-y-previo`.
 - Rama: `ui09-motor-backup-manual-y-previo-UI` desde `main-UI`, PR a `main-UI`.
 
 ## Campos de equipo

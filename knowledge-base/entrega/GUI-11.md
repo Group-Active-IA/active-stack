@@ -1,8 +1,8 @@
 # GUI-11 · Verificar y actualizar desde la interfaz
 
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F2 (hito A) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
-- Estado: pendiente. Reparto aprobado el 2026-11-30.
-- Change de OpenSpec: `gui-verificacion-y-actualizacion`, todavía sin crear.
+- Estado: PR abierto a `main-UI`, pendiente de revisión agrupada ([PR #128](https://github.com/Group-Active-IA/active-stack/pull/128)).
+- Change de OpenSpec: `gui-verificacion-y-actualizacion`.
 - Rama: `ui11-gui-verificacion-y-actualizacion-UI` desde `main-UI`, PR a `main-UI`.
 
 ## Campos de equipo
