@@ -169,6 +169,21 @@ var tableEN = map[string]string{
 	"verify.cloud.project.desc":     "project files .engram/config.json and .engram/active-stack.json are valid",
 	"verify.cloud.project.invalid":  "%s is not valid: %s",
 	"verify.cloud.status_error":     "could not read the state: %v",
+
+	// Visual interface (active-stack gui).
+	"gui.usage":            "Usage: active-stack gui [--port N] [--no-open] [--lang es|en]\n\nOpens the Active Stack panel on this machine (127.0.0.1 only).\n  --port N      local port, from 1 to 65535 (default %d)\n  --no-open     do not open the browser; only show the address\n  --lang es|en  language of the messages",
+	"gui.listening":        "Panel address: %s",
+	"gui.stop":             "The address works once and expires in 2 minutes. Press Ctrl+C to stop.",
+	"gui.stopped":          "Panel stopped.",
+	"gui.failed":           "Could not serve the panel: %v",
+	"gui.browser.failed":   "Could not open the browser: %v. Open the address above yourself.",
+	"gui.port.unavailable": "Port %d is not available: %v",
+	"gui.port.offer":       "Use port %d instead? [y/N] ",
+	"gui.port.declined":    "Nothing was started. To use that port, run: active-stack gui --port %d",
+	"gui.page.title":       "Active Stack panel",
+	"gui.page.connecting":  "Connecting…",
+	"gui.page.connected":   "Connected to Active Stack",
+	"gui.page.failed":      "No access. The address works once and expires in 2 minutes: stop the command and run `active-stack gui` again.",
 }
 
 func init() {

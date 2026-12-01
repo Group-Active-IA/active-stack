@@ -1,0 +1,159 @@
+// Package server is the local HTTP server of the Active Stack visual interface.
+//
+// It listens on the loopback address only and rejects every request that does
+// not come from its own page with a valid session. It receives everything it
+// shows from its caller and has no means to read files: imports_test.go keeps
+// the list of packages it may use.
+package server
+
+import (
+	"context"
+	"errors"
+	"io"
+	"log"
+	"net"
+	"net/http"
+	"strconv"
+	"time"
+)
+
+const (
+	loopback = "127.0.0.1"
+	// Cookies ignore the port, so a browser sends along those of every other
+	// local server: leave room for all it keeps for one host (about 720 KB).
+	maxHeaderBytes  = 1 << 20
+	shutdownTimeout = 3 * time.Second
+)
+
+// Options configures a Server.
+type Options struct {
+	// Listener must be bound to the loopback address; see Listen.
+	Listener net.Listener
+	// Version is the Active Stack version the panel reports.
+	Version string
+	// Page holds the texts of the access page.
+	Page PageText
+	// Now is the clock; nil means time.Now.
+	Now func() time.Time
+}
+
+// Server serves the panel for one run of the command.
+type Server struct {
+	listener net.Listener
+	port     int
+	version  string
+	page     []byte
+	now      func() time.Time
+	// firstCode is kept for URL only; access decides whether it still works.
+	firstCode string
+	access    access
+}
+
+type route struct {
+	method, path string
+	public       bool
+	handler      http.HandlerFunc
+}
+
+// Listen opens the only kind of address the panel is served on. Port 0 picks a
+// free one.
+func Listen(port int) (net.Listener, error) {
+	return net.Listen("tcp4", loopback+":"+strconv.Itoa(port))
+}
+
+// New builds a server on an open loopback listener. The access code starts to
+// expire here.
+func New(o Options) (*Server, error) {
+	if o.Listener == nil {
+		return nil, errors.New("gui server: no listener")
+	}
+	addr, ok := o.Listener.Addr().(*net.TCPAddr)
+	if !ok || !addr.IP.Equal(net.ParseIP(loopback)) {
+		return nil, errors.New("gui server: the listener must be bound to " + loopback)
+	}
+	code, err := newSecret()
+	if err != nil {
+		return nil, err
+	}
+	s := &Server{
+		listener:  o.Listener,
+		port:      addr.Port,
+		version:   o.Version,
+		page:      renderPage(o.Page),
+		now:       o.Now,
+		firstCode: code,
+	}
+	if s.now == nil {
+		s.now = time.Now
+	}
+	s.access.code = code
+	s.access.expires = s.now().Add(codeLifetime)
+	return s, nil
+}
+
+// URL is the address that grants access. The code travels in the fragment,
+// which browsers do not send to servers.
+func (s *Server) URL() string {
+	return "http://" + loopback + ":" + strconv.Itoa(s.port) + "/#code=" + s.firstCode
+}
+
+// routes is the single list of what the server answers.
+func (s *Server) routes() []route {
+	return []route{
+		{http.MethodGet, "/", true, s.servePage},
+		{http.MethodGet, "/access.js", true, serveScript},
+		{http.MethodPost, "/api/v1/auth/exchange", true, s.exchange},
+		{http.MethodGet, "/api/v1/meta", false, s.serveMeta},
+	}
+}
+
+// Handler returns the router behind every check.
+func (s *Server) Handler() http.Handler { return s.handler(s.routes()) }
+
+func (s *Server) handler(routes []route) http.Handler {
+	mux := http.NewServeMux()
+	for _, r := range routes {
+		pattern := r.path
+		if pattern == "/" {
+			pattern = "/{$}"
+		}
+		mux.HandleFunc(r.method+" "+pattern, r.handler)
+	}
+	return securityHeaders(s.checkHost(s.checkProvenance(s.requireSession(routes, mux))))
+}
+
+func (s *Server) httpServer() *http.Server {
+	return &http.Server{
+		Handler:           s.Handler(),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    maxHeaderBytes,
+		// Nothing about requests is written anywhere.
+		ErrorLog: log.New(io.Discard, "", 0),
+		// Otherwise net/http answers "OPTIONS *" itself, skipping every check.
+		DisableGeneralOptionsHandler: true,
+	}
+}
+
+// Serve answers requests until ctx ends, then closes the listener. Ending
+// through ctx is not an error.
+func (s *Server) Serve(ctx context.Context) error {
+	srv := s.httpServer()
+	failed := make(chan error, 1)
+	go func() { failed <- srv.Serve(s.listener) }()
+	select {
+	case err := <-failed:
+		return err
+	case <-ctx.Done():
+	}
+	deadline, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+	if err := srv.Shutdown(deadline); err != nil {
+		_ = srv.Close()
+	}
+	if err := <-failed; !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
+}
