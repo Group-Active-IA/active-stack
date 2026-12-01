@@ -32,8 +32,4 @@ PR propio. Destino según a quién sirva: `(TBD)` al proponer el change.
 
 ## Uso y cierre
 
-Grupos 3-7 (subagentes constructor): ~874.871 tokens, ~51 min de cómputo. Grupos 0-2:
-~30 min (sesión anterior, sin medición de tokens). Checkpoints 2.8 y 6.5: tiempo de
-espera de la revisión de Emiliano Caceres, no cómputo. Costo en moneda: no calculado
-(plan Claude Pro/Max del responsable, sin costo marginal por token en esta sesión).
-Detalle completo: `openspec/changes/gui-capa-compartida/informes/apply-7-verificacion-final.md`.
+Evidencia de tiempo, tokens y costo: pendiente.
