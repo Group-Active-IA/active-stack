@@ -1,12 +1,13 @@
-import { writeFileSync } from "node:fs";
+import { globSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { zipSync, type Zippable } from "fflate";
 import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 
-// Vite vacía dist antes de compilar y borraría dist/.gitkeep, el marcador
-// versionado que necesita go:embed en un clon limpio. Se vuelve a escribir
-// igual (vacío) al terminar, para que Git no vea cambios.
+// Vite vacía dist antes de compilar. Se conserva el marcador versionado
+// del directorio de salida para que Git no vea cambios.
 function marcadorDist(): Plugin {
   return {
     name: "active-stack-marcador-dist",
@@ -17,10 +18,38 @@ function marcadorDist(): Plugin {
   };
 }
 
+const dist = fileURLToPath(new URL("./dist/", import.meta.url));
+const salida = new URL("./bundle/frontend.zip", import.meta.url);
+
+// La fecha DOS del ZIP se construye en hora local. Estos campos son iguales
+// en cualquier zona horaria y se omiten las marcas de tiempo del filesystem.
+const fechaZip = new Date(1980, 0, 1);
+
+function paqueteEmbebido(): Plugin {
+  return {
+    name: "active-stack-paquete-embebido",
+    apply: "build",
+    writeBundle() {
+      const archivos: Zippable = {};
+      for (const ruta of globSync("**/*", { cwd: dist }).sort()) {
+        const absoluta = join(dist, ruta);
+        if (!statSync(absoluta).isFile()) continue;
+        const nombre = ruta.replaceAll("\\", "/");
+        const comprimido = /\.(?:woff2|png|webp|jpg|jpeg)$/i.test(nombre);
+        archivos[nombre] = [
+          readFileSync(absoluta),
+          { level: comprimido ? 0 : 9, mtime: fechaZip },
+        ];
+      }
+      writeFileSync(salida, zipSync(archivos));
+    },
+  };
+}
+
 export default defineConfig({
   // Rutas relativas: el binario puede servir la interfaz desde cualquier prefijo.
   base: "./",
-  plugins: [react(), marcadorDist()],
+  plugins: [react(), paqueteEmbebido(), marcadorDist()],
   // El CSS global importa design-system/tokens.css, que está fuera de web/.
   server: { fs: { allow: [".."] } },
   build: {

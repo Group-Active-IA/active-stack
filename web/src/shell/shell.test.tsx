@@ -38,13 +38,20 @@ describe("tabla de rutas", () => {
 
 describe("recorrido de la navegación", () => {
   for (const r of RUTAS_DEL_SPEC) {
-    it(`abre ${r}: título, entrada actual y aviso de pantalla pendiente`, async () => {
+    it(`abre ${r}: título, entrada actual y contenido`, async () => {
       window.location.hash = `#/${r}`;
       render(<App />);
       const ruta = RUTAS.find((x) => x.ruta === r)!;
       const titulo = DICCIONARIOS.es[ruta.texto];
-      expect(screen.getByRole("heading", { level: 1, name: titulo })).toBeDefined();
-      expect(screen.getByRole("status").textContent).toContain(DICCIONARIOS.es["pantalla.pendiente.titulo"]);
+      const fichaMaquina = r === "maquina/agentes" || r === "maquina/backups";
+      expect(screen.getByRole("heading", { level: 1, name: fichaMaquina ? DICCIONARIOS.es["nav.grupo.maquina"] : titulo })).toBeDefined();
+      if (r === "catalogo") {
+        expect(screen.getByText(DICCIONARIOS.es["catalogo.descripcion"])).toBeDefined();
+      } else if (fichaMaquina) {
+        expect(screen.getByText(DICCIONARIOS.es["maquina.descripcion"])).toBeDefined();
+      } else {
+        expect(screen.getByRole("status").textContent).toContain(DICCIONARIOS.es["pantalla.pendiente.titulo"]);
+      }
       const actual = document.querySelector('nav [aria-current="page"]');
       if (ruta.grupo) expect(actual?.textContent).toBe(titulo);
       else expect(actual).toBeNull();
@@ -88,10 +95,10 @@ describe("recarga", () => {
   it("recargar en Esta máquina, Backups vuelve a mostrar Backups", () => {
     window.location.hash = "#/maquina/backups";
     const primera = render(<App />);
-    expect(screen.getByRole("heading", { level: 1, name: "Backups" })).toBeDefined();
+    expect(screen.getByRole("heading", { level: 1, name: "Esta máquina" })).toBeDefined();
     primera.unmount(); // «recargar»: se destruye la aplicación y se monta de nuevo
     render(<App />);
-    expect(screen.getByRole("heading", { level: 1, name: "Backups" })).toBeDefined();
+    expect(screen.getByRole("heading", { level: 1, name: "Esta máquina" })).toBeDefined();
     expect(window.location.hash).toBe("#/maquina/backups");
   });
 });

@@ -1,8 +1,11 @@
 # La salida compilada no se versiona. El .gitignore de la raíz ignora todo
-# dist/; acá se reincluye la carpeta solo para conservar el marcador que
-# necesita go:embed en un clon limpio.
+# dist/; acá se reincluye la carpeta solo para conservar su marcador.
 !dist/
 dist/*
 !dist/.gitkeep
 
 node_modules/
+
+# Paquete comprimido generado para go:embed.
+bundle/*
+!bundle/.gitkeep

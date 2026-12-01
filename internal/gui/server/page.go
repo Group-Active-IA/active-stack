@@ -24,8 +24,13 @@ type PageText struct {
 	Failed     string
 }
 
-func renderPage(t PageText) []byte {
+func renderPage(t PageText, frontend bool) []byte {
+	var appAvailable string
+	if frontend {
+		appAvailable = "true"
+	}
 	return []byte(strings.NewReplacer(
+		"{{app}}", appAvailable,
 		"{{lang}}", html.EscapeString(t.Lang),
 		"{{title}}", html.EscapeString(t.Title),
 		"{{connecting}}", html.EscapeString(t.Connecting),

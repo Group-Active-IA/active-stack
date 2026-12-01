@@ -18,6 +18,10 @@ async function connect() {
     // A used code is not an error when this browser already has the session.
     const response = await fetch("/api/v1/meta");
     if (!response.ok) throw new Error(String(response.status));
+    if (status.dataset.app === "true") {
+      location.replace("/app/");
+      return;
+    }
     const meta = await response.json();
     status.textContent = status.dataset.connected + " " + meta.version;
   } catch {

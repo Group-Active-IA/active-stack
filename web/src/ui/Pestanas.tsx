@@ -47,9 +47,9 @@ function Panel({ id, etiquetadoPor, oculto, children }: { id: string; etiquetado
 }
 
 // Patrón de pestañas del WAI-ARIA: una sola parada de Tab y flechas, Inicio y Fin para moverse.
-export function Pestanas({ etiqueta, pestanas }: { etiqueta: string; pestanas: readonly Pestana[] }) {
+export function Pestanas({ etiqueta, pestanas, inicial = 0 }: { etiqueta: string; pestanas: readonly Pestana[]; inicial?: number }) {
   const base = useId();
-  const [activa, setActiva] = useState(0);
+  const [activa, setActiva] = useState(inicial);
   const botones = useRef<(HTMLButtonElement | null)[]>([]);
 
   function ir(indice: number) {

@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"io/fs"
 	"log"
 	"net"
 	"net/http"
@@ -31,6 +32,12 @@ type Options struct {
 	Listener net.Listener
 	// Version is the Active Stack version the panel reports.
 	Version string
+	// Frontend is the optional filesystem of compiled frontend assets. Production passes only the embedded assets.
+	Frontend fs.FS
+	// CatalogJSON is the validated display projection of the embedded catalog.
+	CatalogJSON []byte
+	// MachineJSON is the display-only machine snapshot supplied by the caller.
+	MachineJSON func() ([]byte, error)
 	// Page holds the texts of the access page.
 	Page PageText
 	// Now is the clock; nil means time.Now.
@@ -39,11 +46,14 @@ type Options struct {
 
 // Server serves the panel for one run of the command.
 type Server struct {
-	listener net.Listener
-	port     int
-	version  string
-	page     []byte
-	now      func() time.Time
+	listener    net.Listener
+	port        int
+	version     string
+	page        []byte
+	frontend    fs.FS
+	catalogJSON []byte
+	machineJSON func() ([]byte, error)
+	now         func() time.Time
 	// firstCode is kept for URL only; access decides whether it still works.
 	firstCode string
 	access    access
@@ -76,12 +86,15 @@ func New(o Options) (*Server, error) {
 		return nil, err
 	}
 	s := &Server{
-		listener:  o.Listener,
-		port:      addr.Port,
-		version:   o.Version,
-		page:      renderPage(o.Page),
-		now:       o.Now,
-		firstCode: code,
+		listener:    o.Listener,
+		port:        addr.Port,
+		version:     o.Version,
+		page:        renderPage(o.Page, o.Frontend != nil),
+		frontend:    o.Frontend,
+		catalogJSON: append([]byte(nil), o.CatalogJSON...),
+		machineJSON: o.MachineJSON,
+		now:         o.Now,
+		firstCode:   code,
 	}
 	if s.now == nil {
 		s.now = time.Now
@@ -99,12 +112,22 @@ func (s *Server) URL() string {
 
 // routes is the single list of what the server answers.
 func (s *Server) routes() []route {
-	return []route{
+	routes := []route{
 		{http.MethodGet, "/", true, s.servePage},
 		{http.MethodGet, "/access.js", true, serveScript},
 		{http.MethodPost, "/api/v1/auth/exchange", true, s.exchange},
 		{http.MethodGet, "/api/v1/meta", false, s.serveMeta},
 	}
+	if s.frontend != nil {
+		routes = append(routes, route{http.MethodGet, "/app/", false, s.serveFrontend})
+	}
+	if len(s.catalogJSON) != 0 {
+		routes = append(routes, route{http.MethodGet, "/api/v1/catalog", false, s.serveCatalog})
+	}
+	if s.machineJSON != nil {
+		routes = append(routes, route{http.MethodGet, "/api/v1/machine", false, s.serveMachine})
+	}
+	return routes
 }
 
 // Handler returns the router behind every check.

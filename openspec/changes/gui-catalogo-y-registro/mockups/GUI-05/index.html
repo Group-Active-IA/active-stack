@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catálogo · Active Stack</title>
+<link rel="stylesheet" href="../preview.css">
+<link rel="stylesheet" href="catalogo.css">
+<script src="../design-system/brand.js" defer></script>
+<script src="catalogo.js" defer></script>
+</head>
+<body class="catalogo">
+<aside>
+  <header class="marca"><img src="../design-system/assets/logo.svg" alt="Logo provisorio"><span><strong data-brand-name>Active Stack</strong><small>Panel local</small></span></header>
+  <details open><summary>Menú</summary><nav aria-label="Secciones"><span>Proyectos</span><span class="active" aria-current="page">Catálogo</span><span>Esta máquina</span></nav></details>
+  <p class="local">Solo en esta máquina</p>
+</aside>
+<main>
+  <header><p class="ejemplo">Datos de ejemplo</p><h1>Catálogo</h1><p>Todos los arneses disponibles, generados desde el catálogo.</p></header>
+  <div class="filtros" role="group" aria-label="Tipo de arnés">
+    <button type="button" data-filter="" aria-pressed="true">Todos</button><button type="button" data-filter="Skill" aria-pressed="false">Skill</button><button type="button" data-filter="Config" aria-pressed="false">Config</button><button type="button" data-filter="External" aria-pressed="false">External</button><button type="button" data-filter="Command" aria-pressed="false">Command</button><button type="button" data-filter="Starter" aria-pressed="false">Starters</button>
+  </div>
+  <div class="arneses">
+    <article data-type="External"><header><span aria-hidden="true">EN</span><div><h2>engram</h2><small>Todos los agentes</small></div></header><b>External</b><p>Memoria persistente local vía MCP.</p></article>
+    <article data-type="External"><header><span aria-hidden="true">OS</span><div><h2>openspec</h2><small>Todos los agentes</small></div></header><b>External</b><p>CLI de Spec-Driven Development.</p></article>
+    <article data-type="Config"><header><span aria-hidden="true">SO</span><div><h2>sdd-orchestrator</h2><small>Claude · Codex · OpenCode</small></div></header><b>Config</b><p>Coordinación y reglas modulares.</p></article>
+    <article data-type="Skill"><header><span aria-hidden="true">AD</span><div><h2>active-delivery</h2><small>Claude · Codex</small></div></header><b>Skill</b><p>Elegí el flujo y mantené la continuidad.</p></article>
+    <article data-type="Skill"><header><span aria-hidden="true">AO</span><div><h2>active-orchestrator</h2><small>Claude · Codex · OpenCode</small></div></header><b>Skill</b><p>Coordina la fundación del proyecto.</p></article>
+    <article data-type="Command"><header><span aria-hidden="true">SA</span><div><h2>starter-add-command</h2><small>Claude · OpenCode</small></div></header><b>Command</b><p>Comando para sumar un starter.</p></article>
+  </div>
+  <p id="sin-resultados" role="status" hidden>Sin arneses de este tipo.</p>
+</main>
+</body>
+</html>
