@@ -49,6 +49,8 @@ describe("recorrido de la navegación", () => {
         expect(screen.getByRole("link", { name: "Modelos por fase" })).toBeDefined();
       } else if (r === "maquina/configuracion/modelos") {
         expect(screen.getByRole("status", { name: "Cargando modelos" })).toBeDefined();
+      } else if (r === "documentos" || r === "fundacion") {
+        expect(screen.getByRole("link", { name: "Ir a Proyectos" })).toBeDefined();
       } else if (r === "catalogo") {
         expect(screen.getByText(DICCIONARIOS.es["catalogo.descripcion"])).toBeDefined();
       } else if (fichaMaquina) {
@@ -59,7 +61,7 @@ describe("recorrido de la navegación", () => {
         expect(screen.getByLabelText("Describí el problema")).toBeDefined();
       } else if (r === "proyectos/nuevo") {
         expect(screen.getByRole("group", { name: "Origen del proyecto" })).toBeDefined();
-      } else if (r === "resumen" || r === "arneses" || r === "sesiones") {
+      } else if (r === "resumen" || r === "arneses" || r === "sesiones" || r === "trabajo") {
         expect(screen.getByRole("link", {name: "Ver proyectos"})).toBeDefined();
       } else {
         expect(screen.getByRole("status").textContent).toContain(DICCIONARIOS.es["pantalla.pendiente.titulo"]);

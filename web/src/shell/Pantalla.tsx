@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { Trabajo } from "../screens/Trabajo";
 import { SesionesTerminal } from "../screens/SesionesTerminal";
 import { VistaProyecto } from "../harnesses/Proyecto";
 import { proyectoActivo } from "../screens/proyectosApi";
@@ -11,6 +12,8 @@ import { ListaProyectos, RegistroProyectos } from "../screens/RegistroProyectos"
 import { ConfiguracionGUI } from "../screens/ConfiguracionGUI";
 import { IntencionGUI } from "../screens/IntencionGUI";
 import { ModelosFase } from "../screens/ModelosFase";
+import { FundacionProyecto } from "../screens/FundacionProyecto";
+import { DocumentosProyecto } from "../screens/DocumentosProyecto";
 import { Aviso } from "../ui/Aviso";
 import { RUTA_INICIAL, buscarRuta } from "./rutas";
 
@@ -100,6 +103,11 @@ export function Pantalla({ actual }: { actual: string }) {
     return <VistaProyecto key={id} id={id} vista={ruta.ruta} titulo={titulo} />;
   }
 
+  if (ruta.ruta === "trabajo") {
+    const id = proyectoActivo();
+    return <><h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1><Trabajo key={id} projectId={id} /></>;
+  }
+
   if (ruta.ruta === "sesiones") {
     const id = proyectoActivo();
     return <><h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1><SesionesTerminal key={id} projectId={id} /></>;
@@ -114,11 +122,29 @@ export function Pantalla({ actual }: { actual: string }) {
     );
   }
 
+  if (ruta.ruta === "fundacion") {
+    return (
+      <>
+        <h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1>
+        <FundacionProyecto />
+      </>
+    );
+  }
+
   if (ruta.ruta === "catalogo") {
     return (
       <>
         <h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1>
         <Catalogo />
+      </>
+    );
+  }
+
+  if (ruta.ruta === "documentos") {
+    return (
+      <>
+        <h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1>
+        <DocumentosProyecto />
       </>
     );
   }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { ObjetivoSesion } from "./ObjetivoSesion";
 import { borrarObjetivo, leerObjetivo } from "./preferenciasGUI";
-import { ChatClaude } from "../agents/claude/ChatClaude";
+import { ChatAgente, type PerfilChat } from "../agents/ChatAgente";
 import { GuardarSesion } from "./GuardarSesion";
 import { useIdioma } from "../i18n/idioma";
 import { Aviso, Boton, EstadoCarga } from "../ui";
@@ -13,7 +13,7 @@ import estilos from "./SesionesTerminal.module.css";
 const textos = {
   es: {
     proyecto:"Elegí un proyecto registrado para iniciar una sesión.", volver:"Ver proyectos", carga:"Cargando sesiones",
-    nueva:"Nueva sesión", clase:"Interfaz de sesión", chat:"Chat con Claude Code", elegirTerminal:"Terminal", ventana:"Este chat enviará los mensajes a Claude Code.", cerrar:"Cerrar terminal", agente:"Agente detectado", modo:"Modo de trabajo", iniciar:"Abrir terminal",
+    nueva:"Nueva sesión", clase:"Interfaz de sesión", chat:"Chat", elegirTerminal:"Terminal", ventana:"Este chat enviará los mensajes al proveedor configurado en el agente.", cerrar:"Cerrar terminal", agente:"Agente detectado", modo:"Modo de trabajo", iniciar:"Abrir terminal",
     cancelar:"Cancelar", vacio:"Todavía no hay sesiones abiertas.", activos:"Sesiones del proyecto",
     terminal:"Agente en terminal", carpeta:"Carpeta", accion:"Acción", finalizada:"La terminal terminó.",
     error:"No se pudo completar la operación de terminal.", noInstalado:"No se detectó un agente con CLI interactiva.",
@@ -24,7 +24,7 @@ const textos = {
   },
   en: {
     proyecto:"Choose a registered project to start a session.", volver:"View projects", carga:"Loading sessions",
-    nueva:"New session", clase:"Session interface", chat:"Chat with Claude Code", elegirTerminal:"Terminal", ventana:"This chat sends messages to Claude Code.", cerrar:"Close terminal", agente:"Detected agent", modo:"Work mode", iniciar:"Open terminal",
+    nueva:"New session", clase:"Session interface", chat:"Chat", elegirTerminal:"Terminal", ventana:"This chat sends messages to the provider configured in the agent.", cerrar:"Close terminal", agente:"Detected agent", modo:"Work mode", iniciar:"Open terminal",
     cancelar:"Cancel", vacio:"No open sessions yet.", activos:"Project sessions",
     terminal:"Agent terminal", carpeta:"Folder", accion:"Action", finalizada:"The terminal exited.",
     error:"The terminal operation could not be completed.", noInstalado:"No interactive agent CLI was detected.",
@@ -56,8 +56,9 @@ export function SesionesTerminal({projectId}: {projectId: string | null}) {
   const [incompleta,setIncompleta] = useState(false);
   const [reintento,setReintento] = useState(0);
   const [historial,setHistorial] = useState(0);
+  const [perfiles, setPerfiles] = useState<Record<string, PerfilChat>>({});
   const [usarChat,setUsarChat] = useState(false);
-  const [chat,setChat] = useState<{projectId:string; directoryChoice:DirectorioSesion; allowShared:boolean}>();
+  const [chat,setChat] = useState<{projectId:string; directoryChoice:DirectorioSesion; allowShared:boolean; agentId:string; agentName:string; perfil:PerfilChat}>();
   const clave = `active-stack.terminal-selection.${projectId ?? ""}`;
 
   function seleccionar(id:string) {
@@ -71,6 +72,7 @@ export function SesionesTerminal({projectId}: {projectId: string | null}) {
     void terminalAPI.listar(projectId, control.signal).then(datos => {
       if (control.signal.aborted) return;
       setLista(datos.sessions);
+      setPerfiles(datos.chatDrivers ?? {});
       setWorkspace(datos.workspace);
       if (datos.workspace?.createAllowed && datos.workspace.shared > 0) setCarpeta("isolated");
       setProgramas(datos.programs);
@@ -101,8 +103,9 @@ export function SesionesTerminal({projectId}: {projectId: string | null}) {
 
   async function abrir() {
     if (ocupado || !agente) return;
-    if (usarChat && agente === "claude") {
-      setChat({projectId: proyecto, directoryChoice: workspace ? carpeta : "current", allowShared: Boolean(workspace && carpeta === "current" && workspace.shared > 0)});
+    const perfil = perfiles[agente];
+    if (usarChat && perfil?.chat) {
+      setChat({projectId: proyecto, agentId: agente, agentName: programas.find(p => p.id === agente)?.name ?? agente, perfil, directoryChoice: workspace ? carpeta : "current", allowShared: Boolean(workspace && carpeta === "current" && workspace.shared > 0)});
       setMostrando(false);
       return;
     }
@@ -153,9 +156,9 @@ export function SesionesTerminal({projectId}: {projectId: string | null}) {
       </Boton>)}
       <Boton disabled={!soportado || !programas.length || Boolean(chatActivo)} onClick={() => setMostrando(!mostrando)}>{t.nueva}</Boton>
     </div>
-    {chatActivo && <ChatClaude key={proyecto} projectId={proyecto} directoryChoice={chatActivo.directoryChoice} allowShared={chatActivo.allowShared}
+    {chatActivo && <ChatAgente key={proyecto} projectId={proyecto} agentId={chatActivo.agentId} agentName={chatActivo.agentName} perfil={chatActivo.perfil} directoryChoice={chatActivo.directoryChoice} allowShared={chatActivo.allowShared}
       initialMessage={desdeObjetivo ? objetivo?.problema : undefined} onSendInitial={limpiarObjetivo}
-      onClose={() => setChat(undefined)} onTerminal={() => {setChat(undefined); setAgente("claude"); setUsarChat(false); setMostrando(true);}} />}
+      onClose={() => setChat(undefined)} onTerminal={() => {setChat(undefined); setAgente(chatActivo.agentId); setUsarChat(false); setMostrando(true);}} />}
     {objetivo && !chatActivo && <ObjetivoSesion problema={objetivo.problema} agente={agenteObjetivo?.name}
       traspaso={agenteObjetivo?.id === "claude"} preparar={puedePreparar ? () => {
         setAgente(agenteObjetivo.id);
@@ -168,16 +171,16 @@ export function SesionesTerminal({projectId}: {projectId: string | null}) {
       : programas.length === 0 ? <Aviso tono="info">{t.noInstalado}</Aviso> : null)}
     {mostrando && <form className={estilos.panel} onSubmit={e => {e.preventDefault(); if (!workspace) void abrir();}}>
       <h2>{t.nueva}</h2>
-      <label>{t.agente}<select value={agente} onChange={e => setAgente(e.target.value)}>
+      <label>{t.agente}<select value={agente} onChange={e => {setAgente(e.target.value); setUsarChat(false);}}>
         {programas.map(programa => <option key={programa.id} value={programa.id}>{programa.name}</option>)}
       </select></label>
       <label>{t.modo}<select value={modo} onChange={e => setModo(e.target.value === "ODD" ? "ODD" : "SDD")}>
         <option>SDD</option><option>ODD</option>
       </select></label>
-      {agente === "claude" && <label>{t.clase}<select value={usarChat ? "chat" : "terminal"} onChange={e => setUsarChat(e.target.value === "chat")}>
+      {perfiles[agente]?.chat && <label>{t.clase}<select value={usarChat ? "chat" : "terminal"} onChange={e => setUsarChat(e.target.value === "chat")}>
         <option value="terminal">{t.elegirTerminal}</option><option value="chat">{t.chat}</option>
       </select></label>}
-      {agente === "claude" && usarChat && <Aviso tono="info">{t.ventana}</Aviso>}
+      {perfiles[agente]?.chat && usarChat && <Aviso tono="info">{t.ventana}</Aviso>}
       {workspace && <SeleccionCarpeta estado={workspace} seleccion={carpeta} cambiar={setCarpeta} ocupado={ocupado} continuar={abrir} />}
       <div className={estilos.sesiones}>
         {!workspace && <Boton variante="primario" type="submit" enCurso={ocupado}>{t.iniciar}</Boton>}
@@ -201,9 +204,14 @@ export function SesionesTerminal({projectId}: {projectId: string | null}) {
       <div className={estilos.contexto}>
         {guardado}
         <section className={estilos.panel}>
-          <h2>{t.accion}</h2><p>{t.modo}: <strong>{sesion.mode}</strong></p>
-          {sesion.mode === "SDD" ? <><h3>OpenSpec</h3><p>{t.sdd}</p></>
-            : <><h3>{t.oddTitulo}</h3><p>{t.odd}</p></>}
+          <h2>{t.accion}</h2>
+          {sesion.mode === "foundation"
+            ? <p>{idioma === "es" ? "Pedido de fundación" : "Foundation request"}</p>
+            : <>
+              <p>{t.modo}: <strong>{sesion.mode}</strong></p>
+              {sesion.mode === "SDD" ? <><h3>OpenSpec</h3><p>{t.sdd}</p></>
+                : <><h3>{t.oddTitulo}</h3><p>{t.odd}</p></>}
+            </>}
         </section>
       </div>
     </div> : <>{!mostrando && <p>{t.vacio}</p>}{guardado}</>)}

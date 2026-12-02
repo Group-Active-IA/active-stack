@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+
+	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
 )
 
 type input struct {
@@ -44,13 +46,13 @@ func (m *Manager) ServeTerminals(w http.ResponseWriter, r *http.Request) {
 		workspace := m.describeWorkspace(root.Name())
 		root.Close()
 		writeReply(w, struct {
-			Programs       []Program `json:"programs"`
-			Sessions       []Session `json:"sessions"`
-			Supported      bool      `json:"supported"`
-			CaptureEnabled bool      `json:"captureEnabled"`
-			Workspace      Workspace `json:"workspace"`
-			DefaultAgent   string    `json:"defaultAgent,omitempty"`
-		}{m.Programs(), m.List(id), terminalSupported(), m.store != nil && m.store.Enabled(id), workspace, m.preferredAgent()}, nil)
+			Programs       []Program                       `json:"programs"`
+			Sessions       []Session                       `json:"sessions"`
+			Supported      bool                            `json:"supported"`
+			CaptureEnabled bool                            `json:"captureEnabled"`
+			Workspace      Workspace                       `json:"workspace"`
+			ChatDrivers    map[string]drivers.Capabilities `json:"chatDrivers"`
+		}{m.Programs(), m.List(id), terminalSupported(), m.store != nil && m.store.Enabled(id), workspace, m.listChatDrivers()}, nil)
 	case "POST /api/v1/sessions":
 		choice := request.DirectoryChoice
 		if choice == "" {

@@ -1,3 +1,4 @@
+import type { PerfilChat } from "../agents/ChatAgente";
 import { fetchAPI } from "../generic/api";
 
 export type ModoTrabajo = "SDD" | "ODD";
@@ -15,11 +16,11 @@ export interface SesionTerminal {
   directory: string;
   agent: string;
   agentName: string;
-  mode: ModoTrabajo;
+  mode: ModoTrabajo | "foundation";
   running: boolean;
-  archived?: boolean;
   branch?: string;
   isolated?: boolean;
+  archived?: boolean;
 }
 interface VistaTerminal {
   supported: boolean;
@@ -28,6 +29,7 @@ interface VistaTerminal {
   programs: {id: string; name: string}[];
   sessions: SesionTerminal[];
   workspace?: CarpetaTrabajo;
+  chatDrivers?: Record<string, PerfilChat>;
 }
 interface Salida {data: string; offset: number; running: boolean; dropped: boolean}
 

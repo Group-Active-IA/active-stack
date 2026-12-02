@@ -36,6 +36,8 @@ type ProjectEndpoints interface {
 
 // Options configures a Server.
 type Options struct {
+	// Foundation handles confined project reports and explicit phase requests.
+	Foundation http.Handler
 	// Listener must be bound to the loopback address; see Listen.
 	Listener net.Listener
 	// Version is the Active Stack version the panel reports.
@@ -69,6 +71,7 @@ type Options struct {
 
 // Server serves the panel for one run of the command.
 type Server struct {
+	foundation       http.Handler
 	listener         net.Listener
 	port             int
 	version          string
@@ -117,6 +120,7 @@ func New(o Options) (*Server, error) {
 		return nil, err
 	}
 	s := &Server{
+		foundation:       o.Foundation,
 		listener:         o.Listener,
 		port:             addr.Port,
 		version:          o.Version,
@@ -157,6 +161,11 @@ func (s *Server) routes() []route {
 		{http.MethodPost, "/api/v1/auth/exchange", true, s.exchange},
 		{http.MethodGet, "/api/v1/meta", false, s.serveMeta},
 	}
+	if documents, ok := s.projects.(interface {
+		ServeProjectDocuments(http.ResponseWriter, *http.Request)
+	}); ok {
+		routes = append(routes, route{http.MethodGet, "/api/v1/projects/{id}/documents", false, documents.ServeProjectDocuments})
+	}
 	if s.frontend != nil {
 		routes = append(routes, route{http.MethodGet, "/app/", false, s.serveFrontend})
 	}
@@ -169,7 +178,12 @@ func (s *Server) routes() []route {
 			route{http.MethodPost, "/api/v1/machine/gui-preferences", false, s.guiPreferences.ServeHTTP},
 		)
 	}
-
+	if s.foundation != nil {
+		routes = append(routes,
+			route{http.MethodGet, "/api/v1/projects/{id}/foundation", false, s.foundation.ServeHTTP},
+			route{http.MethodPost, "/api/v1/projects/{id}/foundation", false, s.foundation.ServeHTTP},
+		)
+	}
 	if s.modelAssignments != nil {
 		routes = append(routes,
 			route{http.MethodGet, "/api/v1/machine/model-assignments", false, s.modelAssignments.ServeHTTP},
@@ -187,6 +201,12 @@ func (s *Server) routes() []route {
 			route{http.MethodGet, "/api/v1/projects/inspect", false, s.projects.ServeProjectInspection},
 		)
 	}
+	if work, ok := s.projects.(interface {
+		ServeProjectWork(http.ResponseWriter, *http.Request)
+	}); ok {
+		routes = append(routes, route{http.MethodGet, "/api/v1/projects/work", false, work.ServeProjectWork})
+	}
+
 	if summary, ok := s.projects.(interface {
 		ServeProjectSummary(http.ResponseWriter, *http.Request)
 	}); ok {
@@ -199,15 +219,6 @@ func (s *Server) routes() []route {
 			route{http.MethodPost, root + "/preview", false, s.machineActions.ServeHTTP},
 			route{http.MethodPost, root + "/apply", false, s.machineActions.ServeHTTP},
 			route{http.MethodPost, root + "/cancel", false, s.machineActions.ServeHTTP},
-		)
-	}
-	if s.maintenance != nil {
-		root := "/api/v1/machine/maintenance"
-		routes = append(routes,
-			route{http.MethodGet, root, false, s.maintenance.ServeHTTP},
-			route{http.MethodGet, root + "/verify", false, s.maintenance.ServeHTTP},
-			route{http.MethodPost, root + "/check", false, s.maintenance.ServeHTTP},
-			route{http.MethodPost, root + "/apply", false, s.maintenance.ServeHTTP},
 		)
 	}
 	if s.terminals != nil {
@@ -234,6 +245,15 @@ func (s *Server) routes() []route {
 		)
 	}
 
+	if s.maintenance != nil {
+		root := "/api/v1/machine/maintenance"
+		routes = append(routes,
+			route{http.MethodGet, root, false, s.maintenance.ServeHTTP},
+			route{http.MethodGet, root + "/verify", false, s.maintenance.ServeHTTP},
+			route{http.MethodPost, root + "/check", false, s.maintenance.ServeHTTP},
+			route{http.MethodPost, root + "/apply", false, s.maintenance.ServeHTTP},
+		)
+	}
 	return routes
 }
 

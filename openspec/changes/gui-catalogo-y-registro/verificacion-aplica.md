@@ -16,3 +16,27 @@ Fecha: 2026-12-01. Base: main-UI en `4b63a28`. Plataforma local: darwin/amd64.
 - Inicio de trabajo técnico: 2026-12-01T15:57:09Z.
 - Cierre del bloque de proveedor, rutas y empaquetado: 2026-12-01T16:06:38Z como límite superior, correspondiente al inicio del job de release sobre el commit del bloque.
 - Cliente: Codex. Contadores de tokens atribuibles a la rama: pendientes de recuperar. La evidencia de archivo de OpenSpec sigue pendiente.
+
+## Catálogo aprobado y verificado
+
+- Código integrado: `09e35a3`. Capturas verificadas en [390 × 844 y 1440 × 900](mockups/verify/README.md).
+- Pasaron `npm run typecheck`, `npm test` (91 pruebas), `npm run build`, `go vet ./...` y `go build -trimpath ./cmd/active-stack`.
+- Pasó `ACTIVE_STACK_REQUIRE_WEB=1 go test -count=1 ./... -skip '^TestAddToUserPath$'` con configuración temporal. La exclusión local está cubierta por la CI de Windows.
+- El catálogo cargó sus 60 entradas y filtró por tipo en Chromium. La CI y la comprobación del artefacto final se registran por separado.
+- Intervalo de integración visual: 2026-12-01T16:31:13Z hasta la verificación de este bloque. Los tokens atribuibles siguen pendientes.
+
+## Prueba 4 con el artefacto oficial
+
+- [Workflow de release `46692830354`](https://github.com/Group-Active-IA/active-stack/actions/runs/46692830354): `success`, sobre el código `09e35a3`, sin publicar un release.
+- El artefacto descargado pasó las seis comprobaciones del archivo SHA256SUMS. El ejecutable oficial darwin/amd64 ocupa 16.178.816 bytes y su SHA256 es `3f7bb066511491c8ec8166df53b393d2eb2ed69d16a9850f941b007acdd0d552`.
+- El ejecutable oficial, desde un directorio y HOME temporales sin `web/dist`, completó el canje y sirvió el HTML compilado, los recursos JS/CSS y el JSON con 55 arneses y 5 starters.
+- Cada pareja local se compiló desde el mismo código con `-trimpath` y versión `v0.0.0`, con y sin el ZIP embebido. Los cuatro destinos de release quedan por debajo del tope de 300.000 bytes.
+
+| Destino | Con frontend (bytes) | Sin frontend (bytes) | Incremento (bytes) |
+|---|---:|---:|---:|
+| Windows amd64 | 17.338.880 | 17.169.408 | 169.472 |
+| Linux amd64 | 16.950.264 | 16.778.144 | 172.120 |
+| macOS amd64 | 17.206.288 | 17.034.240 | 172.048 |
+| macOS arm64 | 16.057.138 | 15.875.506 | 181.632 |
+
+Se ejecutó el artefacto oficial macOS amd64. Para los otros destinos se verificaron la compilación cruzada, la integridad de los artefactos oficiales y el incremento de tamaño. La prueba de ejecución de sus artefactos oficiales queda NO VERIFICADA.

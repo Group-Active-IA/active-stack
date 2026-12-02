@@ -1,0 +1,329 @@
+// Package acp adapts ACP v1 over stdio to the GUI's common agent interface.
+package acp
+
+import (
+	"bufio"
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
+	"github.com/Group-Active-IA/active-stack/internal/model"
+)
+
+type Driver struct {
+	command              func(context.Context) *exec.Cmd
+	modelForVerification string
+	verificationResult   chan error
+}
+
+func NewOpenCode() *Driver {
+	return &Driver{command: func(ctx context.Context) *exec.Cmd {
+		return exec.CommandContext(ctx, "opencode", "acp")
+	}}
+}
+
+var _ drivers.AgentDriver = (*Driver)(nil)
+
+func (*Driver) Agent() model.Agent { return model.AgentOpenCode }
+
+func (*Driver) Capabilities() drivers.Capabilities {
+	return drivers.Capabilities{Chat: true, Approvals: true, Diff: true, BroadPermissions: true}
+}
+
+type wireMessage struct {
+	JSONRPC string          `json:"jsonrpc"`
+	ID      json.RawMessage `json:"id"`
+	Method  string          `json:"method"`
+	Params  json.RawMessage `json:"params"`
+	Result  json.RawMessage `json:"result"`
+	Error   json.RawMessage `json:"error"`
+}
+
+type session struct {
+	cancel               context.CancelFunc
+	closed               <-chan struct{}
+	stdin                io.WriteCloser
+	stdout               io.ReadCloser
+	cmd                  *exec.Cmd
+	dir                  string
+	modelForVerification string
+
+	events chan drivers.Event
+	done   chan struct{}
+	ready  chan struct{}
+	id     string
+
+	actions     sync.Mutex
+	mu          sync.Mutex
+	writer      sync.Mutex
+	eventMu     sync.Mutex
+	sequence    uint64
+	prompt      uint64
+	interrupted bool
+	permission  *permission
+}
+
+func (d *Driver) Start(ctx context.Context, spec drivers.SessionSpec) (drivers.Session, error) {
+	if !filepath.IsAbs(spec.Directory) {
+		return nil, drivers.ErrInvalid
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	life, cancel := context.WithCancel(context.Background())
+	cmd := d.command(life)
+	cmd.Dir = spec.Directory
+	cmd.WaitDelay = 2 * time.Second
+	in, err := cmd.StdinPipe()
+	if err != nil {
+		cancel()
+		return nil, drivers.ErrUnavailable
+	}
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		in.Close()
+		cancel()
+		return nil, drivers.ErrUnavailable
+	}
+	if err := cmd.Start(); err != nil {
+		in.Close()
+		out.Close()
+		cancel()
+		return nil, drivers.ErrUnavailable
+	}
+
+	s := &session{
+		cmd: cmd, dir: spec.Directory, stdin: in, stdout: out, cancel: cancel, closed: life.Done(),
+		events: make(chan drivers.Event, 64), done: make(chan struct{}), ready: make(chan struct{}), sequence: 2,
+	}
+	s.modelForVerification = d.modelForVerification
+	go s.read(out, d.verificationResult)
+	startup, stop := context.WithTimeout(ctx, 12*time.Second)
+	defer stop()
+	select {
+	case <-startup.Done():
+		s.Close()
+		return nil, errors.Join(drivers.ErrUnavailable, startup.Err())
+	case <-s.done:
+		return nil, drivers.ErrUnavailable
+	case <-s.ready:
+		return s, nil
+	}
+}
+
+func (s *session) read(stdout io.Reader, verificationResult chan error) {
+	defer close(s.done)
+	defer func() {
+		s.eventMu.Lock()
+		defer s.eventMu.Unlock()
+		close(s.events)
+	}()
+	defer s.cmd.Wait()
+	defer s.stdin.Close()
+	defer s.cancel()
+
+	scan := bufio.NewScanner(stdout)
+	scan.Buffer(make([]byte, 32<<10), 1<<20)
+	var init struct {
+		Version int `json:"protocolVersion"`
+	}
+	if !s.handshake(scan, 1, "initialize", map[string]any{"protocolVersion": 1, "clientCapabilities": map[string]any{}}, &init) || init.Version != 1 {
+		return
+	}
+	var start struct {
+		SessionID string         `json:"sessionId"`
+		Options   []configOption `json:"configOptions"`
+	}
+	if !s.handshake(scan, 2, "session/new", map[string]any{"cwd": s.dir, "mcpServers": []any{}}, &start) ||
+		start.SessionID == "" {
+		return
+	}
+	s.id = start.SessionID
+	if s.modelForVerification != "" {
+		err := s.selectVerificationModel(scan, start.Options, s.modelForVerification)
+		verificationResult <- err
+		if err != nil {
+			return
+		}
+	} else if !usableModel(start.Options) {
+		return
+	}
+	close(s.ready)
+
+	var response strings.Builder
+	permissions := make(map[string][sha256.Size]byte)
+	for scan.Scan() {
+		var message wireMessage
+		if json.Unmarshal(scan.Bytes(), &message) != nil || message.JSONRPC != "2.0" {
+			return
+		}
+		switch {
+		case message.Method == "session/request_permission" && validWireID(message.ID):
+			key := permissionIDKey(message.ID)
+			fingerprint := sha256.Sum256(message.Params)
+			if previous, duplicate := permissions[key]; duplicate {
+				if previous == fingerprint {
+					continue
+				}
+				// An ID referring to two different requests has no safe answer.
+				s.emit(drivers.Event{Type: "turn.failed", Reason: "terminal_required"})
+				return
+			}
+			if len(permissions) >= 4096 {
+				s.emit(drivers.Event{Type: "turn.failed", Reason: "terminal_required"})
+				return
+			}
+			permissions[key] = fingerprint
+			if !s.requestPermission(message) {
+				return
+			}
+		case message.Method == "session/update" && len(message.ID) == 0:
+			if !s.update(message.Params, &response) {
+				s.emit(drivers.Event{Type: "turn.failed", Reason: "terminal_required"})
+				return
+			}
+		case message.Method != "" && validWireID(message.ID):
+			if s.write(map[string]any{"id": message.ID, "error": map[string]any{"code": -32601, "message": "Method not supported"}}) != nil {
+				return
+			}
+		case message.Method == "" && validWireID(message.ID):
+			s.finish(message, &response)
+		}
+	}
+}
+
+func (s *session) handshake(scan *bufio.Scanner, id uint64, method string, params, result any) bool {
+	return s.handshakeResult(scan, id, method, params, result) == nil
+}
+
+func (s *session) handshakeResult(scan *bufio.Scanner, id uint64, method string, params, result any) error {
+	if s.write(map[string]any{"id": id, "method": method, "params": params}) != nil {
+		return errors.New("ACP exchange ended before its expected reply")
+	}
+	for scan.Scan() {
+		var message wireMessage
+		if json.Unmarshal(scan.Bytes(), &message) != nil || message.JSONRPC != "2.0" {
+			return errors.New("ACP exchange ended before its expected reply")
+		}
+		var answerID uint64
+		if message.Method == "" && json.Unmarshal(message.ID, &answerID) == nil && answerID == id {
+			if len(message.Error) != 0 {
+				var rpc struct {
+					Code int `json:"code"`
+				}
+				if json.Unmarshal(message.Error, &rpc) != nil {
+					return errors.New("invalid ACP error reply")
+				}
+				return fmt.Errorf("ACP %s returned JSON-RPC error code %d", method, rpc.Code)
+			}
+			return json.Unmarshal(message.Result, result)
+		}
+		if len(message.ID) > 0 {
+			return errors.New("ACP exchange ended before its expected reply")
+		}
+	}
+	return errors.New("ACP exchange ended before its expected reply")
+}
+
+type configOption struct {
+	ID       string `json:"id"`
+	Category string `json:"category"`
+	Current  string `json:"currentValue"`
+}
+
+func (s *session) selectVerificationModel(scan *bufio.Scanner, options []configOption, modelID string) error {
+	for _, option := range options {
+		if option.Category != "model" || option.ID == "" {
+			continue
+		}
+		if option.Current == modelID {
+			return nil
+		}
+		s.sequence++
+		var result struct {
+			Options []configOption `json:"configOptions"`
+		}
+		if err := s.handshakeResult(scan, s.sequence, "session/set_config_option", map[string]any{
+			"sessionId": s.id, "configId": option.ID, "value": modelID,
+		}, &result); err != nil {
+			return err
+		}
+		for _, changed := range result.Options {
+			if changed.ID == option.ID && changed.Current == modelID {
+				return nil
+			}
+		}
+		return errors.New("ACP returned a different current model")
+	}
+	return errors.New("ACP did not expose a model config option")
+}
+
+func usableModel(options []configOption) bool {
+	for _, option := range options {
+		if option.Category == "model" {
+			provider, value, ok := strings.Cut(option.Current, "/")
+			return ok && provider != "" && value != "" && !strings.EqualFold(provider, "claude-agent")
+		}
+	}
+	return false
+}
+
+func (s *session) Events() <-chan drivers.Event { return s.events }
+
+func (s *session) write(msg map[string]any) error {
+	s.writer.Lock()
+	defer s.writer.Unlock()
+	select {
+	case <-s.closed:
+		return drivers.ErrClosed
+	default:
+	}
+	timer := time.AfterFunc(5*time.Second, func() {
+		s.cancel()
+		s.stdin.Close()
+	})
+	defer timer.Stop()
+	msg["jsonrpc"] = "2.0"
+	if err := json.NewEncoder(s.stdin).Encode(msg); err != nil {
+		s.cancel()
+		return drivers.ErrClosed
+	}
+	return nil
+}
+
+func (s *session) emit(event drivers.Event) bool {
+	s.eventMu.Lock()
+	defer s.eventMu.Unlock()
+	select {
+	case <-s.closed:
+		return false
+	default:
+	}
+	// The caller may close the session when the consumer cannot keep up.
+	select {
+	case <-s.closed:
+		return false
+	case s.events <- event:
+		return true
+	default:
+		s.cancel()
+		return false
+	}
+}
+
+func (s *session) Close() error {
+	s.cancel()
+	s.stdin.Close()
+	s.stdout.Close()
+	<-s.done
+	return nil
+}

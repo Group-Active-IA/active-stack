@@ -77,6 +77,28 @@ class DeliveryTest(unittest.TestCase):
         self.assertIsNone(result["suggested"])
         self.assertEqual(result["members"][0]["id"], "m1")
 
+    def test_work_json_requires_confirmation_and_labels_clickup_observations(self):
+        self.configure_team(names_versioned=False)
+        (self.root / "CHANGES.md").write_text(
+            "| Ficha | Resultado | Responsable | Estado | Modo |\n"
+            "| --- | --- | --- | --- | --- |\n"
+            "| [R-01](knowledge-base/entrega/R-01.md) | Local | Ana | pendiente | SDD |\n"
+            "| [R-02](knowledge-base/entrega/R-02.md) | Remota | Otro | pendiente | ODD |\n"
+            "| [R-03](knowledge-base/entrega/R-03.md) | Reasignada | Ana | pendiente | SDD |\n",
+            encoding="utf-8")
+        (self.root / ".active-stack/roadmap-state.json").write_text(json.dumps({"tasks": {
+            "R-02": {"observed": {"assignees": ["123"], "status": "en curso", "at": "2026-12-01"}},
+            "R-03": {"observed": {"assignees": ["456"], "status": "pendiente", "at": "2026-12-01"}},
+        }}), encoding="utf-8")
+        _, suggested = self.run_team("work-json", "--github", "ANA-DEV")
+        _, forged = self.run_team("work-json", "--github", "other", "--confirm", "m1")
+        _, confirmed = self.run_team("work-json", "--github", "ana-dev", "--confirm", "m1")
+        self.assertEqual((suggested["suggested"], suggested["fichas"], forged["fichas"]), ("m1", [], []))
+        self.assertEqual(confirmed["me"], "m1")
+        self.assertEqual([(f["id"], f["source"], f["status"], f["mode"]) for f in confirmed["fichas"]],
+                         [("R-01", "roadmap", "pendiente", "SDD"), ("R-02", "clickupSnapshot", "en curso", "ODD")])
+        self.assertFalse((self.root / team.ME_LOCAL_PATH).exists())
+
     def test_select_writes_only_local_ignored_identity(self):
         self.configure_team()
         status, result = self.run_team("identity", "--select", "m1")
