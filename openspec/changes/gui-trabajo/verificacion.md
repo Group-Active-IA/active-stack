@@ -1,0 +1,8 @@
+# Verificación de GUI-18 · Trabajo
+
+- Fecha: 2026-12-01. Diseño de referencia: [mockup aprobado](mockups/README.md), revisión 2.
+- Chromium sobre el binario real y un perfil temporal: registró un repositorio con una cuenta sugerida, pidió confirmación en la pestaña y mostró dos fichas con el modo, sus fuentes y la fecha de la observación de ClickUp. La CLI de prueba devolvió una revisión y se comprobó su enlace. Sin errores de ejecución JavaScript ni desborde horizontal a 1440×900 o 390×844.
+- Comparación visual de [escritorio](mockups/verify/desktop.png) y [móvil](mockups/verify/mobile.png) con el mockup: se conserva Mis fichas junto a Identidad y la fila de Revisiones en escritorio. Las tres tarjetas se apilan en móvil. Diferencia menor en ambos tamaños: el shell real conserva selector de idioma y navegación global. Cada revisión es un enlace de PR y las filas incorporan origen y fecha operativa. Los avisos de dependencias aparecen en su estado correspondiente.
+- GitHub CLI real contra el repo del proyecto: la consulta con el login detectado devolvió 2 solicitudes abiertas. El recorrido de Chromium usó un fixture para que las capturas sean reproducibles.
+- Web: typecheck, 110 tests y build embebido. Active Delivery: 83 tests. Go: suites con HOME aislado, vet y build. El test de modificación del PATH real se excluyó en la máquina local. OpenSpec estricto y `git diff --check`.
+- ClickUp: la pantalla usa la observación local ya guardada. La consulta en vivo está fuera de F5. En proyectos registrados como worktree enlazado que tengan el origen fuera de su carpeta, la GUI muestra que no hay un origen accesible para consultas de revisión.

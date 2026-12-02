@@ -48,7 +48,7 @@ function enviar<T>(route: string, body: object) {
   return pedir<T>(route, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
 }
 
-export function ChatAgente({projectId, agentId, agentName, perfil, directoryChoice, allowShared, onClose, onTerminal}: {
+export function ChatAgente({projectId, agentId, agentName, perfil, directoryChoice, allowShared, onClose, onTerminal, initialMessage, onSendInitial}: {
   projectId: string;
   agentId: string;
   agentName: string;
@@ -57,11 +57,13 @@ export function ChatAgente({projectId, agentId, agentName, perfil, directoryChoi
   allowShared: boolean;
   onClose: () => void;
   onTerminal: () => void;
+  initialMessage?: string;
+  onSendInitial?: () => void;
 }) {
   const {idioma} = useIdioma();
   const t = textos[idioma];
   const [id, setId] = useState("");
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(initialMessage ?? "");
   const [events, setEvents] = useState<Event[]>([]);
   const [approval, setApproval] = useState<SolicitudCambio>();
   const [resultado, setResultado] = useState<DecisionCambio>();
@@ -140,6 +142,7 @@ export function ChatAgente({projectId, agentId, agentName, perfil, directoryChoi
     try {
       await enviar("/send", {projectId, id, text: message});
       setMessage("");
+      if (initialMessage) onSendInitial?.();
     } catch {
       setFailed(true);
       setSending(false);

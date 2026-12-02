@@ -36,6 +36,8 @@ type ProjectEndpoints interface {
 
 // Options configures a Server.
 type Options struct {
+	// Foundation handles confined project reports and explicit phase requests.
+	Foundation http.Handler
 	// Listener must be bound to the loopback address; see Listen.
 	Listener net.Listener
 	// Version is the Active Stack version the panel reports.
@@ -44,6 +46,9 @@ type Options struct {
 	Frontend fs.FS
 	// CatalogJSON is the validated display projection of the embedded catalog.
 	CatalogJSON []byte
+	// ModelAssignments serves the durable preferences behind the API gate.
+	ModelAssignments http.Handler
+	GUIPreferences   http.Handler
 	// MachineJSON is the display-only machine snapshot supplied by the caller.
 	MachineJSON func() ([]byte, error)
 	// Projects is the project provider supplied by the command.
@@ -54,6 +59,8 @@ type Options struct {
 	Chat http.HandlerFunc
 	// MachineActions exposes only the guarded operation routes.
 	MachineActions http.Handler
+	// MachineMaintenance exposes verification and self-update.
+	MachineMaintenance http.Handler
 	// Page holds the texts of the access page.
 	Page PageText
 	// Now is the clock; nil means time.Now.
@@ -64,18 +71,22 @@ type Options struct {
 
 // Server serves the panel for one run of the command.
 type Server struct {
-	listener       net.Listener
-	port           int
-	version        string
-	page           []byte
-	frontend       fs.FS
-	catalogJSON    []byte
-	machineJSON    func() ([]byte, error)
-	machineActions http.Handler
-	projects       ProjectEndpoints
-	terminals      http.HandlerFunc
-	chat           http.HandlerFunc
-	now            func() time.Time
+	foundation       http.Handler
+	listener         net.Listener
+	port             int
+	version          string
+	page             []byte
+	frontend         fs.FS
+	catalogJSON      []byte
+	machineJSON      func() ([]byte, error)
+	machineActions   http.Handler
+	projects         ProjectEndpoints
+	terminals        http.HandlerFunc
+	chat             http.HandlerFunc
+	now              func() time.Time
+	modelAssignments http.Handler
+	guiPreferences   http.Handler
+	maintenance      http.Handler
 	// firstCode is kept for URL only; access decides whether it still works.
 	firstCode    string
 	accessNotice func(AccessEvent)
@@ -109,20 +120,24 @@ func New(o Options) (*Server, error) {
 		return nil, err
 	}
 	s := &Server{
-		listener:       o.Listener,
-		port:           addr.Port,
-		version:        o.Version,
-		page:           renderPage(o.Page, o.Frontend != nil),
-		frontend:       o.Frontend,
-		catalogJSON:    append([]byte(nil), o.CatalogJSON...),
-		machineJSON:    o.MachineJSON,
-		machineActions: o.MachineActions,
-		projects:       o.Projects,
-		terminals:      o.Terminals,
-		chat:           o.Chat,
-		now:            o.Now,
-		firstCode:      code,
-		accessNotice:   o.AccessNotice,
+		foundation:       o.Foundation,
+		listener:         o.Listener,
+		port:             addr.Port,
+		version:          o.Version,
+		page:             renderPage(o.Page, o.Frontend != nil),
+		frontend:         o.Frontend,
+		catalogJSON:      append([]byte(nil), o.CatalogJSON...),
+		machineJSON:      o.MachineJSON,
+		machineActions:   o.MachineActions,
+		projects:         o.Projects,
+		terminals:        o.Terminals,
+		chat:             o.Chat,
+		now:              o.Now,
+		firstCode:        code,
+		accessNotice:     o.AccessNotice,
+		modelAssignments: o.ModelAssignments,
+		guiPreferences:   o.GUIPreferences,
+		maintenance:      o.MachineMaintenance,
 	}
 	if s.now == nil {
 		s.now = time.Now
@@ -146,11 +161,34 @@ func (s *Server) routes() []route {
 		{http.MethodPost, "/api/v1/auth/exchange", true, s.exchange},
 		{http.MethodGet, "/api/v1/meta", false, s.serveMeta},
 	}
+	if documents, ok := s.projects.(interface {
+		ServeProjectDocuments(http.ResponseWriter, *http.Request)
+	}); ok {
+		routes = append(routes, route{http.MethodGet, "/api/v1/projects/{id}/documents", false, documents.ServeProjectDocuments})
+	}
 	if s.frontend != nil {
 		routes = append(routes, route{http.MethodGet, "/app/", false, s.serveFrontend})
 	}
 	if len(s.catalogJSON) != 0 {
 		routes = append(routes, route{http.MethodGet, "/api/v1/catalog", false, s.serveCatalog})
+	}
+	if s.guiPreferences != nil {
+		routes = append(routes,
+			route{http.MethodGet, "/api/v1/machine/gui-preferences", false, s.guiPreferences.ServeHTTP},
+			route{http.MethodPost, "/api/v1/machine/gui-preferences", false, s.guiPreferences.ServeHTTP},
+		)
+	}
+	if s.foundation != nil {
+		routes = append(routes,
+			route{http.MethodGet, "/api/v1/projects/{id}/foundation", false, s.foundation.ServeHTTP},
+			route{http.MethodPost, "/api/v1/projects/{id}/foundation", false, s.foundation.ServeHTTP},
+		)
+	}
+	if s.modelAssignments != nil {
+		routes = append(routes,
+			route{http.MethodGet, "/api/v1/machine/model-assignments", false, s.modelAssignments.ServeHTTP},
+			route{http.MethodPost, "/api/v1/machine/model-assignments", false, s.modelAssignments.ServeHTTP},
+		)
 	}
 	if s.machineJSON != nil {
 		routes = append(routes, route{http.MethodGet, "/api/v1/machine", false, s.serveMachine})
@@ -163,6 +201,12 @@ func (s *Server) routes() []route {
 			route{http.MethodGet, "/api/v1/projects/inspect", false, s.projects.ServeProjectInspection},
 		)
 	}
+	if work, ok := s.projects.(interface {
+		ServeProjectWork(http.ResponseWriter, *http.Request)
+	}); ok {
+		routes = append(routes, route{http.MethodGet, "/api/v1/projects/work", false, work.ServeProjectWork})
+	}
+
 	if summary, ok := s.projects.(interface {
 		ServeProjectSummary(http.ResponseWriter, *http.Request)
 	}); ok {
@@ -201,6 +245,15 @@ func (s *Server) routes() []route {
 		)
 	}
 
+	if s.maintenance != nil {
+		root := "/api/v1/machine/maintenance"
+		routes = append(routes,
+			route{http.MethodGet, root, false, s.maintenance.ServeHTTP},
+			route{http.MethodGet, root + "/verify", false, s.maintenance.ServeHTTP},
+			route{http.MethodPost, root + "/check", false, s.maintenance.ServeHTTP},
+			route{http.MethodPost, root + "/apply", false, s.maintenance.ServeHTTP},
+		)
+	}
 	return routes
 }
 

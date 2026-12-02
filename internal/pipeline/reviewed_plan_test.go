@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 )
 
 type reviewedTestStep struct {
@@ -120,5 +121,41 @@ func TestReviewedPlanRejectsChangedTargetsBeforePrepare(t *testing.T) {
 				t.Fatalf("unexpected result: %+v", result)
 			}
 		})
+	}
+}
+
+func TestReviewedPlanChecksRegularFileContents(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config")
+	if err := os.WriteFile(path, []byte("first"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Keep a filesystem-supported timestamp for environments with coarse precision.
+	if err := os.Chtimes(path, info.ModTime(), info.ModTime().Truncate(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	info, err = os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	step := &reviewedTestStep{"snapshot", func() error {
+		t.Error("prepare ran for a changed target")
+		return nil
+	}}
+	plan, err := ReviewPlanWithTargetGuard(StagePlan{Prepare: []Step{step}, Targets: []string{path}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("other"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(path, info.ModTime(), info.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	if result := plan.Execute(NewOrchestrator(DefaultRollbackPolicy())); !errors.Is(result.Err, ErrPlanChanged) {
+		t.Fatalf("execute = %+v", result)
 	}
 }

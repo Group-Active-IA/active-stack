@@ -1,0 +1,145 @@
+package preferences
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"sync"
+
+	"github.com/Group-Active-IA/active-stack/internal/backup"
+	"github.com/Group-Active-IA/active-stack/internal/filemerge"
+	"github.com/Group-Active-IA/active-stack/internal/harness/config"
+)
+
+const (
+	name    = ".active-stack/gui-preferences.json"
+	maxSize = 4096
+)
+
+var ErrInvalid = errors.New("invalid GUI preferences")
+
+type Values struct {
+	Agent string `json:"agent"`
+	Model string `json:"model"`
+}
+
+type document struct {
+	Version int `json:"version"`
+	Values
+}
+
+type Store struct {
+	home   string
+	agents []string
+	mu     sync.Mutex
+}
+
+func New(home string, agents []string) *Store {
+	return &Store{home: home, agents: slices.Clone(agents)}
+}
+
+func Models(agent string) []string {
+	if agent == "claude" {
+		return config.ClaudeModelAliases()
+	}
+	return []string{}
+}
+
+func (s *Store) validate(values Values) error {
+	if (values.Agent != "" && !slices.Contains(s.agents, values.Agent)) ||
+		(values.Model != "" && !slices.Contains(Models(values.Agent), values.Model)) {
+		return ErrInvalid
+	}
+	return nil
+}
+
+func (s *Store) Load() (Values, error) {
+	if !filepath.IsAbs(s.home) {
+		return Values{}, ErrInvalid
+	}
+	root, err := os.OpenRoot(s.home)
+	if err != nil {
+		return Values{}, err
+	}
+	defer root.Close()
+	dir, err := root.Lstat(".active-stack")
+	if errors.Is(err, fs.ErrNotExist) {
+		return Values{}, nil
+	}
+	if err != nil {
+		return Values{}, err
+	}
+	if !dir.IsDir() {
+		return Values{}, ErrInvalid
+	}
+	info, err := root.Lstat(name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return Values{}, nil
+	}
+	if err != nil {
+		return Values{}, err
+	}
+	if !info.Mode().IsRegular() || info.Size() > maxSize {
+		return Values{}, ErrInvalid
+	}
+	file, err := root.Open(name)
+	if err != nil {
+		return Values{}, err
+	}
+	defer file.Close()
+	opened, err := file.Stat()
+	if err != nil || !os.SameFile(info, opened) {
+		return Values{}, ErrInvalid
+	}
+	raw, err := io.ReadAll(io.LimitReader(file, maxSize+1))
+	if err != nil {
+		return Values{}, err
+	}
+	var doc document
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if len(raw) > maxSize || dec.Decode(&doc) != nil || dec.Decode(new(any)) != io.EOF || doc.Version != 1 {
+		return Values{}, ErrInvalid
+	}
+	return doc.Values, s.validate(doc.Values)
+}
+
+func (s *Store) Save(values Values) error {
+	if err := s.validate(values); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	prev, err := s.Load()
+	if err != nil || prev == values {
+		return err
+	}
+	payload, err := json.MarshalIndent(document{Version: 1, Values: values}, "", "  ")
+	if err != nil {
+		return err
+	}
+	target := filepath.Join(s.home, name)
+	if _, err := backup.NewOperations(s.home).Create([]string{target}, "Before changing Active Stack GUI session preferences"); err != nil {
+		return err
+	}
+	_, err = filemerge.WriteFileAtomicPreservingParent(target, append(payload, '\n'), 0600)
+	return err
+}
+
+// Model returns the GUI default only for the associated agent. A corrupt or
+// unavailable preference leaves the program's native defaults in effect.
+func (s *Store) Model(agent string) string {
+	if s == nil {
+		return ""
+	}
+	values, err := s.Load()
+	if err != nil || values.Agent != agent {
+		return ""
+	}
+	return values.Model
+}

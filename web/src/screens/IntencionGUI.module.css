@@ -1,0 +1,33 @@
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--as-space-4);
+}
+.panel {
+  display: grid;
+  gap: var(--as-space-3);
+  min-width: 0;
+  padding: var(--as-space-4);
+  border: 1px solid var(--as-color-line);
+  border-radius: var(--as-radius-lg);
+  background: var(--as-color-surface);
+  overflow-wrap: anywhere;
+}
+.panel h2, .panel h3, .panel p { margin: 0; }
+.panel form, .panel label { display: grid; gap: var(--as-space-2); min-width: 0; }
+.panel textarea, .panel input, .panel select {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--as-color-line);
+  border-radius: var(--as-radius-md);
+  background: var(--as-color-surface);
+  color: var(--as-color-text);
+  padding: var(--as-space-2) var(--as-space-3);
+  font: inherit;
+}
+.panel select:disabled { background: var(--as-color-surface-sunken); color: var(--as-color-text-muted); }
+.panel form > button { justify-self: start; }
+.acciones { display: flex; flex-wrap: wrap; gap: var(--as-space-2); }
+.draft { white-space: pre-wrap; }
+@media (max-width: 48rem) { .grid { grid-template-columns: minmax(0, 1fr); } }
