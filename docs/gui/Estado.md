@@ -182,6 +182,7 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 - **G1, terminal Windows:** ConPTY anuncia xterm-256color, como el launcher Unix. La prueba nativa reproduce TERM=dumb y valida el entorno de la terminal hija.
 - **G1, inicio de chat:** se conserva el estado HTTP y se devuelven causas acotadas sin exponer la salida del agente. Regresiones de arranque y reserva de sesión en verde.
 - **G1, Claude (Q7):** edición mediada por defecto, con opción de solo lectura mediante ACTIVE_STACK_CLAUDE_VERIFY_PERMISSIONS=0. Capacidades y barreras de aprobación probadas con fixtures.
+- **G1, web:** tema de xterm desde los tokens, JetBrains Mono antes del fit, alto ajustado al viewport y diagnósticos localizados de chat y uso. 137 pruebas, typecheck y build en verde.
 - **Mensaje para pegar:**
 
   ```

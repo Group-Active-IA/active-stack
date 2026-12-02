@@ -27,7 +27,7 @@ interface Window {
   windowDurationMins: number | null;
   resetsAt: number | null;
 }
-interface Quota {primary: Window | null; secondary: Window | null}
+interface Quota {primary?: Window | null; secondary?: Window | null; available?: boolean; reason?: unknown}
 interface Preview {
   evidence: object;
   result: {branch: string; active_seconds: string; total_tokens: number; subscription_api_equivalent_usd: string; pr: {url: string}};
@@ -45,6 +45,12 @@ const copy = {
     proyecto: "Elegí un proyecto registrado para preparar la evidencia.", proyectos: "Ver proyectos",
     error: "No se pudo validar la evidencia. Verificá el borrador, el PR fusionado y la disponibilidad de GitHub CLI y Python.",
     fallo: "No se pudo cargar el uso.", minutos: "min", reinicio: "Se restablece",
+    cupoError: {
+      quota_unsupported: "El agente seleccionado no admite la consulta de cupo.",
+      quota_closed: "El panel se está cerrando. Volvé a abrirlo para consultar el cupo.",
+      quota_failed: "No se pudo consultar el cupo. Revisá la sesión del agente e intentá de nuevo.",
+      quota_unavailable: "El agente no informó el cupo restante.",
+    },
   },
   en: {
     carga: "Loading usage", consumo: "Usage by session", sesion: "Session", tokens: "Tokens",
@@ -57,8 +63,16 @@ const copy = {
     proyecto: "Choose a registered project to prepare evidence.", proyectos: "View projects",
     error: "Could not validate evidence. Check the draft, merged PR, and availability of GitHub CLI and Python.",
     fallo: "Could not load usage.", minutos: "min", reinicio: "Resets",
+    cupoError: {
+      quota_unsupported: "The selected agent does not support quota checks.",
+      quota_closed: "The panel is shutting down. Reopen it to check the quota.",
+      quota_failed: "Could not check the quota. Check the agent session and try again.",
+      quota_unavailable: "The agent did not report its remaining quota.",
+    },
   },
 } as const;
+
+type RazonCupo = keyof typeof copy.es.cupoError;
 
 async function read<T>(path: string, init?: RequestInit) {
   const response = await fetchAPI("/api/v1/usage" + path, init);
@@ -74,6 +88,7 @@ export function UsoAgentes() {
   const [sessionID, setSessionID] = useState("");
   const [agent, setAgent] = useState("");
   const [quota, setQuota] = useState<Quota>();
+  const [razonCupo, setRazonCupo] = useState<RazonCupo>();
   const [checking, setChecking] = useState(false);
   const [pullUrl, setPullUrl] = useState("");
   const [file, setFile] = useState<File>();
@@ -97,11 +112,20 @@ export function UsoAgentes() {
 
   async function checkQuota() {
     setQuota(undefined);
+    setRazonCupo(undefined);
     setChecking(true);
     try {
-      setQuota(await read<Quota>("/quota?" + new URLSearchParams({agent})));
+      const result = await read<Quota>("/quota?" + new URLSearchParams({agent}));
+      if (result.available === false) {
+        const {reason} = result;
+        setRazonCupo(typeof reason === "string" && Object.hasOwn(copy.es.cupoError, reason)
+          ? reason as RazonCupo
+          : "quota_unavailable");
+      } else {
+        setQuota(result);
+      }
     } catch {
-      setQuota(undefined);
+      setRazonCupo("quota_failed");
     } finally {
       setChecking(false);
     }
@@ -166,10 +190,13 @@ export function UsoAgentes() {
             <select aria-label={t.cupo} disabled={checking} value={agent} onChange={event => {
               setAgent(event.target.value);
               setQuota(undefined);
+              setRazonCupo(undefined);
             }}>{overview?.quotaProviders.map(provider => <option key={provider.id} value={provider.id}>{provider.name}</option>)}</select>
             <Boton enCurso={checking} onClick={() => void checkQuota()}>{t.consulta}</Boton>
           </div>}
-          {windows.length === 0 ? t.no : <ul>{windows.map((window, index) => <li key={index}>
+          {razonCupo && <Aviso tono="error">{t.cupoError[razonCupo]}</Aviso>}
+          {!razonCupo && windows.length === 0 && t.no}
+          {windows.length > 0 && <ul>{windows.map((window, index) => <li key={index}>
             {number.format(window.remainingPercent)}%
             {window.windowDurationMins != null && ` · ${number.format(window.windowDurationMins)} ${t.minutos}`}
             {window.resetsAt != null && ` · ${t.reinicio} ${time.format(window.resetsAt * 1000)}`}

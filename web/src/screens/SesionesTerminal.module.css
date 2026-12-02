@@ -29,12 +29,14 @@
 .terminal {
   width: 100%;
   min-width: 0;
-  height: calc(var(--as-space-6) * 8);
+  min-height: calc(var(--as-space-6) * 8);
+  height: calc(100vh - 260px);
+  height: calc(100dvh - 260px);
   overflow: hidden;
   padding: var(--as-space-2);
   border-radius: var(--as-radius-md);
-  background: var(--as-color-side-bg);
-  color: var(--as-color-side-strong);
+  background: var(--as-color-surface-subtle);
+  color: var(--as-color-text);
 }
 
 @media (max-width: 48rem) {

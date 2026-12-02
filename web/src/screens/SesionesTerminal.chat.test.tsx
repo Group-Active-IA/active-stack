@@ -50,3 +50,15 @@ it("returns to the selected terminal when chat cannot start", async () => {
   expect((screen.getByLabelText("Agente detectado") as HTMLSelectElement).value).toBe("opencode");
   expect((screen.getByLabelText("Interfaz de sesión") as HTMLSelectElement).value).toBe("terminal");
 });
+
+it("explains a driver startup rejection without displaying raw driver text", async () => {
+  vi.stubGlobal("fetch", vi.fn(async (route: string) => {
+    if (route.startsWith("/api/v1/sessions?")) return Response.json({
+      supported:true, programs:[{id:"opencode",name:"OpenCode"}], chatDrivers:{opencode:perfil}, sessions:[],
+    });
+    return Response.json({code:"unavailable", reason:"agent_protocol", message:"raw driver stderr"}, {status:503});
+  }));
+  await selectChat();
+  expect((await screen.findByRole("alert")).textContent).toContain("protocolo de chat compatible");
+  expect(screen.queryByText("raw driver stderr")).toBeNull();
+});

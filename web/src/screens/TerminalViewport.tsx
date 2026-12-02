@@ -5,6 +5,8 @@ import { terminalAPI, type SesionTerminal } from "./terminalApi";
 import estilos from "./SesionesTerminal.module.css";
 import "@xterm/xterm/css/xterm.css";
 
+const fuenteTerminal = '"JetBrains Mono", Consolas, monospace';
+
 export function TerminalViewport({
   sesion, etiqueta, reintento, alParar, alError, alConectar, alPerderSalida,
 }: {sesion: SesionTerminal; etiqueta: string; reintento: number; alParar: () => void; alError: () => void; alConectar: () => void; alPerderSalida: () => void}) {
@@ -70,11 +72,28 @@ export function TerminalViewport({
 
     void (async () => {
       try {
-        const [{Terminal}, {FitAddon}] = await Promise.all([import("@xterm/xterm"), import("@xterm/addon-fit")]);
+        const [{Terminal}, {FitAddon}] = await Promise.all([
+          import("@xterm/xterm"),
+          import("@xterm/addon-fit"),
+          // Measure with the packaged face. If loading fails, xterm measures Consolas or monospace.
+          document.fonts?.load(`1em ${fuenteTerminal}`).catch(() => {}),
+        ]);
         if (signal.aborted || !nodo.current) return;
+        const tokens = getComputedStyle(document.documentElement);
+        const color = (nombre: string) => tokens.getPropertyValue(`--as-color-${nombre}`).trim();
         terminal = new Terminal({
           disableStdin: false,
-          fontFamily: "var(--as-font-mono)",
+          fontFamily: fuenteTerminal,
+          theme: {
+            background: color("surface-subtle"),
+            foreground: color("text"),
+            cursor: color("accent"),
+            cursorAccent: color("on-accent"),
+            selectionBackground: color("accent-line"),
+            selectionForeground: color("text"),
+            selectionInactiveBackground: color("surface-sunken"),
+          },
+          minimumContrastRatio: 4.5,
           scrollback: 1200,
           cursorBlink: false,
         });
