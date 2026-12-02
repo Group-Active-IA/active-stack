@@ -174,8 +174,8 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 (Se sobrescribe al cerrar cada goal: evidencia, tareas abiertas, decisiones, siguiente acción.)
 
 - **Goal actual:** G0.
-- **Hecho:** se registraron las respuestas Q1–Q15.
-- **Siguiente acción:** instalar las skills de diseño y medir la línea base de G0.
+- **Hecho:** respuestas Q1–Q15 registradas. Skills instaladas o verificadas. Línea base Go y web medida.
+- **Siguiente acción:** completar el contexto de diseño de Impeccable y cerrar G0.
 - **Mensaje para pegar** (se reescribe en cada cierre con el goal que sigue; el agente lo copia tal cual al bloque del paso 6):
 
   ```
@@ -183,9 +183,16 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
   /goal Dejar la base lista (G0): ver «Goals» → G0 en docs/gui/Estado.md.
   ```
 
+## Línea base de G0 (Windows)
+
+- Go 1.27.4, Node 26.14.0 y npm 11.21.3. Base de producto: 6d97b3d.
+- Go (GUI y app): 173 pruebas principales y 49 subcasos pasaron en 8 paquetes. Un paquete sin tests. 12 pruebas omitidas por integración opt-in o ausencia de OpenCode (3), privilegio de enlaces simbólicos (6), fixtures POSIX (2) o Python 3.8+ (1).
+- Go vet (GUI y app) y el test del frontend embebido con ACTIVE_STACK_REQUIRE_WEB=1 pasaron.
+- Web: 134 pruebas pasaron en 22 archivos. Typecheck y build pasaron. Vite advirtió por un bundle minificado de 545,48 kB que supera 500 kB.
+
 ## Decisiones tomadas por defecto
 
-(Una línea por decisión: fecha, qué, por qué, ID del informe.)
+- 2026-12-02 (Q13): Impeccable 4.13.0 para Codex instalado globalmente. Motor Windows 0.1.34 y detector con 62 reglas verificados. El archivo instalado de emil-design-eng coincide con el único archivo de la skill en el commit e8a175de22ae1e49370fc144c1f3bb9aeedf988d.
 
 ## Bloqueos
 
@@ -197,6 +204,7 @@ Commits `[revisar]` (governance ALTO) y cosas que solo puede validar una persona
 
 ### Validaciones para el usuario
 
+- Aprobar el hook de Impeccable en /hooks de Codex (Q14).
 - Teléfono y dedos reales, y mando físico, si algún goal los toca.
 - Validación con Claude Code por otra persona al final de la fase. OpenCode no está disponible en esta máquina.
 - macOS (las pruebas previas fueron en Windows 11 y macOS por separado).
