@@ -1,7 +1,7 @@
 # GUI-25 · Consumo y evidencia de uso
 
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F7 (hito C) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
-- Estado: PR abierto a `main-UI`, pendiente de revisión agrupada ([PR #141](https://github.com/Group-Active-IA/active-stack/pull/141)). Contadores y cupo de Codex comprobados con el cliente oficial. La exportación se verificó con evidencia sintética y un PR histórico fusionado.
+- Estado: Fusionado en `main-UI` en `89acc4d` ([PR #141](https://github.com/Group-Active-IA/active-stack/pull/141)); archivo pendiente.
 - Change de OpenSpec: `gui-uso-y-evidencia`.
 - Rama: `ui25-gui-uso-y-evidencia-UI` desde `main-UI`, PR a `main-UI`.
 

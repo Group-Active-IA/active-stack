@@ -1,7 +1,7 @@
 # GUI-14 · Documentos del proyecto en lectura
 
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F3 (hito A) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
-- Estado: PR abierto a `main-UI`, pendiente de revisión agrupada ([PR #127](https://github.com/Group-Active-IA/active-stack/pull/127)).
+- Estado: Fusionado en `main-UI` en `a7e5b96` ([PR #127](https://github.com/Group-Active-IA/active-stack/pull/127)); archivo pendiente.
 - Change de OpenSpec: `gui-documentos`.
 - Rama: `ui14-gui-documentos-UI` desde `main-UI`, PR a `main-UI`.
 

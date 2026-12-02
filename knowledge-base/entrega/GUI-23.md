@@ -1,7 +1,7 @@
 # GUI-23 · Driver común ACP
 
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F7 (hito C) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
-- Estado: PR abierto a `main-UI`, pendiente de revisión agrupada ([PR #137](https://github.com/Group-Active-IA/active-stack/pull/137)). Arranque y cierre de ACP comprobados con OpenCode real. La prueba con Claude Agent por suscripción sigue NO VERIFICADA.
+- Estado: Fusionado en `main-UI` en `b31c460` ([PR #137](https://github.com/Group-Active-IA/active-stack/pull/137)); archivo pendiente.
 - Change de OpenSpec: `gui-driver-acp`.
 - Rama: `ui23-gui-driver-acp-UI` desde `main-UI`, PR a `main-UI`.
 

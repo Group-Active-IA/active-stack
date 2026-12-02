@@ -1,7 +1,7 @@
 # GUI-16 · Reconexión, eventos y guardado
 
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F4 (hito B) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
-- Estado: PR abierto a `main-UI`, pendiente de revisión agrupada ([PR #132](https://github.com/Group-Active-IA/active-stack/pull/132)).
+- Estado: Fusionado en `main-UI` en `335640e` ([PR #132](https://github.com/Group-Active-IA/active-stack/pull/132)); archivo pendiente.
 - Change de OpenSpec: `gui-eventos-y-guardado`.
 - Rama: `ui16-gui-eventos-y-guardado-UI` desde `main-UI`, PR a `main-UI`.
 

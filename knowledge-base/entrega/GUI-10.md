@@ -1,7 +1,7 @@
 # GUI-10 · Instalar, reinstalar, desinstalar y permisos desde la interfaz
 
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F2 (hito A) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
-- Estado: PR abierto a `main-UI`, pendiente de revisión agrupada ([PR #125](https://github.com/Group-Active-IA/active-stack/pull/125)).
+- Estado: Fusionado en `main-UI` en `4fde3c0` ([PR #125](https://github.com/Group-Active-IA/active-stack/pull/125)); archivo pendiente.
 - Change de OpenSpec: `gui-maquina-acciones`.
 - Rama: `ui10-gui-maquina-acciones-UI` desde `main-UI`, PR a `main-UI`.
 

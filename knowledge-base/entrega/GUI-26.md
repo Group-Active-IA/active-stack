@@ -1,7 +1,7 @@
 # GUI-26 · Elegir modelos por fase sin perderlos al reinstalar
 
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F8 (hito C) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
-- Estado: PR abierto a `main-UI`, pendiente de revisión agrupada ([PR #130](https://github.com/Group-Active-IA/active-stack/pull/130)).
+- Estado: Fusionado en `main-UI` en `fe8d06b` ([PR #130](https://github.com/Group-Active-IA/active-stack/pull/130)); archivo pendiente.
 - Change de OpenSpec: `motor-modelos-por-fase`.
 - Rama: `ui26-motor-modelos-por-fase-UI` desde `main-UI`, PR a `main-UI`.
 
