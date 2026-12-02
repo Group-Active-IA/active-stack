@@ -171,12 +171,13 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 
 ## Punto de reanudación
 
-- **Goals cerrados:** G0, G2, G3 y G4.
-- **Siguiente goal de implementación:** G5.
+- **Goals cerrados:** G0, G2, G3, G4 y G5.
+- **Siguiente goal de implementación:** G6.
 - **Hecho:** respuestas Q1–Q15 registradas, skills de diseño preparadas, contexto de Impeccable versionado y línea base verificada en Windows.
 - **G1, aceptación pendiente:** el usuario difirió la validación con Claude Code real al cierre de la fase y autorizó avanzar con G2 (2026-12-02, Q12).
-- **Siguiente acción:** retomar G5 (chat) con la revisión 3 del sistema de diseño aprobada el 2026-12-02. La aceptación diferida de G1 sigue en la revisión final.
-- **G5, API:** listado de chats por proyecto y recuperación paginada por cursor, incluidos chats terminados hasta su cierre explícito. El panel retiene hasta 1.024 eventos y 4 MiB de texto por chat en memoria. Pasaron las regresiones de alcance, cierre, paginación y diagnóstico de worktree, además de Go y go vet para GUI y app. Sigue la integración web.
+- **Siguiente acción:** retomar G6 (pantallas de proyecto) con la revisión 3 del sistema de diseño aprobada el 2026-12-02. La aceptación diferida de G1 sigue en la revisión final.
+- **G5, API:** listado de chats por proyecto y recuperación paginada por cursor, incluidos chats terminados hasta su cierre explícito. El panel retiene hasta 1.024 eventos y 4 MiB de texto por chat en memoria. El historial dura hasta cerrar el chat o reiniciar el proceso del panel.
+- **G5, web:** los chats son pestañas de Sesiones junto a las terminales. El sondeo retoma su cursor al volver y el historial se recupera al recargar. El arranque fallido ofrece las acciones que admite la causa. El compositor fijo usa el agente y el modelo efectivo cuando el driver lo informa.
 - **G1, CSP (Q4):** xterm puede aplicar estilos inline y los scripts quedan en self. Regresión Go vista en rojo y suite de server verde.
 - **G1, favicon (Gi-6, E-m2):** ruta pública local, marca embebida y regresión de aislamiento HTTP en verde.
 - **G1, cupo:** API distingue proveedor sin soporte, apagado, fallo al consultar y ausencia de ventanas. La prueba de contrato está en verde.
@@ -188,14 +189,22 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 - **G2, API:** la consulta autenticada por ID devuelve nombre y carpeta del proyecto validado. Las pruebas de servidor y proveedores confirman 400 para ID mal formado y 404 para registro o carpeta ausentes.
 - **G2, web:** navegación por ID, vista de proyecto con migas y carpeta, guarda común para enlaces sin proyecto y selección explícita del destino en Uso. Comprobado con dos proyectos en la app compilada.
 - **G3, API:** el cierre valida el proyecto y borra los metadatos y la copia de salida de esa sesión tras terminar el proceso. Sesiones y Fundación aceptan filas y columnas iniciales. Regresiones de sesión, proveedores y servidor en verde.
-- **G3, web:** cada pestaña de terminal tiene una X con área de 44×44 px. La confirmación del cierre vivo devuelve el foco a la pestaña seleccionada tras cerrar. Cada terminal visitada conserva su salida y retoma el sondeo al volver. El cierre explícito del chat usa la misma confirmación. La incorporación del chat como pestaña sigue en G5.
+- **G3, web:** cada pestaña de terminal tiene una X con área de 44×44 px. La confirmación del cierre vivo devuelve el foco a la pestaña seleccionada tras cerrar. Cada terminal visitada conserva su salida y retoma el sondeo al volver. El cierre explícito del chat usa la misma confirmación.
 - **G4, cimientos:** shell sin desborde con contenido ancho, logo y favicon «AS» trazados, escala de encabezados, borde y foco comunes. `Boton` concentra el botón nativo. `Campo` está aplicado en nueve pantallas. Verificación a los dos tamaños en 18 rutas de la aplicación compilada.
 - **Mensaje para pegar:**
 
   ```
   continuar
-  /goal Con el bucle de diseño por pantalla (ver «Skills de diseño»). El arranque fallido del chat se recupera con un diagnóstico, el chat es una sesión más de la lista (no se destruye al cambiar de pestaña) y el composer y los recuadros siguen el sistema de diseño. IDs: M-07, SES-11, SES-15, SES-18, G-08, G-10, G-43, E-B3. Depende de G1 y G4.
+  /goal Con el bucle de diseño por pantalla (ver «Skills de diseño»). Proyectos como tablero (contadores, filtros, estado y rama), Fundación con la información por fase que el backend ya entrega, Arneses con la versión instalada, Resumen y Trabajo con contrato, alta de carpeta que abre el proyecto. IDs: Gi-1, E-M2, E-M7, NAV-06, NAV-08, NAV-15, NAV-16, M-09 a M-12. Depende de G2.
   ```
+
+## Verificación de G5 (Windows)
+
+- **M-07.** Con Chrome y la app compilada en un puerto aparte se simuló el 409 de arranque. El panel mostró el conflicto, mantuvo la selección y abrió la terminal solo al elegir «Abrir en terminal», en el mismo proyecto y carpeta. Codex 0.171.0-alpha.13.2 devolvió 503 `agent_protocol` en un perfil descartable. Se vio la causa y se abrió su terminal. OpenCode 1.18.34 real abrió el chat con ACP 1 y el modelo informado `big-pickle`, sin enviar mensajes.
+- **SES-11 y SES-18.** En la app compilada se alternó entre dos chats y entre chat y terminal. Se conservó el borrador al cambiar de pestaña y el chat retomó el sondeo después del último evento. Recargar recuperó el historial sin otro arranque ni mensajes repetidos. Se comprobó el cierre explícito de ambos chats.
+- **SES-15, G-08, G-10 y G-43.** Se capturaron conversación, permiso pendiente y error de arranque a 390×844 y 1440×900. Enter envió, Mayús + Enter insertó una línea y el campo se mantuvo fijo en 44 px. Código, tabla y diff largos permanecieron dentro de sus recuadros al alternar tamaños y el área de conversación creció con «Ampliar conversación». La segunda pasada dio más aire a la tabla, mantuvo el compositor visible en móvil y añadió acceso directo al permiso pendiente. Impeccable mantuvo avisos de Inter (revisión 3) y del anidamiento de burbujas en la conversación. La consola registró solo los HTTP 409 y 503 en las respectivas pruebas de error.
+- **E-B3.** Con un agente ACP de prueba, el diff se mostró antes de decidir, rechazar conservó el archivo y aprobar aplicó el cambio mostrado. La prueba con Claude Code real sigue en «Validaciones para el usuario».
+- Go y go vet de GUI y app, pruebas de CLI y frontend embebido, 156 pruebas web, typecheck y build pasaron. Vite conserva el aviso de tamaño de bundle (561,60 kB).
 
 ## Verificación de G4 (Windows)
 
@@ -243,6 +252,8 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 - App compilada y levantada en el puerto 17420 con perfil temporal. Proyectos abrió a 390×844 y 1440×900 sin errores de consola, solicitudes fallidas ni desborde horizontal. La cabecera móvil ocupa unos 380 px de alto antes del contenido (referencia para G4).
 
 ## Decisiones tomadas por defecto
+
+- 2026-12-02 (G5): el historial por cursor se mantiene en el proceso local. El compositor muestra el modelo efectivo que declara el driver. La elección de modelos y esfuerzo corresponde al alcance posterior. Si se eligió aislamiento para el chat, la recuperación ofrece explícitamente abrir la terminal en un worktree nuevo. Si el intento de chat ya creó uno, se conserva en disco según la política de worktrees.
 
 - 2026-12-02 (G4): se conservó el monograma «AS» del informe y se trazó para prescindir de fuentes. El pie muestra el host real del panel. El contraste de bordes usa `#768092` y el foco de la barra toma el color de su superficie.
 

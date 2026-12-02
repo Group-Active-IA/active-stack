@@ -1,244 +1,214 @@
-import { useEffect, useState } from "react";
-import { fetchAPI } from "../generic/api";
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
+import Markdown, { type Components } from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { EstadoDecision, PermisoPendiente, PermisosAmplios, type DecisionCambio, type SolicitudCambio } from "../generic/chat/PermisoPendiente";
 import { useIdioma } from "../i18n/idioma";
-import { ConfirmarCierreSesion } from "../screens/ConfirmarCierreSesion";
-import type { DirectorioSesion } from "../screens/terminalApi";
 import { Aviso, Boton, Campo, EstadoCarga } from "../ui";
+import { chatAPI, type DetallesChat, type EventoChat, type PerfilChat, type SesionChat } from "./chatApi";
 import styles from "./ChatAgente.module.css";
 
 const textos = {
   es: {
     cuenta: (name: string) => `Sesión de ${name}`,
-    conversacion: "Conversación", sesion: "Sesión", carga: "Conectando con el agente",
-    aviso: "Los mensajes se envían al proveedor configurado en el agente.",
+    conversacion: "Conversación", sesion: "Detalles de la sesión", carga: "Recuperando conversación",
     proveedor: "Proveedor", modelo: "Modelo actual", protocolo: "Protocolo",
-    ajustar: "Para cambiar de proveedor o modelo, usá la terminal.",
-    error: "El agente no pudo continuar el chat. Podés abrir la terminal.",
-    arranque: {
-      agent_missing: "No se encontró la CLI del agente. Instalála o revisá el PATH.",
-      agent_launch: "No se pudo ejecutar la CLI del agente. Revisá que abra desde la terminal.",
-      agent_protocol: "La CLI del agente no respondió con un protocolo de chat compatible. Podés usar la terminal.",
-      agent_subscription: "El agente no tiene una sesión de suscripción activa. Iniciá sesión en su CLI.",
-      agent_policy: "El agente no pudo iniciar el chat con los permisos requeridos.",
-      agent_start: "El agente no pudo abrir la sesión de chat. Podés abrir la terminal.",
-      project_unavailable: "No se pudo abrir la carpeta del proyecto.",
-      busy: "Hay demasiadas sesiones abiertas. Cerrá una e intentá de nuevo.",
-      shared_directory: "Otra sesión está usando esa carpeta. Cerrala o elegí un worktree separado.",
-    },
+    error: "El agente no pudo completar la respuesta.", errorEnvio: "No se pudo enviar el mensaje. Probá otra vez.",
+    errorInterrupcion: "No se pudo interrumpir la respuesta.",
+    desconectado: "Se interrumpió la conexión con el chat.", reconectar: "Reconectar",
+    terminado: "El chat terminó. Podés consultar la conversación.", esperando: "El agente está respondiendo…",
     lectura: "Chat sin herramientas de escritura", envio: "Enviar", mensaje: "Mensaje", usuario: "Vos",
-    terminal: "Abrir en terminal", cierre: "Cerrar chat", detener: "Interrumpir", perdidos: "Parte del historial ya no está disponible.",
-    sinAutorizacion: "La edición dirigida requiere verificación con esta CLI.",
+    detener: "Interrumpir", perdidos: "Parte del historial anterior ya no está disponible.", permiso: "Revisar permiso pendiente",
+    ampliar: "Ampliar conversación", reducir: "Reducir conversación", vacio: "Todavía no hay mensajes.",
+    placeholder: "Pedile algo al agente…", teclado: "Enter para enviar · Mayús + Enter para una nueva línea",
   },
   en: {
     cuenta: (name: string) => `${name} session`,
-    conversacion: "Conversation", sesion: "Session", carga: "Connecting to the agent",
-    aviso: "Messages go to the provider configured in the agent.",
+    conversacion: "Conversation", sesion: "Session details", carga: "Restoring conversation",
     proveedor: "Provider", modelo: "Current model", protocolo: "Protocol",
-    ajustar: "Use the terminal to change provider or model.",
-    error: "The agent could not continue the chat. You can open a terminal.",
-    arranque: {
-      agent_missing: "The agent CLI was not found. Install it or check your PATH.",
-      agent_launch: "The agent CLI could not run. Check that it opens from the terminal.",
-      agent_protocol: "The agent CLI did not respond with a compatible chat protocol. You can use the terminal.",
-      agent_subscription: "The agent has no active subscription session. Sign in from its CLI.",
-      agent_policy: "The agent could not start chat with the required permissions.",
-      agent_start: "The agent could not open the chat session. You can open a terminal.",
-      project_unavailable: "The project folder could not be opened.",
-      busy: "Too many sessions are open. Close one and try again.",
-      shared_directory: "Another session is using this folder. Close it or choose a separate worktree.",
-    },
+    error: "The agent could not complete its response.", errorEnvio: "The message could not be sent. Try again.",
+    errorInterrupcion: "The response could not be interrupted.",
+    desconectado: "The chat connection was interrupted.", reconectar: "Reconnect",
+    terminado: "Chat ended. You can read the conversation.", esperando: "The agent is responding…",
     lectura: "Chat with write tools disabled", envio: "Send", mensaje: "Message", usuario: "You",
-    terminal: "Open terminal", cierre: "Close chat", detener: "Interrupt", perdidos: "Part of the conversation is no longer available.",
-    sinAutorizacion: "Mediated edits require verification with this CLI.",
+    detener: "Interrupt", perdidos: "Part of the earlier conversation is no longer available.", permiso: "Review pending permission",
+    ampliar: "Expand conversation", reducir: "Reduce conversation", vacio: "There are no messages yet.",
+    placeholder: "Ask the agent…", teclado: "Enter to send · Shift + Enter for a new line",
   },
 } as const;
 
-export interface PerfilChat {chat: boolean; approvals: boolean; diff: boolean; broadPermissions?: boolean; authProvider?: string}
+const componentesMarkdown: Components = {
+  img: ({alt}) => <span>{alt}</span>,
+  a: ({href, children}) => href && /^https?:\/\//i.test(href)
+    ? <a href={href} target="_blank" rel="noreferrer">{children}</a>
+    : <span>{children}</span>,
+};
 
-interface Event extends DecisionCambio {sequence: number; type: string; text?: string}
-interface DetallesChat {provider?: string; model?: string; protocol?: string}
-interface Frame {details?: DetallesChat; id: string; events: Event[]; pending?: SolicitudCambio; running: boolean; dropped: boolean}
-type RazonArranque = keyof typeof textos.es.arranque;
-
-class ErrorInicioChat extends Error {
-  constructor(readonly razon: RazonArranque) {
-    super("Chat unavailable");
-  }
-}
-
-async function pedir<T>(route: string, init?: RequestInit): Promise<T> {
-  const response = await fetchAPI("/api/v1/chat" + route, init);
-  if (!response.ok) {
-    if (route === "/start") {
-      const data: {code?: unknown; reason?: unknown} | null = await response.json().catch(() => null);
-      const reason = data?.code === "unavailable" ? data.reason : data?.code;
-      if (typeof reason === "string" && Object.hasOwn(textos.es.arranque, reason)) {
-        throw new ErrorInicioChat(reason as RazonArranque);
-      }
-    }
-    throw new Error("Chat unavailable");
-  }
-  if (response.status === 204) return undefined as T;
-  return response.json() as Promise<T>;
-}
-
-function enviar<T>(route: string, body: object) {
-  return pedir<T>(route, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
-}
-
-export function ChatAgente({projectId, agentId, agentName, perfil, directoryChoice, allowShared, onClose, onTerminal, initialMessage, onSendInitial}: {
-  projectId: string;
-  agentId: string;
-  agentName: string;
-  perfil: PerfilChat;
-  directoryChoice: DirectorioSesion;
-  allowShared: boolean;
-  onClose: () => void;
-  onTerminal: () => void;
+export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage, onSendInitial, onStop}: {
+  sesion: SesionChat;
+  perfil?: PerfilChat;
+  visible: boolean;
+  suspendida: boolean;
   initialMessage?: string;
-  onSendInitial?: () => void;
+  onSendInitial: () => void;
+  onStop: () => void;
 }) {
   const {idioma} = useIdioma();
   const t = textos[idioma];
-  const [id, setId] = useState("");
+  const {projectId, id, agentName, directory, branch} = sesion;
+  const logId = useId();
+  const ayudaId = useId();
+  const log = useRef<HTMLDivElement>(null);
+  const permiso = useRef<HTMLHeadingElement>(null);
+  const cursor = useRef(0);
+  const seguir = useRef(true);
+  const completa = useRef(false);
   const [message, setMessage] = useState(initialMessage ?? "");
-  const [events, setEvents] = useState<Event[]>([]);
+  const [events, setEvents] = useState<EventoChat[]>([]);
   const [approval, setApproval] = useState<SolicitudCambio>();
   const [resultado, setResultado] = useState<DecisionCambio>();
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState(false);
-  const [unavailable, setUnavailable] = useState(false);
-  const [razonArranque, setRazonArranque] = useState<RazonArranque>();
-  const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [desconectado, setDesconectado] = useState(false);
+  const [reintento, setReintento] = useState(0);
+  const [error, setError] = useState<"error" | "errorEnvio" | "errorInterrupcion">();
   const [dropped, setDropped] = useState(false);
   const [details, setDetails] = useState<DetallesChat>();
-  const [running, setRunning] = useState(true);
-  const [confirmarCierre, setConfirmarCierre] = useState(false);
-  const canEdit = perfil.approvals && perfil.diff;
+  const [ampliada, setAmpliada] = useState(false);
+  const canEdit = perfil?.approvals && perfil.diff;
+  const revisarPermiso = canEdit && !desconectado && approval;
+  const parar = useEffectEvent(onStop);
 
   useEffect(() => {
+    if (!visible || suspendida || completa.current) return;
     const stop = new AbortController();
-    let current = "";
     let timer: ReturnType<typeof setTimeout>;
-    let after = 0;
     async function poll() {
       try {
-        const query = new URLSearchParams({projectId, id: current, after: String(after)});
-        const next = await pedir<Frame>("/events?" + query, {signal: stop.signal});
+        const next = await chatAPI.eventos(projectId, id, cursor.current, stop.signal);
         if (stop.signal.aborted) return;
-        if (next.events.length) {
-          after = next.events[next.events.length - 1].sequence;
-          const messages = next.events.filter(event => ["user.message", "assistant.completed"].includes(event.type));
-          if (messages.length) setEvents(previous => [...previous, ...messages].slice(-128));
-          for (const event of next.events) {
-            if (event.type === "turn.started") {
-              setBusy(true);
-              setFailed(false);
-            }
-            if (["turn.completed", "turn.failed", "turn.cancelled"].includes(event.type)) {
-              setBusy(false);
-              setSending(false);
-            }
-            if (event.type === "turn.failed") setFailed(true);
-            if (event.type === "approval.decision") setResultado(event);
-            if (event.type === "approval.requested") setResultado(undefined);
+        for (const event of next.events) {
+          cursor.current = event.sequence;
+          if (event.type === "turn.started") {
+            setBusy(true);
+            setError(undefined);
           }
+          if (["turn.completed", "turn.failed", "turn.cancelled"].includes(event.type)) setBusy(false);
+          if (event.type === "turn.failed") setError("error");
+          if (event.type === "approval.decision") setResultado(event);
+          if (event.type === "approval.requested") setResultado(undefined);
         }
+        const messages = next.events.filter(event => event.type === "user.message" || event.type === "assistant.completed");
+        // Mirror the manager's bounded replay window instead of accumulating a second unbounded transcript.
+        if (messages.length) setEvents(previous => [...previous, ...messages].slice(-1024));
+        if (next.busy !== undefined) setBusy(next.busy);
         setApproval(next.pending);
         setDetails(next.details);
         if (next.dropped) setDropped(true);
-        if (next.running) timer = setTimeout(() => void poll(), 350);
-        else { setRunning(false); setUnavailable(true); }
+        setDesconectado(false);
+        if (next.hasMore) timer = setTimeout(() => void poll(), 0);
+        else {
+          setLoaded(true);
+          if (next.running) timer = setTimeout(() => void poll(), 350);
+          else {
+            completa.current = true;
+            parar();
+          }
+        }
       } catch {
-        if (!stop.signal.aborted) setUnavailable(true);
+        if (!stop.signal.aborted) setDesconectado(true);
       }
     }
-    async function start() {
-      try {
-        const first = await enviar<Frame>("/start", {projectId, agent: agentId, directoryChoice, allowShared});
-        current = first.id;
-        if (stop.signal.aborted) {
-          await enviar("/close", {projectId, id: current});
-          return;
-        }
-        setId(current);
-        setDetails(first.details);
-        setRunning(first.running);
-        void poll();
-      } catch (error) {
-        if (!stop.signal.aborted) {
-          if (error instanceof ErrorInicioChat) setRazonArranque(error.razon);
-          setRunning(false);
-          setUnavailable(true);
-        }
-      }
-    }
-    void start();
+    void poll();
     return () => {
       stop.abort();
       clearTimeout(timer);
-      if (current) void enviar("/close", {projectId, id: current}).catch(() => {});
     };
-  }, [projectId, agentId, directoryChoice, allowShared]);
+  }, [visible, suspendida, projectId, id, reintento]);
+
+  useLayoutEffect(() => {
+    if (visible && seguir.current && log.current) log.current.scrollTop = log.current.scrollHeight;
+  }, [events, visible, ampliada]);
 
   async function send() {
-    if (sending || busy || !message.trim() || !id) return;
+    if (sending || busy || !message.trim() || !sesion.running || desconectado || !loaded) return;
     setSending(true);
-    setFailed(false);
+    setError(undefined);
     try {
-      await enviar("/send", {projectId, id, text: message});
-      setMessage("");
-      if (initialMessage) onSendInitial?.();
-    } catch {
-      setFailed(true);
-      setSending(false);
-    }
+      await chatAPI.enviar(projectId, id, message);
+      seguir.current = true;
+      setMessage(current => current === message ? "" : current);
+      if (initialMessage) onSendInitial();
+    } catch { setError("errorEnvio"); }
+    finally { setSending(false); }
   }
 
-  async function decide(requestId: string, decision: "allow" | "deny") {
-    await enviar("/decision", {projectId, id, requestId, decision});
-  }
-
-  return <div className={styles.columns}>
+  return <div className={`${styles.columns} ${ampliada ? styles.expanded : ""}`} hidden={!visible}>
     <section className={styles.panel}>
-      <h2>{t.conversacion}</h2>
-      {!id && !unavailable && <EstadoCarga etiqueta={t.carga} />}
-      {(failed || unavailable) && <Aviso tono="error">{razonArranque ? t.arranque[razonArranque] : t.error}</Aviso>}
+      <header className={styles.heading}>
+        <h2>{t.conversacion}</h2>
+        <Boton variante="fantasma" tamano="sm" aria-expanded={ampliada} aria-controls={logId}
+          onClick={() => setAmpliada(!ampliada)}>{ampliada ? t.reducir : t.ampliar}</Boton>
+        {(sesion.isolated || branch) && <p className={styles.directory}>
+          {sesion.isolated && directory}{sesion.isolated && branch && " · "}{branch}
+        </p>}
+      </header>
+      {!loaded && !desconectado && <EstadoCarga etiqueta={t.carga} />}
+      {desconectado && <div className={styles.actions}>
+        <Aviso tono="error">{t.desconectado}</Aviso>
+        <Boton onClick={() => setReintento(n => n + 1)}>{t.reconectar}</Boton>
+      </div>}
+      {error && <Aviso tono="error">{t[error]}</Aviso>}
       {dropped && <Aviso tono="atencion">{t.perdidos}</Aviso>}
-      <div className={styles.messages} role="log">
-        {events.map(event => <div key={event.sequence} className={event.type === "user.message" ? styles.user : styles.agent}>
-          <strong>{event.type === "user.message" ? t.usuario : agentName}</strong>
-          <p>{event.text}</p>
-        </div>)}
+      <div id={logId} ref={log} className={styles.messages} role="log" aria-label={t.conversacion} tabIndex={0}
+        onScroll={e => {
+          const area = e.currentTarget;
+          seguir.current = area.scrollHeight - area.scrollTop - area.clientHeight < 32;
+        }}>
+        {loaded && events.length === 0 && <p className={styles.empty}>{t.vacio}</p>}
+        {events.map(event => {
+          const user = event.type === "user.message";
+          return <div key={event.sequence} className={`${styles.message} ${user ? styles.user : ""}`}>
+            <strong className={styles.author}>{user ? t.usuario : agentName}</strong>
+            {user ? <p className={styles.literal}>{event.text}</p>
+              : <Markdown skipHtml remarkPlugins={[remarkGfm]} components={componentesMarkdown}>{event.text}</Markdown>}
+          </div>;
+        })}
       </div>
-      {id && !unavailable && <form onSubmit={event => {event.preventDefault(); void send();}}>
-        <Campo como="textarea" etiqueta={t.mensaje} value={message} onChange={event => setMessage(event.target.value)} rows={3} maxLength={4096} required />
-        <Boton type="submit" variante="primario" disabled={busy || sending || !message.trim()}>{t.envio}</Boton>
-        {busy && <Boton onClick={() => void enviar("/interrupt", {projectId, id}).catch(() => setFailed(true))}>{t.detener}</Boton>}
+      {loaded && !sesion.running && <p className={styles.meta} role="status">{t.terminado}</p>}
+      {loaded && sesion.running && <form className={styles.composer} onSubmit={event => {event.preventDefault(); void send();}}>
+        <p className={styles.identity}><strong>{agentName}</strong>{details?.model && <span>{details.model}</span>}</p>
+        <Campo como="textarea" aria-label={t.mensaje} aria-describedby={ayudaId} placeholder={t.placeholder}
+          className={styles.input} value={message} onChange={event => setMessage(event.target.value)} rows={1} maxLength={4096}
+          onKeyDown={event => {
+            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              void send();
+            }
+          }} />
+        {busy ? <Boton className={styles.send} disabled={desconectado}
+          onClick={() => void chatAPI.interrumpir(projectId, id).catch(() => setError("errorInterrupcion"))}>{t.detener}</Boton>
+          : <Boton className={styles.send} type="submit" variante="primario" enCurso={sending}
+            disabled={desconectado || !message.trim()}>{t.envio}</Boton>}
+        <p className={styles.meta} id={ayudaId}>{t.teclado}</p>
+        {revisarPermiso ? <div className={styles.pending}>
+          <Boton variante="enlace" tamano="sm" onClick={() => permiso.current?.focus()}>{t.permiso}</Boton>
+        </div> : busy && <p role="status" className={styles.meta}>{t.esperando}</p>}
       </form>}
     </section>
     <section className={styles.panel}>
-      <h2>{t.sesion}</h2>
-      <p>{agentName}</p>
+      <h2 ref={permiso} tabIndex={-1}>{t.sesion}</h2>
+      {revisarPermiso && <PermisoPendiente key={approval.id} solicitud={approval}
+        decidir={(requestId, decision) => chatAPI.decidir(projectId, id, requestId, decision)} />}
+      {resultado && <EstadoDecision resultado={resultado} />}
       {details && <dl className={styles.details}>
         {details.provider && <><dt>{t.proveedor}</dt><dd>{details.provider}</dd></>}
-        {details.model && <><dt>{t.modelo}</dt><dd>{details.model}</dd></>}
+        {details.model && !sesion.running && <><dt>{t.modelo}</dt><dd>{details.model}</dd></>}
         {details.protocol && <><dt>{t.protocolo}</dt><dd>{details.protocol}</dd></>}
       </dl>}
-      {details?.model && <p>{t.ajustar}</p>}
-      {id && !unavailable && perfil.authProvider && <p>{t.cuenta(perfil.authProvider)}</p>}
-      {!canEdit && <><p>{t.lectura}</p><p>{t.sinAutorizacion}</p></>}
-      <p>{t.aviso}</p>
-      {perfil.broadPermissions && <PermisosAmplios />}
-      {canEdit && !unavailable && approval &&
-        <PermisoPendiente key={approval.id} solicitud={approval} decidir={decide} />}
-      {resultado && <EstadoDecision resultado={resultado} />}
-      <div className={styles.buttons}>
-        <Boton onClick={onTerminal}>{t.terminal}</Boton>
-        <Boton onClick={() => { if (running) setConfirmarCierre(true); else onClose(); }}>{t.cierre}</Boton>
-      </div>
-      {confirmarCierre && <ConfirmarCierreSesion titulo={t.cierre} cancelar={() => setConfirmarCierre(false)} confirmar={onClose} />}
+      {perfil?.authProvider && <p className={styles.meta}>{t.cuenta(perfil.authProvider)}</p>}
+      {!canEdit && <p className={styles.meta}>{t.lectura}</p>}
+      {perfil?.broadPermissions && <PermisosAmplios />}
     </section>
   </div>;
 }

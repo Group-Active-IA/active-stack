@@ -1,4 +1,4 @@
-import type { PerfilChat } from "../agents/ChatAgente";
+import type { PerfilChat, SesionChat } from "../agents/chatApi";
 import { fetchAPI } from "../generic/api";
 
 export type ModoTrabajo = "SDD" | "ODD";
@@ -13,6 +13,7 @@ export interface CarpetaTrabajo {
 export class ErrorCarpetaCompartida extends Error {}
 class ErrorSesionAusente extends Error {}
 export interface SesionTerminal {
+  kind?: "terminal";
   id: string;
   projectId: string;
   directory: string;
@@ -30,6 +31,7 @@ interface VistaTerminal {
   captureEnabled: boolean;
   programs: {id: string; name: string}[];
   sessions: SesionTerminal[];
+  chatSessions?: Omit<SesionChat, "kind">[];
   workspace?: CarpetaTrabajo;
   chatDrivers?: Record<string, PerfilChat>;
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useIdioma } from "../../i18n/idioma";
 import { Aviso, Boton } from "../../ui";
 import styles from "./PermisoPendiente.module.css";
@@ -67,6 +67,7 @@ export function PermisoPendiente({solicitud, decidir}: {
 }) {
   const {idioma} = useIdioma();
   const t = textos[idioma];
+  const titulo = useId();
   const consumido = useRef(false);
   const vence = Date.parse(solicitud.expiresAt);
   const [estado, setEstado] = useState<"pending" | "sending" | "expired" | "failed">(
@@ -94,8 +95,8 @@ export function PermisoPendiente({solicitud, decidir}: {
 
   const antes = solicitud.before;
   const despues = solicitud.after ?? "";
-  return <section className={styles.permiso} aria-labelledby="permiso-cambio">
-    <h3 id="permiso-cambio">{t.pendiente}</h3>
+  return <section className={styles.permiso} aria-labelledby={titulo}>
+    <h3 id={titulo}>{t.pendiente}</h3>
     <p>{solicitud.operation === "create" ? t.crear : t.editar} <code>{solicitud.path}</code></p>
     <pre className={styles.diff} aria-label={t.diff}>
       {antes && <span className={styles.antes}>{lineas(antes, "- ")}{"\n"}</span>}
