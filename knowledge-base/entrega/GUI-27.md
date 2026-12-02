@@ -1,7 +1,7 @@
 # GUI-27 · Entrada por problema y configuración
 
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F8 (hito C) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
-- Estado: PR abierto a `main-UI`, pendiente de revisión agrupada ([PR #139](https://github.com/Group-Active-IA/active-stack/pull/139)). Creación confirmada y envío explícito probados en navegador con un agente simulado.
+- Estado: Fusionado en `main-UI` en `88df658` ([PR #139](https://github.com/Group-Active-IA/active-stack/pull/139)); archivo pendiente.
 - Change de OpenSpec: `gui-configuracion-e-intencion`.
 - Rama: `ui27-gui-configuracion-e-intencion-UI` desde `main-UI`, PR a `main-UI`.
 

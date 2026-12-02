@@ -1,7 +1,7 @@
 # GUI-13 · Resumen y arneses de un proyecto
 
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F3 (hito A) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
-- Estado: PR abierto a `main-UI`, pendiente de revisión agrupada ([PR #126](https://github.com/Group-Active-IA/active-stack/pull/126)).
+- Estado: Fusionado en `main-UI` en `2a8eca1` ([PR #126](https://github.com/Group-Active-IA/active-stack/pull/126)); archivo pendiente.
 - Change de OpenSpec: `gui-resumen-y-arneses`.
 - Rama: `ui13-gui-resumen-y-arneses-UI` desde `main-UI`, PR a `main-UI`.
 

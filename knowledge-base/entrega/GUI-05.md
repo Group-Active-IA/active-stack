@@ -1,7 +1,7 @@
 # GUI-05 · Catálogo completo y registro de componentes
 
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F1 (hito A) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
-- Estado: PR abierto a `main-UI`, pendiente de revisión agrupada ([PR #121](https://github.com/Group-Active-IA/active-stack/pull/121)).
+- Estado: Fusionado en `main-UI` en `b9b1d03` ([PR #121](https://github.com/Group-Active-IA/active-stack/pull/121)); archivo pendiente.
 - Change de OpenSpec: `gui-catalogo-y-registro`.
 - Rama: `ui05-gui-catalogo-y-registro-UI` desde `main-UI`, PR a `main-UI`.
 

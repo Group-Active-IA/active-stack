@@ -1,7 +1,7 @@
 # GUI-07 · Tres estados por agente
 
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F1 (hito A) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
-- Estado: PR abierto a `main-UI`, pendiente de revisión agrupada ([PR #124](https://github.com/Group-Active-IA/active-stack/pull/124)).
+- Estado: Fusionado en `main-UI` en `85045c9` ([PR #124](https://github.com/Group-Active-IA/active-stack/pull/124)); archivo pendiente.
 - Change de OpenSpec: `gui-estado-de-agentes`.
 - Rama: `ui07-gui-estado-de-agentes-UI` desde `main-UI`, PR a `main-UI`.
 

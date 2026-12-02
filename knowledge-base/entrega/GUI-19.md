@@ -1,7 +1,7 @@
 # GUI-19 · Fases de fundación y pedido al agente
 
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F5 (hito B) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
-- Estado: PR abierto a `main-UI`, pendiente de revisión agrupada ([PR #133](https://github.com/Group-Active-IA/active-stack/pull/133)). Catálogo externo fijado y verificado. El PR del repositorio de la skill sigue en revisión agrupada.
+- Estado: Fusionado en `main-UI` en `f20d05a` ([PR #133](https://github.com/Group-Active-IA/active-stack/pull/133)); archivo pendiente.
 - Change de OpenSpec: `gui-fundacion`.
 - Rama: `ui19-gui-fundacion-UI` desde `main-UI`, PR a `main-UI`.
 

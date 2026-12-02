@@ -1,7 +1,7 @@
 # GUI-15 · Sesiones en terminal embebida
 
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F4 (hito B) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
-- Estado: PR abierto a `main-UI`, pendiente de revisión agrupada ([PR #129](https://github.com/Group-Active-IA/active-stack/pull/129)).
+- Estado: Fusionado en `main-UI` en `fa507f5` ([PR #129](https://github.com/Group-Active-IA/active-stack/pull/129)); archivo pendiente.
 - Change de OpenSpec: `gui-sesiones-terminal`.
 - Rama: `ui15-gui-sesiones-terminal-UI` desde `main-UI`, PR a `main-UI`.
 

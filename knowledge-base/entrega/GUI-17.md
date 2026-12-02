@@ -1,7 +1,7 @@
 # GUI-17 · Una carpeta de trabajo por sesión
 
 - Referencia: [propuesta](../../docs/gui/propuesta.md), fase F4 (hito B) · [CHANGES.md](../../CHANGES.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
-- Estado: PR abierto a `main-UI`, pendiente de revisión agrupada ([PR #131](https://github.com/Group-Active-IA/active-stack/pull/131)).
+- Estado: Fusionado en `main-UI` en `5cd75e2` ([PR #131](https://github.com/Group-Active-IA/active-stack/pull/131)); archivo pendiente.
 - Change de OpenSpec: `gui-worktrees`.
 - Rama: `ui17-gui-worktrees-UI` desde `main-UI`, PR a `main-UI`.
 
