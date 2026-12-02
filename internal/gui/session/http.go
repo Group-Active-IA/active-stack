@@ -18,9 +18,8 @@ type input struct {
 	AllowShared     bool            `json:"allowShared"`
 	ID              string          `json:"id"`
 	Data            []byte          `json:"data"`
-	Columns         uint16          `json:"columns"`
-	Rows            uint16          `json:"rows"`
-	Enabled         bool            `json:"enabled"`
+	Size
+	Enabled bool `json:"enabled"`
 }
 
 // ServeTerminals is called only by the authenticated local router.
@@ -58,7 +57,7 @@ func (m *Manager) ServeTerminals(w http.ResponseWriter, r *http.Request) {
 		if choice == "" {
 			choice = DirectoryCurrent
 		}
-		session, err := m.StartIn(request.ProjectID, request.Agent, request.Mode, choice, request.AllowShared)
+		session, err := m.start(request.ProjectID, request.Agent, request.Mode, nil, choice, request.AllowShared, request.Size)
 		writeReply(w, session, err)
 	case "GET /api/v1/sessions/output":
 		offset, err := strconv.ParseUint(r.URL.Query().Get("offset"), 10, 64)
@@ -77,7 +76,7 @@ func (m *Manager) ServeTerminals(w http.ResponseWriter, r *http.Request) {
 	case "POST /api/v1/sessions/erase":
 		writeReply(w, nil, m.writeContentPolicy(request.ProjectID, false, true))
 	case "POST /api/v1/sessions/close":
-		writeReply(w, nil, m.Stop(request.ID))
+		writeReply(w, nil, m.forget(request.ProjectID, request.ID))
 	default:
 		w.WriteHeader(http.StatusNotFound)
 	}

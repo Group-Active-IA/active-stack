@@ -15,14 +15,16 @@ import (
 
 type foundationTestTerminals struct {
 	started []string
+	size    session.Size
 }
 
 func (*foundationTestTerminals) Programs() []session.Program {
 	return []session.Program{{ID: "claude"}, {ID: "codex"}, {ID: "opencode"}}
 }
 
-func (t *foundationTestTerminals) StartWithPrompt(id, agent, prompt string) (session.Session, error) {
+func (t *foundationTestTerminals) StartWithPrompt(id, agent, prompt string, size session.Size) (session.Session, error) {
 	t.started = []string{id, agent, prompt}
+	t.size = size
 	return session.Session{ID: "session", ProjectID: id, Agent: agent, Mode: session.ModeFoundation, Running: true}, nil
 }
 
@@ -77,9 +79,10 @@ func TestFoundationPreviewLaunchAndCompatibility(t *testing.T) {
 			t.Fatalf("preview for %s: %+v %v", tc.agent, got, err)
 		}
 	}
-	start, err := service.Request(id, FoundationRequest{Phase: "memory-policy", Agent: "codex", Confirmed: true})
-	if err != nil || start.Session == nil || !reflect.DeepEqual(terminals.started, []string{id, "codex", "$active-orchestrator memory"}) {
-		t.Fatalf("confirmed launch: %+v %v %v", start, err, terminals.started)
+	size := session.Size{Columns: 65, Rows: 21}
+	start, err := service.Request(id, FoundationRequest{Phase: "memory-policy", Agent: "codex", Confirmed: true, Size: size})
+	if err != nil || start.Session == nil || !reflect.DeepEqual(terminals.started, []string{id, "codex", "$active-orchestrator memory"}) || terminals.size != size {
+		t.Fatalf("confirmed launch: %+v %v %v %+v", start, err, terminals.started, terminals.size)
 	}
 	if _, err := service.Request(id, FoundationRequest{Phase: "roadmap", Agent: "codex", Confirmed: true}); err == nil {
 		t.Fatal("roadmap has no standalone command")

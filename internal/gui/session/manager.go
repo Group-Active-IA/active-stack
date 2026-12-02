@@ -67,6 +67,15 @@ type Output struct {
 	Dropped bool   `json:"dropped"`
 }
 
+type Size struct {
+	Columns uint16 `json:"columns"`
+	Rows    uint16 `json:"rows"`
+}
+
+func (s Size) valid() bool {
+	return s.Columns >= 2 && s.Columns <= 400 && s.Rows >= 2 && s.Rows <= 200
+}
+
 type active struct {
 	mu    sync.Mutex
 	info  Session
@@ -204,13 +213,16 @@ func (m *Manager) Start(projectID, agent, mode string) (Session, error) {
 }
 
 func (m *Manager) StartIn(projectID, agent, mode string, choice DirectoryChoice, allowShared bool) (Session, error) {
-	return m.start(projectID, agent, mode, nil, choice, allowShared)
+	return m.start(projectID, agent, mode, nil, choice, allowShared, Size{})
 }
 
-func (m *Manager) start(projectID, agent, mode string, args []string, choice DirectoryChoice, allowShared bool) (Session, error) {
+func (m *Manager) start(projectID, agent, mode string, args []string, choice DirectoryChoice, allowShared bool, size Size) (Session, error) {
 	program, ok := m.programs[agent]
 	modeAllowed := mode == "SDD" || mode == "ODD" || (mode == ModeFoundation && len(args) != 0)
-	if !ok || !modeAllowed || (choice != DirectoryCurrent && choice != DirectoryIsolated) {
+	if size == (Size{}) {
+		size = Size{Columns: 100, Rows: 28}
+	}
+	if !ok || !modeAllowed || !size.valid() || (choice != DirectoryCurrent && choice != DirectoryIsolated) {
 		return Session{}, ErrInvalid
 	}
 	path, err := exec.LookPath(program.Bin)
@@ -251,7 +263,7 @@ func (m *Manager) start(projectID, agent, mode string, args []string, choice Dir
 	if model := m.preferences.Model(agent); model != "" && len(args) == 0 {
 		args = []string{"--model", model}
 	}
-	terminal, err := m.startProcess(path, args, directory, 100, 28)
+	terminal, err := m.startProcess(path, args, directory, size.Columns, size.Rows)
 	if err != nil {
 		return Session{}, ErrUnavailable
 	}
@@ -367,7 +379,7 @@ func (m *Manager) Resize(id string, cols, rows uint16) error {
 	if s == nil {
 		return ErrNotFound
 	}
-	if cols < 2 || cols > 400 || rows < 2 || rows > 200 {
+	if !(Size{Columns: cols, Rows: rows}).valid() {
 		return ErrInvalid
 	}
 	if err := s.proc.Resize(cols, rows); err != nil {

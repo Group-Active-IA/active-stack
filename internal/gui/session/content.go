@@ -233,6 +233,45 @@ func (s *ContentStore) Read(projectID, id string) ([]byte, error) {
 	return data, err
 }
 
+// forget removes one session record and its saved output, retaining capture settings.
+func (s *ContentStore) forget(projectID, id string) error {
+	if !historyID(id) {
+		return ErrInvalid
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	root, err := s.project(projectID, false)
+	if errors.Is(err, os.ErrNotExist) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	found := false
+	// Keep the metadata visible if its saved output cannot be removed yet.
+	for _, name := range []string{id + ".tty", id + ".json"} {
+		info, err := root.Lstat(name)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if info.IsDir() {
+			return ErrUnavailable
+		}
+		if err := removeOwned(root, name); err != nil {
+			return err
+		}
+		found = true
+	}
+	if !found {
+		return ErrNotFound
+	}
+	return nil
+}
+
 // Erase disables capture and deletes stored output, retaining the metadata.
 func (s *ContentStore) Erase(projectID string) error {
 	s.mu.Lock()

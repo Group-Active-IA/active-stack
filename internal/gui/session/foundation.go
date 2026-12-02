@@ -6,12 +6,12 @@ const ModeFoundation = "foundation"
 
 // StartWithPrompt uses the official clients' interactive initial prompt flags.
 // It is only called after a confirmed, validated foundation phase request.
-func (m *Manager) StartWithPrompt(projectID, agent, prompt string) (Session, error) {
+func (m *Manager) StartWithPrompt(projectID, agent, prompt string, size Size) (Session, error) {
 	args, err := foundationPromptArgs(agent, prompt)
 	if err != nil {
 		return Session{}, err
 	}
-	return m.start(projectID, agent, ModeFoundation, args, DirectoryCurrent, false)
+	return m.start(projectID, agent, ModeFoundation, args, DirectoryCurrent, false, size)
 }
 
 func foundationPromptArgs(agent, prompt string) ([]string, error) {

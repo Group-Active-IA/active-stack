@@ -5,6 +5,32 @@ import (
 	"os"
 )
 
+func (m *Manager) forget(projectID, id string) error {
+	if !historyID(projectID) || !historyID(id) {
+		return ErrInvalid
+	}
+	s := m.get(id)
+	if s != nil {
+		if s.info.ProjectID != projectID {
+			return ErrNotFound
+		}
+		_ = s.proc.Close()
+		// Wait for the output reader to stop writing captured bytes before deleting them.
+		<-s.done
+	}
+	if m.store != nil {
+		if err := m.store.forget(projectID, id); err != nil && (s == nil || !errors.Is(err, ErrNotFound)) {
+			return err
+		}
+	} else if s == nil {
+		return ErrNotFound
+	}
+	m.mu.Lock()
+	delete(m.sessions, id)
+	m.mu.Unlock()
+	return nil
+}
+
 func (m *Manager) outputForProject(projectID, id string, offset uint64) (Output, error) {
 	if active := m.get(id); active != nil && projectID != "" && active.info.ProjectID != projectID {
 		return Output{}, ErrNotFound

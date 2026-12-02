@@ -175,7 +175,7 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 - **Siguiente goal de implementación:** G3.
 - **Hecho:** respuestas Q1–Q15 registradas, skills de diseño preparadas, contexto de Impeccable versionado y línea base verificada en Windows.
 - **G1, aceptación pendiente:** el usuario difirió la validación con Claude Code real al cierre de la fase y autorizó avanzar con G2 (2026-12-02, Q12).
-- **Siguiente acción:** iniciar G3 (ciclo de vida de sesiones) al retomar.
+- **Siguiente acción:** integrar la interfaz de G3 y verificar el cierre, la reanudación del búfer y el tamaño inicial del PTY en la app compilada.
 - **G1, CSP (Q4):** xterm puede aplicar estilos inline y los scripts quedan en self. Regresión Go vista en rojo y suite de server verde.
 - **G1, favicon (Gi-6, E-m2):** ruta pública local, marca embebida y regresión de aislamiento HTTP en verde.
 - **G1, cupo:** API distingue proveedor sin soporte, apagado, fallo al consultar y ausencia de ventanas. La prueba de contrato está en verde.
@@ -186,6 +186,7 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 - **G1, web:** tema de xterm desde los tokens, JetBrains Mono antes del fit, alto ajustado al viewport y diagnósticos localizados de chat y uso. 137 pruebas, typecheck y build en verde.
 - **G2, API:** la consulta autenticada por ID devuelve nombre y carpeta del proyecto validado. Las pruebas de servidor y proveedores confirman 400 para ID mal formado y 404 para registro o carpeta ausentes.
 - **G2, web:** navegación por ID, vista de proyecto con migas y carpeta, guarda común para enlaces sin proyecto y selección explícita del destino en Uso. Comprobado con dos proyectos en la app compilada.
+- **G3, API:** el cierre valida el proyecto y borra los metadatos y la copia de salida de esa sesión tras terminar el proceso. Sesiones y Fundación aceptan filas y columnas iniciales. Regresiones de sesión, proveedores y servidor en verde.
 - **Mensaje para pegar:**
 
   ```

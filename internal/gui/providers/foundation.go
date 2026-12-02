@@ -48,7 +48,7 @@ type FoundationView struct {
 
 type foundationSessions interface {
 	Programs() []session.Program
-	StartWithPrompt(projectID, agent, prompt string) (session.Session, error)
+	StartWithPrompt(projectID, agent, prompt string, size session.Size) (session.Session, error)
 }
 
 type Foundation struct {
@@ -188,6 +188,7 @@ type FoundationRequest struct {
 	Phase     string `json:"phase"`
 	Agent     string `json:"agent"`
 	Confirmed bool   `json:"confirmed"`
+	session.Size
 }
 
 type FoundationLaunch struct {
@@ -229,7 +230,10 @@ func (f *Foundation) Request(project string, request FoundationRequest) (Foundat
 	if !launch.Launchable {
 		return FoundationLaunch{}, ErrProjectUnavailable
 	}
-	started, err := f.terminals.StartWithPrompt(project, request.Agent, launch.Command)
+	started, err := f.terminals.StartWithPrompt(project, request.Agent, launch.Command, request.Size)
+	if errors.Is(err, session.ErrInvalid) {
+		return FoundationLaunch{}, ErrProjectInput
+	}
 	if err != nil {
 		return FoundationLaunch{}, errors.Join(ErrProjectUnavailable, err)
 	}
