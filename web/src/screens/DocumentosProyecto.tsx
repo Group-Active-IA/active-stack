@@ -6,13 +6,11 @@ import { Aviso, Boton, EstadoCarga } from "../ui";
 import { renderizarDiagrama } from "./diagramaProyecto";
 import { crearApiDocumentos, type DocumentoProyecto } from "./documentosApi";
 import { destinoMarkdown, progresoMarkdown, type DestinoDocumento } from "./markdownProyecto";
-import { proyectoActivo } from "./proyectosApi";
 import estilos from "./DocumentosProyecto.module.css";
 
 const textos = {
   es: {
     files: "Archivos", opening: "Cargando documentos", unavailable: "No se pudieron leer los documentos del proyecto.",
-    noProject: "Elegí un proyecto para ver su documentación.", projects: "Ir a Proyectos",
     empty: "No se encontraron documentos Markdown.", truncated: "Se muestra una parte de los documentos.",
     destination: "Destino del enlace", close: "Volver", open: "Abrir enlace", retry: "Reintentar",
     diagram: "Diagrama Mermaid", source: "Ver fuente Mermaid", diagramUnavailable: "Vista gráfica no disponible para este diagrama.",
@@ -20,7 +18,6 @@ const textos = {
   },
   en: {
     files: "Files", opening: "Loading documents", unavailable: "Could not read this project's documents.",
-    noProject: "Choose a project to see its documentation.", projects: "Go to Projects",
     empty: "No Markdown documents were found.", truncated: "Only some of the documents are shown.",
     destination: "Link destination", close: "Back", open: "Open link", retry: "Try again",
     diagram: "Mermaid diagram", source: "View Mermaid source", diagramUnavailable: "A graphical preview is unavailable for this diagram.",
@@ -132,10 +129,10 @@ function LectorMarkdown({
   </article>;
 }
 
-export function DocumentosProyecto({ project = proyectoActivo(), enviar = fetch }: { project?: string | null; enviar?: typeof fetch }) {
+export function DocumentosProyecto({ project, enviar = fetch }: { project: string; enviar?: typeof fetch }) {
   const { idioma } = useIdioma();
   const texto = textos[idioma];
-  const api = useMemo(() => project ? crearApiDocumentos(project, enviar) : null, [project, enviar]);
+  const api = useMemo(() => crearApiDocumentos(project, enviar), [project, enviar]);
   const [archivos, cambiarArchivos] = useState<string[] | null>(null);
   const [truncado, cambiarTruncado] = useState(false);
   const [ruta, cambiarRuta] = useState("");
@@ -147,7 +144,6 @@ export function DocumentosProyecto({ project = proyectoActivo(), enviar = fetch 
   const destinoId = useId();
 
   useEffect(() => {
-    if (!api) return;
     const controller = new AbortController();
     void api.listar(controller.signal).then(
       list => {
@@ -163,7 +159,7 @@ export function DocumentosProyecto({ project = proyectoActivo(), enviar = fetch 
   }, [api, intento]);
 
   useEffect(() => {
-    if (!api || !ruta) return;
+    if (!ruta) return;
     const controller = new AbortController();
     void api.leer(ruta, controller.signal).then(
       contenido => { if (!controller.signal.aborted) cambiarDocumento(contenido); },
@@ -182,7 +178,6 @@ export function DocumentosProyecto({ project = proyectoActivo(), enviar = fetch 
     cambiarRuta(rutaNueva);
   }
 
-  if (!api) return <><p>{texto.noProject}</p><a href="#/proyectos">{texto.projects}</a></>;
 
   return <div className={estilos.lector}>
     <section className={estilos.panel} aria-label={texto.files}>

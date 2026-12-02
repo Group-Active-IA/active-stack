@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchAPI } from "../generic/api";
 import { useIdioma } from "../i18n/idioma";
 import { Aviso, Boton, EstadoCarga } from "../ui";
-import { proyectoActivo } from "./proyectosApi";
+import { rutaProyecto } from "../shell/rutas";
+import { IdentidadProyecto } from "./IdentidadProyecto";
+import type { Proyecto } from "./proyectosApi";
 import type { SesionTerminal } from "./terminalApi";
 import estilos from "./FundacionProyecto.module.css";
 
@@ -35,7 +37,6 @@ const textoFundacion = {
     fases: "Fases", fase: "Fase", agente: "Agente", pedir: "Pedir fase", revision: "Revisar pedido",
     descripcion: "El agente abrirá la fase y solicitará las decisiones que correspondan.",
     tituloPedido: "Pedido al agente", terminal: "Abrir terminal", volver: "Volver",
-    noProyecto: "Elegí un proyecto para ver su fundación.", proyectos: "Ir a Proyectos",
     loading: "Cargando fundación", error: "No se pudo cargar la fundación o comenzar el pedido.", retry: "Reintentar",
     missing: "El proyecto todavía no tiene un estado de fundación disponible.",
     unsupported: "La versión del estado no está soportada.",
@@ -57,7 +58,6 @@ const textoFundacion = {
     fases: "Phases", fase: "Phase", agente: "Agent", pedir: "Request a phase", revision: "Review request",
     descripcion: "The agent will open the phase and ask for the relevant decisions.",
     tituloPedido: "Agent request", terminal: "Open terminal", volver: "Back",
-    noProyecto: "Choose a project to see its foundation.", proyectos: "Go to Projects",
     loading: "Loading foundation", error: "Could not load the foundation or open the request.", retry: "Try again",
     missing: "This project has no available foundation state yet.",
     unsupported: "The foundation state version is unsupported.",
@@ -77,10 +77,11 @@ const textoFundacion = {
   },
 } as const;
 
-export function FundacionProyecto({ project = proyectoActivo(), enviar = fetch }: { project?: string | null; enviar?: typeof fetch }) {
+export function FundacionProyecto({ proyecto, enviar = fetch }: { proyecto: Proyecto; enviar?: typeof fetch }) {
   const { idioma } = useIdioma();
   const t = textoFundacion[idioma];
-  const ruta = project ? `/api/v1/projects/${encodeURIComponent(project)}/foundation` : "";
+  const project = proyecto.id;
+  const ruta = `/api/v1/projects/${encodeURIComponent(project)}/foundation`;
   const api = useMemo(() => ({
     leer: async (signal: AbortSignal) => {
       const response = await fetchAPI(ruta, { signal }, enviar);
@@ -108,7 +109,6 @@ export function FundacionProyecto({ project = proyectoActivo(), enviar = fetch }
   const modal = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
-    if (!ruta) return;
     const control = new AbortController();
     void api.leer(control.signal).then(
       vista => {
@@ -123,7 +123,7 @@ export function FundacionProyecto({ project = proyectoActivo(), enviar = fetch }
   }, [api, ruta, intento]);
 
   async function pedir(confirmado: boolean) {
-    if (ocupado || !fase || !agente || !project) return;
+    if (ocupado || !fase || !agente) return;
     guardarOcupado(true);
     guardarError(false);
     try {
@@ -131,7 +131,7 @@ export function FundacionProyecto({ project = proyectoActivo(), enviar = fetch }
       if (confirmado && resultado.session) {
         sessionStorage.setItem(`active-stack.terminal-selection.${project}`, resultado.session.id);
         modal.current?.close();
-        window.location.hash = "#/sesiones";
+        window.location.hash = "#/" + rutaProyecto(project, "sesiones");
       } else {
         guardarPedido(resultado);
         if (!modal.current?.open) modal.current?.showModal();
@@ -147,7 +147,6 @@ export function FundacionProyecto({ project = proyectoActivo(), enviar = fetch }
   const nombre = (id: string) => (t.phases as Record<string, string>)[id] ?? id;
   const estado = (status: string) => (t.states as Record<string, string>)[status] ?? t.states.unknown;
 
-  if (!project) return <><Aviso tono="info">{t.noProyecto}</Aviso><a href="#/proyectos">{t.proyectos}</a></>;
   if (!datos) return error ? <><Aviso tono="error">{t.error}</Aviso><Boton onClick={() => {
     guardarError(false);
     reintentar(intento + 1);
@@ -181,6 +180,7 @@ export function FundacionProyecto({ project = proyectoActivo(), enviar = fetch }
       if (ocupado) event.preventDefault();
     }}>
       <h2 id="fundacion-pedido">{t.tituloPedido}</h2>
+      <IdentidadProyecto proyecto={proyecto} />
       <p>{nombre(fase)}</p>
       <p className={estilos.comando}><code>{pedido?.command}</code></p>
       {pedido && !pedido.launchable && <p>{t.copyOnly}</p>}

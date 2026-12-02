@@ -23,7 +23,7 @@ it("loads branch and recorded phases using only the selected project ID", async 
   const fetcher = vi.fn().mockResolvedValue(Response.json(datos));
   vi.stubGlobal("fetch", fetcher);
   render(<ProveedorIdioma inicial="es"><VistaProyecto id={id} vista="resumen" /></ProveedorIdioma>);
-  expect(await screen.findByRole("heading", {level: 1, name: "proyecto-demo"})).toBeDefined();
+  expect(await screen.findByRole("heading", {name: "Repositorio"})).toBeDefined();
   expect(screen.getByText("main")).toBeDefined();
   expect(screen.getByText("2")).toBeDefined();
   expect(screen.getByText("Base de conocimiento")).toBeDefined();

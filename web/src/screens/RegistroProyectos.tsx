@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { rutaProyecto } from "../shell/rutas";
 import { useIdioma } from "../i18n/idioma";
 import { Aviso, Boton, EstadoCarga } from "../ui";
 import {
-  crearApiProyectos, ProyectoError, seleccionarProyecto,
+  crearApiProyectos, ProyectoError,
   type AltaProyecto, type Directorio, type InspeccionProyecto, type OrigenProyecto, type Proyecto,
 } from "./proyectosApi";
 import estilos from "./RegistroProyectos.module.css";
@@ -118,10 +119,9 @@ export function RegistroProyectos({ enviar, intencion }: {
     cambiarError("");
     try {
       const proyecto = await api.agregar(request);
-      seleccionarProyecto(proyecto.id);
       confirmacion.current?.close();
       if (intencion) intencion.alCrear(proyecto);
-      else window.location.hash = "#/proyectos";
+      else window.location.hash = "#/" + rutaProyecto(proyecto.id, "resumen");
     } catch (e) {
       confirmacion.current?.close();
       cambiarError(mensajeError(e, texto));
@@ -247,7 +247,7 @@ export function ListaProyectos({ enviar }: { enviar?: typeof fetch }) {
       <Boton onClick={() => { cambiarError(false); cambiarIntento(intento + 1); }}>{texto.retry}</Boton>
     </> : proyectos === null ? <EstadoCarga etiqueta={texto.loading} /> : proyectos.length ? (
       <ul className={estilos.lista}>{proyectos.map(proyecto => <li key={proyecto.id}>
-        <a href="#/resumen" onClick={() => seleccionarProyecto(proyecto.id)}>{proyecto.name}</a>
+        <a href={"#/" + rutaProyecto(proyecto.id, "resumen")}>{proyecto.name}</a>
         <small className={estilos.ruta}>{proyecto.path}</small>
       </li>)}</ul>
     ) : <p>{texto.emptyList}</p>}

@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import logo from "../../../design-system/assets/logo.svg";
 import { useIdioma } from "../i18n/idioma";
+import type { Proyecto } from "../screens/proyectosApi";
+import type { Ruta } from "./rutas";
 import estilos from "./Distribucion.module.css";
 import { NOMBRE_MARCA } from "./marca";
 import { Navegacion } from "./Navegacion";
@@ -8,7 +10,7 @@ import { SelectorIdioma } from "./SelectorIdioma";
 
 // Barra lateral con íconos y texto en escritorio, solo íconos en el ancho medio y un
 // menú plegable en el móvil (D13). No se pierde ninguna entrada en ningún ancho.
-export function Distribucion({ actual, children }: { actual: string; children: ReactNode }) {
+export function Distribucion({ actual, ruta, proyecto, children }: { actual: string; ruta?: Ruta; proyecto: Proyecto | null; children: ReactNode }) {
   const { t } = useIdioma();
   const idNav = useId();
   const menu = useRef<HTMLButtonElement>(null);
@@ -41,7 +43,7 @@ export function Distribucion({ actual, children }: { actual: string; children: R
         >
           {t("nav.menu")}
         </button>
-        <Navegacion actual={actual} id={idNav} abierta={abierto} alSeleccionar={seleccionarRuta} />
+        <Navegacion actual={ruta} proyecto={proyecto} id={idNav} abierta={abierto} alSeleccionar={seleccionarRuta} />
         <div className={estilos.local}>
           <span className={estilos.punto} aria-hidden="true" />
           <span className={estilos.textoLocal}>{t("nav.local")}</span>

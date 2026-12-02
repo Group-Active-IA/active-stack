@@ -1,167 +1,111 @@
 import { useEffect, useRef } from "react";
-import { UsoAgentes } from "../screens/UsoAgentes";
-import { Trabajo } from "../screens/Trabajo";
-import { SesionesTerminal } from "../screens/SesionesTerminal";
 import { VistaProyecto } from "../harnesses/Proyecto";
-import { proyectoActivo } from "../screens/proyectosApi";
 import { useIdioma } from "../i18n/idioma";
 import { Actualizaciones } from "../screens/Actualizaciones";
-import { OperacionesMaquina } from "../screens/OperacionesMaquina";
-import { Maquina } from "../screens/Maquina";
 import { Catalogo } from "../screens/Catalogo";
-import { ListaProyectos, RegistroProyectos } from "../screens/RegistroProyectos";
 import { ConfiguracionGUI } from "../screens/ConfiguracionGUI";
-import { IntencionGUI } from "../screens/IntencionGUI";
-import { ModelosFase } from "../screens/ModelosFase";
-import { FundacionProyecto } from "../screens/FundacionProyecto";
 import { DocumentosProyecto } from "../screens/DocumentosProyecto";
-import { Aviso } from "../ui/Aviso";
-import { RUTA_INICIAL, buscarRuta } from "./rutas";
+import { FundacionProyecto } from "../screens/FundacionProyecto";
+import identidad from "../screens/IdentidadProyecto.module.css";
+import { IntencionGUI } from "../screens/IntencionGUI";
+import { Maquina } from "../screens/Maquina";
+import { ModelosFase } from "../screens/ModelosFase";
+import { OperacionesMaquina } from "../screens/OperacionesMaquina";
+import { ListaProyectos, RegistroProyectos } from "../screens/RegistroProyectos";
+import { SesionesTerminal } from "../screens/SesionesTerminal";
+import { Trabajo } from "../screens/Trabajo";
+import { UsoAgentes } from "../screens/UsoAgentes";
+import type { Proyecto } from "../screens/proyectosApi";
+import { Aviso, Boton, EstadoCarga } from "../ui";
+import { NOMBRE_MARCA } from "./marca";
+import estilos from "./Pantalla.module.css";
+import { RUTA_INICIAL, rutaProyecto, type Ruta } from "./rutas";
+import type { useProyectoRuta } from "./useProyectoRuta";
 
-// Pantalla provisoria de toda ruta sin pantalla propia, y pantalla de ruta inexistente.
-// Al cambiar de ruta el foco pasa al título, para teclado y lectores de pantalla.
-export function Pantalla({ actual }: { actual: string }) {
+type Contexto = ReturnType<typeof useProyectoRuta>;
+
+function ProyectoPendiente({ estado, reintentar }: Contexto) {
+  const { t } = useIdioma();
+  if (estado === "cargando") return <EstadoCarga etiqueta={t("proyecto.cargando")} />;
+  return <>
+    {estado === "ausente" && <Aviso tono="atencion">{t("proyecto.ausente")}</Aviso>}
+    {estado === "error" && <Aviso tono="error">{t("proyecto.error")} <Boton onClick={reintentar}>{t("proyecto.reintentar")}</Boton></Aviso>}
+    <p>{t("proyecto.elegir")} <a href="#/proyectos">{t("proyecto.verLista")}</a></p>
+  </>;
+}
+
+function pantallaProyecto(ruta: string, proyecto: Proyecto) {
+  const id = proyecto.id;
+  switch (ruta) {
+    case "resumen":
+    case "arneses":
+      return <VistaProyecto key={id} id={id} vista={ruta} />;
+    case "trabajo":
+      return <Trabajo key={id} projectId={id} />;
+    case "sesiones":
+      return <SesionesTerminal key={id} projectId={id} />;
+    case "fundacion":
+      return <FundacionProyecto key={id} proyecto={proyecto} />;
+    case "documentos":
+      return <DocumentosProyecto key={id} project={id} />;
+  }
+}
+
+export function Pantalla({ actual, ruta, contexto }: { actual: string; ruta?: Ruta; contexto: Contexto }) {
   const { t } = useIdioma();
   const titulo = useRef<HTMLHeadingElement>(null);
-  const ruta = buscarRuta(actual);
-
-  // El foco pasa al título solo cuando cambia la ruta. Al cargar la página no se mueve:
-  // si no, quien usa teclado se saltearía la navegación con el primer Tab.
   const anterior = useRef(actual);
+  const proyecto = contexto.proyecto;
+  const nombrePantalla = ruta ? t(ruta.texto) : t("pantalla.noEncontrada.titulo");
+
+  // El foco cambia con la ruta, salvo en la primera carga para conservar el primer Tab.
   useEffect(() => {
     if (anterior.current === actual) return;
     anterior.current = actual;
     titulo.current?.focus();
   }, [actual]);
 
-  if (!ruta) {
-    return (
-      <>
-        <h1 ref={titulo} tabIndex={-1}>
-          {t("pantalla.noEncontrada.titulo")}
-        </h1>
-        <Aviso tono="error" titulo="404">
-          {t("pantalla.noEncontrada.cuerpo")}
-        </Aviso>
-        <p>
-          <a href={`#/${RUTA_INICIAL}`}>{t("pantalla.volver")}</a>
-        </p>
-      </>
-    );
-  }
+  useEffect(() => {
+    document.title = [nombrePantalla, proyecto?.name, NOMBRE_MARCA].filter(Boolean).join(" · ");
+  }, [nombrePantalla, proyecto?.name]);
 
-  if (ruta.ruta === "maquina/uso") {
-    return <><h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1><UsoAgentes /></>;
-  }
+  if (!ruta) return <>
+    <h1 ref={titulo} tabIndex={-1}>{nombrePantalla}</h1>
+    <Aviso tono="error" titulo="404">{t("pantalla.noEncontrada.cuerpo")}</Aviso>
+    <p><a href={"#/" + RUTA_INICIAL}>{t("pantalla.volver")}</a></p>
+  </>;
 
-  if (ruta.ruta === "maquina/actualizaciones") {
-    return (
-      <>
-        <h1 ref={titulo} tabIndex={-1}>{t("nav.grupo.maquina")}</h1>
-        <Actualizaciones />
-      </>
-    );
-  }
+  if (ruta.grupo === "proyecto") return <>
+    <header>
+      {proyecto && <nav aria-label={t("proyecto.migas")}>
+        <ol className={estilos.migas}>
+          <li><a href="#/proyectos">{t("ruta.proyectos")}</a></li>
+          <li>{ruta.ruta === "resumen" ? proyecto.name : <a href={"#/" + rutaProyecto(proyecto.id, "resumen")}>{proyecto.name}</a>}</li>
+        </ol>
+      </nav>}
+      <h1 ref={titulo} tabIndex={-1}>{nombrePantalla}</h1>
+      {proyecto && <p className={estilos.carpeta + " " + identidad.carpeta}>{proyecto.path}</p>}
+    </header>
+    {proyecto ? pantallaProyecto(ruta.ruta, proyecto) : <ProyectoPendiente {...contexto} />}
+  </>;
 
-  if (ruta.ruta === "maquina/operaciones") {
-    return (
-      <>
-        <h1 ref={titulo} tabIndex={-1}>{t("nav.grupo.maquina")}</h1>
-        <OperacionesMaquina />
-      </>
-    );
+  let contenido;
+  let encabezado = nombrePantalla;
+  switch (ruta.ruta) {
+    case "maquina/uso": contenido = <UsoAgentes />; break;
+    case "maquina/actualizaciones": contenido = <Actualizaciones />; encabezado = t("nav.grupo.maquina"); break;
+    case "maquina/operaciones": contenido = <OperacionesMaquina />; encabezado = t("nav.grupo.maquina"); break;
+    case "maquina/agentes":
+    case "maquina/backups":
+      contenido = <Maquina key={ruta.ruta} mostrarBackups={ruta.ruta === "maquina/backups"} />;
+      encabezado = t("nav.grupo.maquina");
+      break;
+    case "maquina/configuracion/modelos": contenido = <ModelosFase />; break;
+    case "maquina/configuracion": contenido = <ConfiguracionGUI />; break;
+    case "proyectos/intencion": contenido = <IntencionGUI />; break;
+    case "proyectos/nuevo": contenido = <RegistroProyectos />; break;
+    case "proyectos": contenido = <ListaProyectos />; break;
+    case "catalogo": contenido = <Catalogo />; break;
   }
-
-  if (ruta.ruta === "maquina/agentes" || ruta.ruta === "maquina/backups") {
-    return (
-      <>
-        <h1 ref={titulo} tabIndex={-1}>{t("nav.grupo.maquina")}</h1>
-        <Maquina key={ruta.ruta} mostrarBackups={ruta.ruta === "maquina/backups"} />
-      </>
-    );
-  }
-
-  if (ruta.ruta === "maquina/configuracion/modelos") {
-    return (
-      <>
-        <h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1>
-        <ModelosFase />
-      </>
-    );
-  }
-
-  if (ruta.ruta === "proyectos/intencion") {
-    return <><h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1><IntencionGUI /></>;
-  }
-
-  if (ruta.ruta === "proyectos" || ruta.ruta === "proyectos/nuevo") {
-    return (
-      <>
-        <h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1>
-        {ruta.ruta === "proyectos" ? <ListaProyectos /> : <RegistroProyectos />}
-      </>
-    );
-  }
-
-  if (ruta.ruta === "resumen" || ruta.ruta === "arneses") {
-    const id = proyectoActivo();
-    return <VistaProyecto key={id} id={id} vista={ruta.ruta} titulo={titulo} />;
-  }
-
-  if (ruta.ruta === "trabajo") {
-    const id = proyectoActivo();
-    return <><h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1><Trabajo key={id} projectId={id} /></>;
-  }
-
-  if (ruta.ruta === "sesiones") {
-    const id = proyectoActivo();
-    return <><h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1><SesionesTerminal key={id} projectId={id} /></>;
-  }
-
-  if (ruta.ruta === "maquina/configuracion") {
-    return (
-      <>
-        <h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1>
-        <ConfiguracionGUI />
-      </>
-    );
-  }
-
-  if (ruta.ruta === "fundacion") {
-    return (
-      <>
-        <h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1>
-        <FundacionProyecto />
-      </>
-    );
-  }
-
-  if (ruta.ruta === "catalogo") {
-    return (
-      <>
-        <h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1>
-        <Catalogo />
-      </>
-    );
-  }
-
-  if (ruta.ruta === "documentos") {
-    return (
-      <>
-        <h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1>
-        <DocumentosProyecto />
-      </>
-    );
-  }
-
-  return (
-    <>
-      <h1 ref={titulo} tabIndex={-1}>
-        {t(ruta.texto)}
-      </h1>
-      <Aviso tono="info" titulo={t("pantalla.pendiente.titulo")}>
-        {t("pantalla.pendiente.cuerpo")}
-      </Aviso>
-    </>
-  );
+  return <><h1 ref={titulo} tabIndex={-1}>{encabezado}</h1>{contenido}</>;
 }

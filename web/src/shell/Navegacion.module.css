@@ -11,6 +11,13 @@
   color: var(--as-color-side-muted);
 }
 
+.contexto {
+  margin: var(--as-space-4) var(--as-space-2) var(--as-space-1);
+  font-size: var(--as-text-sm);
+  color: var(--as-color-side-strong);
+  overflow-wrap: anywhere;
+}
+
 .lista {
   list-style: none;
   margin: 0;
@@ -47,6 +54,7 @@
 /* Ancho medio: solo íconos. El texto sigue disponible para lectores de pantalla. */
 @media (max-width: 64rem) and (min-width: 48.0625rem) {
   .titulo,
+  .contexto,
   .etiqueta {
     position: absolute;
     width: 1px;

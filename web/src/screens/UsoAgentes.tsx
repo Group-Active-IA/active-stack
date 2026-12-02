@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { fetchAPI } from "../generic/api";
 import { useIdioma } from "../i18n/idioma";
 import { Aviso, Boton, EstadoCarga } from "../ui";
-import { proyectoActivo } from "./proyectosApi";
+import { crearApiProyectos, type Proyecto } from "./proyectosApi";
 import styles from "./UsoAgentes.module.css";
 
 interface Usage {
@@ -42,7 +42,9 @@ const copy = {
     no: "No disponible", descargar: "Descargar JSON validado", segundos: "Segundos activos",
     rama: "Rama", pr: "PR fusionado", cerrar: "Cerrar", archivo: "Borrador de evidencia JSON",
     ayuda: "Incluí la rama, intervalos medidos, tarifas y uso en el formato de Active Delivery. La GUI verifica el PR y completa sus datos.",
-    proyecto: "Elegí un proyecto registrado para preparar la evidencia.", proyectos: "Ver proyectos",
+    proyecto: "Proyecto", elegirProyecto: "Seleccioná un proyecto", proyectos: "Ver proyectos",
+    proyectosCargando: "Cargando proyectos", proyectosError: "No se pudieron cargar los proyectos.",
+    proyectosVacio: "Todavía no hay proyectos registrados.",
     error: "No se pudo validar la evidencia. Verificá el borrador, el PR fusionado y la disponibilidad de GitHub CLI y Python.",
     fallo: "No se pudo cargar el uso.", minutos: "min", reinicio: "Se restablece",
     cupoError: {
@@ -61,7 +63,9 @@ const copy = {
     no: "Unavailable", descargar: "Download validated JSON", segundos: "Active seconds",
     rama: "Branch", pr: "Merged PR", cerrar: "Close", archivo: "JSON evidence draft",
     ayuda: "Include the branch, measured intervals, rates and usage in Active Delivery format. The GUI verifies the PR and fills in its details.",
-    proyecto: "Choose a registered project to prepare evidence.", proyectos: "View projects",
+    proyecto: "Project", elegirProyecto: "Select a project", proyectos: "View projects",
+    proyectosCargando: "Loading projects", proyectosError: "Projects could not be loaded.",
+    proyectosVacio: "No projects have been registered yet.",
     error: "Could not validate evidence. Check the draft, merged PR, and availability of GitHub CLI and Python.",
     fallo: "Could not load usage.", minutos: "min", reinicio: "Resets",
     cupoError: {
@@ -97,7 +101,9 @@ export function UsoAgentes() {
   const [working, setWorking] = useState(false);
   const [preview, setPreview] = useState<Preview>();
   const [badEvidence, setBadEvidence] = useState(false);
-  const projectId = proyectoActivo();
+  const [proyectos, setProyectos] = useState<Proyecto[] | null>();
+  const [projectId, setProjectId] = useState("");
+  const proyectoSeleccionado = proyectos?.find(proyecto => proyecto.id === projectId);
 
   useEffect(() => {
     const control = new AbortController();
@@ -109,6 +115,10 @@ export function UsoAgentes() {
     }, () => {
       if (!control.signal.aborted) setFailed(true);
     });
+    void crearApiProyectos().listar(control.signal).then(
+      datos => { if (!control.signal.aborted) setProyectos(datos); },
+      () => { if (!control.signal.aborted) setProyectos(null); },
+    );
     return () => control.abort();
   }, []);
 
@@ -213,18 +223,34 @@ export function UsoAgentes() {
     </section>
     <section className={styles.panel}>
       <h2>{t.evidencia}</h2>
-      {projectId ? <form onSubmit={event => {event.preventDefault(); void reviewEvidence();}}>
-        <p>{t.ayuda}</p>
-        <label>{t.pr}<input type="url" disabled={working} value={pullUrl} onChange={event => {
-          setPullUrl(event.target.value);
+      {proyectos === undefined && <EstadoCarga etiqueta={t.proyectosCargando} />}
+      {proyectos === null && <Aviso tono="error">{t.proyectosError}</Aviso>}
+      {proyectos?.length === 0 && <p>{t.proyectosVacio} <a href="#/proyectos">{t.proyectos}</a></p>}
+      {Boolean(proyectos?.length) && <form onSubmit={event => {event.preventDefault(); void reviewEvidence();}}>
+        <label>{t.proyecto}<select value={projectId} disabled={working} onChange={event => {
+          setProjectId(event.target.value);
+          setPullUrl("");
+          setFile(undefined);
           setPreview(undefined);
-        }} required /></label>
-        <label>{t.archivo}<input type="file" disabled={working} accept=".json,application/json" required onChange={event => {
-          setFile(event.target.files?.[0]);
-          setPreview(undefined);
-        }} /></label>
-        <Boton type="submit" variante="primario" enCurso={working}>{t.revisar}</Boton>
-      </form> : <p>{t.proyecto} <a href="#/proyectos">{t.proyectos}</a></p>}
+          setBadEvidence(false);
+        }}>
+          <option value="">{t.elegirProyecto}</option>
+          {proyectos?.map(p => <option key={p.id} value={p.id}>{p.name} · {p.path}</option>)}
+        </select></label>
+        {proyectoSeleccionado && <>
+          <p className={styles.carpeta}>{proyectoSeleccionado.path}</p>
+          <p>{t.ayuda}</p>
+          <label>{t.pr}<input type="url" disabled={working} value={pullUrl} onChange={event => {
+            setPullUrl(event.target.value);
+            setPreview(undefined);
+          }} required /></label>
+          <label>{t.archivo}<input key={projectId} type="file" disabled={working} accept=".json,application/json" required onChange={event => {
+            setFile(event.target.files?.[0]);
+            setPreview(undefined);
+          }} /></label>
+          <Boton type="submit" variante="primario" enCurso={working}>{t.revisar}</Boton>
+        </>}
+      </form>}
       {badEvidence && <Aviso tono="error">{t.error}</Aviso>}
       {preview && <div className={styles.preview} aria-live="polite">
         <h3>{t.vista}</h3>

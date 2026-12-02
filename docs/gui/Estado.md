@@ -171,11 +171,11 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 
 ## Punto de reanudación
 
-- **Goal cerrado:** G0.
-- **Goal actual de implementación:** G2.
+- **Goals cerrados:** G0 y G2.
+- **Siguiente goal de implementación:** G3.
 - **Hecho:** respuestas Q1–Q15 registradas, skills de diseño preparadas, contexto de Impeccable versionado y línea base verificada en Windows.
 - **G1, aceptación pendiente:** el usuario difirió la validación con Claude Code real al cierre de la fase y autorizó avanzar con G2 (2026-12-02, Q12).
-- **Siguiente acción:** integrar la navegación y el contexto de proyecto en la web, y verificar G2 en la aplicación.
+- **Siguiente acción:** iniciar G3 (ciclo de vida de sesiones) al retomar.
 - **G1, CSP (Q4):** xterm puede aplicar estilos inline y los scripts quedan en self. Regresión Go vista en rojo y suite de server verde.
 - **G1, favicon (Gi-6, E-m2):** ruta pública local, marca embebida y regresión de aislamiento HTTP en verde.
 - **G1, cupo:** API distingue proveedor sin soporte, apagado, fallo al consultar y ausencia de ventanas. La prueba de contrato está en verde.
@@ -185,12 +185,22 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 - **G1, Claude (Q7):** edición mediada por defecto, con opción de solo lectura mediante ACTIVE_STACK_CLAUDE_VERIFY_PERMISSIONS=0. Capacidades y barreras de aprobación probadas con fixtures.
 - **G1, web:** tema de xterm desde los tokens, JetBrains Mono antes del fit, alto ajustado al viewport y diagnósticos localizados de chat y uso. 137 pruebas, typecheck y build en verde.
 - **G2, API:** la consulta autenticada por ID devuelve nombre y carpeta del proyecto validado. Las pruebas de servidor y proveedores confirman 400 para ID mal formado y 404 para registro o carpeta ausentes.
+- **G2, web:** navegación por ID, vista de proyecto con migas y carpeta, guarda común para enlaces sin proyecto y selección explícita del destino en Uso. Comprobado con dos proyectos en la app compilada.
 - **Mensaje para pegar:**
 
   ```
   continuar
-  /goal Con el bucle de diseño por pantalla (ver «Skills de diseño»). El proyecto activo está en la URL, se valida y se muestra; la barra de proyecto aparece solo con proyecto elegido; todas las pantallas de proyecto dicen nombre y carpeta; hay un solo componente y un solo texto de «elegí un proyecto». IDs: NAV-01 a NAV-05, NAV-18, M-20, M-04, M-05, Gi-0, Gi-0a, Gi-0b, Gi-0c, Gi-5, G-03, G-04, G-06, G-21, G-22, E-M1. Aceptación (M-20): A → lista → B → Atrás dos veces = A, Adelante dos veces = B; `#/sesiones` sin proyecto pide elegir uno.
+  /goal Cualquier sesión se puede cerrar y olvidar (X en cada pestaña, también las anteriores, con confirmación si está viva), al cerrar se selecciona la activa más cercana, volver a una sesión no relee el búfer desde `offset=0` (offset por sesión) y el PTY nace con el tamaño real del xterm. IDs: E-B2, E-M5, E-P6, SES-05, SES-08, SES-09, M-17, G-12, G-13. Líneas: `SesionesTerminal.tsx:143` y `:202`, `TerminalViewport.tsx:30`. Aceptación: cerrar 4 sesiones seguidas deja la lista vacía; ida y vuelta entre dos sesiones pide `offset>0`.
   ```
+
+## Verificación de G2 (Windows)
+
+- App compilada y levantada en un puerto aparte con perfil descartable. Alfa → lista → Beta → Atrás dos veces restauró Alfa. Adelante dos veces restauró Beta. Recargar o abrir el enlace en otra pestaña del panel conservó el proyecto de la URL.
+- Las seis pantallas de proyecto mostraron nombre y ruta en el encabezado, migas y título de pestaña en 390×844 y 1440×900. Documentos abrió el README de Beta. La revisión del pedido de Fundación mostró nombre y carpeta antes de ofrecer la terminal.
+- Una ruta directa sin ID pidió elegir proyecto aunque la pestaña conservara una selección antigua. Un ID desconocido y una carpeta registrada que se movió devolvieron 404 y mostraron el selector común, sin navegación de proyecto. En los recorridos válidos no hubo errores de consola.
+- Agregar una carpeta desde el panel abrió su Resumen en la URL con ID. Uso exigió que se elija el destino de la evidencia y, tras revisar las capturas, muestra la ruta completa debajo del selector para que se lea también en móvil.
+- Impeccable recorrió las seis pantallas y señaló Inter, que forma parte de la revisión 2 aprobada. La altura variable de la cabecera móvil venía de la línea base y queda registrada para G4. En Trabajo se validó el contexto de proyecto con los avisos de Python y GitHub CLI ausentes en esta máquina.
+- Go (GUI y app), go vet, 144 pruebas web, typecheck y build pasaron. Vite conserva la advertencia de tamaño de bundle (550,32 kB).
 
 ## Verificación de G1 (Windows)
 

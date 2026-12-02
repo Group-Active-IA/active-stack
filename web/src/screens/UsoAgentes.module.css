@@ -29,6 +29,13 @@
   font: inherit;
 }
 
+.carpeta {
+  margin: 0;
+  color: var(--as-color-text-muted);
+  font-family: var(--as-font-mono);
+  font-size: var(--as-text-sm);
+}
+
 .panel dt {
   color: var(--as-color-text-muted);
 }

@@ -1,7 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProveedorIdioma } from "../i18n/idioma";
-import { proyectoActivoClave } from "./proyectosApi";
 import { ListaProyectos, RegistroProyectos } from "./RegistroProyectos";
 
 const showModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "showModal");
@@ -40,7 +39,7 @@ describe("registro de proyectos", () => {
     fireEvent.click(screen.getByRole("button", { name: "Agregar al panel" }));
     expect(enviar.mock.calls[3]?.[0]).toBe("/api/v1/projects");
     expect(JSON.parse(enviar.mock.calls[3]?.[1]?.body)).toEqual({ action: "open", path: "demo" });
-    await vi.waitFor(() => expect(sessionStorage.getItem(proyectoActivoClave)).toBe("demo-id"));
+    await vi.waitFor(() => expect(location.hash).toBe("#/proyectos/demo-id/resumen"));
   });
 
   it("espera la confirmación antes de crear y muestra un destino ocupado", async () => {
@@ -60,12 +59,12 @@ describe("registro de proyectos", () => {
     expect(JSON.parse(enviar.mock.calls[1]?.[1]?.body)).toEqual({ action: "create", path: "", name: "demo", confirmed: true });
   });
 
-  it("conserva solo el identificador de la selección y navega al resumen", async () => {
+  it("expone un enlace compartible al resumen del proyecto", async () => {
     const enviar = vi.fn().mockResolvedValue(Response.json([{ id: "id", name: "demo", path: "/home/demo" }]));
     render(<ProveedorIdioma inicial="en"><ListaProyectos enviar={enviar} /></ProveedorIdioma>);
     const proyecto = await screen.findByRole("link", { name: "demo" });
-    expect(proyecto.getAttribute("href")).toBe("#/resumen");
+    expect(proyecto.getAttribute("href")).toBe("#/proyectos/id/resumen");
     fireEvent.click(proyecto);
-    expect(sessionStorage.getItem(proyectoActivoClave)).toBe("id");
+    await vi.waitFor(() => expect(location.hash).toBe("#/proyectos/id/resumen"));
   });
 });

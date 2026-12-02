@@ -34,7 +34,7 @@ interface TrabajoDatos {
 const texto = {
   es: {
     gitEnlazado: "La carpeta usa metadatos de Git enlazados. La consulta de revisiones requiere un remoto en el directorio Git de la carpeta registrada.",
-    abrir: "Seleccioná un proyecto para ver su trabajo.", elegir: "Ver proyectos", cargando: "Consultando trabajo",
+    cargando: "Consultando trabajo",
     error: "No se pudo consultar el trabajo del proyecto.", identidad: "Identidad", fichas: "Mis fichas",
     revisiones: "Revisiones pedidas", confirmar: "Confirmar identidad en esta pestaña",
     consulta: "Sin identidad confirmada. Podés consultar las revisiones de tu cuenta de GitHub.",
@@ -51,7 +51,7 @@ const texto = {
   },
   en: {
     gitEnlazado: "This folder uses linked Git metadata. Review lookup requires a remote in the registered folder’s Git directory.",
-    abrir: "Select a project to see its work.", elegir: "View projects", cargando: "Loading work",
+    cargando: "Loading work",
     error: "Project work could not be loaded.", identidad: "Identity", fichas: "My work items",
     revisiones: "Review requests", confirmar: "Confirm identity for this tab",
     consulta: "No identity confirmed. You can view review requests for your GitHub account.",
@@ -67,7 +67,7 @@ const texto = {
   },
 };
 
-export function Trabajo({ projectId }: { projectId: string | null }) {
+export function Trabajo({ projectId }: { projectId: string }) {
   const { idioma } = useIdioma();
   const t = texto[idioma];
   const storageKey = `active-stack.work.identity.${projectId}`;
@@ -76,7 +76,6 @@ export function Trabajo({ projectId }: { projectId: string | null }) {
   const [error, setError] = useState(false);
 
   useEffect(() => {
-    if (!projectId) return;
     const controller = new AbortController();
     const params = new URLSearchParams({ id: projectId });
     if (confirmed) params.set("confirmed", confirmed);
@@ -90,7 +89,6 @@ export function Trabajo({ projectId }: { projectId: string | null }) {
     return () => controller.abort();
   }, [projectId, confirmed]);
 
-  if (!projectId) return <Aviso tono="info">{t.abrir} <a href="#/proyectos">{t.elegir}</a></Aviso>;
   if (error) return <Aviso tono="error">{t.error}</Aviso>;
   if (!data) return <p role="status">{t.cargando}</p>;
 

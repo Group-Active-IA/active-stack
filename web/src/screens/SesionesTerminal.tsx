@@ -12,7 +12,7 @@ import estilos from "./SesionesTerminal.module.css";
 
 const textos = {
   es: {
-    proyecto:"Elegí un proyecto registrado para iniciar una sesión.", volver:"Ver proyectos", carga:"Cargando sesiones",
+    carga:"Cargando sesiones",
     nueva:"Nueva sesión", clase:"Interfaz de sesión", chat:"Chat", elegirTerminal:"Terminal", ventana:"Este chat enviará los mensajes al proveedor configurado en el agente.", cerrar:"Cerrar terminal", agente:"Agente detectado", modo:"Modo de trabajo", iniciar:"Abrir terminal",
     cancelar:"Cancelar", vacio:"Todavía no hay sesiones abiertas.", activos:"Sesiones del proyecto",
     terminal:"Agente en terminal", carpeta:"Carpeta", accion:"Acción", finalizada:"La terminal terminó.",
@@ -23,7 +23,7 @@ const textos = {
     incompleta:"El búfer descartó parte de la salida anterior.", historial:"Sesión anterior", volverAbrir:"Nueva sesión",
   },
   en: {
-    proyecto:"Choose a registered project to start a session.", volver:"View projects", carga:"Loading sessions",
+    carga:"Loading sessions",
     nueva:"New session", clase:"Session interface", chat:"Chat", elegirTerminal:"Terminal", ventana:"This chat sends messages to the provider configured in the agent.", cerrar:"Close terminal", agente:"Detected agent", modo:"Work mode", iniciar:"Open terminal",
     cancelar:"Cancel", vacio:"No open sessions yet.", activos:"Project sessions",
     terminal:"Agent terminal", carpeta:"Folder", accion:"Action", finalizada:"The terminal exited.",
@@ -35,7 +35,7 @@ const textos = {
   },
 } as const;
 
-export function SesionesTerminal({projectId}: {projectId: string | null}) {
+export function SesionesTerminal({projectId}: {projectId: string}) {
   const {idioma} = useIdioma();
   const t = textos[idioma];
   const [objetivo, setObjetivo] = useState(() => leerObjetivo(projectId));
@@ -67,7 +67,6 @@ export function SesionesTerminal({projectId}: {projectId: string | null}) {
   }
 
   useEffect(() => {
-    if (!projectId) return;
     const control = new AbortController();
     void terminalAPI.listar(projectId, control.signal).then(datos => {
       if (control.signal.aborted) return;
@@ -88,7 +87,6 @@ export function SesionesTerminal({projectId}: {projectId: string | null}) {
     return () => control.abort();
   }, [projectId]);
 
-  if (!projectId) return <><Aviso tono="info">{t.proyecto}</Aviso><a href="#/proyectos">{t.volver}</a></>;
   if (!lista) return <EstadoCarga etiqueta={t.carga} />;
   const sesion = lista.find(s => s.id === actual);
   const proyecto = projectId;

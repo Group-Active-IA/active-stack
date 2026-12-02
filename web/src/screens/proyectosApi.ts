@@ -20,18 +20,8 @@ export interface InspeccionProyecto {
 
 export type OrigenProyecto = "open" | "create" | "clone";
 
-export const proyectoActivoClave = "active-stack.current-project";
-
-export function seleccionarProyecto(id: string) {
-  sessionStorage.setItem(proyectoActivoClave, id);
-}
-
-export function proyectoActivo(): string | null {
-  return sessionStorage.getItem(proyectoActivoClave);
-}
-
 export class ProyectoError extends Error {
-  constructor(public readonly codigo: string) {
+  constructor(public readonly codigo: string, public readonly status: number) {
     super(codigo);
   }
 }
@@ -49,12 +39,19 @@ export function crearApiProyectos(enviar: typeof fetch = fetch) {
     const respuesta = await fetchAPI(`/api/v1/projects${recurso}`, init, enviar);
     if (!respuesta.ok) {
       const cuerpo: { error?: string } = await respuesta.json().catch(() => ({}));
-      throw new ProyectoError(cuerpo.error ?? "registry");
+      throw new ProyectoError(cuerpo.error ?? "registry", respuesta.status);
     }
     return await respuesta.json() as T;
   }
   return {
     listar: (signal?: AbortSignal) => consultar<Proyecto[]>("", { signal }),
+    obtener: async (id: string, signal?: AbortSignal) => {
+      const proyecto = await consultar<Proyecto>("/" + encodeURIComponent(id), { signal });
+      if (proyecto?.id !== id || typeof proyecto.name !== "string" || typeof proyecto.path !== "string") {
+        throw new Error("Proyecto no válido");
+      }
+      return proyecto;
+    },
     directorio: (path: string) => consultar<Directorio>(`/directories?${new URLSearchParams({ path })}`),
     inspeccionar: (path: string) => consultar<InspeccionProyecto>(`/inspect?${new URLSearchParams({ path })}`),
     agregar: (proyecto: AltaProyecto) => consultar<Proyecto>("", {

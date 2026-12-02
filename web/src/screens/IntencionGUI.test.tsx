@@ -65,7 +65,7 @@ it("guarda el objetivo sólo al confirmar una creación cuyo proyecto existe", a
   fireEvent.click(screen.getByRole("button", {name:"Confirmar"}));
   await waitFor(() => expect(leerObjetivo("demo-id")?.agente).toBe("claude"));
   expect(leerObjetivo("demo-id")?.problema).toContain("copias de seguridad");
-  expect(location.hash).toBe("#/sesiones");
+  expect(location.hash).toBe("#/proyectos/demo-id/sesiones");
 });
 
 it("conserva el objetivo y confirma que el proyecto existe si el navegador rechaza el borrador", async () => {
@@ -91,7 +91,7 @@ it("conserva el objetivo y confirma que el proyecto existe si el navegador recha
   fireEvent.click(screen.getByRole("button", {name:"Confirmar"}));
   await screen.findByText(/El proyecto se creó/);
   expect((screen.getByLabelText("Describí el problema") as HTMLTextAreaElement).value).toBe("Conservar objetivo");
-  expect(screen.getByRole("link", {name:"Abrir Sesiones"}).getAttribute("href")).toBe("#/sesiones");
+  expect(screen.getByRole("link", {name:"Abrir Sesiones"}).getAttribute("href")).toBe("#/proyectos/demo-id/sesiones");
   expect(location.hash).toBe("");
   expect(request).toHaveBeenCalledTimes(3);
 });

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { rutaProyecto } from "../shell/rutas";
 import { useIdioma } from "../i18n/idioma";
 import { Aviso } from "../ui";
 import { RegistroProyectos } from "./RegistroProyectos";
@@ -44,7 +45,7 @@ export function IntencionGUI() {
   const [agent, setAgent] = useState("");
   const [datos, setDatos] = useState<PreferenciasGUI>();
   const [error, setError] = useState(false);
-  const [objetivoSinGuardar, setObjetivoSinGuardar] = useState(false);
+  const [proyectoSinObjetivo, setProyectoSinObjetivo] = useState<string>();
   useEffect(() => {
     const control = new AbortController();
     void consultarPreferencias(control.signal).then((respuesta) => {
@@ -71,15 +72,15 @@ export function IntencionGUI() {
         <option value="">{t.sinEjemplo}</option>
         {t.ejemplos.map(([nombre], index) => <option key={nombre} value={String(index)}>{nombre}</option>)}
       </select></label>
-      {objetivoSinGuardar && <><Aviso tono="error">{t.objetivoSinGuardar}</Aviso><a href="#/sesiones">{t.sesiones}</a></>}
+      {proyectoSinObjetivo && <><Aviso tono="error">{t.objetivoSinGuardar}</Aviso><a href={"#/" + rutaProyecto(proyectoSinObjetivo, "sesiones")}>{t.sesiones}</a></>}
       <RegistroProyectos intencion={{puedeCrear: Boolean(problema.trim()), alCrear: ({id}) => {
         try {
           guardarObjetivo(id, {problema: problema.trim(), agente:agent});
         } catch {
-          setObjetivoSinGuardar(true);
+          setProyectoSinObjetivo(id);
           return;
         }
-        window.location.hash = "#/sesiones";
+        window.location.hash = "#/" + rutaProyecto(id, "sesiones");
       }}} />
     </section>
     <section className={styles.panel}>

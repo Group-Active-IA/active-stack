@@ -1,4 +1,4 @@
-import { useEffect, useState, type Ref } from "react";
+import { useEffect, useState } from "react";
 import { fetchAPI } from "../generic/api";
 import { useIdioma } from "../i18n/idioma";
 import { Aviso, EstadoCarga } from "../ui";
@@ -24,7 +24,7 @@ interface ProyectoResumen {
 
 const texto = {
   es: {
-    resumen: "Resumen", arneses: "Arneses", seleccion: "Elegí un proyecto registrado para continuar.", proyectos: "Ver proyectos",
+    proyectos: "Ver proyectos",
     cargar: "Cargando proyecto", error: "No se pudo leer el proyecto.", repositorio: "Repositorio", rama: "Rama actual",
     worktrees: "Worktrees", detached: "HEAD separado", disponible: "Detectado", noDisponible: "No disponible",
     gitEnlazado: "La carpeta usa metadatos de Git enlazados. La rama y el conteo sólo están disponibles con metadatos en la carpeta registrada.",
@@ -38,7 +38,7 @@ const texto = {
       skipped: "Omitida", deferred: "Diferida", failed: "Falló", unknown: "No disponible"},
   },
   en: {
-    resumen: "Summary", arneses: "Harnesses", seleccion: "Choose a registered project to continue.", proyectos: "View projects",
+    proyectos: "View projects",
     cargar: "Loading project", error: "The project could not be read.", repositorio: "Repository", rama: "Current branch",
     worktrees: "Worktrees", detached: "Detached HEAD", disponible: "Detected", noDisponible: "Unavailable",
     gitEnlazado: "This folder uses linked Git metadata. The branch and count require metadata in the registered folder.",
@@ -106,13 +106,12 @@ function Resumen({ datos }: { datos: ProyectoResumen }) {
   </div>;
 }
 
-export function VistaProyecto({ id, vista, titulo }: { id: string | null; vista: Vista; titulo?: Ref<HTMLHeadingElement> }) {
+export function VistaProyecto({ id, vista }: { id: string; vista: Vista }) {
   const { idioma } = useIdioma();
   const t = texto[idioma];
   const [lectura, setLectura] = useState<Estado>({tipo: "cargando"});
 
   useEffect(() => {
-    if (!id) return;
     const control = new AbortController();
     void (async () => {
       try {
@@ -130,25 +129,17 @@ export function VistaProyecto({ id, vista, titulo }: { id: string | null; vista:
     return () => control.abort();
   }, [id]);
 
-  const datos = lectura.tipo === "listo" ? lectura.datos : null;
-  return <>
-    <h1 ref={titulo} tabIndex={-1}>{datos?.name ?? t[vista]}</h1>
-    {!id ? <><Aviso tono="info">{t.seleccion}</Aviso><a href="#/proyectos">{t.proyectos}</a></>
-      : lectura.tipo === "cargando" ? <EstadoCarga etiqueta={t.cargar} />
-      : !datos ? <><Aviso tono="error">{t.error}</Aviso><a href="#/proyectos">{t.proyectos}</a></>
-      : <>
-        <div className={estilos.secciones} role="group" aria-label={t.proyectos}>
-          <a href="#/resumen" aria-current={vista === "resumen" ? "page" : undefined}>{t.resumen}</a>
-          <a href="#/arneses" aria-current={vista === "arneses" ? "page" : undefined}>{t.arneses}</a>
-        </div>
-        {vista === "resumen" ? <Resumen datos={datos} /> :
-          <div className={estilos.arneses}>
-            <section><h2>{t.propios}</h2><ListaArneses entradas={datos.harnesses.own} /></section>
-            <section><h2>{t.heredados}</h2>
-              {datos.harnesses.inheritedAvailable ? <><p>{t.fuente}</p><ListaArneses entradas={datos.harnesses.inherited} /></>
-                : <p>{t.noDisponible}</p>}
-            </section>
-          </div>}
-      </>}
-  </>;
+  if (lectura.tipo === "cargando") return <EstadoCarga etiqueta={t.cargar} />;
+  if (lectura.tipo !== "listo") return <><Aviso tono="error">{t.error}</Aviso><a href="#/proyectos">{t.proyectos}</a></>;
+
+  const { datos } = lectura;
+  if (vista === "resumen") return <Resumen datos={datos} />;
+
+  return <div className={estilos.arneses}>
+    <section><h2>{t.propios}</h2><ListaArneses entradas={datos.harnesses.own} /></section>
+    <section><h2>{t.heredados}</h2>
+      {datos.harnesses.inheritedAvailable ? <><p>{t.fuente}</p><ListaArneses entradas={datos.harnesses.inherited} /></>
+        : <p>{t.noDisponible}</p>}
+    </section>
+  </div>;
 }
