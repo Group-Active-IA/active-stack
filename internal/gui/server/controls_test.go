@@ -287,8 +287,29 @@ func TestPublicRoutesAreAClosedList(t *testing.T) {
 			public = append(public, route.method+" "+route.path)
 		}
 	}
-	want := "GET /|GET /access.js|POST /api/v1/auth/exchange"
+	want := "GET /|GET /access.js|GET /favicon.ico|POST /api/v1/auth/exchange"
 	if got := strings.Join(public, "|"); got != want {
 		t.Fatalf("public routes = %s, want %s", got, want)
+	}
+}
+
+func TestFaviconIsPublicOnlyOnTheLocalOrigin(t *testing.T) {
+	s, _ := newTestServer(t)
+	for _, method := range []string{http.MethodGet, http.MethodHead} {
+		w := serve(s, request(s, method, "/favicon.ico", ""))
+		if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "image/svg+xml" {
+			t.Fatalf("%s favicon: status %d, content type %q", method, w.Code, w.Header().Get("Content-Type"))
+		}
+		if method == http.MethodGet && !strings.Contains(w.Body.String(), "<svg") {
+			t.Fatalf("favicon is not an SVG: %q", w.Body.String())
+		}
+	}
+	foreign := request(s, http.MethodGet, "/favicon.ico", "")
+	foreign.Header.Set("Origin", "http://127.0.0.1:1")
+	if w := serve(s, foreign); w.Code != http.StatusForbidden {
+		t.Fatalf("external origin: got %d, want 403", w.Code)
+	}
+	if w := serve(s, request(s, http.MethodGet, "/favicon.ico/extra", "")); w.Code != http.StatusUnauthorized {
+		t.Fatalf("unexpected public route: got %d, want 401", w.Code)
 	}
 }

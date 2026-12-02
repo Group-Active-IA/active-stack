@@ -176,6 +176,7 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 - **Hecho:** respuestas Q1–Q15 registradas, skills de diseño preparadas, contexto de Impeccable versionado y línea base verificada en Windows.
 - **Siguiente acción:** ejecutar G1 (Terminal y drivers). La prueba con Claude Code queda para otra persona al final de la fase.
 - **G1, CSP (Q4):** xterm puede aplicar estilos inline y los scripts quedan en self. Regresión Go vista en rojo y suite de server verde.
+- **G1, favicon (Gi-6, E-m2):** ruta pública local, marca embebida y regresión de aislamiento HTTP en verde.
 - **Mensaje para pegar:**
 
   ```

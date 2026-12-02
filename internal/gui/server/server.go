@@ -162,6 +162,7 @@ func (s *Server) routes() []route {
 	routes := []route{
 		{http.MethodGet, "/", true, s.servePage},
 		{http.MethodGet, "/access.js", true, serveScript},
+		{http.MethodGet, "/favicon.ico", true, serveFavicon},
 		{http.MethodPost, "/api/v1/auth/exchange", true, s.exchange},
 		{http.MethodGet, "/api/v1/meta", false, s.serveMeta},
 	}
