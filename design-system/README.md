@@ -6,6 +6,8 @@ Approval: approved (2026-12-01, por Juan Cruz)
 
 Base visual de la interfaz de Active Stack. La usa el frontend de `web/`. Desde el 2026-12-02 los cambios visuales no requieren mockup por pantalla: se guían por el sistema de diseño, las reglas de estructura y un contrato corto por pantalla.
 
+Las skills de diseño (Impeccable, emil-design-eng) proponen; este sistema decide. Si una propuesta se aparta de los tokens, se sube `Revision:` y se registra en el historial. Procedimiento en `docs/gui/Estado.md`.
+
 ## Historial
 
 - Política (2026-12-02): el modo pasa de `system-and-mockups` a `system-only` por pedido explícito de Juan Cruz. No cambia ningún valor visual, así que `Revision:` y `Approval:` se mantienen. Los mockups ya aprobados quedan como referencia de tono y estructura, no como especificación píxel a píxel. Motivo: definir un mockup por pestaña antes de implementar limita lo que aparece durante el desarrollo. Detalle en `docs/gui/auditoria-ui-2026-12-02.md`, sección 6.

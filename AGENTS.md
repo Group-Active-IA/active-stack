@@ -14,6 +14,8 @@ El trabajo activo es la **interfaz visual (GUI)** de Active Stack, en su **fase 
 
 Qué se corrige y por qué: [informe unificado](docs/gui/informe-unificado-ui-2026-12-02.md) y [auditoría](docs/gui/auditoria-ui-2026-12-02.md). Contexto de la construcción original: [índice de la interfaz](docs/gui/index.md), [propuesta](docs/gui/propuesta.md) y [reglas para trabajar en la UI](docs/reglas-para-trabajar-en-la-ui.md).
 
+Las pantallas se construyen con skills de diseño (Impeccable y emil-design-eng, instaladas por el agente en G0): ver «Skills de diseño» en `docs/gui/Estado.md`. El sistema de diseño aprobado (`design-system/`) manda sobre ellas.
+
 Durante la fase de mejoras, `docs/gui/Estado.md` prevalece sobre las reglas de ramas y PR de la UI y sobre «NUNCA build después de cambios» (compilar para verificar está autorizado). No prevalece sobre la seguridad: lo governance ALTO sigue marcado `[revisar]`.
 
 El resto del trabajo sobre el instalador sigue las reglas generales de este archivo.

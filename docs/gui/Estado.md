@@ -39,6 +39,55 @@ Durante un goal no se pregunta nada. Sin excepciones:
 - App real compilada a una carpeta temporal y levantada en otro puerto, con `HOME` descartable: capturas a 390×844 y 1440×900 de las pantallas tocadas, consola sin errores, y la prueba de aceptación de cada ítem.
 - Nunca declarar un hallazgo corregido sin haberlo visto corriendo. Si solo hay prueba unitaria, decirlo.
 - Guardar en Engram decisiones y causas raíz (`mem_save`).
+- En goals con pantallas: bucle de diseño por pantalla (máximo dos vueltas) según «Skills de diseño», y registrar en el commit qué se pulió.
+
+## Skills de diseño
+
+Qué se usa y por qué: [informe, sección 6.4](informe-unificado-ui-2026-12-02.md). Esta sección es el procedimiento.
+
+| Skill | Origen | Versión fijada | Rol |
+|---|---|---|---|
+| Impeccable | `pbakaus/impeccable` (Apache-2.0) | npm `4.13.0` | Núcleo: bucle de diseño, detector, hook |
+| emil-design-eng | `emilkowalski/skills`, `skills/emil-design-eng` (MIT) | `e8a175de22ae1e49370fc144c1f3bb9aeedf988d` | Núcleo: animación e interacción |
+| design-taste-frontend-v1 | `Leonxlnx/taste-skill`, `skills/taste-skill-v1` (MIT) | `b482f7a970abb98c4108d4a9f761e458c64cefc8` | Respaldo (no se instala salvo que falten las núcleo) |
+| frontend-design | `anthropics/skills`, `skills/frontend-design` | `6e83444ffacecd38b93d1be8381967de84a427f6` | Respaldo (ídem) |
+
+### Instalación (la hace el agente en G0 si Q13 es sí)
+
+1. **Detectar.** Mirar `~/.claude/skills/` (en PowerShell: `Get-ChildItem "$HOME\.claude\skills"`) y `~/.impeccable/`. Lo que ya esté instalado no se reinstala ni se pisa.
+2. **Impeccable, global.** Requiere Node (el repo ya exige Node 26 o superior para `web/`).
+
+```powershell
+npx impeccable@4.13.0 install --providers=claude --scope=global
+```
+
+   El instalador ofrece el hook de diseño: aceptarlo solo si Q14 es sí. Si el modo no interactivo no deja elegirlo, correr `npx impeccable@4.13.0 install --help` y usar la opción que corresponda `(TBD: verificar el flag del hook)`. Reiniciar Claude Code para que cargue la skill. Después, una vez por proyecto, `/impeccable init` (escribe `PRODUCT.md`): responder con `docs/gui/propuesta.md` y marcar `(TBD)` lo que no se pueda inferir. Luego `/impeccable document` para `DESIGN.md`, derivado de `design-system/`.
+3. **emil-design-eng, versión fijada.**
+
+```powershell
+$d = Join-Path $env:TEMP "as-skill-emil"
+git clone --filter=blob:none https://github.com/emilkowalski/skills $d
+git -C $d checkout e8a175de22ae1e49370fc144c1f3bb9aeedf988d
+Copy-Item "$d\skills\emil-design-eng" "$HOME\.claude\skills\emil-design-eng" -Recurse
+```
+
+   Las de respaldo se instalan igual, cambiando repo, subcarpeta y commit, solo si las núcleo no pudieron instalarse.
+4. **Comprobar.** Que `~/.claude/skills/emil-design-eng/SKILL.md` exista, que Impeccable responda en la sesión y que `npx impeccable detect --list-rules` liste reglas. Anotar versiones y commits en «Decisiones tomadas por defecto».
+5. **Si algo falla** (sin red, flag distinto, Node faltante): anotarlo en «Bloqueos», usar el respaldo de abajo y seguir. No se pregunta.
+
+### Bucle de diseño por pantalla (máximo dos vueltas)
+
+1. Implementar con las skills cargadas.
+2. App real en otro puerto; capturas a 390×844 y 1440×900.
+3. Auditar y criticar con Impeccable; correr `npx impeccable detect http://localhost:<puerto>` contra la app levantada.
+4. Pulir y animar (emil-design-eng para el movimiento).
+5. Recapturar, registrar qué se pulió y pasar a la siguiente pantalla.
+
+### Reglas
+
+- **El sistema de diseño manda.** `design-system/` decide; las skills proponen. Si una propuesta se aparta de los tokens, se sigue el sistema. Si conviene el cambio, subir `Revision:` en `design-system/README.md`, registrarlo y avisar en «Revisión final».
+- **Movimiento con propósito:** duraciones y curvas de `tokens.css`, `prefers-reduced-motion` respetado, nada de animar la terminal.
+- **Respaldo sin interrumpir:** sin Impeccable, usar la primera de emil-design-eng, design-taste-frontend-v1 o frontend-design que esté disponible; sin ninguna, lista manual de jerarquía, contraste, foco, estados y responsive. Anotar en «Validaciones para el usuario».
 
 ## Preguntas iniciales (una sola tanda)
 
@@ -58,6 +107,9 @@ Estado de la tanda: **pendiente**. Hacerlas juntas, con estos defaults. Registra
 | Q10 | U-11: verificar con la app real (390×844 y 1440×900) y tomar el Figma como referencia, sin un mockup por pantalla | Sí | pendiente |
 | Q11 | U-31: los 17 cambios archivados con «Visual verify: differences» no se reabren; el informe es la fuente | Sí | pendiente |
 | Q12 | Agentes reales instalados en esta máquina (Claude Code, Codex, OpenCode) para verificar los drivers | Responder cuáles hay | pendiente |
+| Q13 | Instalar las skills de diseño núcleo (Impeccable `4.13.0` global y emil-design-eng) desde las fuentes de «Skills de diseño», con versión fijada | Sí, las instala el agente en G0 | pendiente |
+| Q14 | Aceptar el hook de diseño de Impeccable (escribe en la configuración de Claude Code de esta máquina y revisa cada archivo de UI editado) | Sí | pendiente |
+| Q15 | Versionar `PRODUCT.md` y `.impeccable/config.json` generados por `/impeccable init` (`DESIGN.md` se deriva de `design-system/`) | Sí | pendiente |
 
 Fuera de alcance de esta fase, salvo que el usuario lo pida: selector nativo de carpeta y cupo por statusline (paso 9, governance ALTO), barra contraíble y «Esta máquina» (paso 6), modo de trabajo y Sesiones completa (paso 7), Codex y modelos (paso 8), alineación con el Figma (paso 11). Decisiones que los bloquean: U-3, U-5, U-6, U-12 a U-14, U-18 a U-20, U-30, U-32.
 
@@ -67,15 +119,15 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 
 ### G0: Preparación (paso 0)
 
-> Dejar la base lista: hacer las preguntas iniciales y registrar las respuestas, correr la línea base (`go test`, `go vet`, `npm test`, `typecheck`, `build`) y anotar cuántas pruebas hay en verde y qué falla de antes. La política `system-only` ya está integrada en esta rama (`design-system/README.md` y nota en GUI-00); este repo no tiene `.active-orchestrator-state.json`, así que el modo se registra en ese README. Sin código de producto. Terminar con `Estado.md` al día y push.
+> Dejar la base lista: hacer las preguntas iniciales y registrar las respuestas, instalar las skills de diseño según «Skills de diseño» (si Q13 es sí) y correr `/impeccable init`, correr la línea base (`go test`, `go vet`, `npm test`, `typecheck`, `build`) y anotar cuántas pruebas hay en verde y qué falla de antes. La política `system-only` ya está integrada en esta rama (`design-system/README.md` y nota en GUI-00); este repo no tiene `.active-orchestrator-state.json`, así que el modo se registra en ese README. Sin código de producto. Terminar con `Estado.md` al día y push.
 
 ### G1: Terminal y drivers (pasos 1A, 1B, 1C)
 
-> Con Claude Code real dentro del panel, la terminal se ve con colores, columnas alineadas y alto útil, y la consola del navegador no tiene errores de CSP. Cubre: CSP `style-src` (`internal/gui/server/controls.go:12`, Q4); `TerminalViewport.tsx:75` con `theme`, fuente concreta y alto `calc(100vh - 260px)` (Q5); drivers de Codex (hoy exige `0.171.0-alpha.13.2`) y OpenCode (solo 2.x) por rango o `initialize` (Q6); filtrar `CLAUDECODE` y `CLAUDE_CODE_*` (`subscriptionEnv()`); `usage_http.go` explica el fallo en vez de responder vacío; favicon sin autenticación; edición del chat de Claude (`internal/gui/session/chat.go:52`, Q7). IDs: E-B1, E-B4, E-B3, E-P1 a E-P4, E-m2, Gi-4, Gi-6, SES-01 a SES-04, M-07 (arranque). Aceptación: 191 a 0 errores de consola en una sesión nueva; chat de Codex y OpenCode arrancan o muestran un motivo claro.
+> Con una pasada liviana del bucle de diseño (ver «Skills de diseño»). Con Claude Code real dentro del panel, la terminal se ve con colores, columnas alineadas y alto útil, y la consola del navegador no tiene errores de CSP. Cubre: CSP `style-src` (`internal/gui/server/controls.go:12`, Q4); `TerminalViewport.tsx:75` con `theme`, fuente concreta y alto `calc(100vh - 260px)` (Q5); drivers de Codex (hoy exige `0.171.0-alpha.13.2`) y OpenCode (solo 2.x) por rango o `initialize` (Q6); filtrar `CLAUDECODE` y `CLAUDE_CODE_*` (`subscriptionEnv()`); `usage_http.go` explica el fallo en vez de responder vacío; favicon sin autenticación; edición del chat de Claude (`internal/gui/session/chat.go:52`, Q7). IDs: E-B1, E-B4, E-B3, E-P1 a E-P4, E-m2, Gi-4, Gi-6, SES-01 a SES-04, M-07 (arranque). Aceptación: 191 a 0 errores de consola en una sesión nueva; chat de Codex y OpenCode arrancan o muestran un motivo claro.
 
 ### G2: Contexto de proyecto (paso 2B)
 
-> El proyecto activo está en la URL, se valida y se muestra; la barra de proyecto aparece solo con proyecto elegido; todas las pantallas de proyecto dicen nombre y carpeta; hay un solo componente y un solo texto de «elegí un proyecto». IDs: NAV-01 a NAV-05, NAV-18, M-20, M-04, M-05, Gi-0, Gi-0a, Gi-0b, Gi-0c, Gi-5, G-03, G-04, G-06, G-21, G-22, E-M1. Aceptación (M-20): A → lista → B → Atrás dos veces = A, Adelante dos veces = B; `#/sesiones` sin proyecto pide elegir uno.
+> Con el bucle de diseño por pantalla (ver «Skills de diseño»). El proyecto activo está en la URL, se valida y se muestra; la barra de proyecto aparece solo con proyecto elegido; todas las pantallas de proyecto dicen nombre y carpeta; hay un solo componente y un solo texto de «elegí un proyecto». IDs: NAV-01 a NAV-05, NAV-18, M-20, M-04, M-05, Gi-0, Gi-0a, Gi-0b, Gi-0c, Gi-5, G-03, G-04, G-06, G-21, G-22, E-M1. Aceptación (M-20): A → lista → B → Atrás dos veces = A, Adelante dos veces = B; `#/sesiones` sin proyecto pide elegir uno.
 
 ### G3: Ciclo de vida de sesiones (paso 3)
 
@@ -83,15 +135,15 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 
 ### G4: Cimientos visuales (paso 2A)
 
-> Shell sin desborde, logo definitivo sin chip PROVISORIO, `Boton` con todas sus variantes y estados, foco visible, jerarquía tipográfica y un componente de campo común; ningún `<button>` crudo. IDs: VIS-01, 02, 04 a 07, 11 a 13, 19, G-01, G-02, E-M11.
+> Con el bucle de diseño por pantalla (ver «Skills de diseño»). Shell sin desborde, logo definitivo sin chip PROVISORIO, `Boton` con todas sus variantes y estados, foco visible, jerarquía tipográfica y un componente de campo común; ningún `<button>` crudo. IDs: VIS-01, 02, 04 a 07, 11 a 13, 19, G-01, G-02, E-M11.
 
 ### G5: Chat (paso 4)
 
-> El arranque fallido del chat se recupera con un diagnóstico, el chat es una sesión más de la lista (no se destruye al cambiar de pestaña) y el composer y los recuadros siguen el sistema de diseño. IDs: M-07, SES-11, SES-15, SES-18, G-08, G-10, G-43, E-B3. Depende de G1 y G4.
+> Con el bucle de diseño por pantalla (ver «Skills de diseño»). El arranque fallido del chat se recupera con un diagnóstico, el chat es una sesión más de la lista (no se destruye al cambiar de pestaña) y el composer y los recuadros siguen el sistema de diseño. IDs: M-07, SES-11, SES-15, SES-18, G-08, G-10, G-43, E-B3. Depende de G1 y G4.
 
 ### G6: Pantallas de proyecto (paso 5)
 
-> Proyectos como tablero (contadores, filtros, estado y rama), Fundación con la información por fase que el backend ya entrega, Arneses con la versión instalada, Resumen y Trabajo con contrato, alta de carpeta que abre el proyecto. IDs: Gi-1, E-M2, E-M7, NAV-06, NAV-08, NAV-15, NAV-16, M-09 a M-12. Depende de G2.
+> Con el bucle de diseño por pantalla (ver «Skills de diseño»). Proyectos como tablero (contadores, filtros, estado y rama), Fundación con la información por fase que el backend ya entrega, Arneses con la versión instalada, Resumen y Trabajo con contrato, alta de carpeta que abre el proyecto. IDs: Gi-1, E-M2, E-M7, NAV-06, NAV-08, NAV-15, NAV-16, M-09 a M-12. Depende de G2.
 
 ## Punto de reanudación
 
