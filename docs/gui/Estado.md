@@ -174,7 +174,7 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 - **Goal cerrado:** G0.
 - **Goal actual:** G1.
 - **Hecho:** respuestas Q1–Q15 registradas, skills de diseño preparadas, contexto de Impeccable versionado y línea base verificada en Windows.
-- **Siguiente acción:** incorporar la evidencia con Claude Code real al cierre de la fase, según Q12. G1 conserva el goal activo hasta esa validación.
+- **Siguiente acción:** incorporar la evidencia con Claude Code real al cierre de la fase, según Q12. El cierre de G1 queda bloqueado hasta esa validación.
 - **G1, CSP (Q4):** xterm puede aplicar estilos inline y los scripts quedan en self. Regresión Go vista en rojo y suite de server verde.
 - **G1, favicon (Gi-6, E-m2):** ruta pública local, marca embebida y regresión de aislamiento HTTP en verde.
 - **G1, cupo:** API distingue proveedor sin soporte, apagado, fallo al consultar y ausencia de ventanas. La prueba de contrato está en verde.
