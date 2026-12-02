@@ -154,6 +154,7 @@ func TestChatStartReportsSafeFailure(t *testing.T) {
 		{"driver", "{\"projectId\":\"project\",\"agent\":\"opencode\",\"directoryChoice\":\"current\"}", "agent_start"},
 		{"project", "{\"projectId\":\"absent\",\"agent\":\"opencode\",\"directoryChoice\":\"current\"}", "project_unavailable"},
 		{"missing", "{\"projectId\":\"project\",\"agent\":\"codex\",\"directoryChoice\":\"current\"}", "agent_missing"},
+		{"worktree", "{\"projectId\":\"project\",\"agent\":\"opencode\",\"directoryChoice\":\"isolated\"}", "workspace_unavailable"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := httptest.NewRecorder()

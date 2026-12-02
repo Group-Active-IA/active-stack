@@ -176,6 +176,7 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 - **Hecho:** respuestas Q1–Q15 registradas, skills de diseño preparadas, contexto de Impeccable versionado y línea base verificada en Windows.
 - **G1, aceptación pendiente:** el usuario difirió la validación con Claude Code real al cierre de la fase y autorizó avanzar con G2 (2026-12-02, Q12).
 - **Siguiente acción:** retomar G5 (chat) con la revisión 3 del sistema de diseño aprobada el 2026-12-02. La aceptación diferida de G1 sigue en la revisión final.
+- **G5, API:** listado de chats por proyecto y recuperación paginada por cursor, incluidos chats terminados hasta su cierre explícito. El panel retiene hasta 1.024 eventos y 4 MiB de texto por chat en memoria. Pasaron las regresiones de alcance, cierre, paginación y diagnóstico de worktree, además de Go y go vet para GUI y app. Sigue la integración web.
 - **G1, CSP (Q4):** xterm puede aplicar estilos inline y los scripts quedan en self. Regresión Go vista en rojo y suite de server verde.
 - **G1, favicon (Gi-6, E-m2):** ruta pública local, marca embebida y regresión de aislamiento HTTP en verde.
 - **G1, cupo:** API distingue proveedor sin soporte, apagado, fallo al consultar y ausencia de ventanas. La prueba de contrato está en verde.

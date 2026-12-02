@@ -47,11 +47,12 @@ func (m *Manager) ServeTerminals(w http.ResponseWriter, r *http.Request) {
 		writeReply(w, struct {
 			Programs       []Program                       `json:"programs"`
 			Sessions       []Session                       `json:"sessions"`
+			ChatSessions   []chatSession                   `json:"chatSessions"`
 			Supported      bool                            `json:"supported"`
 			CaptureEnabled bool                            `json:"captureEnabled"`
 			Workspace      Workspace                       `json:"workspace"`
 			ChatDrivers    map[string]drivers.Capabilities `json:"chatDrivers"`
-		}{m.Programs(), m.List(id), terminalSupported(), m.store != nil && m.store.Enabled(id), workspace, m.listChatDrivers()}, nil)
+		}{m.Programs(), m.List(id), m.listChats(id), terminalSupported(), m.store != nil && m.store.Enabled(id), workspace, m.listChatDrivers()}, nil)
 	case "POST /api/v1/sessions":
 		choice := request.DirectoryChoice
 		if choice == "" {

@@ -53,6 +53,8 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		data, err := c.output(0)
+		metadata := c.metadata(data.Running)
+		data.Session = &metadata
 		writeReply(w, data, err)
 	case "/api/v1/chat/events":
 		q := r.URL.Query()

@@ -6,6 +6,8 @@ import (
 	"encoding/hex"
 	"errors"
 	"os"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -13,18 +15,26 @@ import (
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers/claude"
 )
 
-const maxChatEvents = 128
+const (
+	maxChatEvents = 1024
+	maxChatText   = 4 << 20
+)
 
 type chat struct {
 	mu            sync.Mutex
 	id            string
 	project       string
 	agent         string
+	agentName     string
 	directory     string
+	branch        string
+	isolated      bool
 	running       bool
+	busy          bool
 	session       drivers.Session
 	cancel        context.CancelFunc
 	events        []chatEvent
+	eventText     int
 	sequence      uint64
 	pending       *pendingChatApproval
 	capabilities  drivers.Capabilities
@@ -38,11 +48,33 @@ type chatEvent struct {
 	drivers.Event
 }
 
+func chatTextSize(event drivers.Event) int {
+	size := len(event.Type) + len(event.Text) + len(event.RequestID) + len(event.Decision) + len(event.Reason)
+	if event.Usage != nil {
+		size += len(event.Usage.Model)
+	}
+	return size
+}
+
+type chatSession struct {
+	ID        string `json:"id"`
+	ProjectID string `json:"projectId"`
+	Directory string `json:"directory"`
+	Agent     string `json:"agent"`
+	AgentName string `json:"agentName"`
+	Branch    string `json:"branch,omitempty"`
+	Isolated  bool   `json:"isolated,omitempty"`
+	Running   bool   `json:"running"`
+}
+
 type chatOutput struct {
 	ID      string                  `json:"id"`
+	Session *chatSession            `json:"session,omitempty"`
 	Events  []chatEvent             `json:"events"`
 	Pending *pendingChatApproval    `json:"pending,omitempty"`
 	Running bool                    `json:"running"`
+	Busy    bool                    `json:"busy"`
+	HasMore bool                    `json:"hasMore"`
 	Dropped bool                    `json:"dropped"`
 	Details *drivers.SessionDetails `json:"details,omitempty"`
 }
@@ -76,6 +108,28 @@ func (m *Manager) listChatDrivers() map[string]drivers.Capabilities {
 	return out
 }
 
+func (m *Manager) listChats(project string) []chatSession {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := []chatSession{}
+	for _, c := range m.chats {
+		if c.project != project {
+			continue
+		}
+		c.mu.Lock()
+		out = append(out, c.metadata(c.running))
+		c.mu.Unlock()
+	}
+	slices.SortFunc(out, func(a, b chatSession) int { return strings.Compare(a.ID, b.ID) })
+	return out
+}
+
+// Only the supplied running snapshot can change after publication.
+func (c *chat) metadata(running bool) chatSession {
+	return chatSession{ID: c.id, ProjectID: c.project, Directory: c.directory,
+		Agent: c.agent, AgentName: c.agentName, Branch: c.branch, Isolated: c.isolated, Running: running}
+}
+
 type chatStartFailure string
 
 func (e chatStartFailure) Error() string { return string(e) }
@@ -100,6 +154,7 @@ func classifyChatStartFailure(err error) chatStartFailure {
 
 type chatReservation struct {
 	directory string
+	branch    string
 	cancel    context.CancelFunc
 	done      chan struct{}
 }
@@ -123,6 +178,9 @@ func (m *Manager) startChat(request context.Context, project, agent string, choi
 		return nil, err
 	}
 	defer close(reservation.done)
+	if choice == DirectoryCurrent {
+		reservation.branch = m.workspacePolicy.describe(reservation.directory).Branch
+	}
 
 	// The request can cancel initialization. A published chat has a longer
 	// lifetime and is cancelled by the session manager or its own exit.
@@ -144,7 +202,12 @@ func (m *Manager) startChat(request context.Context, project, agent string, choi
 
 	m.mu.Lock()
 	if err == nil && request.Err() == nil && !m.closed {
-		c := &chat{id: id, project: project, agent: agent, directory: reservation.directory, running: true, session: session, cancel: cancel,
+		name := m.programs[agent].Name
+		if name == "" {
+			name = agent
+		}
+		c := &chat{id: id, project: project, agent: agent, agentName: name, directory: reservation.directory,
+			branch: reservation.branch, isolated: choice == DirectoryIsolated, running: true, session: session, cancel: cancel,
 			capabilities: driver.Capabilities(), approvalTTL: approvalLifetime, approvalsSeen: make(map[string]struct{}), done: make(chan struct{})}
 		delete(m.startingChats, id)
 		m.chats[id] = c
@@ -193,9 +256,9 @@ func (m *Manager) reserveChat(id, agent string, choice DirectoryChoice, allowSha
 	case DirectoryIsolated:
 		tree, err := m.workspacePolicy.create(start.directory, id)
 		if err != nil {
-			return nil, ErrUnavailable
+			return nil, chatStartFailure("workspace_unavailable")
 		}
-		start.directory = tree.path
+		start.directory, start.branch = tree.path, tree.branch
 	default:
 		return nil, ErrInvalid
 	}
@@ -256,6 +319,7 @@ events:
 	}
 	c.mu.Lock()
 	c.running = false
+	c.busy = false
 	if c.pending != nil {
 		id := c.pending.ID
 		c.clearApproval()
@@ -268,11 +332,28 @@ events:
 // appendEvent is called with the chat mutex held.
 func (c *chat) appendEvent(event drivers.Event) {
 	event.Approval = nil
-	c.sequence++
-	if len(c.events) == maxChatEvents {
-		c.events = append(c.events[:0], c.events[1:]...)
+	switch event.Type {
+	case "turn.started":
+		c.busy = true
+	case "turn.completed", "turn.failed", "turn.cancelled":
+		c.busy = false
 	}
+	c.sequence++
+	size := chatTextSize(event)
+	if size > maxChatText {
+		// Keep a contiguous suffix so cursors can report the gap accurately.
+		c.events = nil
+		c.eventText = 0
+		return
+	}
+	remove := 0
+	for len(c.events)-remove >= maxChatEvents || c.eventText+size > maxChatText {
+		c.eventText -= chatTextSize(c.events[remove].Event)
+		remove++
+	}
+	c.events = slices.Delete(c.events, 0, remove)
 	c.events = append(c.events, chatEvent{c.sequence, event})
+	c.eventText += size
 }
 
 func (m *Manager) getChat(project, id string) (*chat, error) {
@@ -303,7 +384,7 @@ func (c *chat) output(after uint64) (chatOutput, error) {
 		}
 	}
 	return chatOutput{ID: c.id, Events: append([]chatEvent{}, c.events[offset:end]...),
-		Pending: c.pending, Running: c.running || end < uint64(len(c.events)), Dropped: dropped, Details: details}, nil
+		Pending: c.pending, Running: c.running, Busy: c.busy, HasMore: end < uint64(len(c.events)), Dropped: dropped, Details: details}, nil
 }
 
 func (m *Manager) stopChat(c *chat) error {
