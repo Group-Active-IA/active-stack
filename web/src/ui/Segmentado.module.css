@@ -1,0 +1,10 @@
+.grupo {
+  display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: var(--as-space-1);
+  padding: var(--as-space-1);
+  border: 1px solid var(--as-color-control-border);
+  border-radius: var(--as-radius-lg);
+  background: var(--as-color-surface);
+}

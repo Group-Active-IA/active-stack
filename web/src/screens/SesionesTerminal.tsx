@@ -4,7 +4,7 @@ import { borrarObjetivo, leerObjetivo } from "./preferenciasGUI";
 import { ChatAgente, type PerfilChat } from "../agents/ChatAgente";
 import { GuardarSesion } from "./GuardarSesion";
 import { useIdioma } from "../i18n/idioma";
-import { Aviso, Boton, EstadoCarga } from "../ui";
+import { Aviso, Boton, Campo, EstadoCarga } from "../ui";
 import { Icono } from "../ui/Icono";
 import { ConfirmarCierreSesion } from "./ConfirmarCierreSesion";
 import { ErrorCarpetaCompartida, terminalAPI, type CarpetaTrabajo, type DirectorioSesion, type ModoTrabajo, type SesionTerminal } from "./terminalApi";
@@ -226,11 +226,12 @@ export function SesionesTerminal({projectId}: {projectId: string}) {
         const nombre = `${s.agentName} · ${i+1}`;
         return <div className={estilos.pestana} key={s.id}>
           <Boton aria-pressed={s.id === actual && !chatActivo} disabled={ocupado}
-            variante={s.id === actual && !chatActivo ? "primario" : "secundario"} onClick={() => {setChat(undefined); seleccionar(s.id);}}>
+            onClick={() => {setChat(undefined); seleccionar(s.id);}}>
             {nombre}
           </Boton>
-          <Boton aria-label={t.cerrar(nombre)} title={t.cerrar(nombre)} disabled={ocupado}
-            onClick={() => void pedirCierre(s, nombre)}><Icono nombre="cerrar" /></Boton>
+          <Boton variante="fantasma" icono={<Icono nombre="cerrar" />}
+            aria-label={t.cerrar(nombre)} title={t.cerrar(nombre)} disabled={ocupado}
+            onClick={() => void pedirCierre(s, nombre)} />
         </div>;
       })}
       <Boton data-nueva disabled={ocupado || !soportado || !programas.length || Boolean(chatActivo)} onClick={() => setMostrando(!mostrando)}>{t.nueva}</Boton>
@@ -255,15 +256,15 @@ export function SesionesTerminal({projectId}: {projectId: string}) {
       : programas.length === 0 ? <Aviso tono="info">{t.noInstalado}</Aviso> : null)}
     {mostrando && <form className={estilos.panel} onSubmit={e => {e.preventDefault(); if (!workspace) void abrir();}}>
       <h2>{t.nueva}</h2>
-      <label>{t.agente}<select value={agente} onChange={e => {setAgente(e.target.value); setUsarChat(false);}}>
+      <Campo como="select" etiqueta={t.agente} value={agente} onChange={e => {setAgente(e.target.value); setUsarChat(false);}}>
         {programas.map(programa => <option key={programa.id} value={programa.id}>{programa.name}</option>)}
-      </select></label>
-      <label>{t.modo}<select value={modo} onChange={e => setModo(e.target.value === "ODD" ? "ODD" : "SDD")}>
+      </Campo>
+      <Campo como="select" etiqueta={t.modo} value={modo} onChange={e => setModo(e.target.value === "ODD" ? "ODD" : "SDD")}>
         <option>SDD</option><option>ODD</option>
-      </select></label>
-      {perfiles[agente]?.chat && <label>{t.clase}<select value={usarChat ? "chat" : "terminal"} onChange={e => setUsarChat(e.target.value === "chat")}>
+      </Campo>
+      {perfiles[agente]?.chat && <Campo como="select" etiqueta={t.clase} value={usarChat ? "chat" : "terminal"} onChange={e => setUsarChat(e.target.value === "chat")}>
         <option value="terminal">{t.elegirTerminal}</option><option value="chat">{t.chat}</option>
-      </select></label>}
+      </Campo>}
       {perfiles[agente]?.chat && usarChat && <Aviso tono="info">{t.ventana}</Aviso>}
       {workspace && <SeleccionCarpeta estado={workspace} seleccion={carpeta} cambiar={setCarpeta} ocupado={ocupado} continuar={abrir} />}
       <div className={estilos.sesiones}>

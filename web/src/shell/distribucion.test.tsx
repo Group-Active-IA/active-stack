@@ -20,6 +20,9 @@ describe("distribución", () => {
     expect(screen.getByRole("navigation", { name: "Navegación principal" })).toBeDefined();
     expect(screen.getByRole("group", { name: "Idioma" })).toBeDefined();
     expect(screen.getByText("Solo en esta máquina")).toBeDefined();
+    expect(screen.getByText("Active Stack")).toBeDefined();
+    expect(screen.getByText("Panel local")).toBeDefined();
+    expect(screen.getByText(window.location.host)).toBeDefined();
   });
 
   it("las entradas globales siguen en el DOM cuando se pliega el menú", () => {

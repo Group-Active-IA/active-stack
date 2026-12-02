@@ -12,6 +12,7 @@ colors:
   text-faint: "#636b7a"
   line: "#e3e6eb"
   line-strong: "#d2d6de"
+  control-border: "#768092"
   accent: "#4b32b8"
   accent-bright: "#7a5cf0"
   accent-deep: "#1e1450"
@@ -42,7 +43,7 @@ colors:
 typography:
   heading:
     fontFamily: "\"Inter\", system-ui, -apple-system, \"Segoe UI\", sans-serif"
-    fontSize: "1.25rem"
+    fontSize: "1.625rem"
     fontWeight: 700
     lineHeight: 1.25
   body:
@@ -100,17 +101,17 @@ components:
 
 ## Overview
 
-La referencia deriva del [sistema de diseño aprobado, revisión 2](design-system/README.md). Los valores de [tokens.css](design-system/tokens.css) gobiernan la implementación. La herramienta mantiene una densidad técnica con navegación oscura, contenido claro y violeta para acciones y selección. La identidad usa el logo provisorio del repositorio (TBD).
+La referencia deriva del [sistema de diseño, revisión 3](design-system/README.md). Los valores de [tokens.css](design-system/tokens.css) gobiernan la implementación. La herramienta mantiene una densidad técnica con navegación oscura, contenido claro y violeta para acciones y selección. La identidad usa un cuadrado violeta con las iniciales blancas «AS».
 
 ## Colors
 
 - Reservar el acento violeta para acciones primarias, selección y foco.
-- Usar las superficies claras y los bordes de bajo contraste para agrupar contenido. Aplicar los colores de barra lateral solo en la navegación oscura.
+- Usar bordes discretos para agrupar contenido y el token `control-border` para identificar campos y botones secundarios. Aplicar los colores de barra lateral solo en la navegación oscura.
 - Combinar éxito, advertencia, error e información con texto. Usar las parejas de fondo y texto del estado.
 
 ## Typography
 
-Inter para la interfaz y JetBrains Mono para rutas, comandos y código. La elección monoespaciada sigue pendiente de confirmación con Figma (TBD). Los tamaños y pesos salen de la escala aprobada.
+Inter para la interfaz y JetBrains Mono para rutas, comandos y código. La elección monoespaciada sigue pendiente de confirmación con Figma (TBD). Los encabezados de niveles 1, 2 y 3 usan 26, 15 y 13 px respectivamente.
 
 ## Layout
 
@@ -126,7 +127,8 @@ Usar los radios del sistema para controles y tarjetas, y la forma de píldora pa
 
 ## Components
 
-- El botón primario usa el acento y pasa al violeta profundo en hover. El secundario usa superficie y borde. Los estados deshabilitado, ocupado y de foco tienen tratamientos propios.
+- El botón primario usa el acento, el secundario una superficie con borde y el de peligro un fondo y borde propios. Hay variantes fantasma, lateral y de enlace, dos tamaños y soporte de ícono. Los estados deshabilitado, ocupado y de foco tienen tratamientos propios.
+- Campo comparte el borde, el foco y los estados de los controles de texto, selectores y archivos. Las áreas de texto se pueden ampliar en vertical.
 - La navegación destaca la página activa con fondo y peso tipográfico. Las pestañas usan el acento y un borde inferior para indicar selección.
 - Las insignias muestran el nombre del estado. Los avisos y estados vacíos explican la situación con texto.
 - Usar el anillo de foco del sistema y conservar el contorno para alto contraste de Windows. Aplicar las duraciones del sistema y respetar `prefers-reduced-motion`.

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useIdioma } from "../i18n/idioma";
-import { Aviso, Boton, EstadoCarga } from "../ui";
+import { Aviso, Boton, Campo, EstadoCarga } from "../ui";
 import { consultarPreferencias, type PreferenciasGUI, type PreferenciaSesion } from "./preferenciasGUI";
 import styles from "./IntencionGUI.module.css";
 
@@ -65,7 +65,7 @@ export function ConfiguracionGUI() {
       <h2>{t.valores}</h2>
       {!datos && !aviso && <EstadoCarga etiqueta={t.cargando} />}
       {datos && <form onSubmit={(evento) => { evento.preventDefault(); void guardar(); }}>
-        <label>{t.agente}<select value={values.agent} disabled={ocupado} onChange={(evento) => {
+        <Campo como="select" etiqueta={t.agente} value={values.agent} disabled={ocupado} onChange={(evento) => {
           setAviso(undefined);
           setValues({ agent:evento.target.value, model:"" });
         }}>
@@ -73,14 +73,14 @@ export function ConfiguracionGUI() {
           {datos.agents.map((agente) => <option key={agente.id} value={agente.id} disabled={!agente.available && agente.id !== datos.values.agent}>
             {agente.name}{agente.available ? "" : ` · ${t.sinInstalar}`}
           </option>)}
-        </select></label>
-        <label>{t.modelo}<select value={values.model} disabled={ocupado || !modelos.length} onChange={(evento) => {
+        </Campo>
+        <Campo como="select" etiqueta={t.modelo} value={values.model} disabled={ocupado || !modelos.length} onChange={(evento) => {
           setAviso(undefined);
           setValues({ ...values, model:evento.target.value });
         }}>
           <option value="">{t.nativo}</option>
           {modelos.map((modelo) => <option key={modelo}>{modelo}</option>)}
-        </select></label>
+        </Campo>
         {values.agent && !modelos.length && <p>{t.sinModelo}</p>}
         <Boton type="submit" variante="primario" enCurso={ocupado}
           disabled={datos.values.agent === values.agent && datos.values.model === values.model}>{t.guardar}</Boton>

@@ -1,4 +1,4 @@
-/* Active Stack — tokens de diseño. Revisión 2.
+/* Active Stack — tokens de diseño. Revisión 3.
    Fuente: archivo de Figma "Interfaz Active Stack", sección "Fusión · Active Stack UI",
    pantalla "Proyecto · Sesiones · SDD" (39 colores leídos el 2026-12-01).
    Valores marcados (TBD) no se pudieron leer de Figma y son provisorios. */
@@ -16,6 +16,7 @@
   --as-color-text-faint: #636b7a;
   --as-color-line: #e3e6eb;
   --as-color-line-strong: #d2d6de;
+  --as-color-control-border: #768092;
 
   /* Color: acento */
   --as-color-accent: #4b32b8;
@@ -83,7 +84,8 @@
   --as-shadow-pop: 0 8px 24px rgb(22 24 29 / 14%);
 
   /* Foco */
-  --as-focus-ring: 0 0 0 2px var(--as-color-surface), 0 0 0 4px var(--as-color-accent-bright);
+  --as-focus-gap: var(--as-color-surface);
+  --as-focus-ring: 0 0 0 2px var(--as-focus-gap);
 
   /* Movimiento */
   --as-motion-fast: 120ms;
@@ -96,11 +98,14 @@
   --as-bp-narrow: 48rem;
 }
 
-/* El contorno transparente no se ve normalmente, pero el modo de alto contraste de Windows lo pinta. */
 :focus-visible {
-  outline: 2px solid transparent;
+  outline: 2px solid var(--as-color-accent-bright);
   outline-offset: 2px;
   box-shadow: var(--as-focus-ring);
+}
+
+@media (forced-colors: active) {
+  :focus-visible { outline-color: Highlight; }
 }
 
 @media (prefers-reduced-motion: reduce) {

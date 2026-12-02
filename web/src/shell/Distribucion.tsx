@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import logo from "../../../design-system/assets/logo.svg";
 import { useIdioma } from "../i18n/idioma";
 import type { Proyecto } from "../screens/proyectosApi";
+import { Boton } from "../ui/Boton";
 import type { Ruta } from "./rutas";
 import estilos from "./Distribucion.module.css";
 import { NOMBRE_MARCA } from "./marca";
@@ -31,22 +32,26 @@ export function Distribucion({ actual, ruta, proyecto, children }: { actual: str
       <aside className={estilos.lateral}>
         <div className={estilos.marca}>
           <img src={logo} alt="" className={estilos.logo} />
-          <span className={estilos.nombre}>{NOMBRE_MARCA}</span>
+          <div className={estilos.textoMarca}>
+            <span className={estilos.nombre}>{NOMBRE_MARCA}</span>
+            <span className={estilos.subtitulo}>{t("nav.panelLocal")}</span>
+          </div>
         </div>
-        <button
+        <Boton
           ref={menu}
-          type="button"
+          variante="lateral"
           className={estilos.menu}
           aria-expanded={abierto}
           aria-controls={idNav}
           onClick={() => setAbierto((a) => !a)}
         >
           {t("nav.menu")}
-        </button>
+        </Boton>
         <Navegacion actual={ruta} proyecto={proyecto} id={idNav} abierta={abierto} alSeleccionar={seleccionarRuta} />
-        <div className={estilos.local}>
+        <div className={estilos.local} title={t("nav.local")}>
           <span className={estilos.punto} aria-hidden="true" />
           <span className={estilos.textoLocal}>{t("nav.local")}</span>
+          <span className={estilos.direccion}>{window.location.host}</span>
         </div>
       </aside>
       <div className={estilos.contenido}>

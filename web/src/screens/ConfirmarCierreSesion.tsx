@@ -39,7 +39,7 @@ export function ConfirmarCierreSesion({ titulo, cancelar, confirmar }: {
     <p id={id + "-detalle"}>{t.detalle}</p>
     <div className={estilos.accionesCierre}>
       <Boton autoFocus onClick={() => cerrar(cancelar)}>{t.cancelar}</Boton>
-      <Boton variante="primario" onClick={() => cerrar(confirmar)}>{t.confirmar}</Boton>
+      <Boton variante="peligro" onClick={() => cerrar(confirmar)}>{t.confirmar}</Boton>
     </div>
   </dialog>;
 }

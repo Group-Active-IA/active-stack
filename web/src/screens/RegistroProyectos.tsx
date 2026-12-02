@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { rutaProyecto } from "../shell/rutas";
 import { useIdioma } from "../i18n/idioma";
-import { Aviso, Boton, EstadoCarga } from "../ui";
+import { Aviso, Boton, Campo, EnlaceAccion, EstadoCarga, Segmentado } from "../ui";
 import {
   crearApiProyectos, ProyectoError,
   type AltaProyecto, type Directorio, type InspeccionProyecto, type OrigenProyecto, type Proyecto,
@@ -149,26 +149,28 @@ export function RegistroProyectos({ enviar, intencion }: {
   return (
     <div className={estilos.registro}>
       {!intencion && <><p>{texto.intro}</p>
-      <div role="group" aria-label={texto.origin} className={estilos.origenes}>
-        {origenes.map(item => (
-          <button type="button" key={item} aria-pressed={item === origen} disabled={ocupado} onClick={() => {
-            cambiarOrigen(item);
-            cambiarSeleccion(null);
-            cambiarInspeccion(null);
-            cambiarError("");
-          }}>
-            <strong>{texto[item][0]}</strong><small>{texto[item][1]}</small>
-          </button>
-        ))}
-      </div>
+      <Segmentado etiqueta={texto.origin} valor={origen} disabled={ocupado} disposicion="tarjetas" className={estilos.origenes}
+        opciones={origenes.map(item => ({
+          valor: item,
+          contenido: <span><strong>{texto[item][0]}</strong><small>{texto[item][1]}</small></span>,
+        }))}
+        cambiar={item => {
+          cambiarOrigen(item);
+          cambiarSeleccion(null);
+          cambiarInspeccion(null);
+          cambiarError("");
+        }} />
       </>}
       <form className={intencion ? estilos.formularioIntencion : estilos.panel} onSubmit={enviarFormulario}>
-        {origen === "create" && <label>{texto.name}<input value={nombre} onChange={e => cambiarNombre(e.target.value)} required /></label>}
-        {origen === "clone" && <label>{texto.url}<input type="url" value={url} onChange={e => cambiarURL(e.target.value)} required /></label>}
+        {origen === "create" && <Campo etiqueta={texto.name} value={nombre} onChange={e => cambiarNombre(e.target.value)} required />}
+        {origen === "clone" && <Campo etiqueta={texto.url} type="url" value={url} onChange={e => cambiarURL(e.target.value)} required />}
         <div className={estilos.campo}>
-          <label>{origen === "open" ? texto.directory : origen === "create" ? texto.parent : texto.destination}
-            <input value={seleccion?.display ?? ""} title={seleccion?.display} readOnly />
-          </label>
+          <Campo
+            etiqueta={origen === "open" ? texto.directory : origen === "create" ? texto.parent : texto.destination}
+            value={seleccion?.display ?? ""}
+            title={seleccion?.display}
+            readOnly
+          />
           <Boton onClick={abrirSelector} disabled={ocupado}>{texto.choose}</Boton>
         </div>
         {origen === "open" && <>
@@ -182,7 +184,7 @@ export function RegistroProyectos({ enviar, intencion }: {
         </>}
         {error && <Aviso tono="error">{error}</Aviso>}
         <div className={estilos.acciones}>
-          <a href="#/proyectos">{texto.cancel}</a>
+          <EnlaceAccion variante="fantasma" href="#/proyectos">{texto.cancel}</EnlaceAccion>
           <Boton variante="primario" type="submit" enCurso={ocupado} disabled={!seleccion || intencion?.puedeCrear === false}>
             {origen === "open" ? texto.add : texto.next}
           </Boton>
@@ -195,7 +197,7 @@ export function RegistroProyectos({ enviar, intencion }: {
           {carpeta.path && <Boton disabled={explorando} onClick={() => void navegar(carpeta.path.split("/").slice(0, -1).join("/"))}>{texto.up}</Boton>}
           {carpeta.children.length ? <ul className={estilos.carpetas}>
             {carpeta.children.map(hijo => <li key={hijo}>
-              <button type="button" disabled={explorando} onClick={() => void navegar([carpeta.path, hijo].filter(Boolean).join("/"))}>{hijo}</button>
+              <Boton variante="fantasma" disabled={explorando} onClick={() => void navegar([carpeta.path, hijo].filter(Boolean).join("/"))}>{hijo}</Boton>
             </li>)}
           </ul> : <p>{texto.noFolders}</p>}
         </>}
@@ -241,7 +243,10 @@ export function ListaProyectos({ enviar }: { enviar?: typeof fetch }) {
   }, [api, intento]);
 
   return <div className={estilos.registro}>
-    <div className={estilos.acciones}><a href="#/proyectos/nuevo">{texto.addAction}</a> <a href="#/proyectos/intencion">{texto.intentAction}</a></div>
+    <div className={estilos.acciones}>
+      <EnlaceAccion href="#/proyectos/intencion">{texto.intentAction}</EnlaceAccion>
+      <EnlaceAccion variante="primario" href="#/proyectos/nuevo">{texto.addAction}</EnlaceAccion>
+    </div>
     {error ? <>
       <Aviso tono="error">{texto.registry}</Aviso>
       <Boton onClick={() => { cambiarError(false); cambiarIntento(intento + 1); }}>{texto.retry}</Boton>

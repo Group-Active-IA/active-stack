@@ -33,7 +33,7 @@ La GUI presenta los arneses del catálogo y los flujos del instalador de Active 
 
 ## Brand Commitments
 
-El producto se llama Active Stack. El logo definitivo está pendiente (TBD). La interfaz tiene textos en español e inglés.
+El producto se llama Active Stack y usa un cuadrado violeta con las iniciales blancas «AS». La interfaz tiene textos en español e inglés.
 
 ## Evidence on Hand
 

@@ -18,7 +18,6 @@
   padding: var(--as-space-4);
 }
 
-.panel h2 { margin-top: 0; }
 .fases { margin: 0; }
 .fases > div {
   display: flex;
@@ -30,21 +29,7 @@
 }
 .fases > div:last-child { border-bottom: 0; }
 .fases dd { margin: 0; color: var(--as-color-text-muted); }
-.panel label {
-  display: grid;
-  gap: var(--as-space-2);
-  margin-bottom: var(--as-space-3);
-}
-.panel select {
-  min-width: 0;
-  width: 100%;
-  color: var(--as-color-text);
-  background: var(--as-color-surface);
-  border: 1px solid var(--as-color-line-strong);
-  border-radius: var(--as-radius-sm);
-  padding: var(--as-space-2);
-  font: inherit;
-}
+.panel label { margin-block-end: var(--as-space-3); }
 .secundario { color: var(--as-color-text-muted); }
 .comando {
   overflow-wrap: anywhere;

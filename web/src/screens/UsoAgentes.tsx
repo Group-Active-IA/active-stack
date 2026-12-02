@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { fetchAPI } from "../generic/api";
 import { useIdioma } from "../i18n/idioma";
-import { Aviso, Boton, EstadoCarga } from "../ui";
+import { Aviso, Boton, Campo, EstadoCarga } from "../ui";
 import { crearApiProyectos, type Proyecto } from "./proyectosApi";
 import styles from "./UsoAgentes.module.css";
 
@@ -185,11 +185,11 @@ export function UsoAgentes() {
       <h2>{t.consumo}</h2>
       {!overview && !failed && <EstadoCarga etiqueta={t.carga} />}
       {failed && <Aviso tono="error">{t.fallo}</Aviso>}
-      {Boolean(overview?.sessions.length) && <label>{t.sesion}<select value={sessionID} onChange={event => setSessionID(event.target.value)}>
+      {Boolean(overview?.sessions.length) && <Campo como="select" etiqueta={t.sesion} value={sessionID} onChange={event => setSessionID(event.target.value)}>
         {overview?.sessions.map(session => <option key={session.id} value={session.id}>
           {session.agent} · {time.format(new Date(session.observedAt))}
         </option>)}
-      </select></label>}
+      </Campo>}
       <dl>
         <dt>{selected?.usage && !selected.usage.cumulative ? t.reporte : t.tokens}</dt>
         <dd>{selected?.usage ? <>
@@ -199,11 +199,11 @@ export function UsoAgentes() {
         <dt>{t.cupo}</dt>
         <dd>
           {Boolean(overview?.quotaProviders.length) && <div className={styles.actions}>
-            <select aria-label={t.cupo} disabled={checking} value={agent} onChange={event => {
+            <Campo como="select" className={styles.proveedor} aria-label={t.cupo} disabled={checking} value={agent} onChange={event => {
               setAgent(event.target.value);
               setQuota(undefined);
               setRazonCupo(undefined);
-            }}>{overview?.quotaProviders.map(provider => <option key={provider.id} value={provider.id}>{provider.name}</option>)}</select>
+            }}>{overview?.quotaProviders.map(provider => <option key={provider.id} value={provider.id}>{provider.name}</option>)}</Campo>
             <Boton enCurso={checking} onClick={() => void checkQuota()}>{t.consulta}</Boton>
           </div>}
           {razonCupo && <Aviso tono="error">{t.cupoError[razonCupo]}</Aviso>}
@@ -227,7 +227,7 @@ export function UsoAgentes() {
       {proyectos === null && <Aviso tono="error">{t.proyectosError}</Aviso>}
       {proyectos?.length === 0 && <p>{t.proyectosVacio} <a href="#/proyectos">{t.proyectos}</a></p>}
       {Boolean(proyectos?.length) && <form onSubmit={event => {event.preventDefault(); void reviewEvidence();}}>
-        <label>{t.proyecto}<select value={projectId} disabled={working} onChange={event => {
+        <Campo como="select" etiqueta={t.proyecto} value={projectId} disabled={working} onChange={event => {
           setProjectId(event.target.value);
           setPullUrl("");
           setFile(undefined);
@@ -236,18 +236,18 @@ export function UsoAgentes() {
         }}>
           <option value="">{t.elegirProyecto}</option>
           {proyectos?.map(p => <option key={p.id} value={p.id}>{p.name} · {p.path}</option>)}
-        </select></label>
+        </Campo>
         {proyectoSeleccionado && <>
           <p className={styles.carpeta}>{proyectoSeleccionado.path}</p>
           <p>{t.ayuda}</p>
-          <label>{t.pr}<input type="url" disabled={working} value={pullUrl} onChange={event => {
+          <Campo etiqueta={t.pr} type="url" disabled={working} value={pullUrl} onChange={event => {
             setPullUrl(event.target.value);
             setPreview(undefined);
-          }} required /></label>
-          <label>{t.archivo}<input key={projectId} type="file" disabled={working} accept=".json,application/json" required onChange={event => {
+          }} required />
+          <Campo etiqueta={t.archivo} key={projectId} type="file" disabled={working} accept=".json,application/json" required onChange={event => {
             setFile(event.target.files?.[0]);
             setPreview(undefined);
-          }} /></label>
+          }} />
           <Boton type="submit" variante="primario" enCurso={working}>{t.revisar}</Boton>
         </>}
       </form>}

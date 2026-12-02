@@ -14,20 +14,12 @@
   overflow-wrap: anywhere;
 }
 
-.panel h2 {
-  margin-top: 0;
-}
-
-.panel form, .panel label {
+.panel form {
   display: grid;
   gap: var(--as-space-2);
 }
 
-.panel input, .panel select {
-  max-width: 100%;
-  min-width: 0;
-  font: inherit;
-}
+.actions .proveedor { width: auto; }
 
 .carpeta {
   margin: 0;

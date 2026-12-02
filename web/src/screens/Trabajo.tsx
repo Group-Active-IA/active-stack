@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useIdioma } from "../i18n/idioma";
 import { fetchAPI } from "../generic/api";
 import { Aviso } from "../ui/Aviso";
+import { Boton } from "../ui/Boton";
 import styles from "./Trabajo.module.css";
 
 interface Ficha {
@@ -125,10 +126,10 @@ export function Trabajo({ projectId }: { projectId: string }) {
         {suggested && !identity?.me && (
           <>
             <p>{nombre(suggested)}</p>
-            <button type="button" onClick={() => {
+            <Boton variante="primario" onClick={() => {
               sessionStorage.setItem(storageKey, suggested);
               confirm(suggested);
-            }}>{t.confirmar}</button>
+            }}>{t.confirmar}</Boton>
           </>
         )}
         {data.account && <p>GitHub · @{data.account}</p>}

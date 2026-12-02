@@ -13,7 +13,6 @@
   overflow-wrap: anywhere;
 }
 
-.panel h2 { margin-top: 0; }
 .lista {
   display: grid;
   padding: 0;

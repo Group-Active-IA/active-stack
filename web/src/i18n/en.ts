@@ -12,6 +12,7 @@ export const en: Record<ClaveTexto, string> = {
   "proyecto.elegir": "Choose a registered project to continue.",
   "proyecto.verLista": "View projects",
   "nav.menu": "Menu",
+  "nav.panelLocal": "Local panel",
   "nav.local": "Only on this machine",
   "nav.grupo.interfaz": "Interface",
   "nav.grupo.proyecto": "Project",

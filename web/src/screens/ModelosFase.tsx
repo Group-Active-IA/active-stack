@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { fetchAPI } from "../generic/api";
 import { useIdioma } from "../i18n/idioma";
-import { Aviso, Boton, EstadoCarga } from "../ui";
+import { Aviso, Boton, Campo, EstadoCarga } from "../ui";
 import estilos from "./ModelosFase.module.css";
 
 const ruta = "/api/v1/machine/model-assignments";
@@ -122,7 +122,7 @@ export function ModelosFase({ enviar = fetch }: { enviar?: typeof fetch }) {
     <div className={estilos.fases}>
       {fases.map(fase => <label key={fase.phase} className={estilos.fase}>
         <span>{nombre(fase)}</span>
-        <select value={borrador[fase.phase] ?? ""} disabled={guardando} onChange={evento => {
+        <Campo como="select" value={borrador[fase.phase] ?? ""} disabled={guardando} onChange={evento => {
           const alias = evento.target.value;
           cambiarBorrador(previamente => {
             const siguiente = { ...previamente };
@@ -135,7 +135,7 @@ export function ModelosFase({ enviar = fetch }: { enviar?: typeof fetch }) {
         }}>
           <option value="">{automatico(fase)}</option>
           {preferencias.aliases.map(alias => <option key={alias} value={alias}>{alias}</option>)}
-        </select>
+        </Campo>
       </label>)}
     </div>
     {guardado && <Aviso tono="info">{texto.saved}</Aviso>}

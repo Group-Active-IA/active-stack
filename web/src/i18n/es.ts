@@ -10,6 +10,7 @@ export const es = {
   "proyecto.elegir": "Elegí un proyecto registrado para continuar.",
   "proyecto.verLista": "Ver proyectos",
   "nav.menu": "Menú",
+  "nav.panelLocal": "Panel local",
   "nav.local": "Solo en esta máquina",
   "nav.grupo.interfaz": "Interfaz",
   "nav.grupo.proyecto": "Proyecto",

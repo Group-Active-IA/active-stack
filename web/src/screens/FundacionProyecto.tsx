@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchAPI } from "../generic/api";
 import { useIdioma } from "../i18n/idioma";
-import { Aviso, Boton, EstadoCarga } from "../ui";
+import { Aviso, Boton, Campo, EstadoCarga } from "../ui";
 import { rutaProyecto } from "../shell/rutas";
 import { IdentidadProyecto } from "./IdentidadProyecto";
 import type { Proyecto } from "./proyectosApi";
@@ -170,12 +170,12 @@ export function FundacionProyecto({ proyecto, enviar = fetch }: { proyecto: Proy
     </section>
     <section className={estilos.panel}>
       <h2>{t.pedir}</h2>
-      <label>{t.fase}<select value={fase} onChange={event => guardarFase(event.target.value)} disabled={ocupado}>
+      <Campo como="select" etiqueta={t.fase} value={fase} onChange={event => guardarFase(event.target.value)} disabled={ocupado}>
         {datos.phases.filter(item => item.action).map(item => <option key={item.id} value={item.id}>{nombre(item.id)}</option>)}
-      </select></label>
-      <label>{t.agente}<select value={agente} onChange={event => guardarAgente(event.target.value)} disabled={ocupado}>
+      </Campo>
+      <Campo como="select" etiqueta={t.agente} value={agente} onChange={event => guardarAgente(event.target.value)} disabled={ocupado}>
         {datos.agents.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-      </select></label>
+      </Campo>
       <p>{t.descripcion}</p>
       <p className={estilos.secundario}>{t.nonStandalone}</p>
       {error && <Aviso tono="error">{t.error}</Aviso>}

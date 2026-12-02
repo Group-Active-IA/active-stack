@@ -54,9 +54,9 @@ function arbolDe(documentos: string[]): Rama {
 function ArbolDocumentos({ rama, actual, abrir }: { rama: Rama; actual: string; abrir: (ruta: string) => void }) {
   return <ul className={estilos.arbol}>
     {rama.archivos.map(({ nombre, ruta }) => <li key={ruta}>
-      <button type="button" title={ruta} aria-current={ruta === actual ? "true" : undefined} onClick={() => abrir(ruta)}>
+      <Boton variante="fantasma" tamano="sm" title={ruta} aria-current={ruta === actual ? "true" : undefined} onClick={() => abrir(ruta)}>
         {nombre}
-      </button>
+      </Boton>
     </li>)}
     {[...rama.carpetas].map(([nombre, hija]) => <li key={nombre}>
       <details open><summary>{nombre}</summary><ArbolDocumentos rama={hija} actual={actual} abrir={abrir} /></details>
@@ -106,7 +106,7 @@ function LectorMarkdown({
     a: ({ children, href }) => {
       const destino = href && destinoMarkdown(href, documento.path, archivos);
       return destino ? (
-        <button type="button" className={estilos.enlace} onClick={() => previsualizar(destino)}>{children}</button>
+        <Boton variante="enlace" onClick={() => previsualizar(destino)}>{children}</Boton>
       ) : <span>{children}</span>;
     },
     pre: ({ children }) => {

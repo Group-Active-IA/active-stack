@@ -9,10 +9,6 @@
   background: var(--as-color-surface);
 }
 
-.tarjeta h2 {
-  margin-block: 0 var(--as-space-3);
-}
-
 .tabla {
   width: 100%;
   border-collapse: collapse;
@@ -47,20 +43,31 @@
 
 .paneles [role="tablist"] {
   flex-wrap: wrap;
-  gap: 0;
   border: 0;
 }
 
 .paneles [role="tab"] {
-  border: 1px solid var(--as-color-line);
-  background: var(--as-color-surface);
-  color: var(--as-color-text);
+  --boton-fondo: var(--as-color-surface);
+  --boton-borde: var(--as-color-control-border);
+  border: 1px solid var(--boton-borde);
+  border-radius: var(--as-radius-md);
+  color: var(--boton-texto);
 }
 
 .paneles [role="tab"][aria-selected="true"] {
+  --boton-fondo: var(--as-color-accent);
+  --boton-texto: var(--as-color-on-accent);
+  --boton-hover: var(--as-color-accent-deep);
+  --boton-activo: var(--as-color-accent-deep);
   border-color: var(--as-color-accent);
-  background: var(--as-color-accent);
-  color: var(--as-color-on-accent);
+  color: var(--boton-texto);
+}
+
+@media (forced-colors: active) {
+  .paneles [role="tab"][aria-selected="true"] {
+    border-color: Highlight;
+    text-decoration: underline;
+  }
 }
 
 .etiquetaMovil {

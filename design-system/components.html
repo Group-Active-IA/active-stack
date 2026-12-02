@@ -5,35 +5,45 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Componentes · Active Stack</title>
 <link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="fields.css">
 <script src="brand.js" defer></script>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--as-color-bg); color: var(--as-color-text); font: var(--as-weight-regular) var(--as-text-md)/var(--as-leading-body) var(--as-font-sans); }
-  .page { display: grid; grid-template-columns: var(--as-side-width) 1fr; min-height: 100vh; }
-  .side { background: var(--as-color-side-bg); color: var(--as-color-side-text); padding: var(--as-space-4); display: flex; flex-direction: column; gap: var(--as-space-4); }
+  .page { display: grid; grid-template-columns: var(--as-side-width) minmax(0, 1fr); min-height: 100vh; }
+  .side { --as-focus-gap: var(--as-color-side-bg); background: var(--as-color-side-bg); color: var(--as-color-side-text); padding: var(--as-space-4); display: flex; flex-direction: column; gap: var(--as-space-4); }
   .brand { display: flex; align-items: center; gap: var(--as-space-2); color: var(--as-color-side-strong); font-weight: var(--as-weight-bold); }
   .brand img { height: 2rem; border-radius: var(--as-radius-md); }
+  .brand-subtitle { display: block; margin-top: var(--as-space-1); color: var(--as-color-side-muted); font-size: var(--as-text-sm); font-weight: var(--as-weight-regular); }
   .nav-title { font-size: var(--as-text-xs); text-transform: uppercase; letter-spacing: .06em; color: var(--as-color-side-muted); margin: var(--as-space-2) 0 var(--as-space-1); }
   .nav a { display: block; padding: var(--as-space-2) var(--as-space-3); border-radius: var(--as-radius-md); color: var(--as-color-side-text); text-decoration: none; transition: background var(--as-motion-fast) var(--as-motion-ease); }
   .nav a:hover { background: var(--as-color-side-raised); }
   .nav a[aria-current="page"] { background: var(--as-color-side-selected); color: var(--as-color-side-strong); font-weight: var(--as-weight-medium); }
-  .local { margin-top: auto; font-size: var(--as-text-xs); color: var(--as-color-side-muted); font-family: var(--as-font-mono); display: flex; align-items: center; gap: var(--as-space-2); }
+  .local { margin-top: auto; font-size: var(--as-text-sm); color: var(--as-color-side-muted); display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--as-space-2); overflow-wrap: anywhere; }
+  .local-host { grid-column: 2; font-size: var(--as-text-xs); font-family: var(--as-font-mono); }
   .dot { width: .5rem; height: .5rem; border-radius: var(--as-radius-pill); background: var(--as-color-ok-dot); display: inline-block; }
-  main { padding: var(--as-space-5); display: grid; gap: var(--as-space-5); align-content: start; }
-  h1 { margin: 0; font-size: var(--as-text-xl); line-height: var(--as-leading-tight); }
-  h2 { margin: 0 0 var(--as-space-3); font-size: var(--as-text-lg); }
+  main { padding: var(--as-space-5); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--as-space-5); align-content: start; }
+  h1 { margin: 0; font-size: var(--as-text-2xl); line-height: var(--as-leading-tight); }
+  h2 { margin: 0 0 var(--as-space-3); font-size: var(--as-text-lg); font-weight: var(--as-weight-medium); line-height: var(--as-leading-tight); }
+  h3 { margin: 0 0 var(--as-space-2); font-size: var(--as-text-md); line-height: var(--as-leading-tight); }
   .tbd { display: inline-block; background: var(--as-color-warn-bg); color: var(--as-color-warn); border-radius: var(--as-radius-sm); padding: 0 var(--as-space-2); font-size: var(--as-text-xs); font-weight: var(--as-weight-medium); }
   section { background: var(--as-color-surface); border: 1px solid var(--as-color-line); border-radius: var(--as-radius-lg); box-shadow: var(--as-shadow-card); padding: var(--as-space-4); }
   .row { display: flex; flex-wrap: wrap; gap: var(--as-space-3); align-items: center; }
-  .btn { font: inherit; font-weight: var(--as-weight-medium); border-radius: var(--as-radius-md); padding: var(--as-space-2) var(--as-space-4); border: 1px solid var(--as-color-line-strong); background: var(--as-color-surface); color: var(--as-color-text); cursor: pointer; transition: background var(--as-motion-fast) var(--as-motion-ease); }
-  .btn:hover { background: var(--as-color-surface-sunken); }
-  .btn-primary { background: var(--as-color-accent); border-color: var(--as-color-accent); color: var(--as-color-on-accent); }
-  .btn-primary:hover { background: var(--as-color-accent-deep); }
-  .btn[disabled] { opacity: .5; cursor: not-allowed; }
-  .btn.is-focus { outline: 2px solid transparent; outline-offset: 2px; box-shadow: var(--as-focus-ring); }
-  .btn[aria-busy="true"] { cursor: progress; opacity: .85; display: inline-flex; align-items: center; gap: var(--as-space-2); }
-  .btn[aria-busy="true"] .spin { width: 1rem; height: 1rem; border-color: var(--as-color-accent-line); border-top-color: var(--as-color-on-accent); }
-  .menu-btn { display: none; font: inherit; font-weight: var(--as-weight-medium); background: var(--as-color-side-raised); color: var(--as-color-side-strong); border: 1px solid var(--as-color-side-line); border-radius: var(--as-radius-md); padding: var(--as-space-2) var(--as-space-3); cursor: pointer; }
+  .field-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: var(--as-space-4); }
+  .field-help { margin-block: var(--as-space-1) 0; color: var(--as-color-danger); }
+  .btn { --hover: var(--as-color-surface-subtle); display: inline-flex; align-items: center; gap: var(--as-space-2); min-height: 2.75rem; font: inherit; font-weight: var(--as-weight-medium); border-radius: var(--as-radius-md); padding: var(--as-space-2) var(--as-space-4); border: 1px solid var(--as-color-control-border); background: var(--as-color-surface); color: var(--as-color-text); cursor: pointer; transition: background-color var(--as-motion-fast) var(--as-motion-ease); }
+  .btn-sm { min-height: 2.25rem; padding: var(--as-space-1) var(--as-space-3); }
+  .btn:not(:disabled, [aria-disabled="true"]):hover { background-color: var(--hover); }
+  .btn:not(:disabled, [aria-disabled="true"]):active { border-color: currentColor; }
+  .btn-primary { --hover: var(--as-color-accent-deep); background: var(--as-color-accent); border-color: var(--as-color-accent); color: var(--as-color-on-accent); }
+  .btn-danger { --hover: var(--as-color-danger-bg-strong); background: var(--as-color-danger-bg); border-color: var(--as-color-danger); color: var(--as-color-danger); }
+  .btn-ghost { --hover: var(--as-color-surface-sunken); border-color: transparent; background: transparent; }
+  .btn-link { --hover: var(--as-color-accent-soft); display: inline; padding: 0; border: 0; background: transparent; color: var(--as-color-accent); text-decoration: underline; }
+  .btn[disabled] { background: var(--as-color-surface-sunken); color: var(--as-color-text-faint); border-color: transparent; cursor: not-allowed; }
+  .btn.is-focus { outline: 2px solid var(--as-color-accent-bright); outline-offset: 2px; box-shadow: var(--as-focus-ring); }
+  .btn[aria-busy="true"] { cursor: progress; }
+  .btn[aria-busy="true"] .spin { width: 1rem; height: 1rem; border-color: currentColor; border-inline-end-color: transparent; }
+  .menu-btn { --hover: var(--as-color-side-raised); display: none; background: var(--as-color-side-bg); color: var(--as-color-side-strong); }
   .badge { display: inline-flex; align-items: center; gap: var(--as-space-1); padding: 0 var(--as-space-2); border-radius: var(--as-radius-pill); font-size: var(--as-text-xs); font-weight: var(--as-weight-medium); }
   .b-ok { background: var(--as-color-ok-bg); color: var(--as-color-ok); }
   .b-warn { background: var(--as-color-warn-bg-strong); color: var(--as-color-warn); }
@@ -50,16 +60,15 @@
   .empty strong { display: block; color: var(--as-color-text); margin-bottom: var(--as-space-1); }
   .spin { width: 1.25rem; height: 1.25rem; border: 2px solid var(--as-color-line-strong); border-top-color: var(--as-color-accent); border-radius: var(--as-radius-pill); animation: spin 0.9s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
-  .lang { display: inline-flex; border: 1px solid var(--as-color-line-strong); border-radius: var(--as-radius-md); overflow: hidden; }
-  .lang button { font: inherit; border: 0; background: var(--as-color-surface); padding: var(--as-space-1) var(--as-space-3); cursor: pointer; }
-  .lang button[aria-pressed="true"] { background: var(--as-color-accent); color: var(--as-color-on-accent); }
+  .lang { display: inline-flex; gap: var(--as-space-1); padding: var(--as-space-1); border: 1px solid var(--as-color-control-border); border-radius: var(--as-radius-lg); }
+  .lang button[aria-pressed="true"] { --hover: var(--as-color-accent-line); background: var(--as-color-accent-soft); border-color: var(--as-color-accent); color: var(--as-color-accent-deep); }
   code { font-family: var(--as-font-mono); font-size: var(--as-text-sm); background: var(--as-color-surface-sunken); padding: 0 var(--as-space-1); border-radius: var(--as-radius-sm); }
   .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: var(--as-space-2); }
   .sw { border: 1px solid var(--as-color-line); border-radius: var(--as-radius-md); overflow: hidden; font-size: var(--as-text-xs); }
   .sw i { display: block; height: 2rem; }
   .sw span { display: block; padding: var(--as-space-1) var(--as-space-2); font-family: var(--as-font-mono); }
   @media (max-width: 48rem) {
-    .page { grid-template-columns: 1fr; }
+    .page { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
     .side { flex-direction: row; flex-wrap: wrap; align-items: center; padding: var(--as-space-3); }
     .menu-btn { display: inline-block; margin-left: auto; }
     .side .nav-group { display: none; flex-basis: 100%; order: 3; }
@@ -72,8 +81,8 @@
 <body>
 <div class="page">
   <aside class="side">
-    <div class="brand"><img src="assets/logo.svg" alt=""><span data-brand-name>Active Stack</span></div>
-    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav-principal">Menú</button>
+    <div class="brand"><img src="assets/logo.svg" alt=""><div><span data-brand-name>Active Stack</span><span class="brand-subtitle">Panel local</span></div></div>
+    <button class="btn menu-btn" type="button" aria-expanded="false" aria-controls="nav-principal">Menú</button>
     <nav class="nav nav-group" id="nav-principal" aria-label="Navegación principal">
       <div class="nav-title">Proyecto</div>
       <a href="#" aria-current="page">Sesiones</a>
@@ -81,20 +90,37 @@
       <a href="#">Trabajo</a>
       <a href="#">Arneses</a>
     </nav>
-    <div class="local"><span class="dot"></span>Solo en esta máquina</div>
+    <div class="local"><span class="dot" aria-hidden="true"></span><span>Solo en esta máquina</span><span class="local-host">127.0.0.1</span></div>
   </aside>
   <main>
     <header>
-      <h1><span data-brand-name>Active Stack</span> · Componentes <span class="tbd">revisión 2 · TBD: logo, radios, sombras</span></h1>
+      <h1><span data-brand-name>Active Stack</span> · Componentes <span class="tbd">TBD: radios, sombras</span></h1>
     </header>
 
     <section aria-labelledby="c-btn"><h2 id="c-btn">Botón</h2>
       <div class="row">
         <button class="btn btn-primary">Primario</button>
         <button class="btn">Secundario</button>
-        <button class="btn btn-primary" disabled>Deshabilitado</button>
+        <button class="btn btn-danger">Peligro</button>
+        <button class="btn btn-ghost btn-sm">Fantasma compacto</button>
+        <button class="btn btn-link">Ver destino</button>
+        <button class="btn" disabled>Deshabilitado</button>
         <button class="btn btn-primary is-focus">Foco visible</button>
-        <button class="btn btn-primary" aria-busy="true" aria-disabled="true"><span class="spin" aria-hidden="true"></span>En curso</button>
+        <button class="btn" aria-busy="true" aria-disabled="true"><span class="spin" aria-hidden="true"></span>En curso</button>
+      </div>
+    </section>
+
+    <section aria-labelledby="c-field"><h2 id="c-field">Campo</h2>
+      <div class="field-list">
+        <label class="as-field">Nombre del proyecto <input class="as-field-control" placeholder="Mi proyecto"></label>
+        <label class="as-field">Modo <select class="as-field-control"><option>SDD</option><option>ODD</option></select></label>
+        <label class="as-field">Agente <select class="as-field-control" disabled><option>Sin agentes disponibles</option></select></label>
+        <label class="as-field">Carpeta <input class="as-field-control" value="C:\proyectos\active-stack" readonly></label>
+        <div>
+          <label class="as-field">Repositorio <input class="as-field-control" type="url" value="ejemplo" aria-invalid="true" aria-describedby="c-field-help"></label>
+          <p class="field-help" id="c-field-help">Ingresá una URL completa.</p>
+        </div>
+        <label class="as-field">Intención <textarea class="as-field-control" rows="2"></textarea></label>
       </div>
     </section>
 
@@ -130,7 +156,7 @@
     </section>
 
     <section aria-labelledby="c-lang"><h2 id="c-lang">Selector de idioma</h2>
-      <div class="lang" role="group" aria-label="Idioma"><button aria-pressed="true">ES</button><button aria-pressed="false">EN</button></div>
+      <div class="lang" role="group" aria-label="Idioma"><button class="btn btn-ghost btn-sm" aria-pressed="true">ES</button><button class="btn btn-ghost btn-sm" aria-pressed="false">EN</button></div>
       <p>Ruta de ejemplo: <code>C:\proyectos\active-stack</code></p>
     </section>
 

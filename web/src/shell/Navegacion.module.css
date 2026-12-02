@@ -52,7 +52,7 @@
 }
 
 /* Ancho medio: solo íconos. El texto sigue disponible para lectores de pantalla. */
-@media (max-width: 64rem) and (min-width: 48.0625rem) {
+@media (48rem < width <= 64rem) {
   .titulo,
   .contexto,
   .etiqueta {

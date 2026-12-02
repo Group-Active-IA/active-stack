@@ -1,53 +1,147 @@
 .boton {
-  font: inherit;
-  font-weight: var(--as-weight-medium);
-  border-radius: var(--as-radius-md);
-  padding: var(--as-space-2) var(--as-space-4);
-  border: 1px solid var(--as-color-line-strong);
-  background: var(--as-color-surface);
-  color: var(--as-color-text);
-  cursor: pointer;
+  --boton-fondo: var(--as-color-surface);
+  --boton-borde: var(--as-color-control-border);
+  --boton-texto: var(--as-color-text);
+  --boton-hover: var(--as-color-surface-subtle);
+  --boton-activo: var(--as-color-surface-sunken);
+
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: var(--as-space-2);
-  transition: background var(--as-motion-fast) var(--as-motion-ease);
+  max-width: 100%;
+  border: 1px solid var(--boton-borde);
+  border-radius: var(--as-radius-md);
+  background-color: var(--boton-fondo);
+  color: var(--boton-texto);
+  font: inherit;
+  font-weight: var(--as-weight-medium);
+  text-align: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: background-color var(--as-motion-fast) var(--as-motion-ease);
 }
 
-.boton:hover:not(:disabled) {
-  background: var(--as-color-surface-sunken);
+.md {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  padding: var(--as-space-2) var(--as-space-4);
+}
+
+.sm {
+  min-height: 2.25rem;
+  min-width: 2.25rem;
+  padding: var(--as-space-1) var(--as-space-3);
 }
 
 .primario {
-  background: var(--as-color-accent);
-  border-color: var(--as-color-accent);
-  color: var(--as-color-on-accent);
+  --boton-fondo: var(--as-color-accent);
+  --boton-borde: var(--as-color-accent);
+  --boton-texto: var(--as-color-on-accent);
+  --boton-hover: var(--as-color-accent-deep);
+  --boton-activo: var(--as-color-accent-deep);
 }
 
-.primario:hover:not(:disabled) {
-  background: var(--as-color-accent-deep);
+.peligro {
+  --boton-fondo: var(--as-color-danger-bg);
+  --boton-borde: var(--as-color-danger);
+  --boton-texto: var(--as-color-danger);
+  --boton-hover: var(--as-color-danger-bg-strong);
+  --boton-activo: var(--as-color-danger-bg-strong);
 }
 
-.boton:disabled {
-  opacity: 0.5;
+.fantasma {
+  --boton-fondo: transparent;
+  --boton-borde: transparent;
+  --boton-hover: var(--as-color-surface-sunken);
+  --boton-activo: var(--as-color-line);
+}
+
+.lateral {
+  --boton-fondo: var(--as-color-side-bg);
+  --boton-texto: var(--as-color-side-strong);
+  --boton-hover: var(--as-color-side-raised);
+  --boton-activo: var(--as-color-side-selected);
+}
+
+.enlace {
+  --boton-fondo: transparent;
+  --boton-borde: transparent;
+  --boton-texto: var(--as-color-accent);
+  --boton-hover: var(--as-color-accent-soft);
+  --boton-activo: var(--as-color-accent-line);
+  display: inline;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  font-weight: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.accion { text-decoration: none; }
+
+.boton:is([aria-pressed="true"], [aria-current="true"]) {
+  --boton-fondo: var(--as-color-accent-soft);
+  --boton-borde: var(--as-color-accent);
+  --boton-texto: var(--as-color-accent-deep);
+  --boton-hover: var(--as-color-accent-line);
+  --boton-activo: var(--as-color-accent-line);
+}
+
+@media (hover: hover) {
+  .boton:where(:not(:disabled, [aria-disabled="true"])):hover {
+    background-color: var(--boton-hover);
+  }
+}
+
+.boton:where(:not(:disabled, [aria-disabled="true"])):active {
+  background-color: var(--boton-activo);
+  border-color: currentColor;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .boton:where(:not(:disabled, [aria-disabled="true"], :focus-visible)):active {
+    transform: translateY(1px);
+  }
+}
+
+.boton:is(:disabled, [aria-disabled="true"]:not([aria-busy="true"])) {
+  background-color: var(--as-color-surface-sunken);
+  border-color: transparent;
+  color: var(--as-color-text-faint);
   cursor: not-allowed;
 }
 
-.boton[aria-busy="true"] {
-  cursor: progress;
-  opacity: 0.85;
+.boton[aria-busy="true"]:not(:disabled) { cursor: progress; }
+
+.icono {
+  display: inline-flex;
+  flex: none;
 }
 
 .giro {
+  flex: none;
   width: var(--as-space-4);
   height: var(--as-space-4);
-  border: 2px solid var(--as-color-accent-line);
-  border-top-color: var(--as-color-on-accent);
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
   border-radius: var(--as-radius-pill);
   animation: girar 0.9s linear infinite;
 }
 
 @keyframes girar {
-  to {
-    transform: rotate(360deg);
+  to { transform: rotate(360deg); }
+}
+
+@media (forced-colors: active) {
+  .boton:is(:disabled, [aria-disabled="true"]:not([aria-busy="true"])) {
+    color: GrayText;
+  }
+
+  .boton:is([aria-pressed="true"], [aria-current="true"]) {
+    border-color: Highlight;
+    text-decoration: underline;
   }
 }

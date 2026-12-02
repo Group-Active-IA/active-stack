@@ -171,11 +171,11 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 
 ## Punto de reanudación
 
-- **Goals cerrados:** G0, G2 y G3.
-- **Siguiente goal de implementación:** G4.
+- **Goals cerrados:** G0, G2, G3 y G4.
+- **Siguiente goal de implementación:** G5.
 - **Hecho:** respuestas Q1–Q15 registradas, skills de diseño preparadas, contexto de Impeccable versionado y línea base verificada en Windows.
 - **G1, aceptación pendiente:** el usuario difirió la validación con Claude Code real al cierre de la fase y autorizó avanzar con G2 (2026-12-02, Q12).
-- **Siguiente acción:** iniciar G4 (cimientos visuales) al retomar.
+- **Siguiente acción:** revisar la revisión 3 del sistema de diseño y retomar G5 (chat). La aceptación diferida de G1 sigue en la revisión final.
 - **G1, CSP (Q4):** xterm puede aplicar estilos inline y los scripts quedan en self. Regresión Go vista en rojo y suite de server verde.
 - **G1, favicon (Gi-6, E-m2):** ruta pública local, marca embebida y regresión de aislamiento HTTP en verde.
 - **G1, cupo:** API distingue proveedor sin soporte, apagado, fallo al consultar y ausencia de ventanas. La prueba de contrato está en verde.
@@ -188,12 +188,23 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 - **G2, web:** navegación por ID, vista de proyecto con migas y carpeta, guarda común para enlaces sin proyecto y selección explícita del destino en Uso. Comprobado con dos proyectos en la app compilada.
 - **G3, API:** el cierre valida el proyecto y borra los metadatos y la copia de salida de esa sesión tras terminar el proceso. Sesiones y Fundación aceptan filas y columnas iniciales. Regresiones de sesión, proveedores y servidor en verde.
 - **G3, web:** cada pestaña de terminal tiene una X con área de 44×44 px. La confirmación del cierre vivo devuelve el foco a la pestaña seleccionada tras cerrar. Cada terminal visitada conserva su salida y retoma el sondeo al volver. El cierre explícito del chat usa la misma confirmación. La incorporación del chat como pestaña sigue en G5.
+- **G4, cimientos:** shell sin desborde con contenido ancho, logo y favicon «AS» trazados, escala de encabezados, borde y foco comunes. `Boton` concentra el botón nativo. `Campo` está aplicado en nueve pantallas. Verificación a los dos tamaños en 18 rutas de la aplicación compilada.
 - **Mensaje para pegar:**
 
   ```
   continuar
-  /goal Con el bucle de diseño por pantalla (ver «Skills de diseño»). Shell sin desborde, logo definitivo sin chip PROVISORIO, `Boton` con todas sus variantes y estados, foco visible, jerarquía tipográfica y un componente de campo común; ningún `<button>` crudo. IDs: VIS-01, 02, 04 a 07, 11 a 13, 19, G-01, G-02, E-M11.
+  /goal Con el bucle de diseño por pantalla (ver «Skills de diseño»). El arranque fallido del chat se recupera con un diagnóstico, el chat es una sesión más de la lista (no se destruye al cambiar de pestaña) y el composer y los recuadros siguen el sistema de diseño. IDs: M-07, SES-11, SES-15, SES-18, G-08, G-10, G-43, E-B3. Depende de G1 y G4.
   ```
+
+## Verificación de G4 (Windows)
+
+- App compilada y levantada en un puerto aparte con perfil descartable. Dos pasadas a 390×844 y 1440×900 en 18 rutas, incluida la ruta inexistente. Cero errores de consola o solicitudes fallidas en la segunda. Las páginas y `main` conservaron su ancho. Se verificaron tabla y bloque de código con desplazamiento interno, ruta larga, menú móvil, riel a 800 px y terminal viva con ConPTY mediante un ejecutable de prueba.
+- La primera pasada mostró una cabecera móvil de 299 px en Proyectos, celdas de tabla demasiado partidas y texto secundario pequeño en las opciones de alta. La segunda registró 115 px de cabecera plegada en las 18 rutas, columnas legibles con desplazamiento interno y opciones al tamaño `text-sm`. Impeccable mantuvo avisos sobre Inter (parte del sistema), una ruta larga del proyecto de prueba en Sesiones y líneas huérfanas de párrafo en Catálogo e Intención.
+- El foco de teclado se ve en el menú, el selector de idioma, los filtros y los campos. Se probaron la selección, el cierre desde el menú, los estados inválido, deshabilitado y de solo lectura, el área de texto de tamaño vertical y el selector nativo en colores forzados. La prueba que detectó siete archivos con botones nativos fuera de `Boton` pasó después de la migración. En Uso se demoró una respuesta de prueba y se vio el indicador sobre el botón secundario. Conservó el foco y dos pulsaciones de Enter emitieron una sola consulta.
+- Se abrió y cerró el compositor de un chat real de OpenCode en un proyecto descartable. En ambos tamaños el campo común mostró el foco y el botón Enviar se habilitó al escribir. No se enviaron mensajes.
+- La confirmación de identidad en Trabajo se verificó con una respuesta de equipo de prueba y conservó la identidad en la pestaña. En Documentos se comprobó la previsualización del destino de un enlace sin salir del panel.
+- Cinco capturas actualizadas del catálogo portable en [design-system/previews](../../design-system/previews). Se volvieron a renderizar las referencias archivadas que consumen tokens o logo para la revisión del sistema. La aplicación conservó la navegación, los componentes y los datos de cada flujo.
+- Pasaron Go (GUI y app), go vet, 155 pruebas web, typecheck y build. Vite conserva el aviso de tamaño de bundle (556,03 kB).
 
 ## Verificación de G3 (Windows)
 
@@ -232,6 +243,8 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 
 ## Decisiones tomadas por defecto
 
+- 2026-12-02 (G4): se conservó el monograma «AS» del informe y se trazó para prescindir de fuentes. El pie muestra el host real del panel. El contraste de bordes usa `#768092` y el foco de la barra toma el color de su superficie.
+
 - 2026-12-02 (G3): en un empate entre sesiones vivas a la misma distancia se selecciona la de la derecha. Si ninguna sigue viva, se selecciona la pestaña vecina, primero a la derecha y luego a la izquierda. Al cerrar una pestaña de fondo se conserva la selección.
 
 - 2026-12-02 (Q13): Impeccable 4.13.0 para Codex instalado globalmente. Motor Windows 0.1.34 y detector con 62 reglas verificados. El archivo instalado de emil-design-eng coincide con el único archivo de la skill en el commit e8a175de22ae1e49370fc144c1f3bb9aeedf988d.
@@ -249,6 +262,7 @@ Commits `[revisar]` (governance ALTO) y cosas que solo puede validar una persona
 - [revisar] 0f67bb3 (G1, Q4): CSP de estilos para xterm. Los scripts quedan restringidos a self.
 
 - [revisar] 9ac2330 (G1, Q7): perfil Claude Edit/Write mediado por defecto. Validar diff, rechazo y aprobación con Claude Code real.
+- G4: revisión visual 3 del sistema de diseño pendiente de aprobación. Ver el [catálogo de componentes](../../design-system/components.html) y sus [capturas renovadas](../../design-system/previews).
 
 ### Validaciones para el usuario
 

@@ -46,7 +46,7 @@
       "refersTo": "button-primary",
       "description": "Acción principal.",
       "html": "<button class=\"ds-button\" type=\"button\">Guardar</button>",
-      "css": ".ds-button{font:inherit;font-weight:var(--as-weight-medium);border-radius:var(--as-radius-md);padding:var(--as-space-2) var(--as-space-4);cursor:pointer;transition:background var(--as-motion-fast) var(--as-motion-ease)}.ds-button{color:var(--as-color-on-accent);background:var(--as-color-accent);border:1px solid var(--as-color-accent)}.ds-button:hover{background:var(--as-color-accent-deep)}.ds-button:focus-visible{outline:2px solid transparent;outline-offset:2px;box-shadow:var(--as-focus-ring)}"
+      "css": ".ds-button{font:inherit;font-weight:var(--as-weight-medium);border-radius:var(--as-radius-md);min-height:2.75rem;padding:var(--as-space-2) var(--as-space-4);cursor:pointer;transition:background var(--as-motion-fast) var(--as-motion-ease)}.ds-button{color:var(--as-color-on-accent);background:var(--as-color-accent);border:1px solid var(--as-color-accent)}.ds-button:hover{background:var(--as-color-accent-deep)}.ds-button:focus-visible{outline:2px solid var(--as-color-accent-bright);outline-offset:2px;box-shadow:var(--as-focus-ring)}"
     },
     {
       "name": "Botón secundario",
@@ -54,14 +54,14 @@
       "refersTo": "button-secondary",
       "description": "Acción secundaria.",
       "html": "<button class=\"ds-button\" type=\"button\">Cancelar</button>",
-      "css": ".ds-button{font:inherit;font-weight:var(--as-weight-medium);border-radius:var(--as-radius-md);padding:var(--as-space-2) var(--as-space-4);cursor:pointer;transition:background var(--as-motion-fast) var(--as-motion-ease)}.ds-button{color:var(--as-color-text);background:var(--as-color-surface);border:1px solid var(--as-color-line-strong)}.ds-button:hover{background:var(--as-color-surface-sunken)}.ds-button:focus-visible{outline:2px solid transparent;outline-offset:2px;box-shadow:var(--as-focus-ring)}"
+      "css": ".ds-button{font:inherit;font-weight:var(--as-weight-medium);border-radius:var(--as-radius-md);min-height:2.75rem;padding:var(--as-space-2) var(--as-space-4);cursor:pointer;transition:background var(--as-motion-fast) var(--as-motion-ease)}.ds-button{color:var(--as-color-text);background:var(--as-color-surface);border:1px solid var(--as-color-control-border)}.ds-button:hover{background:var(--as-color-surface-sunken)}.ds-button:focus-visible{outline:2px solid var(--as-color-accent-bright);outline-offset:2px;box-shadow:var(--as-focus-ring)}"
     },
     {
       "name": "Navegación",
       "kind": "nav",
       "description": "Enlace activo en la barra lateral.",
       "html": "<nav class=\"ds-nav\" aria-label=\"Proyecto\"><a aria-current=\"page\" href=\"#proyectos\">Proyectos</a></nav>",
-      "css": ".ds-nav{background:var(--as-color-side-bg);padding:var(--as-space-4)}.ds-nav a{display:block;padding:var(--as-space-2) var(--as-space-3);border-radius:var(--as-radius-md);color:var(--as-color-side-strong);background:var(--as-color-side-selected);font-weight:var(--as-weight-medium);text-decoration:none}.ds-nav a:hover{background:var(--as-color-side-raised)}.ds-nav a:focus-visible{outline:2px solid transparent;outline-offset:2px;box-shadow:var(--as-focus-ring)}"
+      "css": ".ds-nav{--as-focus-gap:var(--as-color-side-bg);background:var(--as-color-side-bg);padding:var(--as-space-4)}.ds-nav a{display:block;padding:var(--as-space-2) var(--as-space-3);border-radius:var(--as-radius-md);color:var(--as-color-side-strong);background:var(--as-color-side-selected);font-weight:var(--as-weight-medium);text-decoration:none}.ds-nav a:hover{background:var(--as-color-side-raised)}.ds-nav a:focus-visible{outline:2px solid var(--as-color-accent-bright);outline-offset:2px;box-shadow:var(--as-focus-ring)}"
     },
     {
       "name": "Insignia de éxito",

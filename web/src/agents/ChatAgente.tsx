@@ -4,7 +4,7 @@ import { EstadoDecision, PermisoPendiente, PermisosAmplios, type DecisionCambio,
 import { useIdioma } from "../i18n/idioma";
 import { ConfirmarCierreSesion } from "../screens/ConfirmarCierreSesion";
 import type { DirectorioSesion } from "../screens/terminalApi";
-import { Aviso, Boton, EstadoCarga } from "../ui";
+import { Aviso, Boton, Campo, EstadoCarga } from "../ui";
 import styles from "./ChatAgente.module.css";
 
 const textos = {
@@ -213,7 +213,7 @@ export function ChatAgente({projectId, agentId, agentName, perfil, directoryChoi
         </div>)}
       </div>
       {id && !unavailable && <form onSubmit={event => {event.preventDefault(); void send();}}>
-        <label>{t.mensaje}<textarea value={message} onChange={event => setMessage(event.target.value)} rows={3} maxLength={4096} required /></label>
+        <Campo como="textarea" etiqueta={t.mensaje} value={message} onChange={event => setMessage(event.target.value)} rows={3} maxLength={4096} required />
         <Boton type="submit" variante="primario" disabled={busy || sending || !message.trim()}>{t.envio}</Boton>
         {busy && <Boton onClick={() => void enviar("/interrupt", {projectId, id}).catch(() => setFailed(true))}>{t.detener}</Boton>}
       </form>}

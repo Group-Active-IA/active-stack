@@ -15,8 +15,6 @@
   padding: var(--as-space-4);
 }
 
-.panel > h2 { margin-top: 0; }
-
 .arbol {
   list-style: none;
   margin: 0;
@@ -25,8 +23,7 @@
 
 .arbol details > ul { padding-left: var(--as-space-3); }
 
-.arbol summary,
-.arbol button {
+.arbol summary {
   padding: var(--as-space-2);
   color: var(--as-color-text);
   overflow-wrap: anywhere;
@@ -35,17 +32,8 @@
 
 .arbol button {
   width: 100%;
-  border-radius: var(--as-radius-md);
-  border: 1px solid transparent;
-  background: transparent;
-  font: inherit;
+  justify-content: start;
   text-align: start;
-}
-
-.arbol button[aria-current="true"] {
-  border-color: var(--as-color-accent);
-  background: var(--as-color-surface-sunken);
-  font-weight: var(--as-weight-bold);
 }
 
 .markdown,
@@ -55,6 +43,10 @@
 .markdown table {
   display: block;
   overflow-x: auto;
+}
+
+.markdown table {
+  overflow-wrap: normal;
 }
 
 .markdown pre {
@@ -82,17 +74,6 @@
 .progreso progress {
   width: 100%;
   accent-color: var(--as-color-accent);
-}
-
-.enlace {
-  display: inline;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--as-color-accent);
-  text-decoration: underline;
-  font: inherit;
-  cursor: pointer;
 }
 
 .diagrama {

@@ -18,25 +18,16 @@
 
 .origenes button,
 .carpetas button {
-  font: inherit;
-  color: var(--as-color-text);
-  background: var(--as-color-surface);
-  border: 1px solid var(--as-color-line);
-  border-radius: var(--as-radius-md);
+  justify-content: start;
   padding: var(--as-space-3);
   text-align: start;
-  cursor: pointer;
-}
-
-.origenes button[aria-pressed="true"] {
-  border-color: var(--as-color-accent);
-  box-shadow: 0 0 0 1px var(--as-color-accent);
 }
 
 .origenes small,
 .lista small {
   display: block;
   color: var(--as-color-text-muted);
+  font-size: var(--as-text-sm);
 }
 
 .panel,
@@ -49,23 +40,7 @@
   color: var(--as-color-text);
 }
 
-.panel label {
-  display: grid;
-  gap: var(--as-space-2);
-  margin-bottom: var(--as-space-3);
-  font-weight: var(--as-weight-bold);
-}
-
-.panel input {
-  min-width: 0;
-  width: 100%;
-  padding: var(--as-space-2) var(--as-space-3);
-  font: inherit;
-  color: var(--as-color-text);
-  background: var(--as-color-bg);
-  border: 1px solid var(--as-color-line);
-  border-radius: var(--as-radius-md);
-}
+.panel > label { margin-block-end: var(--as-space-3); }
 
 .campo {
   display: flex;
@@ -75,9 +50,7 @@
 }
 
 .campo label {
-  flex: 1 1 auto;
-  min-width: 0;
-  margin: 0;
+  flex: 1 1 10rem;
 }
 
 .campo input { text-overflow: ellipsis; }
