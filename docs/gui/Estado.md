@@ -175,6 +175,7 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 - **Goal actual:** G1.
 - **Hecho:** respuestas Q1–Q15 registradas, skills de diseño preparadas, contexto de Impeccable versionado y línea base verificada en Windows.
 - **Siguiente acción:** ejecutar G1 (Terminal y drivers). La prueba con Claude Code queda para otra persona al final de la fase.
+- **G1, CSP (Q4):** xterm puede aplicar estilos inline y los scripts quedan en self. Regresión Go vista en rojo y suite de server verde.
 - **Mensaje para pegar:**
 
   ```
@@ -204,6 +205,8 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 ## Revisión final
 
 Commits `[revisar]` (governance ALTO) y cosas que solo puede validar una persona.
+
+- [revisar] G1, Q4: CSP de estilos para xterm. Los scripts quedan restringidos a self.
 
 ### Validaciones para el usuario
 

@@ -214,7 +214,7 @@ func TestSecurityHeadersOnEveryResponse(t *testing.T) {
 			}
 		}
 		// The whole policy: an added directive can loosen it as much as a missing one.
-		const policy = "default-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'"
+		const policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'"
 		if got := h.Values("Content-Security-Policy"); len(got) != 1 || got[0] != policy {
 			t.Errorf("%s: Content-Security-Policy = %q, want %q", name, got, policy)
 		}
