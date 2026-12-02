@@ -88,9 +88,9 @@ Todo es aditivo: ni el binario ni la TUI cambian de comportamiento hasta que alg
 
 - Design system revision: 2 (`design-system/README.md`, aprobada el 2026-12-01 por Juan Cruz, con sus correcciones aplicadas).
 - Decision: yes (2026-11-30). Política del proyecto `system-and-mockups`, decidida en GUI-00.
-- Mockups: `openspec/changes/gui-frontend-base/mockups/` (navegación y componentes base, en móvil y escritorio). Fuente: Figma "Interfaz Active Stack" (D14).
+- Mockups: `openspec/changes/archive/2026-12-01-gui-frontend-base/mockups/` (navegación y componentes base, en móvil y escritorio). Fuente: Figma "Interfaz Active Stack" (D14).
 - Approval: approved (2026-12-01, by Emiliano Caceres)
-- Preview: rendered (2026-12-01, openspec/changes/gui-frontend-base/mockups/previews/)
+- Preview: rendered (2026-12-01, openspec/changes/archive/2026-12-01-gui-frontend-base/mockups/previews/)
 - Visual verify: passed (2026-12-01, `mockups/verify/`; diferencias menores en `mockups/verify/README.md`)
 
 ### Brief del diseño

@@ -13,7 +13,7 @@ Design system revision: 2
 
 ## Cómo se ven
 
-Los HTML importan `../../../../design-system/tokens.css`, `brand.js` y `assets/logo.svg`. Abrilos con doble clic o serví la raíz del repositorio y entrá a `/openspec/changes/gui-frontend-base/mockups/navegacion.html`.
+Los HTML importan `../../../../../design-system/tokens.css`, `brand.js` y `assets/logo.svg`. Abrilos con doble clic o serví la raíz del repositorio y entrá a `/openspec/changes/archive/2026-12-01-gui-frontend-base/mockups/navegacion.html`.
 
 Anchos: 1440 (íconos con texto), unos 1024 (solo íconos) y 390 (menú plegable), según D13.
 

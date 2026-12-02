@@ -23,7 +23,12 @@
     },
     {
       "start": "2026-12-01T10:44:58Z",
-      "end": "2026-12-01T13:10:36Z",
+      "end": "2026-12-01T13:25:59Z",
+      "source": "primera y última actividad del bloque en el registro de sesión (hueco máximo de 30 min)"
+    },
+    {
+      "start": "2026-12-01T14:09:23Z",
+      "end": "2026-12-01T15:01:53Z",
       "source": "primera y última actividad del bloque en el registro de sesión (hueco máximo de 30 min)"
     }
   ]
