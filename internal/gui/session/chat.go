@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"os"
 	"sync"
 	"time"
@@ -75,6 +76,28 @@ func (m *Manager) listChatDrivers() map[string]drivers.Capabilities {
 	return out
 }
 
+type chatStartFailure string
+
+func (e chatStartFailure) Error() string { return string(e) }
+func (e chatStartFailure) Unwrap() error { return ErrUnavailable }
+
+func classifyChatStartFailure(err error) chatStartFailure {
+	switch {
+	case errors.Is(err, drivers.ErrExecutableNotFound):
+		return "agent_missing"
+	case errors.Is(err, drivers.ErrLaunch):
+		return "agent_launch"
+	case errors.Is(err, drivers.ErrProtocol):
+		return "agent_protocol"
+	case errors.Is(err, drivers.ErrSubscription):
+		return "agent_subscription"
+	case errors.Is(err, drivers.ErrSessionPolicy):
+		return "agent_policy"
+	default:
+		return "agent_start"
+	}
+}
+
 type chatReservation struct {
 	directory string
 	cancel    context.CancelFunc
@@ -84,7 +107,7 @@ type chatReservation struct {
 func (m *Manager) startChat(request context.Context, project, agent string, choice DirectoryChoice, allowShared bool) (*chat, error) {
 	root, err := m.resolver.OpenProject(project)
 	if err != nil {
-		return nil, ErrUnavailable
+		return nil, chatStartFailure("project_unavailable")
 	}
 	defer root.Close()
 	var random [16]byte
@@ -138,16 +161,26 @@ func (m *Manager) startChat(request context.Context, project, agent string, choi
 	}
 	m.mu.Lock()
 	delete(m.startingChats, id)
+	closed := m.closed
 	m.mu.Unlock()
-	return nil, ErrUnavailable
+	if closed || request.Err() != nil {
+		return nil, ErrUnavailable
+	}
+	return nil, classifyChatStartFailure(err)
 }
 
 func (m *Manager) reserveChat(id, agent string, choice DirectoryChoice, allowShared bool, start *chatReservation) (drivers.AgentDriver, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	driver := m.drivers[agent]
-	if driver == nil || !driver.Capabilities().Chat {
-		return nil, ErrUnavailable
+	if driver == nil {
+		if _, configured := m.programs[agent]; !configured {
+			return nil, chatStartFailure("agent_missing")
+		}
+		return nil, chatStartFailure("agent_start")
+	}
+	if !driver.Capabilities().Chat {
+		return nil, chatStartFailure("agent_policy")
 	}
 	if m.closed || len(m.sessions)+len(m.chats)+len(m.startingChats) >= maxSessions {
 		return nil, ErrBusy

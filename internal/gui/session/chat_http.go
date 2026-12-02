@@ -38,7 +38,18 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 	case "/api/v1/chat/start":
 		c, err := m.startChat(r.Context(), input.Project, input.Agent, input.Directory, input.AllowShared)
 		if err != nil {
-			writeReply(w, nil, err)
+			var failure chatStartFailure
+			if errors.As(err, &failure) {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusServiceUnavailable)
+				_ = json.NewEncoder(w).Encode(map[string]string{"code": "unavailable", "reason": string(failure)})
+			} else if errors.Is(err, ErrBusy) {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusConflict)
+				_ = json.NewEncoder(w).Encode(map[string]string{"code": "busy"})
+			} else {
+				writeReply(w, nil, err)
+			}
 			return
 		}
 		data, err := c.output(0)

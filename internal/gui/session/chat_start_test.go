@@ -3,7 +3,10 @@ package session
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -137,4 +140,28 @@ func TestPublishedChatOutlivesRequestAndCloseCancelsPendingStart(t *testing.T) {
 	}
 	waitChatStart(t, c.done)
 	waitChatStart(t, current.Done())
+}
+
+func TestChatStartReportsSafeFailure(t *testing.T) {
+	m := NewManager(chatStartProjects{"project": t.TempDir()}, nil)
+	t.Cleanup(m.Close)
+	m.AddDriver(chatStartDriver(func(context.Context, drivers.SessionSpec) (drivers.Session, error) {
+		return nil, errors.New("private executable output")
+	}))
+	for _, tc := range []struct {
+		name, input, reason string
+	}{
+		{"driver", "{\"projectId\":\"project\",\"agent\":\"opencode\",\"directoryChoice\":\"current\"}", "agent_start"},
+		{"project", "{\"projectId\":\"absent\",\"agent\":\"opencode\",\"directoryChoice\":\"current\"}", "project_unavailable"},
+		{"missing", "{\"projectId\":\"project\",\"agent\":\"codex\",\"directoryChoice\":\"current\"}", "agent_missing"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			m.ServeChat(w, httptest.NewRequest(http.MethodPost, "/api/v1/chat/start", strings.NewReader(tc.input)))
+			body := w.Body.String()
+			if w.Code != http.StatusServiceUnavailable || !strings.Contains(body, tc.reason) || strings.Contains(body, "private executable output") {
+				t.Fatalf("start response: %d %q", w.Code, body)
+			}
+		})
+	}
 }

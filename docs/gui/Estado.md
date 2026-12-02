@@ -180,6 +180,7 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 - **G1, cupo:** API distingue proveedor sin soporte, apagado, fallo al consultar y ausencia de ventanas. La prueba de contrato está en verde.
 - **G1, drivers y entorno (Q6):** negociación de protocolo, validaciones de sesión y filtrado de marcadores de Claude aplicados. Pruebas de drivers, ConPTY y compilación del launcher Linux en verde.
 - **G1, terminal Windows:** ConPTY anuncia xterm-256color, como el launcher Unix. La prueba nativa reproduce TERM=dumb y valida el entorno de la terminal hija.
+- **G1, inicio de chat:** se conserva el estado HTTP y se devuelven causas acotadas sin exponer la salida del agente. Regresiones de arranque y reserva de sesión en verde.
 - **Mensaje para pegar:**
 
   ```
