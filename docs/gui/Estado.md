@@ -171,16 +171,15 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 
 ## Punto de reanudación
 
-(Se sobrescribe al cerrar cada goal: evidencia, tareas abiertas, decisiones, siguiente acción.)
-
-- **Goal actual:** G0.
-- **Hecho:** respuestas Q1–Q15 registradas. Skills instaladas o verificadas. Línea base Go y web medida.
-- **Siguiente acción:** completar el contexto de diseño de Impeccable y cerrar G0.
-- **Mensaje para pegar** (se reescribe en cada cierre con el goal que sigue; el agente lo copia tal cual al bloque del paso 6):
+- **Goal cerrado:** G0.
+- **Goal actual:** G1.
+- **Hecho:** respuestas Q1–Q15 registradas, skills de diseño preparadas, contexto de Impeccable versionado y línea base verificada en Windows.
+- **Siguiente acción:** ejecutar G1 (Terminal y drivers). La prueba con Claude Code queda para otra persona al final de la fase.
+- **Mensaje para pegar:**
 
   ```
   continuar
-  /goal Dejar la base lista (G0): ver «Goals» → G0 en docs/gui/Estado.md.
+  /goal Con una pasada liviana del bucle de diseño (ver «Skills de diseño»). Con Claude Code real dentro del panel, la terminal se ve con colores, columnas alineadas y alto útil, y la consola del navegador no tiene errores de CSP. Cubre: CSP `style-src` (`internal/gui/server/controls.go:12`, Q4); `TerminalViewport.tsx:75` con `theme`, fuente concreta y alto `calc(100vh - 260px)` (Q5); drivers de Codex (hoy exige `0.171.0-alpha.13.2`) y OpenCode (solo 2.x) por rango o `initialize` (Q6); filtrar `CLAUDECODE` y `CLAUDE_CODE_*` (`subscriptionEnv()`); `usage_http.go` explica el fallo en vez de responder vacío; favicon sin autenticación; edición del chat de Claude (`internal/gui/session/chat.go:52`, Q7). IDs: E-B1, E-B4, E-B3, E-P1 a E-P4, E-m2, Gi-4, Gi-6, SES-01 a SES-04, M-07 (arranque). Aceptación: 191 a 0 errores de consola en una sesión nueva; chat de Codex y OpenCode arrancan o muestran un motivo claro.
   ```
 
 ## Línea base de G0 (Windows)
@@ -190,9 +189,13 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 - Go vet (GUI y app) y el test del frontend embebido con ACTIVE_STACK_REQUIRE_WEB=1 pasaron.
 - Web: 134 pruebas pasaron en 22 archivos. Typecheck y build pasaron. Vite advirtió por un bundle minificado de 545,48 kB que supera 500 kB.
 
+- App compilada y levantada en el puerto 17420 con perfil temporal. Proyectos abrió a 390×844 y 1440×900 sin errores de consola, solicitudes fallidas ni desborde horizontal. La cabecera móvil ocupa unos 380 px de alto antes del contenido (referencia para G4).
+
 ## Decisiones tomadas por defecto
 
 - 2026-12-02 (Q13): Impeccable 4.13.0 para Codex instalado globalmente. Motor Windows 0.1.34 y detector con 62 reglas verificados. El archivo instalado de emil-design-eng coincide con el único archivo de la skill en el commit e8a175de22ae1e49370fc144c1f3bb9aeedf988d.
+
+- 2026-12-02 (Q15): PRODUCT.md se derivó de la propuesta, DESIGN.md y el sidecar de la revisión 2. El config compartido habilita el hook. El default de buildPath para landing pages queda sin configurar.
 
 ## Bloqueos
 
