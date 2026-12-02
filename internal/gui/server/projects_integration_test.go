@@ -92,3 +92,53 @@ func TestProjectSummaryRequiresBothFactorsAndRegisteredIdentity(t *testing.T) {
 		t.Fatalf("summary: %d %s", result.Code, result.Body.String())
 	}
 }
+
+func TestRegisteredProjectRouteValidatesFolderAndAuthorization(t *testing.T) {
+	home := t.TempDir()
+	folder := filepath.Join(home, "demo")
+	if err := os.Mkdir(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	s, _ := newTestServer(t)
+	s.projects = providers.NewProjectRegistry(home)
+	session := signIn(t, s)
+	create := request(s, http.MethodPost, "/api/v1/projects", `{"action":"open","path":"demo"}`)
+	session.authorize(create)
+	created := serve(s, create)
+	var project providers.Project
+	if created.Code != http.StatusCreated || json.Unmarshal(created.Body.Bytes(), &project) != nil {
+		t.Fatalf("registration: %d %s", created.Code, created.Body.String())
+	}
+
+	path := "/api/v1/projects/" + project.ID
+	withoutFactor := request(s, http.MethodGet, path, "")
+	withoutFactor.AddCookie(session.Cookie)
+	if w := serve(s, withoutFactor); w.Code != http.StatusUnauthorized {
+		t.Fatalf("project without second factor: %d", w.Code)
+	}
+	read := func(path string) *httptest.ResponseRecorder {
+		req := request(s, http.MethodGet, path, "")
+		session.authorize(req)
+		return serve(s, req)
+	}
+	resolved := read(path)
+	var actual providers.Project
+	if resolved.Code != http.StatusOK || json.Unmarshal(resolved.Body.Bytes(), &actual) != nil || actual != project {
+		t.Fatalf("project lookup: %d, %s", resolved.Code, resolved.Body.String())
+	}
+	for path, expected := range map[string]int{
+		"/api/v1/projects/demo":                             http.StatusBadRequest,
+		"/api/v1/projects/00000000000000000000000000000000": http.StatusNotFound,
+	} {
+		if w := read(path); w.Code != expected {
+			t.Errorf("%s: got %d, want %d", path, w.Code, expected)
+		}
+	}
+
+	if err := os.Remove(folder); err != nil {
+		t.Fatal(err)
+	}
+	if w := read(path); w.Code != http.StatusNotFound {
+		t.Fatalf("removed folder: got %d, want 404", w.Code)
+	}
+}

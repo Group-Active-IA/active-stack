@@ -150,6 +150,27 @@ func (r *ProjectRegistry) ServeProjectInspection(w http.ResponseWriter, req *htt
 	writeProjectReply(w, http.StatusOK, inspection, err)
 }
 
+// ServeRegisteredProject resolves an ID through the same folder checks used by
+// project operations before publishing the registered name and path.
+func (r *ProjectRegistry) ServeRegisteredProject(w http.ResponseWriter, req *http.Request) {
+	if req.Method != http.MethodGet {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	id := req.PathValue("id")
+	root, err := r.OpenProject(id)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			err = ErrProjectUnavailable
+		}
+		writeProjectReply(w, http.StatusOK, nil, err)
+		return
+	}
+	defer root.Close()
+	folder := root.Name()
+	writeProjectReply(w, http.StatusOK, Project{ID: id, Name: filepath.Base(folder), Path: folder}, nil)
+}
+
 func writeProjectReply(w http.ResponseWriter, status int, payload any, err error) {
 	if err != nil {
 		var code string

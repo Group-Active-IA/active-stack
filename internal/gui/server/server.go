@@ -30,6 +30,7 @@ const (
 // normal API authentication and provenance checks.
 type ProjectEndpoints interface {
 	ServeProjects(http.ResponseWriter, *http.Request)
+	ServeRegisteredProject(http.ResponseWriter, *http.Request)
 	ServeProjectDirectories(http.ResponseWriter, *http.Request)
 	ServeProjectInspection(http.ResponseWriter, *http.Request)
 }
@@ -201,6 +202,7 @@ func (s *Server) routes() []route {
 	if s.projects != nil {
 		routes = append(routes,
 			route{http.MethodGet, "/api/v1/projects", false, s.projects.ServeProjects},
+			route{http.MethodGet, "/api/v1/projects/{id}", false, s.projects.ServeRegisteredProject},
 			route{http.MethodPost, "/api/v1/projects", false, s.projects.ServeProjects},
 			route{http.MethodGet, "/api/v1/projects/directories", false, s.projects.ServeProjectDirectories},
 			route{http.MethodGet, "/api/v1/projects/inspect", false, s.projects.ServeProjectInspection},
