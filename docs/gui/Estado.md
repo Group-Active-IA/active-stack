@@ -179,6 +179,7 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 - **G1, favicon (Gi-6, E-m2):** ruta pública local, marca embebida y regresión de aislamiento HTTP en verde.
 - **G1, cupo:** API distingue proveedor sin soporte, apagado, fallo al consultar y ausencia de ventanas. La prueba de contrato está en verde.
 - **G1, drivers y entorno (Q6):** negociación de protocolo, validaciones de sesión y filtrado de marcadores de Claude aplicados. Pruebas de drivers, ConPTY y compilación del launcher Linux en verde.
+- **G1, terminal Windows:** ConPTY anuncia xterm-256color, como el launcher Unix. La prueba nativa reproduce TERM=dumb y valida el entorno de la terminal hija.
 - **Mensaje para pegar:**
 
   ```

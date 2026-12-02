@@ -50,7 +50,11 @@ func startTerminal(path string, args []string, dir string, cols, rows uint16) (p
 		return nil, err
 	}
 
-	environment := drivers.WithoutClaudeSession(os.Environ())
+	environment := slices.DeleteFunc(drivers.WithoutClaudeSession(os.Environ()), func(entry string) bool {
+		key, _, _ := strings.Cut(entry, "=")
+		return strings.EqualFold(key, "TERM")
+	})
+	environment = append(environment, "TERM=xterm-256color")
 	// CreateProcess requires a sorted, double-NUL-terminated environment block.
 	slices.SortFunc(environment, func(a, b string) int {
 		left, _, _ := strings.Cut(a, "=")

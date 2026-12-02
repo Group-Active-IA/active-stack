@@ -22,7 +22,7 @@ func TestTerminalFixtureProcess(t *testing.T) {
 	if !term.IsTerminal(int(os.Stdin.Fd())) || !term.IsTerminal(int(os.Stdout.Fd())) {
 		t.Fatal("stdio is not a terminal")
 	}
-	if os.Getenv("CLAUDECODE") != "" || os.Getenv("CLAUDE_CODE_CHILD_SESSION") != "" || os.Getenv("ACTIVE_STACK_TERMINAL_PROFILE") != "perfil" {
+	if os.Getenv("CLAUDECODE") != "" || os.Getenv("CLAUDE_CODE_CHILD_SESSION") != "" || os.Getenv("ACTIVE_STACK_TERMINAL_PROFILE") != "perfil" || os.Getenv("TERM") != "xterm-256color" {
 		t.Fatal("unexpected terminal child environment")
 	}
 	fmt.Println("TERMINAL_READY")
@@ -45,6 +45,7 @@ func TestNativeTerminalInputOutputResizeAndClose(t *testing.T) {
 	if !terminalSupported() {
 		t.Skip("native terminal is not available on this platform")
 	}
+	t.Setenv("TERM", "dumb")
 	t.Setenv("CLAUDECODE", "fixture")
 	t.Setenv("CLAUDE_CODE_CHILD_SESSION", "fixture")
 	t.Setenv("ACTIVE_STACK_TERMINAL_PROFILE", "perfil")
