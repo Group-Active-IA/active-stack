@@ -12,10 +12,34 @@ Corregir la interfaz ya implementada (GUI-00 a GUI-27) según el [informe unific
 
 1. Leer este archivo, `git status` y `git log -5`. Leer del informe solo las filas que el goal actual cubre (busca por ID).
 2. Si el bloque «Preguntas iniciales» tiene filas `pendiente`, hacerlas **todas juntas, en un solo mensaje**, con el default recomendado de cada una, y esperar una respuesta («ok a todo» o los cambios). Registrar las respuestas aquí, commitear y seguir. **Es la única vez que se pregunta.**
-3. Si el usuario no indicó que `/goal` está activo, mostrar una sola vez, en una línea, el texto del goal actual listo para pegar con `/goal`. Claude no puede escribir `/goal`. Seguir trabajando sin esperar.
+3. **Apenas se registren las respuestas**, decirle al usuario que ejecute el goal, con el comando completo en un bloque listo para copiar (Claude no puede escribir `/goal`):
+
+   ````
+   Ejecutá el goal. Pegá esto:
+
+   /goal <texto completo del goal actual, copiado de «Goals»>
+   ````
+
+   Si el usuario ya tiene un `/goal` activo en este chat, conservarlo y no repetir el bloque. No esperar a que lo pegue: empezar a trabajar en el goal de inmediato.
 4. Ejecutar el goal. Delegar con la herramienta Agent por área (Go: `internal/gui/`; web: `web/`), con archivos a cargo, criterios verificables y resultado corto con evidencia. En paralelo solo si no comparten archivos. TDD: prueba que falla, cambio, prueba verde.
 5. **Después de cada tarea terminada** (no solo al cerrar el goal): actualizar el «Punto de reanudación», commitear y pushear. Así una compactación automática a mitad de goal no pierde progreso.
-6. Al cerrar el goal: pruebas verdes, commit, push, bloque «Punto de reanudación» sobrescrito, goal siguiente listo, y recomendar compactar. Después de compactar, el usuario dice «continuar» y pega el goal siguiente.
+6. **Al cerrar el goal:** pruebas verdes, commit, push, «Punto de reanudación» sobrescrito (incluido el bloque «Mensaje para pegar» con el goal siguiente) y, como último mensaje, este bloque con el texto real del goal siguiente ya copiado:
+
+   ````
+   Goal Gn cerrado (resumen en una línea, con evidencia). Para seguir:
+
+   1. En esta sesión: escribí /compact. Cuando termine, escribí «continuar» y pegá el goal.
+   2. O en una sesión nueva (misma rama ui-mejoras-UI): abrila y pegá los dos mensajes.
+
+   Mensaje 1:
+   continuar
+
+   Mensaje 2:
+   /goal <texto completo del goal siguiente>
+   ````
+
+   Si fue el último goal, decirlo, listar «Revisión final» y «Validaciones para el usuario», y ofrecer abrir el PR a `main-UI`.
+7. **Si el contexto se llena a mitad de un goal** (aviso de límite o compactación automática): terminar la tarea en curso, actualizar el «Punto de reanudación» como en el paso 5 y mostrar el mismo bloque, pero con el mismo goal. Después de compactar, «continuar» retoma desde el último punto guardado.
 
 ### Cero interrupciones
 
@@ -152,6 +176,12 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 - **Goal actual:** G0.
 - **Hecho:** nada todavía. El repo está preparado con este archivo, los dos informes y las reglas.
 - **Siguiente acción:** las preguntas iniciales, luego G0.
+- **Mensaje para pegar** (se reescribe en cada cierre con el goal que sigue; el agente lo copia tal cual al bloque del paso 6):
+
+  ```
+  continuar
+  /goal Dejar la base lista (G0): ver «Goals» → G0 en docs/gui/Estado.md.
+  ```
 
 ## Decisiones tomadas por defecto
 
