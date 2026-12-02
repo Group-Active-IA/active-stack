@@ -28,6 +28,34 @@ type Driver struct {
 
 func New(binary string) Driver { return Driver{binary: binary} }
 
+// editSettings asks the panel about every Edit and Write. Read is available so
+// Claude Code can satisfy its read-before-edit rule: it needs no approval inside
+// the project folder, and the deny rules keep secret-looking files out of reach.
+// Reads outside the folder are refused by Claude Code, and the driver denies any
+// permission request that is not a reviewable Edit or Write.
+const editSettings = `{"disableAllHooks":true,"permissions":{"ask":["Edit","Write"],"deny":[` +
+	`"Read(**/.env)","Read(**/.env.*)","Read(**/*.pem)","Read(**/*.key)","Read(**/*.p12)","Read(**/*.pfx)",` +
+	`"Read(**/id_rsa)","Read(**/id_ed25519)","Read(**/.npmrc)","Read(**/.netrc)","Read(**/credentials*)"]}}`
+
+// arguments is the command line of the structured Claude Code process.
+func arguments(edit bool, model string) []string {
+	args := []string{
+		"--print", "--verbose", "--input-format", "stream-json", "--output-format", "stream-json",
+		"--no-session-persistence", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
+		"--mcp-config", `{"mcpServers":{}}`,
+	}
+	if edit {
+		args = append(args, "--permission-mode", "default", "--tools", "Edit,Write,Read", "--permission-prompt-tool", "stdio",
+			"--settings", editSettings)
+	} else {
+		args = append(args, "--permission-mode", "plan", "--tools", "", "--settings", `{"disableAllHooks":true}`)
+	}
+	if model != "" {
+		args = append(args, "--model", model)
+	}
+	return args
+}
+
 // NewPermissionVerification enables the existing mediated Edit/Write profile.
 func NewPermissionVerification(binary string) Driver {
 	return Driver{binary: binary, edit: true, verifySubscription: true}
@@ -56,21 +84,7 @@ func (d Driver) StartWithModel(ctx context.Context, spec drivers.SessionSpec, mo
 		return nil, drivers.ErrExecutableNotFound
 	}
 	ctx, cancel := context.WithCancel(ctx)
-	args := []string{
-		"--print", "--verbose", "--input-format", "stream-json", "--output-format", "stream-json",
-		"--no-session-persistence", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
-		"--mcp-config", `{"mcpServers":{}}`,
-	}
-	if d.edit {
-		args = append(args, "--permission-mode", "default", "--tools", "Edit,Write", "--permission-prompt-tool", "stdio",
-			"--settings", `{"disableAllHooks":true,"permissions":{"ask":["Edit","Write"]}}`)
-	} else {
-		args = append(args, "--permission-mode", "plan", "--tools", "", "--settings", `{"disableAllHooks":true}`)
-	}
-	if model != "" {
-		args = append(args, "--model", model)
-	}
-	cmd := exec.CommandContext(ctx, path, args...)
+	cmd := exec.CommandContext(ctx, path, arguments(d.edit, model)...)
 	cmd.Dir = spec.Directory
 	cmd.Env = subscriptionEnv()
 	if d.verifySubscription {
