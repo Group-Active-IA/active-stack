@@ -165,3 +165,18 @@ func TestChatStartReportsSafeFailure(t *testing.T) {
 		})
 	}
 }
+
+func TestConfigureClaudeChatDefaultsToMediatedEdits(t *testing.T) {
+	m := NewManager(nil, []Program{{ID: "claude", Name: "Claude Code", Bin: "claude"}})
+	t.Cleanup(m.Close)
+	t.Setenv("ACTIVE_STACK_CLAUDE_VERIFY_PERMISSIONS", "")
+	m.ConfigureClaudeChat()
+	if caps := m.listChatDrivers()["claude"]; !caps.Chat || !caps.Approvals || !caps.Diff {
+		t.Fatalf("default capabilities: %+v", caps)
+	}
+	t.Setenv("ACTIVE_STACK_CLAUDE_VERIFY_PERMISSIONS", "0")
+	m.ConfigureClaudeChat()
+	if caps := m.listChatDrivers()["claude"]; !caps.Chat || caps.Approvals || caps.Diff {
+		t.Fatalf("read-only capabilities: %+v", caps)
+	}
+}

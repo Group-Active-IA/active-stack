@@ -181,6 +181,7 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 - **G1, drivers y entorno (Q6):** negociación de protocolo, validaciones de sesión y filtrado de marcadores de Claude aplicados. Pruebas de drivers, ConPTY y compilación del launcher Linux en verde.
 - **G1, terminal Windows:** ConPTY anuncia xterm-256color, como el launcher Unix. La prueba nativa reproduce TERM=dumb y valida el entorno de la terminal hija.
 - **G1, inicio de chat:** se conserva el estado HTTP y se devuelven causas acotadas sin exponer la salida del agente. Regresiones de arranque y reserva de sesión en verde.
+- **G1, Claude (Q7):** edición mediada por defecto, con opción de solo lectura mediante ACTIVE_STACK_CLAUDE_VERIFY_PERMISSIONS=0. Capacidades y barreras de aprobación probadas con fixtures.
 - **Mensaje para pegar:**
 
   ```
@@ -212,6 +213,8 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 Commits `[revisar]` (governance ALTO) y cosas que solo puede validar una persona.
 
 - [revisar] G1, Q4: CSP de estilos para xterm. Los scripts quedan restringidos a self.
+
+- [revisar] G1, Q7: perfil Claude Edit/Write mediado por defecto. Validar diff, rechazo y aprobación con Claude Code real.
 
 ### Validaciones para el usuario
 
