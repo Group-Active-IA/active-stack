@@ -3,7 +3,7 @@
 - [x] 1.1 Definir contrato, capacidades, eventos y cierre.
 - [x] 1.2 Ejecutar stream-json con settings controlados, chat y alternativa en terminal.
 - [x] 1.3 Probar aprobación, rechazo, evento duplicado, vencimiento y proceso caído con fixtures.
-- [ ] 1.4 Prueba 1 con CLI y suscripción real. Resultado pendiente del acceso y ejecución.
+- [x] 1.4 Prueba 1 con CLI y suscripción real en Windows. [Evidencia de Giuliano en el PR #135](https://github.com/Group-Active-IA/active-stack/pull/135#issuecomment-7329196971).
 - [x] 1.5 Restringir adquisición de sesión a proyectos registrados y autenticar todas las rutas de chat.
 
 ## 2. Verificación
