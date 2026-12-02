@@ -175,7 +175,7 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 - **Siguiente goal de implementación:** ninguno registrado para el alcance aprobado.
 - **Hecho:** respuestas Q1–Q15 registradas, skills de diseño preparadas, contexto de Impeccable versionado y línea base verificada en Windows.
 - **G1, aceptación pendiente:** el usuario difirió la validación con Claude Code real al cierre de la fase y autorizó avanzar con G2 (2026-12-02, Q12).
-- **Siguiente acción:** revisión final de la fase. La aceptación diferida de G1 con Claude Code real sigue pendiente según Q12.
+- **Siguiente acción:** ninguna de implementación. Revisión final ejecutada el 2026-12-02 (ver «Revisión final de la fase» abajo); queda abrir el PR de `ui-mejoras-UI` a `main-UI` cuando el usuario lo pida.
 - **G6, API:** tablero de proyectos y sesiones activas, inspección de seis fuentes, estados de lectura para Resumen, versión en arneses con metadatos instalados y dependencias de las fichas. Las comprobaciones Go y las pruebas del parser Python pasaron.
 - **G6, web:** tablero con búsqueda, filtros y acceso al chat con revisión pendiente. Alta con inspección que abre el Resumen. Fundación con datos y pedido por fase, Resumen con recarga, Arneses con versión instalada cuando se puede comprobar y Trabajo con dependencias y acceso a preparación de sesión.
 - **G5, API:** listado de chats por proyecto y recuperación paginada por cursor, incluidos chats terminados hasta su cierre explícito. El panel retiene hasta 1.024 eventos y 4 MiB de texto por chat en memoria. El historial dura hasta cerrar el chat o reiniciar el proceso del panel.
@@ -318,6 +318,15 @@ Commits `[revisar]` (governance ALTO) y cosas que solo puede validar una persona
 - [revisar] (G1, 2026-12-02): el perfil mediado de Claude suma la herramienta `Read` (lectura sin aprobación dentro del proyecto) con reglas `deny` para archivos de secretos, y el aviso del chat dice que el contenido de los archivos leídos va al proveedor. Aprobado por la persona responsable antes de implementarse. Revisar la lista de `deny` en `claude.go` (`baseReadDeny`).
 - [revisar] (G1, PR #145, 2026-12-02): las reglas `Read` de `deny` de la persona (usuario, proyecto, local y política) se copian en línea al perfil mediado, con falla cerrada sin `Read` si no se pueden leer. Revisar `internal/gui/drivers/claude/deny.go` antes del merge.
 - G4: el usuario aprobó la revisión visual 3 del sistema de diseño el 2026-12-02. Ver el [catálogo de componentes](../../design-system/components.html) y sus [capturas renovadas](../../design-system/previews).
+
+### Revisión final de la fase (2026-12-02)
+
+- **Alcance:** todos los goals aprobados (G0 a G6) cerrados; sin goal de implementación pendiente.
+- **Línea completa, HEAD `98eb2bd`:** `go test ./internal/gui/... ./internal/app/...` verde (incluye `drivers/acp`, `drivers/claude`, `drivers/codex`, `preferences`, `providers`, `server`, `session`). `web/`: `npm run typecheck`, `npm test -- --run` (27 archivos, 160 pruebas) y `npm run build` verdes. Vite conserva el aviso de bundle (573,28 kB), ya documentado en cada goal.
+- **App real:** compilada (`go build ./cmd/active-stack`) y levantada en el puerto 17555 con `HOME` descartable. Proyectos cargó con 0 errores y 0 warnings de consola. Servidor detenido y entorno temporal limpiado al terminar.
+- **Commits `[revisar]` pendientes de aprobación de la persona responsable:** los tres listados arriba (CSP de xterm, perfil Claude mediado, y el agregado de `Read` con `deny` de secretos). Los tres ya fueron validados funcionalmente con Claude Code real (ver «Repetición con Claude Code real»); falta solo la aprobación formal de gobernanza antes de abrir el PR.
+- **Pendiente de usuario, no bloqueante para el PR:** aprobar el hook de Impeccable en `/hooks` de Codex (Q14); pruebas en macOS, teléfono y mando físico.
+- **Siguiente paso:** a pedido del usuario, abrir el PR de `ui-mejoras-UI` a `main-UI` con la plantilla `ui.md` (merge automático habilitado por Q1, tras checks y revisiones requeridos).
 
 ### Validaciones para el usuario
 
