@@ -1,20 +1,21 @@
 # Sistema de diseño de Active Stack
 
-Mode: system-and-mockups
+Mode: system-only
 Revision: 2
 Approval: approved (2026-12-01, por Juan Cruz)
 
-Base visual de la interfaz de Active Stack. La usan los mockups de cada cambio visual y el frontend de `web/`.
+Base visual de la interfaz de Active Stack. La usa el frontend de `web/`. Desde el 2026-12-02 los cambios visuales no requieren mockup por pantalla: se guían por el sistema de diseño, las reglas de estructura y un contrato corto por pantalla.
 
 ## Historial
 
+- Política (2026-12-02): el modo pasa de `system-and-mockups` a `system-only` por pedido explícito de Juan Cruz. No cambia ningún valor visual, así que `Revision:` y `Approval:` se mantienen. Los mockups ya aprobados quedan como referencia de tono y estructura, no como especificación píxel a píxel. Motivo: definir un mockup por pestaña antes de implementar limita lo que aparece durante el desarrollo. Detalle en `docs/gui/auditoria-ui-2026-12-02.md`, sección 6.
 - Revisión 2 (2026-12-01): cambios pedidos por Juan Cruz. Botón «en curso»; menú plegable a 390 px; capturas a tamaño real; `text-faint` oscurecido a 4,66:1 o más; foco con contorno transparente para el alto contraste de Windows. Insignias SDD y ODD con el estilo de información, como en Figma (se distinguen por el texto). Aprobación vuelve a pendiente.
 - Revisión 1 (2026-12-01): primera versión. No aprobada.
 
 ## Fuentes
 
 - Figma, archivo "Interfaz Active Stack", sección "Fusión · Active Stack UI", pantalla "Proyecto · Sesiones · SDD": 39 colores y la fuente Inter, leídos el 2026-12-01. El enlace no se versiona (D14 de GUI-00).
-- Política `system-and-mockups`: decidida en GUI-00. No hay `.active-orchestrator-state.json` en este repo, así que el modo se registra aquí.
+- Política `system-only`: revisión del 2026-12-02 sobre la política `system-and-mockups` decidida en GUI-00. No hay `.active-orchestrator-state.json` en este repo, así que el modo se registra aquí.
 - Marca y alcance: `docs/gui/propuesta.md`.
 
 ## Qué hay

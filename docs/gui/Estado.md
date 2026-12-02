@@ -66,7 +66,7 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 
 ### G0: Preparación (paso 0)
 
-> Dejar la base lista: hacer las preguntas iniciales y registrar las respuestas, integrar la política `system-only` (rama `ui-politica-system-only-UI`: `design-system/README.md` con `Mode: system-only`, `Revision: 2`, nota en GUI-00; registrarla también en `.active-orchestrator-state.json`), correr la línea base (`go test`, `go vet`, `npm test`, `typecheck`, `build`) y anotar cuántas pruebas hay en verde y qué falla de antes. Sin código de producto. Terminar con `Estado.md` al día y push.
+> Dejar la base lista: hacer las preguntas iniciales y registrar las respuestas, correr la línea base (`go test`, `go vet`, `npm test`, `typecheck`, `build`) y anotar cuántas pruebas hay en verde y qué falla de antes. La política `system-only` ya está integrada en esta rama (`design-system/README.md` y nota en GUI-00); este repo no tiene `.active-orchestrator-state.json`, así que el modo se registra en ese README. Sin código de producto. Terminar con `Estado.md` al día y push.
 
 ### G1: Terminal y drivers (pasos 1A, 1B, 1C)
 
