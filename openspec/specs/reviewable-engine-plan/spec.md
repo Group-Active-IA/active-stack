@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change motor-plan-estructurado. Update Purpose after archive.
+GUI-08 necesita mostrar los pasos del motor antes de tocar la configuración. La confirmación debe ejecutar el plan que se mostró para que un nuevo cálculo no cambie el alcance aprobado.
 
 ## Requirements
 

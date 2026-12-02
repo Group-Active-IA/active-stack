@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change gui-driver-codex. Update Purpose after archive.
+Codex debe poder conversar y mostrar cambios autorizables desde el panel común de sesiones usando su CLI oficial.
 
 ## Requirements
 

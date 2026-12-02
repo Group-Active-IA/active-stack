@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change gui-uso-y-evidencia. Update Purpose after archive.
+El panel necesita distinguir mediciones reales, estimaciones por tarifa y evidencia válida para cerrar una ficha.
 
 ## Requirements
 

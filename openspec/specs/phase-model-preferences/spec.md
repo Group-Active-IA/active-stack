@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change motor-modelos-por-fase. Update Purpose after archive.
+Selecting delegation models must survive reinstalling the managed orchestrator.
 
 ## Requirements
 

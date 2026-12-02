@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change gui-documentos. Update Purpose after archive.
+Project members need to read their handoff, task list and diagrams from the local GUI.
 
 ## Requirements
 

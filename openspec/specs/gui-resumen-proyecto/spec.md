@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change gui-resumen-y-arneses. Update Purpose after archive.
+GUI-13 permite entender el estado de un proyecto registrado: su rama, sus worktrees, la fundación y los arneses respaldados por el proyecto o por el registro de Active Stack.
 
 ## Requirements
 

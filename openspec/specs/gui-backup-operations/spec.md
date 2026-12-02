@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change motor-backup-manual-y-previo. Update Purpose after archive.
+GUI-09 needs reusable backup operations before GUI-10 can offer configuration changes and restoration. An explicit restore can overwrite existing files, so it needs a recovery point and a record of the result.
 
 ## Requirements
 

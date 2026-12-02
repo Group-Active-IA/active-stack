@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change gui-estado-de-agentes. Update Purpose after archive.
+GUI-07 hace visible qué agente está disponible, cuál tiene una sesión comprobada y cuál figura configurado por Active Stack. Una carpeta personal sola no indica que el programa puede ejecutarse.
 
 ## Requirements
 

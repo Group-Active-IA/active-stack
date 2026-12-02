@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change gui-driver-acp. Update Purpose after archive.
+GUI sessions need a way to integrate an ACP agent with the existing driver contract and review mediated file changes with a verifiable preview.
 
 ## Requirements
 

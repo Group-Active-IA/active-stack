@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change gui-driver-opencode. Update Purpose after archive.
+OpenCode users need to choose between chat and the existing terminal while seeing which model the official CLI selected.
 
 ## Requirements
 

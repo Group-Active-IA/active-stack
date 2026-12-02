@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change gui-autorizaciones. Update Purpose after archive.
+GUI-21 presenta el cambio solicitado y permite decidir una vez para cada autorización vigente.
 
 ## Requirements
 

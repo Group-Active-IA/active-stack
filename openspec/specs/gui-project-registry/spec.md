@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change gui-registro-de-proyectos. Update Purpose after archive.
+The panel needs a stable project registry before project summaries, documents, and sessions can address an enrolled folder.
 
 ## Requirements
 

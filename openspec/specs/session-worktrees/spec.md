@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change gui-worktrees. Update Purpose after archive.
+GUI-17 lets the person see whether a folder is in use before opening another terminal. A separate worktree keeps independent sessions from overwriting the same files.
 
 ## Requirements
 

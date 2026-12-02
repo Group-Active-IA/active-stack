@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change gui-sesiones-terminal. Update Purpose after archive.
+GUI-15 permite trabajar con una CLI oficial de un agente desde un proyecto registrado y mantiene la sesión bajo control de la interfaz.
 
 ## Requirements
 

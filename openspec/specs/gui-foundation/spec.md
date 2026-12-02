@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change gui-fundacion. Update Purpose after archive.
+The panel needs to show project foundation decisions and let a person ask their agent for a supported phase.
 
 ## Requirements
 

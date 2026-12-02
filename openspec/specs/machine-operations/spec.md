@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change gui-maquina-acciones. Update Purpose after archive.
+GUI-10 permite administrar la configuración de esta máquina a través de una vista previa confirmable. Antes de exponer esas mutaciones se incorporan las defensas M2 y M3 identificadas en GUI-02.
 
 ## Requirements
 

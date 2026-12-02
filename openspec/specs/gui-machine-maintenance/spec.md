@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change gui-verificacion-y-actualizacion. Update Purpose after archive.
+GUI-11 gives the person an independent verification report and a controlled path to update the panel from an official release. Updating a running Windows binary requires releasing the old listener and recovering when the new panel cannot start.
 
 ## Requirements
 

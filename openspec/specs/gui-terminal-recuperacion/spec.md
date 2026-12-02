@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change gui-eventos-y-guardado. Update Purpose after archive.
+GUI-16 recupera la sesión en el navegador después de una recarga o interrupción y permite elegir si se conserva la salida en disco.
 
 ## Requirements
 

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change gui-trabajo. Update Purpose after archive.
+GUI-18 muestra las fichas asignadas y las solicitudes de revisión del proyecto seleccionado.
 
 ## Requirements
 

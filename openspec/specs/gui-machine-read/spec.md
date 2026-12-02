@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change gui-maquina-lectura. Update Purpose after archive.
+GUI-06 incorpora datos comprobables sobre los agentes, las dependencias y los respaldos de esta máquina. El panel debe poder consultarlos sin cambiar la instalación.
 
 ## Requirements
 

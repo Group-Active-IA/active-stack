@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change gui-configuracion-e-intencion. Update Purpose after archive.
+GUI-27 permite que la persona inicie un proyecto a partir de un objetivo concreto y elija valores iniciales de futuras sesiones en la interfaz.
 
 ## Requirements
 

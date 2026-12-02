@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change gui-driver-claude. Update Purpose after archive.
+La GUI necesita conversar con Claude Code desde un proyecto local y ofrecer una terminal si el proceso o protocolo falla. Los drivers posteriores necesitan un contrato común con capacidades declaradas.
 
 ## Requirements
 

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change gui-catalogo-y-registro. Update Purpose after archive.
+GUI-05 conecta la aplicación web de GUI-04 con el servidor local y muestra los arneses y starters del catálogo embebido. Cada entrada debe poder aparecer sin una modificación del frontend.
 
 ## Requirements
 
