@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"sync"
 	"time"
 
 	"github.com/Group-Active-IA/active-stack/internal/filemerge"
@@ -28,10 +27,6 @@ type OperationRecord struct {
 	RecoveryID string    `json:"recovery_id,omitempty"`
 }
 
-// Share the lock between service instances, including independently constructed
-// instances pointing at the same backup store.
-var operationMu sync.Mutex
-
 func NewOperations(home string) Operations {
 	return Operations{home: home}
 }
@@ -46,8 +41,11 @@ func (o Operations) root() string {
 
 // List returns the GUI restore points and the installer and uninstaller slots.
 func (o Operations) List() ([]Manifest, error) {
-	operationMu.Lock()
-	defer operationMu.Unlock()
+	release, err := o.lockOperations(false)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	return o.list()
 }
 
@@ -94,8 +92,11 @@ func (o Operations) list() ([]Manifest, error) {
 }
 
 func (o Operations) Create(paths []string, description string) (m Manifest, err error) {
-	operationMu.Lock()
-	defer operationMu.Unlock()
+	release, err := o.lockOperations(true)
+	if err != nil {
+		return m, err
+	}
+	defer release()
 
 	record, err := o.begin("create", "")
 	if err != nil {
@@ -119,8 +120,11 @@ func (o Operations) Create(paths []string, description string) (m Manifest, err 
 // Restore returns the retained pre-restore backup, including when applying the
 // selected backup fails and recovery has to be attempted.
 func (o Operations) Restore(id string) (recovery Manifest, err error) {
-	operationMu.Lock()
-	defer operationMu.Unlock()
+	release, err := o.lockOperations(true)
+	if err != nil {
+		return recovery, err
+	}
+	defer release()
 
 	record, err := o.begin("restore", id)
 	if err != nil {
@@ -362,8 +366,11 @@ func (o Operations) writeRecord(record OperationRecord) error {
 }
 
 func (o Operations) History() ([]OperationRecord, error) {
-	operationMu.Lock()
-	defer operationMu.Unlock()
+	release, err := o.lockOperations(false)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 
 	dir := filepath.Join(o.root(), "history")
 	if err := o.checkPath(dir, true, true); err != nil {

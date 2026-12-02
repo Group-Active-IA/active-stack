@@ -163,3 +163,24 @@ func TestAssetNameCoversPublishedPlatforms(t *testing.T) {
 		}
 	}
 }
+
+func TestAvailableAndApplyRequireSameRelease(t *testing.T) {
+	home, exe := setup(t)
+	candidate := []byte("new fixture")
+	useServer(t, fakeServer(t, "v0.10.0", candidate, sumOf(candidate), nil))
+	tag, err := Available(context.Background(), "v0.9.3", "windows", "amd64")
+	if err != nil || tag != "v0.10.0" {
+		t.Fatalf("preview=%q, %v", tag, err)
+	}
+	if _, err := os.Stat(cachePath(home)); !os.IsNotExist(err) {
+		t.Fatalf("read-only preview wrote a cache: %v", err)
+	}
+	useServer(t, fakeServer(t, "v0.10.1", candidate, sumOf(candidate), nil))
+	if _, err := ApplyExpected(context.Background(), home, exe, "windows", "amd64", tag); err != ErrReleaseChanged {
+		t.Fatalf("expected release mismatch: %v", err)
+	}
+	data, err := os.ReadFile(exe)
+	if err != nil || string(data) != "OLD" {
+		t.Fatalf("executable changed: %q (%v)", data, err)
+	}
+}

@@ -128,3 +128,5 @@
   .origenes { grid-template-columns: minmax(0, 1fr); }
   .campo { flex-wrap: wrap; }
 }
+
+.formularioIntencion { display: grid; gap: var(--as-space-3); }

@@ -1,0 +1,170 @@
+.lector {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) minmax(0, 3fr);
+  align-items: start;
+  gap: var(--as-space-4);
+}
+
+.panel,
+.dialogo {
+  min-width: 0;
+  background: var(--as-color-surface);
+  border: 1px solid var(--as-color-line);
+  border-radius: var(--as-radius-lg);
+  color: var(--as-color-text);
+  padding: var(--as-space-4);
+}
+
+.panel > h2 { margin-top: 0; }
+
+.arbol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.arbol details > ul { padding-left: var(--as-space-3); }
+
+.arbol summary,
+.arbol button {
+  padding: var(--as-space-2);
+  color: var(--as-color-text);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.arbol button {
+  width: 100%;
+  border-radius: var(--as-radius-md);
+  border: 1px solid transparent;
+  background: transparent;
+  font: inherit;
+  text-align: start;
+}
+
+.arbol button[aria-current="true"] {
+  border-color: var(--as-color-accent);
+  background: var(--as-color-surface-sunken);
+  font-weight: var(--as-weight-bold);
+}
+
+.markdown,
+.dialogo p { overflow-wrap: anywhere; }
+
+.markdown pre,
+.markdown table {
+  display: block;
+  overflow-x: auto;
+}
+
+.markdown pre {
+  padding: var(--as-space-3);
+  background: var(--as-color-surface-sunken);
+  border-radius: var(--as-radius-md);
+}
+
+.markdown code { font-family: var(--as-font-mono); }
+
+.markdown th,
+.markdown td {
+  border: 1px solid var(--as-color-line);
+  padding: var(--as-space-2);
+}
+
+.ruta { color: var(--as-color-text-muted); }
+
+.progreso {
+  display: grid;
+  gap: var(--as-space-2);
+  font-weight: var(--as-weight-bold);
+}
+
+.progreso progress {
+  width: 100%;
+  accent-color: var(--as-color-accent);
+}
+
+.enlace {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--as-color-accent);
+  text-decoration: underline;
+  font: inherit;
+  cursor: pointer;
+}
+
+.diagrama {
+  margin: 0 0 var(--as-space-4);
+  padding: var(--as-space-3);
+  border: 1px solid var(--as-color-line);
+  border-radius: var(--as-radius-md);
+}
+
+.diagrama svg {
+  max-width: 100%;
+  height: auto;
+  font-family: var(--as-font-sans);
+  font-size: var(--as-text-md);
+}
+
+.diagrama :global(.dg text) { fill: var(--as-color-text); }
+.diagrama :global(.dg .dg-muted),
+.diagrama :global(.dg .dg-git-id) { fill: var(--as-color-text-muted); }
+
+.diagrama :global(.dg .dg-shape),
+.diagrama :global(.dg .dg-actor-box),
+.diagrama :global(.dg .dg-activation),
+.diagrama :global(.dg .dg-note),
+.diagrama :global(.dg .dg-frame),
+.diagrama :global(.dg .dg-cluster-box) {
+  fill: var(--as-color-surface-sunken);
+  stroke: var(--as-color-line-strong);
+}
+
+.diagrama :global(.dg .dg-edge),
+.diagrama :global(.dg .dg-message),
+.diagrama :global(.dg .dg-lifeline),
+.diagrama :global(.dg .dg-actor-figure),
+.diagrama :global(.dg .dg-git-lane),
+.diagrama :global(.dg .dg-git-edge) {
+  fill: none;
+  stroke: var(--as-color-text-muted);
+  stroke-width: 1.5px;
+}
+
+.diagrama :global(.dg .dg-edge-dotted),
+.diagrama :global(.dg .dg-message-dotted),
+.diagrama :global(.dg .dg-lifeline) { stroke-dasharray: 3 3; }
+
+.diagrama :global(.dg .dg-marker),
+.diagrama :global(.dg .dg-state-start),
+.diagrama :global(.dg .dg-state-end),
+.diagrama :global(.dg .dg-git-commit) {
+  fill: var(--as-color-accent);
+  stroke: var(--as-color-accent);
+}
+
+.diagrama :global(.dg .dg-state-end-ring),
+.diagrama :global(.dg .dg-git-merge) {
+  fill: var(--as-color-surface);
+  stroke: var(--as-color-accent);
+}
+
+.diagrama :global(.dg .dg-edge-label-box),
+.diagrama :global(.dg .dg-git-branch-box) { fill: var(--as-color-surface-sunken); }
+
+.dialogo { width: min(90vw, 29rem); }
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: end;
+  gap: var(--as-space-3);
+}
+
+@media (max-width: 43.75rem) {
+  .lector { grid-template-columns: minmax(0, 1fr); }
+}

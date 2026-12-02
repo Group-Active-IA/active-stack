@@ -1,0 +1,28 @@
+
+body.maquina { grid-template-columns: 249px minmax(0, 1fr); }
+.maquina aside { padding: 24px 14px; }
+.maquina .brand { display: flex; gap: 12px; align-items: center; padding: 0 8px; }
+.maquina .brand img { width: 40px; height: 40px; }
+.maquina nav { margin-top: 16px; }
+.maquina main { max-width: none; padding: 28px 34px; }
+.maquina header p { margin-bottom: 0; color: var(--as-color-text-muted); }
+.maquina .tabs { display: flex; gap: 0; flex-wrap: wrap; margin-bottom: 22px; }
+.maquina .tabs button { margin: 0; border-radius: 0; color: var(--as-color-text); background: var(--as-color-surface); border: 1px solid var(--as-color-line); }
+.maquina .tabs button[aria-pressed="true"] { background: var(--as-color-accent); color: var(--as-color-on-accent); }
+.maquina h2 { margin-top: 0; font-size: 18px; }
+.maquina table { width: 100%; border-collapse: collapse; font-size: 14px; text-align: left; }
+.maquina th,.maquina td { padding: 12px 8px; border-bottom: 1px solid var(--as-color-line); }
+.maquina .estado { display: inline-block; padding: 2px 7px; border-radius: 999px; background: var(--as-color-surface-sunken); }
+.maquina .confirmado { color: var(--as-color-ok); background: var(--as-color-ok-bg); }
+.maquina .desconocido { color: var(--as-color-warn); background: var(--as-color-warn-bg); }
+.maquina .lista li { margin-bottom: 12px; }
+@media (max-width: 700px) {
+ .maquina aside { padding: 14px 16px; }
+ .maquina .brand { display: none; }
+ .maquina main { padding: 22px 16px; }
+ .maquina table,.maquina tbody,.maquina tr,.maquina td,.maquina th[scope=row] { display: block; }
+ .maquina thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+ .maquina tr { margin-bottom: 12px; border-bottom: 1px solid var(--as-color-line); }
+ .maquina td,.maquina th[scope=row] { border: 0; padding: 5px 0; }
+ .maquina td::before { content: attr(data-caption) " "; color: var(--as-color-text-muted); }
+}

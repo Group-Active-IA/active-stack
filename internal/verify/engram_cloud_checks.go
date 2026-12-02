@@ -26,9 +26,13 @@ const engramCloudID = "engram-cloud"
 type Option func(*options)
 
 type options struct {
-	lang   i18n.Lang
-	target model.InstallTarget
+	localOnly bool
+	lang      i18n.Lang
+	target    model.InstallTarget
 }
+
+// WithLocalReadsOnly skips checks that would launch agent subprocesses.
+func WithLocalReadsOnly() Option { return func(o *options) { o.localOnly = true } }
 
 // WithLang sets the language of the engram-cloud messages (default
 // i18n.Default).

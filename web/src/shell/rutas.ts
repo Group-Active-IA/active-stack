@@ -19,6 +19,7 @@ export const RUTA_INICIAL = "proyectos";
 export const RUTAS: readonly Ruta[] = [
   { ruta: "proyectos", texto: "ruta.proyectos", grupo: "interfaz", icono: "carpeta" },
   { ruta: "proyectos/nuevo", texto: "ruta.proyectosNuevo", grupo: null, icono: "carpeta" },
+  { ruta: "proyectos/intencion", texto: "ruta.proyectosIntencion", grupo: null, icono: "carpeta" },
   { ruta: "catalogo", texto: "ruta.catalogo", grupo: "interfaz", icono: "cuadricula" },
   { ruta: "resumen", texto: "ruta.resumen", grupo: "proyecto", icono: "casa" },
   { ruta: "trabajo", texto: "ruta.trabajo", grupo: "proyecto", icono: "lista" },
@@ -31,6 +32,7 @@ export const RUTAS: readonly Ruta[] = [
   { ruta: "maquina/operaciones", texto: "operacion.titulo", grupo: "maquina", icono: "engranaje" },
   { ruta: "maquina/backups", texto: "ruta.backups", grupo: "maquina", icono: "guardar" },
   { ruta: "maquina/configuracion", texto: "ruta.configuracion", grupo: "maquina", icono: "engranaje" },
+  { ruta: "maquina/configuracion/modelos", texto: "ruta.modelosFase", grupo: null, icono: "engranaje" },
   { ruta: "maquina/uso", texto: "ruta.uso", grupo: "maquina", icono: "medidor" },
 ];
 

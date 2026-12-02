@@ -14,6 +14,7 @@ import (
 
 	"github.com/Group-Active-IA/active-stack/internal/consumption"
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
+	"github.com/Group-Active-IA/active-stack/internal/gui/preferences"
 )
 
 const (
@@ -88,6 +89,7 @@ type Manager struct {
 	startingChats   map[string]chatReservation
 	drivers         map[string]drivers.AgentDriver
 	store           *ContentStore
+	preferences     *preferences.Store
 	closed          bool
 	workspacePolicy workspacePolicy
 	startProcess    func(string, []string, string, uint16, uint16) (process, error)
@@ -107,6 +109,22 @@ func NewManager(resolver projectResolver, programs []Program, store ...*ContentS
 		m.programs[program.ID] = program
 	}
 	return m
+}
+
+// ConfigurePreferences is called before serving requests.
+func (m *Manager) ConfigurePreferences(store *preferences.Store) {
+	m.preferences = store
+}
+
+func (m *Manager) preferredAgent() string {
+	if m.preferences == nil {
+		return ""
+	}
+	prefs, err := m.preferences.Load()
+	if err != nil {
+		return ""
+	}
+	return prefs.Agent
 }
 
 func (m *Manager) Programs() []Program {
@@ -186,8 +204,13 @@ func (m *Manager) Start(projectID, agent, mode string) (Session, error) {
 }
 
 func (m *Manager) StartIn(projectID, agent, mode string, choice DirectoryChoice, allowShared bool) (Session, error) {
+	return m.start(projectID, agent, mode, nil, choice, allowShared)
+}
+
+func (m *Manager) start(projectID, agent, mode string, args []string, choice DirectoryChoice, allowShared bool) (Session, error) {
 	program, ok := m.programs[agent]
-	if !ok || (mode != "SDD" && mode != "ODD") || (choice != DirectoryCurrent && choice != DirectoryIsolated) {
+	modeAllowed := mode == "SDD" || mode == "ODD" || (mode == ModeFoundation && len(args) != 0)
+	if !ok || !modeAllowed || (choice != DirectoryCurrent && choice != DirectoryIsolated) {
 		return Session{}, ErrInvalid
 	}
 	path, err := exec.LookPath(program.Bin)
@@ -225,7 +248,10 @@ func (m *Manager) StartIn(projectID, agent, mode string, choice DirectoryChoice,
 	} else {
 		branch = m.workspacePolicy.describe(directory).Branch
 	}
-	terminal, err := m.startProcess(path, nil, directory, 100, 28)
+	if model := m.preferences.Model(agent); model != "" && len(args) == 0 {
+		args = []string{"--model", model}
+	}
+	terminal, err := m.startProcess(path, args, directory, 100, 28)
 	if err != nil {
 		return Session{}, ErrUnavailable
 	}

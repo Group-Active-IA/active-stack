@@ -107,7 +107,16 @@ func (m *Manager) startChat(request context.Context, project, agent string, choi
 	if request.Err() != nil {
 		cancel()
 	}
-	session, err := driver.Start(life, drivers.SessionSpec{Directory: reservation.directory})
+	spec := drivers.SessionSpec{Directory: reservation.directory}
+	var session drivers.Session
+	configurable, supportsModel := driver.(interface {
+		StartWithModel(context.Context, drivers.SessionSpec, string) (drivers.Session, error)
+	})
+	if model := m.preferences.Model(agent); model != "" && supportsModel {
+		session, err = configurable.StartWithModel(life, spec, model)
+	} else {
+		session, err = driver.Start(life, spec)
+	}
 	stopRequest()
 
 	m.mu.Lock()
