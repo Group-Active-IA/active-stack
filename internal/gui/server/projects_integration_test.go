@@ -25,6 +25,7 @@ func TestProjectRoutesUseProtectedSessionAndKeepOpenedFolderIntact(t *testing.T)
 		method, path string
 	}{
 		{http.MethodGet, "/api/v1/projects"},
+		{http.MethodGet, "/api/v1/projects/dashboard"},
 		{http.MethodGet, "/api/v1/projects/directories"},
 		{http.MethodGet, "/api/v1/projects/inspect?path=demo"},
 		{http.MethodPost, "/api/v1/projects"},
@@ -54,6 +55,14 @@ func TestProjectRoutesUseProtectedSessionAndKeepOpenedFolderIntact(t *testing.T)
 	if result.Code != http.StatusOK || json.Unmarshal(result.Body.Bytes(), &list) != nil ||
 		len(list) != 1 || list[0].Name != "demo" {
 		t.Fatalf("registered projects: %d, %s", result.Code, result.Body.String())
+	}
+	req = request(s, http.MethodGet, "/api/v1/projects/dashboard", "")
+	session.authorize(req)
+	result = serve(s, req)
+	var dashboard providers.ProjectDashboard
+	if result.Code != http.StatusOK || json.Unmarshal(result.Body.Bytes(), &dashboard) != nil ||
+		len(dashboard.Projects) != 1 || dashboard.Projects[0].ID != list[0].ID {
+		t.Fatalf("project dashboard: %d, %s", result.Code, result.Body.String())
 	}
 }
 

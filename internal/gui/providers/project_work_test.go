@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -16,7 +18,7 @@ func TestProjectWorkUsesTrustedDeliveryAndConfinedInput(t *testing.T) {
 	files := map[string]string{
 		".active-stack/team.json":     `{"size":2,"names_versioned":true,"tracking":"local","members":[{"id":"m1","name":"Ana","github":"ana-dev"}]}`,
 		".active-stack/me.local.json": `{"id":"m1"}`,
-		"CHANGES.md":                  "| Ficha | Resultado | Responsable | Estado |\n| [R-01](knowledge-base/entrega/R-01.md) | Trabajo | Ana | pendiente |\n",
+		"CHANGES.md":                  "| Ficha | Resultado | Responsable | Estado | Depende de |\n| [R-01](knowledge-base/entrega/R-01.md) | Trabajo | Ana | pendiente | R-02, #42@abcdef0 |\n",
 		"team.py":                     "raise RuntimeError('project code must not execute')",
 	}
 	for name, data := range files {
@@ -40,12 +42,35 @@ func TestProjectWorkUsesTrustedDeliveryAndConfinedInput(t *testing.T) {
 		t.Skip("Python 3.8+ absent")
 	}
 	var data struct {
-		OK     bool                  `json:"ok"`
-		Me     string                `json:"me"`
-		Fichas []struct{ ID string } `json:"fichas"`
+		OK     bool   `json:"ok"`
+		Me     string `json:"me"`
+		Fichas []struct {
+			ID           string
+			Dependencies []string `json:"dependencies"`
+		} `json:"fichas"`
 	}
-	if err := json.Unmarshal(out.Identity, &data); err != nil || !data.OK || data.Me != "m1" || len(data.Fichas) != 1 || data.Fichas[0].ID != "R-01" {
+	if err := json.Unmarshal(out.Identity, &data); err != nil || !data.OK || data.Me != "m1" || len(data.Fichas) != 1 ||
+		data.Fichas[0].ID != "R-01" || !slices.Equal(data.Fichas[0].Dependencies, []string{"R-02", "#42@abcdef0"}) {
 		t.Fatalf("delivery reply %s, Python %s, error %v", out.Identity, out.Python, err)
+	}
+}
+
+func TestProjectWorkStagesOnlyExplicitFieldsFromFicha(t *testing.T) {
+	project, snapshot := t.TempDir(), t.TempDir()
+	name := "knowledge-base/entrega/R-01.md"
+	fixtureFile(t, filepath.Join(project, name), "# Trabajo\n\n- **Modo:** ODD\n- **Depende de:** R-02\n- fixture-secret\n")
+	root, err := os.OpenRoot(project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	if err := prepareProjectWork(root, snapshot); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(snapshot, name))
+	if err != nil || !strings.Contains(string(data), "**Modo:** ODD") ||
+		!strings.Contains(string(data), "**Depende de:** R-02") || strings.Contains(string(data), "fixture-secret") {
+		t.Fatalf("staged ficha: %q, %v", data, err)
 	}
 }
 

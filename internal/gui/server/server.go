@@ -213,6 +213,11 @@ func (s *Server) routes() []route {
 	}); ok {
 		routes = append(routes, route{http.MethodGet, "/api/v1/projects/work", false, work.ServeProjectWork})
 	}
+	if dashboard, ok := s.projects.(interface {
+		ServeProjectDashboard(http.ResponseWriter, *http.Request)
+	}); ok {
+		routes = append(routes, route{http.MethodGet, "/api/v1/projects/dashboard", false, dashboard.ServeProjectDashboard})
+	}
 
 	if summary, ok := s.projects.(interface {
 		ServeProjectSummary(http.ResponseWriter, *http.Request)

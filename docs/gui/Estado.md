@@ -176,6 +176,7 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 - **Hecho:** respuestas Q1–Q15 registradas, skills de diseño preparadas, contexto de Impeccable versionado y línea base verificada en Windows.
 - **G1, aceptación pendiente:** el usuario difirió la validación con Claude Code real al cierre de la fase y autorizó avanzar con G2 (2026-12-02, Q12).
 - **Siguiente acción:** retomar G6 (pantallas de proyecto) con la revisión 3 del sistema de diseño aprobada el 2026-12-02. La aceptación diferida de G1 sigue en la revisión final.
+- **G6, API:** tablero de proyectos y sesiones activas, inspección de seis fuentes, estados de lectura para Resumen, versión en arneses con metadatos instalados y dependencias de las fichas. Las comprobaciones Go y las pruebas del parser Python pasaron.
 - **G5, API:** listado de chats por proyecto y recuperación paginada por cursor, incluidos chats terminados hasta su cierre explícito. El panel retiene hasta 1.024 eventos y 4 MiB de texto por chat en memoria. El historial dura hasta cerrar el chat o reiniciar el proceso del panel.
 - **G5, web:** los chats son pestañas de Sesiones junto a las terminales. El sondeo retoma su cursor al volver y el historial se recupera al recargar. El arranque fallido ofrece las acciones que admite la causa. El compositor fijo usa el agente y el modelo efectivo cuando el driver lo informa.
 - **G1, CSP (Q4):** xterm puede aplicar estilos inline y los scripts quedan en self. Regresión Go vista en rojo y suite de server verde.
@@ -197,6 +198,17 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
   continuar
   /goal Con el bucle de diseño por pantalla (ver «Skills de diseño»). Proyectos como tablero (contadores, filtros, estado y rama), Fundación con la información por fase que el backend ya entrega, Arneses con la versión instalada, Resumen y Trabajo con contrato, alta de carpeta que abre el proyecto. IDs: Gi-1, E-M2, E-M7, NAV-06, NAV-08, NAV-15, NAV-16, M-09 a M-12. Depende de G2.
   ```
+
+## Contratos de las pantallas de G6
+
+| Pantalla | Ámbito y objetivo | Datos, acciones y estados |
+|---|---|---|
+| Proyectos | Máquina. Elegir en qué proyecto trabajar. | El registro, los metadatos Git y el estado de Fundación alimentan el tablero. Los agentes detectados y las sesiones vivas tienen sus propios contadores. Buscar por nombre, ruta o rama. Filtrar por equipo o permisos pendientes de chat y abrir el chat correspondiente. Mostrar carga, fallo, ausencia de proyectos y filtros sin resultados. |
+| Agregar proyecto | Máquina. Inspeccionar y registrar una carpeta. | Comprobar Git, Fundación, roadmap, diseño, OpenSpec y reglas de agente dentro de la carpeta elegida. Mostrar fuente, rama cuando se conoce, ausencia o fallo de lectura. El registro exitoso abre el Resumen del proyecto. |
+| Resumen | Proyecto. Ver el estado de la carpeta y pasar al trabajo. | Identidad y carpeta del proyecto de la ruta. Rama y worktrees de Git, fases registradas cuando existen y estado de roadmap, OpenSpec, memoria, fichas y diseño. Permite volver a leer y abrir Sesiones o Fundación. |
+| Fundación | Proyecto. Recorrer la fundación y revisar el pedido de una fase. | Catálogo de fases y estado local. Propósito, requisitos, obligatoriedad, skill y variantes junto a cada fase. El agente se elige una vez. El pedido es copiable y la terminal requiere confirmación. Roadmap explica su coordinación sin pedido individual. |
+| Arneses | Proyecto. Identificar qué aporta el proyecto y qué llega de la máquina. | Marcadores y skills de la carpeta para los propios, registro de instalación para los heredados. Se muestra la versión declarada por la skill instalada cuando hay una versión comprobable. Acceso al catálogo de la máquina. |
+| Trabajo | Proyecto. Identificar las fichas y preparar una sesión. | Identidad y fichas del equipo con estado, dependencias y fuente local. Revisiones de GitHub si se puede consultar la cuenta. Desde una ficha se prepara una sesión en el proyecto con su identificador. Mostrar por separado la ausencia de configuración y los problemas de lectura o de herramientas. |
 
 ## Verificación de G5 (Windows)
 

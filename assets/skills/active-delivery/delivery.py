@@ -437,6 +437,8 @@ def inspect(root, args, state):
 
 
 _WORK_ROW = re.compile(r"^\[([A-Z][A-Z0-9]*-\d+)\]\(knowledge-base/entrega/\1\.md\)$")
+_WORK_MODE = re.compile(r"^\s*- \*\*Modo:\*\*\s+(SDD|ODD)\s*$", re.MULTILINE)
+_WORK_DEPENDENCIES = re.compile(r"^\s*- \*\*(?:Depende de|Dependencias):\*\*[ \t]*([^\r\n]+)", re.MULTILINE)
 
 
 def work_json(root, args, state):
@@ -468,7 +470,9 @@ def work_json(root, args, state):
             continue
         cells = [cell.strip() for cell in re.split(r"(?<!\\)\|", line.strip("|"))]
         if {"Ficha", "Resultado", "Responsable", "Estado"}.issubset(cells):
-            columns = {name: cells.index(name) for name in cells}
+            columns = {name: cells.index(name) for name in (
+                "Ficha", "Resultado", "Responsable", "Estado", "Modo", "Depende de",
+                team.LEGACY_DEPENDENCIES) if name in cells}
             continue
         if not columns or len(cells) <= max(columns.values()):
             continue
@@ -490,17 +494,25 @@ def work_json(root, args, state):
                 status = observed.get("status") if isinstance(observed.get("status"), str) else ""
         if assigned:
             mode = cells[columns["Modo"]] if "Modo" in columns else None
-            if not mode:
+            dependency_column = columns.get("Depende de", columns.get(team.LEGACY_DEPENDENCIES))
+            dependencies = cells[dependency_column] if dependency_column is not None else ""
+            if not mode or not dependencies:
                 ficha = root / "knowledge-base" / "entrega" / (item + ".md")
                 if ficha.is_file():
-                    match = re.search(r"^\s*- \*\*Modo:\*\*\s+(SDD|ODD)\s*$",
-                                      ficha.read_text(encoding="utf-8", errors="replace"), re.MULTILINE)
-                    mode = match[1] if match else None
-            answer["fichas"].append({
+                    fields = ficha.read_text(encoding="utf-8", errors="replace")
+                    if not mode and (match := _WORK_MODE.search(fields)):
+                        mode = match[1]
+                    if not dependencies and (match := _WORK_DEPENDENCIES.search(fields)):
+                        dependencies = match[1].rstrip(".")
+            work_item = {
                 "id": item, "title": cells[columns["Resultado"]], "status": status,
                 "mode": mode,
                 "source": source, "observedAt": date,
-            })
+            }
+            if (dependencies and not team._validate_dependencies(dependencies, "Depende de")
+                    and not team._credential_errors(dependencies, "Depende de")):
+                work_item["dependencies"] = _dependencies({"Depende de": dependencies})
+            answer["fichas"].append(work_item)
     return answer
 
 

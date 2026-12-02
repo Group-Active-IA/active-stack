@@ -41,14 +41,23 @@ type ProjectRequest struct {
 }
 
 type ProjectInspection struct {
-	Git        bool `json:"git"`
-	OpenSpec   bool `json:"openSpec"`
-	Foundation bool `json:"foundation"`
+	Git        bool           `json:"git"`
+	OpenSpec   bool           `json:"openSpec"`
+	Foundation bool           `json:"foundation"`
+	GitInfo    ProjectGit     `json:"gitInfo"`
+	Checks     []ProjectCheck `json:"checks"`
+}
+
+type ProjectCheck struct {
+	ID     string `json:"id"`
+	Source string `json:"source"`
+	Status string `json:"status"`
 }
 
 type ProjectRegistry struct {
-	home   string
-	runGit func(context.Context, string, ...string) error
+	home              string
+	runGit            func(context.Context, string, ...string) error
+	dashboardSessions dashboardSessions
 }
 
 func NewProjectRegistry(home string) *ProjectRegistry {

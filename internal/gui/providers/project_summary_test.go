@@ -87,6 +87,10 @@ func TestProjectSummaryConfinementAndAttribution(t *testing.T) {
 
 func TestProjectSummaryFoundationVersions(t *testing.T) {
 	registry, project, c := summaryFixture(t)
+	summary, err := registry.Summary(project.ID, c)
+	if err != nil || summary.Foundation.Status != "missing" || summary.Git.Status != "missing" {
+		t.Fatalf("missing local state = %+v, %v", summary, err)
+	}
 	for _, test := range []struct{ raw, status string }{
 		{`{"version":100,"secret":"abc"}`, "unsupported"},
 		{`{"version":5,"foundation":{"version":2}}`, "unsupported"},

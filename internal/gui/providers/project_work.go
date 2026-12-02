@@ -76,17 +76,25 @@ func prepareProjectWork(root *os.Root, dir string) error {
 		if !entry.Type().IsRegular() || !workItemFile.MatchString(entry.Name()) {
 			continue
 		}
-		// Only the mode line is needed from each bounded, confined ficha.
+		// Stage only the two explicit fields used by the trusted work view.
 		data, err := readSummaryFile(fichas, entry.Name(), 64<<10)
 		if err != nil {
 			continue
 		}
-		for _, line := range bytes.Split(data, []byte("\n")) {
-			if bytes.HasPrefix(line, []byte("- **Modo:**")) && len(line) < 100 {
-				if err := os.WriteFile(filepath.Join(dir, fichasDir, entry.Name()), line, 0600); err != nil {
-					return err
+		var fields []byte
+		for _, prefix := range []string{"- **Modo:**", "- **Depende de:**", "- **Dependencias:**"} {
+			for _, line := range bytes.Split(data, []byte("\n")) {
+				line = bytes.TrimSpace(line)
+				if bytes.HasPrefix(line, []byte(prefix)) && len(line) < 1024 {
+					fields = append(fields, line...)
+					fields = append(fields, '\n')
+					break
 				}
-				break
+			}
+		}
+		if len(fields) != 0 {
+			if err := os.WriteFile(filepath.Join(dir, fichasDir, entry.Name()), fields, 0600); err != nil {
+				return err
 			}
 		}
 	}
