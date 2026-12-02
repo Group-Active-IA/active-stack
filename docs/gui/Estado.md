@@ -14,7 +14,8 @@ Corregir la interfaz ya implementada (GUI-00 a GUI-27) según el [informe unific
 2. Si el bloque «Preguntas iniciales» tiene filas `pendiente`, hacerlas **todas juntas, en un solo mensaje**, con el default recomendado de cada una, y esperar una respuesta («ok a todo» o los cambios). Registrar las respuestas aquí, commitear y seguir. **Es la única vez que se pregunta.**
 3. Si el usuario no indicó que `/goal` está activo, mostrar una sola vez, en una línea, el texto del goal actual listo para pegar con `/goal`. Claude no puede escribir `/goal`. Seguir trabajando sin esperar.
 4. Ejecutar el goal. Delegar con la herramienta Agent por área (Go: `internal/gui/`; web: `web/`), con archivos a cargo, criterios verificables y resultado corto con evidencia. En paralelo solo si no comparten archivos. TDD: prueba que falla, cambio, prueba verde.
-5. Al cerrar el goal: pruebas verdes, commit, push, bloque «Punto de reanudación» sobrescrito, goal siguiente listo, y recomendar compactar. Después de compactar, el usuario dice «continuar» y pega el goal siguiente.
+5. **Después de cada tarea terminada** (no solo al cerrar el goal): actualizar el «Punto de reanudación», commitear y pushear. Así una compactación automática a mitad de goal no pierde progreso.
+6. Al cerrar el goal: pruebas verdes, commit, push, bloque «Punto de reanudación» sobrescrito, goal siguiente listo, y recomendar compactar. Después de compactar, el usuario dice «continuar» y pega el goal siguiente.
 
 ### Cero interrupciones
 
