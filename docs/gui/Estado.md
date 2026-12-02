@@ -12,7 +12,7 @@ Corregir la interfaz ya implementada (GUI-00 a GUI-27) según el [informe unific
 
 1. Leer este archivo, `git status` y `git log -5`. Leer del informe solo las filas que el goal actual cubre (busca por ID).
 2. Si el bloque «Preguntas iniciales» tiene filas `pendiente`, hacerlas **todas juntas, en un solo mensaje**, con el default recomendado de cada una, y esperar una respuesta («ok a todo» o los cambios). Registrar las respuestas aquí, commitear y seguir. **Es la única vez que se pregunta.**
-3. **Apenas se registren las respuestas**, decirle al usuario que ejecute el goal, con el comando completo en un bloque listo para copiar (Claude no puede escribir `/goal`):
+3. **Apenas se registren las respuestas**, decirle al usuario que ejecute el goal, con el comando completo en un bloque listo para copiar (Claude Code no puede escribir `/goal`; Codex puede crear el goal solo con `create_goal`, ver `AGENTS.md`):
 
    ````
    Ejecutá el goal. Pegá esto:
@@ -79,10 +79,10 @@ Qué se usa y por qué: [informe, sección 6.4](informe-unificado-ui-2026-12-02.
 ### Instalación (la hace el agente en G0 si Q13 es sí)
 
 1. **Detectar.** Mirar `~/.claude/skills/` (en PowerShell: `Get-ChildItem "$HOME\.claude\skills"`) y `~/.impeccable/`. Lo que ya esté instalado no se reinstala ni se pisa.
-2. **Impeccable, global.** Requiere Node (el repo ya exige Node 26 o superior para `web/`).
+2. **Impeccable, global.** (Con Codex ver «Si el agente es Codex» en `AGENTS.md`: otro proveedor, otra ruta de skills y el hook se aprueba en `/hooks`.) Requiere Node (el repo ya exige Node 26 o superior para `web/`).
 
 ```powershell
-npx impeccable@4.13.0 install --providers=claude --scope=global
+npx impeccable@4.13.0 install --providers=claude --scope=global   # con Codex: --providers=codex
 ```
 
    El instalador ofrece el hook de diseño: aceptarlo solo si Q14 es sí. Si el modo no interactivo no deja elegirlo, correr `npx impeccable@4.13.0 install --help` y usar la opción que corresponda `(TBD: verificar el flag del hook)`. Reiniciar Claude Code para que cargue la skill. Después, una vez por proyecto, `/impeccable init` (escribe `PRODUCT.md`): responder con `docs/gui/propuesta.md` y marcar `(TBD)` lo que no se pueda inferir. Luego `/impeccable document` para `DESIGN.md`, derivado de `design-system/`.

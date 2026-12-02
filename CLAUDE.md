@@ -18,6 +18,15 @@ Las pantallas se construyen con skills de diseño (Impeccable y emil-design-eng,
 
 Durante la fase de mejoras, `docs/gui/Estado.md` prevalece sobre las reglas de ramas y PR de la UI y sobre «NUNCA build después de cambios» (compilar para verificar está autorizado). No prevalece sobre la seguridad: lo governance ALTO sigue marcado `[revisar]`.
 
+### Si el agente es Codex
+
+- **Goal:** si existen `get_goal` y `create_goal`, usarlos. Con «continuar» en un chat nuevo, y una vez registradas las respuestas de la tanda inicial, consultar `get_goal`; si no hay objetivo activo, crear uno con el texto del goal actual de `docs/gui/Estado.md`. Esta línea deja autorizada esa creación. Si el chat ya tiene un objetivo activo, conservarlo. Sin esas herramientas, mostrar el bloque `/goal` listo para pegar como dice `Estado.md`.
+- **Subagentes:** usar el mecanismo de subagentes de Codex, por área (Go y web), con las mismas reglas de `Estado.md`. Si no está disponible, trabajar por áreas en secuencia desde el orquestador.
+- **Compactar:** recomendar `/compact` al cerrar cada goal, con el bloque de `Estado.md`.
+- **Skills de diseño:** instalar Impeccable con `--providers=codex` (se invoca como `$impeccable init`). Su hook de diseño hay que aprobarlo en `/hooks`, y eso lo hace el usuario: anotarlo en «Validaciones para el usuario». Para `emil-design-eng` resolver el directorio de skills de Codex en vez de asumir `~/.claude/skills` `(TBD: verificar la ruta)`.
+- **Memoria:** usar `mem_*` de Engram si está disponible.
+- Este flujo se escribió pensando en Claude Code; con Codex no se probó. Lo que no encaje, anotarlo en «Bloqueos» y seguir.
+
 El resto del trabajo sobre el instalador sigue las reglas generales de este archivo.
 
 ---
