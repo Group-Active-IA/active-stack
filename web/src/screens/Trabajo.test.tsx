@@ -22,7 +22,7 @@ it("confirma sólo la identidad sugerida y presenta fichas y PR con sus fuentes"
     .mockImplementationOnce(async () => Response.json({ ...github, identity: { ...identity, suggested: "m1" } }))
     .mockImplementationOnce(async () => Response.json({ ...github, identity: {
       ...identity, me: "m1", fichas: [{
-        id: "GUI-18", title: "Trabajo", source: "clickupSnapshot", observedAt: "2026-12-01",
+        id: "GUI-18", title: "Trabajo", source: "clickupSnapshot", observedAt: "2026-12-01", dependencies: ["GUI-01"],
       }],
     } }));
   vi.stubGlobal("fetch", fetch);
@@ -30,6 +30,9 @@ it("confirma sólo la identidad sugerida y presenta fichas y PR con sus fuentes"
   fireEvent.click(await screen.findByRole("button", { name: /confirmar identidad/i }));
   expect(await screen.findByText("GUI-18 · Trabajo")).toBeDefined();
   expect(screen.getByText(/última observación local/)).toBeDefined();
+  expect(screen.getByText("GUI-01")).toBeDefined();
+  expect(screen.getByRole("link", {name: "Preparar sesión · GUI-18"}).getAttribute("href"))
+    .toBe("#/proyectos/project/sesiones?ficha=GUI-18");
   expect(screen.getByRole("link", { name: "#12 · Vista previa" }).getAttribute("href"))
     .toBe("https://github.com/test/project/pull/12");
   expect(fetch).toHaveBeenLastCalledWith("/api/v1/projects/work?id=project&confirmed=m1", expect.anything());

@@ -10,7 +10,9 @@ const slugs = ["resumen", "trabajo", "sesiones", "fundacion", "arneses", "docume
 function registro() {
   return vi.fn(async (input: string) => {
     const path = new URL(input, location.origin).pathname;
-    if (path === "/api/v1/projects") return Response.json([alpha, beta]);
+    if (path === "/api/v1/projects/dashboard") return Response.json({ installedAgents: 0, projects: [alpha, beta].map(proyecto => ({
+      ...proyecto, available: true, team: false, git: { available: false }, foundation: { status: "missing", complete: false }, sessions: [],
+    })) });
     const proyecto = [alpha, beta].find(({ id }) => path === "/api/v1/projects/" + id);
     return proyecto ? Response.json(proyecto) : new Response(null, { status: 404 });
   });
@@ -29,6 +31,31 @@ afterEach(() => {
 });
 
 describe("contexto de proyecto", () => {
+  it("abre el chat que pidió una revisión desde el tablero aunque haya otra selección previa", async () => {
+    const proyecto = { ...alpha, available: true, team: true, git: { available: true, branch: "main" },
+      foundation: { status: "available", complete: true } };
+    const chats = [
+      { id: "previo", projectId: alpha.id, directory: alpha.path, agent: "codex", agentName: "Codex", kind: "chat", running: true, needsReview: false },
+      { id: "revision", projectId: alpha.id, directory: alpha.path, agent: "claude", agentName: "Claude Code", kind: "chat", running: true, needsReview: true },
+    ];
+    sessionStorage.setItem("active-stack.terminal-selection.alpha", "previo");
+    const fetch = vi.fn(async (input: string) => {
+      const { pathname, searchParams } = new URL(input, location.origin);
+      if (pathname === "/api/v1/projects/dashboard") return Response.json({ projects: [{ ...proyecto, sessions: chats }], installedAgents: 2 });
+      if (pathname === "/api/v1/projects/alpha") return Response.json(alpha);
+      if (pathname === "/api/v1/sessions") return Response.json({ sessions: [], chatSessions: chats, supported: true, programs: [] });
+      if (pathname === "/api/v1/chat/events") return Response.json({ id: searchParams.get("id"), events: [], running: true });
+      return new Response(null, { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetch);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("link", { name: "Revisar diff" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Sesiones" })).toBeDefined();
+    const revision = await screen.findByRole("button", { name: "Claude Code · Chat · 2" });
+    expect(revision.getAttribute("aria-pressed")).toBe("true");
+    expect(location.hash).toBe("#/proyectos/alpha/sesiones?chat=revision");
+  });
+
   it("recorre Alfa, lista y Beta y restaura el contexto con el historial del navegador", async () => {
     vi.stubGlobal("fetch", registro());
     render(<App />);

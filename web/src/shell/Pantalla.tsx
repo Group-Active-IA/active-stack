@@ -34,7 +34,7 @@ function ProyectoPendiente({ estado, reintentar }: Contexto) {
   </>;
 }
 
-function pantallaProyecto(ruta: string, proyecto: Proyecto) {
+function pantallaProyecto(ruta: string, proyecto: Proyecto, actual: string) {
   const id = proyecto.id;
   switch (ruta) {
     case "resumen":
@@ -42,8 +42,17 @@ function pantallaProyecto(ruta: string, proyecto: Proyecto) {
       return <VistaProyecto key={id} id={id} vista={ruta} />;
     case "trabajo":
       return <Trabajo key={id} projectId={id} />;
-    case "sesiones":
-      return <SesionesTerminal key={id} projectId={id} />;
+    case "sesiones": {
+      const inicio = actual.indexOf("?");
+      const params = new URLSearchParams(inicio < 0 ? "" : actual.slice(inicio + 1));
+      const destino = (clave: string) => {
+        const valor = params.get(clave);
+        return valor && /^[\w.-]{1,128}$/.test(valor) ? valor : undefined;
+      };
+      const chat = destino("chat");
+      const ficha = destino("ficha");
+      return <SesionesTerminal key={`${id}:${chat ?? ""}:${ficha ?? ""}`} projectId={id} chatId={chat} fichaId={ficha} />;
+    }
     case "fundacion":
       return <FundacionProyecto key={id} proyecto={proyecto} />;
     case "documentos":
@@ -86,7 +95,7 @@ export function Pantalla({ actual, ruta, contexto }: { actual: string; ruta?: Ru
       <h1 ref={titulo} tabIndex={-1}>{nombrePantalla}</h1>
       {proyecto && <p className={estilos.carpeta + " " + identidad.carpeta}>{proyecto.path}</p>}
     </header>
-    {proyecto ? pantallaProyecto(ruta.ruta, proyecto) : <ProyectoPendiente {...contexto} />}
+    {proyecto ? pantallaProyecto(ruta.ruta, proyecto, actual) : <ProyectoPendiente {...contexto} />}
   </>;
 
   let contenido;

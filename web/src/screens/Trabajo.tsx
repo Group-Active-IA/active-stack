@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useIdioma } from "../i18n/idioma";
 import { fetchAPI } from "../generic/api";
-import { Aviso } from "../ui/Aviso";
-import { Boton } from "../ui/Boton";
+import { rutaProyecto } from "../shell/rutas";
+import { Aviso, Boton, EnlaceAccion, EstadoCarga } from "../ui";
 import styles from "./Trabajo.module.css";
 
 interface Ficha {
@@ -12,6 +12,7 @@ interface Ficha {
   status?: string;
   source: "roadmap" | "clickupSnapshot";
   observedAt?: string;
+  dependencies?: string[];
 }
 
 interface TrabajoDatos {
@@ -38,6 +39,8 @@ const texto = {
     cargando: "Consultando trabajo",
     error: "No se pudo consultar el trabajo del proyecto.", identidad: "Identidad", fichas: "Mis fichas",
     revisiones: "Revisiones pedidas", confirmar: "Confirmar identidad en esta pestaña",
+    reintentar: "Reintentar", dependencias: "Depende de", sesion: "Preparar sesión",
+    sinEstado: "Sin estado registrado", equipoNoConfigurado: "No hay configuración de equipo en este proyecto.",
     consulta: "Sin identidad confirmada. Podés consultar las revisiones de tu cuenta de GitHub.",
     invalido: "No se pudo validar la configuración del equipo.",
     solo: "Este proyecto no está configurado en modo equipo.",
@@ -55,6 +58,8 @@ const texto = {
     cargando: "Loading work",
     error: "Project work could not be loaded.", identidad: "Identity", fichas: "My work items",
     revisiones: "Review requests", confirmar: "Confirm identity for this tab",
+    reintentar: "Try again", dependencias: "Depends on", sesion: "Prepare session",
+    sinEstado: "No status recorded", equipoNoConfigurado: "This project has no team configuration.",
     consulta: "No identity confirmed. You can view review requests for your GitHub account.",
     invalido: "The team configuration could not be validated.", solo: "Team mode is disabled for this project.",
     sinFichas: "No work items are assigned to your identity.", sinRevisiones: "No open review requests for this account.",
@@ -75,6 +80,7 @@ export function Trabajo({ projectId }: { projectId: string }) {
   const [confirmed, confirm] = useState(() => sessionStorage.getItem(storageKey));
   const [data, setData] = useState<TrabajoDatos>();
   const [error, setError] = useState(false);
+  const [intento, setIntento] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -85,13 +91,22 @@ export function Trabajo({ projectId }: { projectId: string }) {
         if (!response.ok) throw new Error("work");
         return response.json() as Promise<TrabajoDatos>;
       })
-      .then((next) => { if (!controller.signal.aborted) setData(next); })
+      .then((next) => {
+        if (!controller.signal.aborted) {
+          setData(next);
+          setError(false);
+        }
+      })
       .catch(() => { if (!controller.signal.aborted) setError(true); });
     return () => controller.abort();
-  }, [projectId, confirmed]);
+  }, [projectId, confirmed, intento]);
 
-  if (error) return <Aviso tono="error">{t.error}</Aviso>;
-  if (!data) return <p role="status">{t.cargando}</p>;
+  if (error) return <><Aviso tono="error">{t.error}</Aviso><Boton onClick={() => {
+    setError(false);
+    setData(undefined);
+    setIntento(anterior => anterior + 1);
+  }}>{t.reintentar}</Boton></>;
+  if (!data) return <EstadoCarga etiqueta={t.cargando} />;
 
   const identity = data.identity;
   const suggested = identity?.suggested;
@@ -103,31 +118,37 @@ export function Trabajo({ projectId }: { projectId: string }) {
         <h2>{t.fichas}</h2>
         {data.python !== "available" && <p>{t.python[data.python]}</p>}
         {identity?.ok && identity.team_mode === false && <p>{t.solo}</p>}
+        {identity?.team_mode === "missing" && <p>{t.equipoNoConfigurado}</p>}
         {identity?.ok && identity.team_mode === true && (
           identity.roadmap === "unavailable" ? <p>{t.sinRoadmap}</p>
             : !identity.me ? <p>{t.consulta}</p>
               : identity.fichas?.length ? (
-                <dl className={styles.lista}>
+                <ul className={styles.lista}>
                   {identity.fichas.map((item) => (
-                    <div className={styles.ficha} key={item.id}>
-                      <dt>{item.id} · {item.title}</dt>
-                      <dd className={styles.estado}>{[item.status, item.mode].filter(Boolean).join(" · ")}</dd>
-                      <dd className={styles.fuente}>{item.source === "clickupSnapshot" ? t.clickup : t.roadmap}{item.observedAt ? ` · ${item.observedAt}` : ""}</dd>
-                    </div>
+                    <li className={styles.ficha} key={item.id}>
+                      <h3>{item.id} · {item.title}</h3>
+                      <p>{[item.status || t.sinEstado, item.mode].filter(Boolean).join(" · ")}</p>
+                      {!!item.dependencies?.length && <p>{t.dependencias} <strong>{item.dependencies.join(", ")}</strong></p>}
+                      <p className={styles.fuente}>{item.source === "clickupSnapshot" ? t.clickup : t.roadmap}{item.observedAt ? ` · ${item.observedAt}` : ""}</p>
+                      <EnlaceAccion href={`#/${rutaProyecto(projectId, "sesiones")}?${new URLSearchParams({ficha: item.id})}`}
+                        aria-label={`${t.sesion} · ${item.id}`}>{t.sesion}</EnlaceAccion>
+                    </li>
                   ))}
-                </dl>
+                </ul>
               ) : <p>{t.sinFichas}</p>
         )}
-        {identity && !identity.ok && <p>{t.invalido}</p>}
+        {identity && !identity.ok && identity.team_mode !== "missing" && <p>{t.invalido}</p>}
       </section>
       <section className={styles.panel}>
         <h2>{t.identidad}</h2>
+        {!identity?.me && !suggested && !data.account && <p>{t.consulta}</p>}
         {identity?.me && <p>{nombre(identity.me)}</p>}
         {suggested && !identity?.me && (
           <>
             <p>{nombre(suggested)}</p>
             <Boton variante="primario" onClick={() => {
               sessionStorage.setItem(storageKey, suggested);
+              setData(undefined);
               confirm(suggested);
             }}>{t.confirmar}</Boton>
           </>

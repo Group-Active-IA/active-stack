@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProveedorIdioma } from "../i18n/idioma";
 import { ListaProyectos, RegistroProyectos } from "./RegistroProyectos";
@@ -27,7 +27,13 @@ describe("registro de proyectos", () => {
     const enviar = vi.fn()
       .mockResolvedValueOnce(Response.json({ path: "", display: "/home", children: ["demo"] }))
       .mockResolvedValueOnce(Response.json({ path: "demo", display: "/home/demo", children: [] }))
-      .mockResolvedValueOnce(Response.json({ git: true, openSpec: false, foundation: false }))
+      .mockResolvedValueOnce(Response.json({ git: true, openSpec: false, foundation: false,
+        gitInfo: { available: true, branch: "feature/demo", detached: false, worktrees: 1 }, checks: [
+          { id: "git", status: "present", source: ".git" },
+          { id: "roadmap", status: "missing", source: "CHANGES.md" },
+          { id: "agentRules", status: "unreadable", source: "AGENTS.md" },
+        ],
+      }))
       .mockResolvedValueOnce(Response.json({ id: "demo-id", name: "demo", path: "/home/demo" }));
     render(<ProveedorIdioma inicial="es"><RegistroProyectos enviar={enviar} /></ProveedorIdioma>);
     fireEvent.click(screen.getByRole("button", { name: "Elegir carpeta" }));
@@ -35,6 +41,9 @@ describe("registro de proyectos", () => {
     await screen.findByText("/home/demo");
     fireEvent.click(screen.getByRole("button", { name: "Usar esta carpeta" }));
     expect(await screen.findByText("Detectado")).toBeDefined();
+    expect(screen.getByText("feature/demo")).toBeDefined();
+    expect(screen.getByText("CHANGES.md").closest("div")?.textContent).toContain("Sin detectar");
+    expect(screen.getByText("AGENTS.md").closest("div")?.textContent).toContain("No se pudo leer");
     expect(enviar).toHaveBeenCalledTimes(3);
     fireEvent.click(screen.getByRole("button", { name: "Agregar al panel" }));
     expect(enviar.mock.calls[3]?.[0]).toBe("/api/v1/projects");
@@ -60,11 +69,55 @@ describe("registro de proyectos", () => {
   });
 
   it("expone un enlace compartible al resumen del proyecto", async () => {
-    const enviar = vi.fn().mockResolvedValue(Response.json([{ id: "id", name: "demo", path: "/home/demo" }]));
+    const enviar = vi.fn().mockResolvedValue(Response.json({ installedAgents: 0, projects: [
+      { id: "id", name: "demo", path: "/home/demo", available: true, team: false,
+        git: { available: false }, foundation: { status: "missing", complete: false }, sessions: [] },
+    ] }));
     render(<ProveedorIdioma inicial="en"><ListaProyectos enviar={enviar} /></ProveedorIdioma>);
     const proyecto = await screen.findByRole("link", { name: "demo" });
     expect(proyecto.getAttribute("href")).toBe("#/proyectos/id/resumen");
     fireEvent.click(proyecto);
     await vi.waitFor(() => expect(location.hash).toBe("#/proyectos/id/resumen"));
+  });
+
+  it("muestra contadores reales, filtra proyectos y enlaza una revisión al chat que la pidió", async () => {
+    const git = { available: true, branch: "feature/demo" };
+    const agents = [{ id: "chat1", agent: "claude", agentName: "Claude Code", kind: "chat", needsReview: true }];
+    const enviar = vi.fn().mockResolvedValue(Response.json({ installedAgents: 3, projects: [
+      { id: "demo", name: "Demo", path: "/home/demo", available: true, team: true, git,
+        foundation: { status: "available", step: "done", complete: true }, sessions: agents },
+      { id: "otro", name: "Otro", path: "/home/otro", available: true, team: false,
+        git: { available: false }, foundation: { status: "missing", complete: false }, sessions: [] },
+    ] }));
+    render(<ProveedorIdioma inicial="es"><ListaProyectos enviar={enviar} /></ProveedorIdioma>);
+    expect(await screen.findByRole("link", { name: "Demo" })).toBeDefined();
+    expect(enviar.mock.calls[0]?.[0]).toBe("/api/v1/projects/dashboard");
+    const contadores = screen.getByText("Agentes instalados").closest("dl")!;
+    expect(within(contadores).getByText("Agentes instalados").nextElementSibling?.textContent).toBe("3");
+    expect(within(contadores).getByText("Sesiones abiertas").nextElementSibling?.textContent).toBe("1");
+    expect(screen.getByText("feature/demo")).toBeDefined();
+    expect(screen.getByText("Fundación completa")).toBeDefined();
+    expect(screen.getByRole("link", { name: "Revisar diff" }).getAttribute("href")).toBe("#/proyectos/demo/sesiones?chat=chat1");
+    fireEvent.click(screen.getByRole("button", { name: "Equipo" }));
+    expect(screen.queryByRole("link", { name: "Otro" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Te necesitan" }));
+    expect(screen.getByRole("link", { name: "Demo" })).toBeDefined();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Buscar proyectos" }), { target: { value: "otro" } });
+    expect(screen.getByText("Ningún proyecto coincide con la búsqueda y los filtros.")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Todos" }));
+    expect(screen.getByRole("link", { name: "Otro" })).toBeDefined();
+    expect(screen.getByRole("link", { name: "Ver agentes" }).getAttribute("href")).toBe("#/maquina/agentes");
+  });
+
+  it("distingue Git ausente de metadatos ilegibles al listar proyectos", async () => {
+    const projects = ["missing", "unreadable"].map(status => ({
+      id: status, name: status, path: `/home/${status}`, available: true, team: false, sessions: [],
+      git: { status, available: false }, foundation: { status: "missing", complete: false },
+    }));
+    const enviar = vi.fn().mockResolvedValue(Response.json({ installedAgents: 0, projects }));
+    render(<ProveedorIdioma inicial="es"><ListaProyectos enviar={enviar} /></ProveedorIdioma>);
+    expect(await screen.findByText("Sin repositorio Git")).toBeDefined();
+    expect(screen.getByText("No se pudieron leer los metadatos de Git")).toBeDefined();
+    expect(screen.queryByText("Rama no disponible")).toBeNull();
   });
 });

@@ -46,10 +46,11 @@ export function rutaProyecto(id: string, seccion: string) {
 }
 
 export function resolverRuta(actual: string): { ruta?: Ruta; proyectoId: string | null } {
-  const directa = RUTAS.find(r => r.ruta === actual);
+  const [camino] = actual.split("?", 1);
+  const directa = RUTAS.find(r => r.ruta === camino);
   if (directa) return { ruta: directa, proyectoId: null };
 
-  const [grupo, id, seccion, ...extra] = actual.split("/");
+  const [grupo, id, seccion, ...extra] = camino.split("/");
   if (grupo !== "proyectos" || !id || extra.length) return { proyectoId: null };
   const ruta = RUTAS.find(r => r.ruta === (seccion ?? "resumen") && r.grupo === "proyecto");
   if (!ruta) return { proyectoId: null };

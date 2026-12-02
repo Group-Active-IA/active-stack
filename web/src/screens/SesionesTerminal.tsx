@@ -79,7 +79,7 @@ interface SolicitudSesion {
   carpeta: DirectorioSesion;
   compartir: boolean;
   ruta: string;
-  borrador?: string;
+  borrador?: {texto: string; ficha?: string};
 }
 
 function sesionesDe(datos: Awaited<ReturnType<typeof terminalAPI.listar>>): Sesion[] {
@@ -117,11 +117,12 @@ function PanelTerminal({sesion, visible, suspendida, historial, alParar}: {
   </section>;
 }
 
-export function SesionesTerminal({projectId}: {projectId: string}) {
+export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: string; chatId?: string; fichaId?: string}) {
   const {idioma} = useIdioma();
   const t = textos[idioma];
   const [objetivo, setObjetivo] = useState(() => leerObjetivo(projectId));
   const [desdeObjetivo, setDesdeObjetivo] = useState(false);
+  const [fichaOmitida, setFichaOmitida] = useState<string>();
   const [lista, setLista] = useState<Sesion[] | null>(null);
   const [programas, setProgramas] = useState<{id:string; name:string}[]>([]);
   const [soportado, setSoportado] = useState(true);
@@ -140,7 +141,7 @@ export function SesionesTerminal({projectId}: {projectId: string}) {
   const [usarChat,setUsarChat] = useState(false);
   const [arrancandoChat, setArrancandoChat] = useState(false);
   const [falloChat, setFalloChat] = useState<{solicitud: SolicitudSesion; razon: RazonChat}>();
-  const [borradorObjetivo, setBorradorObjetivo] = useState<{id:string; texto:string}>();
+  const [borradorObjetivo, setBorradorObjetivo] = useState<{id: string; texto: string; ficha?: string}>();
   const clave = `active-stack.terminal-selection.${projectId ?? ""}`;
   const [cierre, setCierre] = useState<{id: string; nombre: string}>();
   const [cerrandoId, setCerrandoId] = useState("");
@@ -175,27 +176,41 @@ export function SesionesTerminal({projectId}: {projectId: string}) {
       const preferido = datos.programs.find(p => p.id === (objetivo?.agente || datos.defaultAgent));
       setAgente(preferido?.id ?? datos.programs[0]?.id ?? "");
       const anterior = sessionStorage.getItem(clave);
-      seleccionar(sesiones.find(item => item.id === anterior)?.id ?? sesiones[0]?.id ?? "");
+      const enlazada = sesiones.find(item => item.kind === "chat" && item.id === chatId);
+      seleccionar(enlazada?.id ?? sesiones.find(item => item.id === anterior)?.id ?? sesiones[0]?.id ?? "");
       setCaptura(datos.captureEnabled === true);
     }, () => {
       if (!control.signal.aborted) { setLista([]); setError(true); }
     });
     return () => control.abort();
-  }, [projectId]);
+  }, [projectId, chatId]);
 
   if (!lista) return <EstadoCarga etiqueta={t.carga} />;
   const seleccionada = lista.find(s => s.id === actual);
   const sesion = seleccionada?.kind === "chat" ? undefined : seleccionada;
   const proyecto = projectId;
   const chatActivo = seleccionada?.kind === "chat";
+  const fichaVisible = fichaId && fichaId !== fichaOmitida ? fichaId : undefined;
+  const objetivoFicha = fichaVisible
+    ? idioma === "es" ? `Trabajar en la ficha ${fichaVisible}` : `Work on ${fichaVisible}`
+    : undefined;
+  const problemaPendiente = objetivoFicha ?? objetivo?.problema;
   const puedeAbrirTerminal = soportado && falloChat &&
     !["agent_missing", "busy", "project_unavailable", "shared_directory", "workspace_unavailable"].includes(falloChat.razon);
-  const puedePreparar = Boolean(objetivo && soportado && programas.length);
+  const puedePreparar = Boolean(problemaPendiente && soportado && programas.length);
   const agenteObjetivo = programas.find(p => p.id === objetivo?.agente) ?? programas.find(p => p.id === agente) ?? programas[0];
   function limpiarObjetivo() {
     borrarObjetivo(proyecto);
     setObjetivo(null);
     setDesdeObjetivo(false);
+  }
+  function quitarObjetivoVisible() {
+    if (fichaVisible) {
+      setFichaOmitida(fichaVisible);
+      setDesdeObjetivo(false);
+    } else {
+      limpiarObjetivo();
+    }
   }
 
   function incorporar(nueva: Sesion) {
@@ -213,7 +228,7 @@ export function SesionesTerminal({projectId}: {projectId: string}) {
     setOcupado(true); setArrancandoChat(true); setMostrando(false); setFalloChat(undefined); setError(false);
     try {
       const {id, running, session} = await chatAPI.iniciar(proyecto, solicitud.agente, solicitud.carpeta, solicitud.compartir);
-      if (solicitud.borrador) setBorradorObjetivo({id, texto: solicitud.borrador});
+      if (solicitud.borrador) setBorradorObjetivo({id, ...solicitud.borrador});
       incorporar({kind:"chat", ...(session ?? {id, running, projectId:proyecto,
         directory:solicitud.ruta, agent:solicitud.agente, agentName:solicitud.nombre, isolated:solicitud.carpeta === "isolated"})});
     } catch (e) {
@@ -258,7 +273,7 @@ export function SesionesTerminal({projectId}: {projectId: string}) {
     const solicitud = {agente, modo, carpeta: workspace ? carpeta : "current" as const,
       nombre: programas.find(p => p.id === agente)?.name ?? agente, ruta: workspace?.directory ?? "",
       compartir: Boolean(workspace && carpeta === "current" && workspace.shared > 0),
-      borrador: desdeObjetivo ? objetivo?.problema : undefined};
+      borrador: desdeObjetivo && problemaPendiente ? {texto: problemaPendiente, ficha: fichaVisible} : undefined};
     if (usarChat && perfiles[agente]?.chat) await iniciarChat(solicitud);
     else await abrirTerminal(solicitud);
   }
@@ -321,7 +336,7 @@ export function SesionesTerminal({projectId}: {projectId: string}) {
         </div>;
       })}
       <Boton data-nueva disabled={ocupado || !soportado || !programas.length}
-        onClick={() => {setFalloChat(undefined); setMostrando(!mostrando);}}>{t.nueva}</Boton>
+        onClick={() => {setFalloChat(undefined); setDesdeObjetivo(false); setMostrando(!mostrando);}}>{t.nueva}</Boton>
     </div>
     {cierre && <ConfirmarCierreSesion titulo={t.cerrar(cierre.nombre)} cancelar={() => setCierre(undefined)} confirmar={() => {
       setCierre(undefined);
@@ -341,13 +356,13 @@ export function SesionesTerminal({projectId}: {projectId: string}) {
         <Boton disabled={ocupado} onClick={() => setFalloChat(undefined)}>{t.cancelar}</Boton>
       </div>
     </section>}
-    {objetivo && !chatActivo && <ObjetivoSesion problema={objetivo.problema} agente={agenteObjetivo?.name}
+    {problemaPendiente && (!chatActivo || fichaVisible) && !mostrando && <ObjetivoSesion problema={problemaPendiente} agente={agenteObjetivo?.name}
       traspaso={agenteObjetivo?.id === "claude"} preparar={puedePreparar ? () => {
         setAgente(agenteObjetivo.id);
         setUsarChat(agenteObjetivo.id === "claude");
         setDesdeObjetivo(true);
         setMostrando(true);
-      } : undefined} quitar={limpiarObjetivo} />}
+      } : undefined} quitar={quitarObjetivoVisible} />}
     {error && <Aviso tono="error">{t.error}</Aviso>}
     {!error && (!soportado ? <Aviso tono="atencion">{t.noSoportado}</Aviso>
       : programas.length === 0 ? <Aviso tono="info">{t.noInstalado}</Aviso> : null)}
@@ -366,12 +381,20 @@ export function SesionesTerminal({projectId}: {projectId: string}) {
       {workspace && <SeleccionCarpeta estado={workspace} seleccion={carpeta} cambiar={setCarpeta} ocupado={ocupado} continuar={abrir} />}
       <div className={estilos.sesiones}>
         {!workspace && <Boton variante="primario" type="submit" enCurso={ocupado}>{usarChat ? t.iniciarChat : t.iniciar}</Boton>}
-        <Boton onClick={() => setMostrando(false)} disabled={ocupado}>{t.cancelar}</Boton>
+        <Boton onClick={() => {setDesdeObjetivo(false); setMostrando(false);}} disabled={ocupado}>{t.cancelar}</Boton>
       </div>
     </form>}
     {lista.map(s => s.kind === "chat" && visitadas.has(s.id) && <ChatAgente key={s.id} sesion={s} perfil={perfiles[s.agent]}
       visible={s.id === actual} suspendida={s.id === cerrandoId}
-      initialMessage={borradorObjetivo?.id === s.id ? borradorObjetivo.texto : undefined} onSendInitial={limpiarObjetivo}
+      initialMessage={borradorObjetivo?.id === s.id ? borradorObjetivo.texto : undefined} onSendInitial={() => {
+        if (borradorObjetivo?.ficha) {
+          setFichaOmitida(borradorObjetivo.ficha);
+          setDesdeObjetivo(false);
+        } else {
+          limpiarObjetivo();
+        }
+        setBorradorObjetivo(undefined);
+      }}
       onStop={() => setLista(items => items?.map(item => item.id === s.id && item.running ? {...item,running:false} : item) ?? [])} />)}
     <div className={estilos.columnas} hidden={!sesion}>
       {lista.map(s => s.kind !== "chat" && visitadas.has(s.id) && <PanelTerminal key={s.id} sesion={s} historial={historial}

@@ -3,9 +3,9 @@ import { afterEach, expect, it, vi } from "vitest";
 import { ProveedorIdioma } from "../i18n/idioma";
 import { VistaProyecto } from "./Proyecto";
 
-const arnes = {id: "openspec", name: "OpenSpec", description: {es: "Presente", en: "Present"},
+const arnes = {id: "openspec", name: "OpenSpec", installedVersion: "1.2.3", description: {es: "Presente", en: "Present"},
   longDescription: {es: "Descripción del catálogo", en: "Catalog description"}, source: "project"};
-const inherited = {...arnes, id: "engram", name: "Engram", source: "machine"};
+const inherited = {...arnes, id: "engram", name: "Engram", installedVersion: undefined, source: "machine"};
 const datos = {
   schemaVersion: 1, name: "proyecto-demo", git: {available: true, branch: "main", detached: false, worktrees: 2},
   foundation: {status: "available", version: 5, phases: [{id: "kb", status: "in_progress"}]},
@@ -48,8 +48,26 @@ it("separates local and inherited harnesses and shows catalog descriptions", asy
   expect(screen.getByRole("heading", {name: "Heredados de la máquina"})).toBeDefined();
   expect(screen.getByRole("heading", {name: "OpenSpec"})).toBeDefined();
   expect(screen.getByRole("heading", {name: "Engram"})).toBeDefined();
+  expect(screen.getByText("1.2.3")).toBeDefined();
+  expect(screen.getByText("Sin versión registrada")).toBeDefined();
+  expect(screen.getByRole("link", {name:"Ver catálogo de la máquina"}).getAttribute("href")).toBe("#/catalogo");
   fireEvent.click(screen.getAllByText("Descripción")[0]);
   expect(screen.getAllByText("Descripción del catálogo")[0].closest("details")?.open).toBe(true);
+});
+
+it("links to project work and rereads folder state on demand", async () => {
+  const fetcher = vi.fn().mockResolvedValueOnce(Response.json(datos))
+    .mockResolvedValueOnce(Response.json({
+      ...datos, git: {...datos.git, branch: "next"},
+      fileStates: {roadmap: "unreadable", openSpec: "present", memory: "missing", handoffs: "missing", design: "missing"},
+    }));
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><VistaProyecto id={id} vista="resumen" /></ProveedorIdioma>);
+  expect((await screen.findByRole("link", {name: "Ir a Sesiones"})).getAttribute("href")).toBe(`#/proyectos/${id}/sesiones`);
+  expect(screen.getByRole("link", {name: "Ir a Fundación"}).getAttribute("href")).toBe(`#/proyectos/${id}/fundacion`);
+  fireEvent.click(screen.getByRole("button", {name:"Volver a leer"}));
+  expect(await screen.findByText("next")).toBeDefined();
+  expect(screen.getByText("No se pudo leer")).toBeDefined();
 });
 
 it("explains why Git details are unavailable in a linked worktree", async () => {

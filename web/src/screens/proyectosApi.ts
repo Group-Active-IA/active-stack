@@ -12,10 +12,54 @@ export interface Directorio {
   children: string[];
 }
 
+type EstadoComprobacionProyecto = "present" | "missing" | "unreadable";
+
+export interface GitProyecto {
+  status?: EstadoComprobacionProyecto;
+  available: boolean;
+  branch?: string;
+  detached: boolean;
+  worktrees: number | null;
+  linkedMetadata?: boolean;
+}
+
+export interface ComprobacionProyecto {
+  id: "git" | "foundation" | "roadmap" | "design" | "openSpec" | "agentRules";
+  status: EstadoComprobacionProyecto;
+  source: string;
+}
+
 export interface InspeccionProyecto {
   git: boolean;
   openSpec: boolean;
   foundation: boolean;
+  checks: ComprobacionProyecto[];
+  gitInfo: GitProyecto;
+}
+
+interface SesionTablero {
+  id: string;
+  agent: string;
+  agentName: string;
+  kind: "terminal" | "chat";
+  needsReview: boolean;
+}
+
+export interface ProyectoTablero extends Proyecto {
+  available: boolean;
+  git: GitProyecto;
+  foundation: {
+    status: "available" | "missing" | "unavailable" | "unsupported";
+    step?: string;
+    complete: boolean;
+  };
+  team: boolean;
+  sessions: SesionTablero[];
+}
+
+export interface TableroProyectos {
+  projects: ProyectoTablero[];
+  installedAgents: number;
 }
 
 export type OrigenProyecto = "open" | "create" | "clone";
@@ -45,6 +89,7 @@ export function crearApiProyectos(enviar: typeof fetch = fetch) {
   }
   return {
     listar: (signal?: AbortSignal) => consultar<Proyecto[]>("", { signal }),
+    tablero: (signal?: AbortSignal) => consultar<TableroProyectos>("/dashboard", { signal }),
     obtener: async (id: string, signal?: AbortSignal) => {
       const proyecto = await consultar<Proyecto>("/" + encodeURIComponent(id), { signal });
       if (proyecto?.id !== id || typeof proyecto.name !== "string" || typeof proyecto.path !== "string") {

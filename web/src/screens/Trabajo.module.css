@@ -2,6 +2,7 @@
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   gap: var(--as-space-4);
+  max-width: 68rem;
 }
 
 .panel {
@@ -15,25 +16,21 @@
 
 .lista {
   display: grid;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .ficha {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  column-gap: var(--as-space-4);
   padding-block: var(--as-space-3);
 }
 
 .ficha + .ficha { border-top: 1px solid var(--as-color-line); }
-.ficha dt { color: var(--as-color-text-muted); }
-.ficha dd { margin: 0; }
-.estado { font-weight: 600; }
-.fuente { grid-column: 2; color: var(--as-color-text-muted); }
+.ficha:last-child { padding-block-end: 0; }
+.ficha h3, .ficha p { margin: 0 0 var(--as-space-2); }
+.fuente { color: var(--as-color-text-muted); }
 .revisiones { grid-column: 1 / -1; }
 
 @media (max-width: 700px) {
-  .grid, .ficha { grid-template-columns: minmax(0, 1fr); }
-  .fuente { grid-column: 1; }
+  .grid { grid-template-columns: minmax(0, 1fr); }
 }

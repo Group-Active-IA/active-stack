@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchAPI } from "../generic/api";
 import { useIdioma } from "../i18n/idioma";
-import { Aviso, Boton, Campo, EstadoCarga } from "../ui";
+import { Aviso, Boton, Campo, EnlaceAccion, EstadoCarga, Insignia } from "../ui";
 import { rutaProyecto } from "../shell/rutas";
 import { IdentidadProyecto } from "./IdentidadProyecto";
 import type { Proyecto } from "./proyectosApi";
@@ -35,9 +35,12 @@ interface Pedido {
 
 const textoFundacion = {
   es: {
-    fases: "Fases", fase: "Fase", agente: "Agente", pedir: "Pedir fase", revision: "Revisar pedido",
-    descripcion: "El agente abrirá la fase y solicitará las decisiones que correspondan.",
+    fases: "Fases", agente: "Agente para las fases", revision: "Revisar pedido",
+    requerida: "Obligatoria", opcional: "Opcional", requisitos: "Requisitos", variantes: "Variantes", skill: "Skill",
+    detalles: "Requisitos y variantes",
     tituloPedido: "Pedido al agente", terminal: "Abrir terminal", volver: "Volver",
+    copiar: "Copiar pedido", copiado: "Pedido copiado.", errorCopia: "Seleccioná el pedido para copiarlo.",
+    completa: "La fundación está completa.", trabajo: "Ir a Trabajo",
     loading: "Cargando fundación", error: "No se pudo cargar la fundación o comenzar el pedido.", retry: "Reintentar",
     missing: "El proyecto todavía no tiene un estado de fundación disponible.",
     unsupported: "La versión del estado no está soportada.",
@@ -56,9 +59,12 @@ const textoFundacion = {
     },
   },
   en: {
-    fases: "Phases", fase: "Phase", agente: "Agent", pedir: "Request a phase", revision: "Review request",
-    descripcion: "The agent will open the phase and ask for the relevant decisions.",
+    fases: "Phases", agente: "Agent for the phases", revision: "Review request",
+    requerida: "Required", opcional: "Optional", requisitos: "Requirements", variantes: "Variants", skill: "Skill",
+    detalles: "Requirements and variants",
     tituloPedido: "Agent request", terminal: "Open terminal", volver: "Back",
+    copiar: "Copy request", copiado: "Request copied.", errorCopia: "Select the request to copy it.",
+    completa: "Foundation is complete.", trabajo: "Go to Work",
     loading: "Loading foundation", error: "Could not load the foundation or open the request.", retry: "Try again",
     missing: "This project has no available foundation state yet.",
     unsupported: "The foundation state version is unsupported.",
@@ -77,6 +83,11 @@ const textoFundacion = {
     },
   },
 } as const;
+
+function TextoFase({ texto }: { texto: string }) {
+  return texto.split(/(`[^`]+`)/).map((parte, indice) => parte.startsWith("`") && parte.endsWith("`")
+    ? <code key={indice}>{parte.slice(1, -1)}</code> : parte);
+}
 
 export function FundacionProyecto({ proyecto, enviar = fetch }: { proyecto: Proyecto; enviar?: typeof fetch }) {
   const { idioma } = useIdioma();
@@ -106,6 +117,8 @@ export function FundacionProyecto({ proyecto, enviar = fetch }: { proyecto: Proy
   const [pedido, guardarPedido] = useState<Pedido | null>(null);
   const [ocupado, guardarOcupado] = useState(false);
   const [error, guardarError] = useState(false);
+  const [copia, guardarCopia] = useState<"ok" | "error">();
+  const [faseOcupada, guardarFaseOcupada] = useState("");
   const [intento, reintentar] = useState(0);
   const modal = useRef<HTMLDialogElement>(null);
   const medida = useRef<HTMLDivElement>(null);
@@ -116,7 +129,6 @@ export function FundacionProyecto({ proyecto, enviar = fetch }: { proyecto: Proy
       vista => {
         if (control.signal.aborted) return;
         guardar(vista);
-        guardarFase(vista.phases.find(p => p.id === vista.step && p.action)?.id ?? vista.phases.find(p => p.action)?.id ?? "");
         guardarAgente(vista.agents.find(a => a.launchable)?.id ?? vista.agents[0]?.id ?? "");
       },
       () => { if (!control.signal.aborted) guardarError(true); },
@@ -124,18 +136,21 @@ export function FundacionProyecto({ proyecto, enviar = fetch }: { proyecto: Proy
     return () => control.abort();
   }, [api, ruta, intento]);
 
-  async function pedir(confirmado: boolean) {
-    if (ocupado || !fase || !agente) return;
+  async function pedir(idFase: string, confirmado: boolean) {
+    if (ocupado || !idFase || !agente) return;
     guardarOcupado(true);
+    guardarFaseOcupada(idFase);
     guardarError(false);
+    guardarCopia(undefined);
     try {
       const size = confirmado ? await medirTerminal(medida.current) : undefined;
-      const resultado = await api.pedir(fase, agente, confirmado, size);
+      const resultado = await api.pedir(idFase, agente, confirmado, size);
       if (confirmado && resultado.session) {
         sessionStorage.setItem(`active-stack.terminal-selection.${project}`, resultado.session.id);
         modal.current?.close();
         window.location.hash = "#/" + rutaProyecto(project, "sesiones");
       } else {
+        guardarFase(idFase);
         guardarPedido(resultado);
         if (!modal.current?.open) modal.current?.showModal();
       }
@@ -144,6 +159,17 @@ export function FundacionProyecto({ proyecto, enviar = fetch }: { proyecto: Proy
       guardarError(true);
     } finally {
       guardarOcupado(false);
+      guardarFaseOcupada("");
+    }
+  }
+
+  async function copiar() {
+    if (!pedido) return;
+    try {
+      await navigator.clipboard.writeText(pedido.command);
+      guardarCopia("ok");
+    } catch {
+      guardarCopia("error");
     }
   }
 
@@ -158,29 +184,44 @@ export function FundacionProyecto({ proyecto, enviar = fetch }: { proyecto: Proy
   return <div className={estilos.marco}>
     {pedido?.launchable && <TerminalMedicion nodo={medida} />}
     <div className={estilos.fundacion}>
-    <section className={estilos.panel}>
+    <div className={estilos.encabezado}>
       <h2>{t.fases}</h2>
-      {datos.status === "unsupported" && <Aviso tono="atencion">{t.unsupported}</Aviso>}
-      {datos.status === "unavailable" && <Aviso tono="info">{t.missing}</Aviso>}
-      <dl className={estilos.fases}>
-        {datos.phases.map(item => <div key={item.id}>
-          <dt>{nombre(item.id)}</dt><dd>{estado(item.status)}</dd>
-        </div>)}
-      </dl>
-    </section>
-    <section className={estilos.panel}>
-      <h2>{t.pedir}</h2>
-      <Campo como="select" etiqueta={t.fase} value={fase} onChange={event => guardarFase(event.target.value)} disabled={ocupado}>
-        {datos.phases.filter(item => item.action).map(item => <option key={item.id} value={item.id}>{nombre(item.id)}</option>)}
-      </Campo>
       <Campo como="select" etiqueta={t.agente} value={agente} onChange={event => guardarAgente(event.target.value)} disabled={ocupado}>
         {datos.agents.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
       </Campo>
-      <p>{t.descripcion}</p>
-      <p className={estilos.secundario}>{t.nonStandalone}</p>
-      {error && <Aviso tono="error">{t.error}</Aviso>}
-      <Boton variante="primario" disabled={!fase || !agente} enCurso={ocupado} onClick={() => void pedir(false)}>{t.revision}</Boton>
-    </section>
+    </div>
+    {datos.status === "unsupported" && <Aviso tono="atencion">{t.unsupported}</Aviso>}
+    {datos.status === "unavailable" && <Aviso tono="info">{t.missing}</Aviso>}
+    {datos.status === "available" && datos.step === "done" && <Aviso tono="ok">
+      {t.completa} <EnlaceAccion href={"#/" + rutaProyecto(project, "trabajo")}>{t.trabajo}</EnlaceAccion>
+    </Aviso>}
+    {error && <Aviso tono="error">{t.error}</Aviso>}
+    <div className={estilos.fases}>
+      {datos.phases.map(item => <section key={item.id} className={estilos.panel} aria-labelledby={`fase-${item.id}`}>
+        <div className={estilos.fila}>
+          <h3 id={`fase-${item.id}`}>{nombre(item.id)}</h3>
+          <div className={estilos.insignias}>
+            <span className={estilos.secundario}>{item.required ? t.requerida : t.opcional}</span>
+            <Insignia tono={item.status === "done" || item.status === "reused" ? "ok"
+              : item.status === "failed" ? "error" : "info"}>{estado(item.status)}</Insignia>
+          </div>
+        </div>
+        {item.purpose && <p lang="en"><TextoFase texto={item.purpose} /></p>}
+        {(item.requirements || item.skill || !!item.variants?.length) && <details className={estilos.detalles}>
+          <summary>{t.detalles}</summary>
+          <dl className={estilos.datos}>
+            {item.requirements && <div><dt>{t.requisitos}</dt><dd lang="en"><TextoFase texto={item.requirements} /></dd></div>}
+            {item.skill && <div><dt>{t.skill}</dt><dd><code>{item.skill}</code></dd></div>}
+            {!!item.variants?.length && <div><dt>{t.variantes}</dt><dd className={estilos.variantes}>
+              {item.variants.map(variante => <code key={variante}>{variante}</code>)}
+            </dd></div>}
+          </dl>
+        </details>}
+        {item.action ? <Boton disabled={!agente || (ocupado && faseOcupada !== item.id)} enCurso={faseOcupada === item.id}
+          onClick={() => void pedir(item.id, false)}>{t.revision}</Boton>
+          : item.id === "roadmap" && <p className={estilos.secundario}>{t.nonStandalone}</p>}
+      </section>)}
+    </div>
     <dialog ref={modal} className={estilos.dialogo} aria-labelledby="fundacion-pedido" onCancel={event => {
       if (ocupado) event.preventDefault();
     }}>
@@ -189,9 +230,11 @@ export function FundacionProyecto({ proyecto, enviar = fetch }: { proyecto: Proy
       <p>{nombre(fase)}</p>
       <p className={estilos.comando}><code>{pedido?.command}</code></p>
       {pedido && !pedido.launchable && <p>{t.copyOnly}</p>}
+      {copia && <Aviso tono={copia}>{copia === "ok" ? t.copiado : t.errorCopia}</Aviso>}
       <div className={estilos.acciones}>
         <Boton onClick={() => modal.current?.close()} disabled={ocupado}>{t.volver}</Boton>
-        {pedido?.launchable && <Boton variante="primario" enCurso={ocupado} onClick={() => void pedir(true)}>{t.terminal}</Boton>}
+        <Boton onClick={() => void copiar()} disabled={ocupado}>{t.copiar}</Boton>
+        {pedido?.launchable && <Boton variante="primario" enCurso={ocupado} onClick={() => void pedir(fase, true)}>{t.terminal}</Boton>}
       </div>
     </dialog>
     </div>
