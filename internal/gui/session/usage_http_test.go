@@ -34,6 +34,7 @@ func TestQuotaResponseExplainsAvailability(t *testing.T) {
 	}{
 		{name: "unsupported", reason: "quota_unsupported"},
 		{name: "failed", driver: &quotaTestDriver{err: errors.New("private provider output")}, reason: "quota_failed"},
+		{name: "not signed in", driver: &quotaTestDriver{err: drivers.ErrSubscription}, reason: "quota_subscription"},
 		{name: "no windows", driver: &quotaTestDriver{}, reason: "quota_unavailable"},
 		{name: "available", driver: &quotaTestDriver{quota: drivers.Quota{Primary: &drivers.QuotaWindow{RemainingPercent: 34}}}, available: true},
 	} {

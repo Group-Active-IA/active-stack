@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"os/exec"
@@ -62,6 +63,8 @@ func (m *Manager) ServeUsage(w http.ResponseWriter, r *http.Request) {
 		}
 		quota, err := provider.ReadQuota(r.Context())
 		switch {
+		case errors.Is(err, drivers.ErrSubscription):
+			writeReply(w, quotaResponse{Reason: "quota_subscription"}, nil)
 		case err != nil:
 			writeReply(w, quotaResponse{Reason: "quota_failed"}, nil)
 		case quota.Primary == nil && quota.Secondary == nil:

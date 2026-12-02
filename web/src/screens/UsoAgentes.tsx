@@ -48,6 +48,7 @@ const copy = {
     cupoError: {
       quota_unsupported: "El agente seleccionado no admite la consulta de cupo.",
       quota_closed: "El panel se está cerrando. Volvé a abrirlo para consultar el cupo.",
+      quota_subscription: "Iniciá sesión en la CLI del agente para consultar el cupo de tu suscripción.",
       quota_failed: "No se pudo consultar el cupo. Revisá la sesión del agente e intentá de nuevo.",
       quota_unavailable: "El agente no informó el cupo restante.",
     },
@@ -66,6 +67,7 @@ const copy = {
     cupoError: {
       quota_unsupported: "The selected agent does not support quota checks.",
       quota_closed: "The panel is shutting down. Reopen it to check the quota.",
+      quota_subscription: "Sign in from the agent CLI to check your subscription quota.",
       quota_failed: "Could not check the quota. Check the agent session and try again.",
       quota_unavailable: "The agent did not report its remaining quota.",
     },

@@ -174,7 +174,7 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 - **Goal cerrado:** G0.
 - **Goal actual:** G1.
 - **Hecho:** respuestas Q1–Q15 registradas, skills de diseño preparadas, contexto de Impeccable versionado y línea base verificada en Windows.
-- **Siguiente acción:** ejecutar G1 (Terminal y drivers). La prueba con Claude Code queda para otra persona al final de la fase.
+- **Siguiente acción:** incorporar la evidencia con Claude Code real al cierre de la fase, según Q12. G1 conserva el goal activo hasta esa validación.
 - **G1, CSP (Q4):** xterm puede aplicar estilos inline y los scripts quedan en self. Regresión Go vista en rojo y suite de server verde.
 - **G1, favicon (Gi-6, E-m2):** ruta pública local, marca embebida y regresión de aislamiento HTTP en verde.
 - **G1, cupo:** API distingue proveedor sin soporte, apagado, fallo al consultar y ausencia de ventanas. La prueba de contrato está en verde.
@@ -189,6 +189,15 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
   continuar
   /goal Con una pasada liviana del bucle de diseño (ver «Skills de diseño»). Con Claude Code real dentro del panel, la terminal se ve con colores, columnas alineadas y alto útil, y la consola del navegador no tiene errores de CSP. Cubre: CSP `style-src` (`internal/gui/server/controls.go:12`, Q4); `TerminalViewport.tsx:75` con `theme`, fuente concreta y alto `calc(100vh - 260px)` (Q5); drivers de Codex (hoy exige `0.171.0-alpha.13.2`) y OpenCode (solo 2.x) por rango o `initialize` (Q6); filtrar `CLAUDECODE` y `CLAUDE_CODE_*` (`subscriptionEnv()`); `usage_http.go` explica el fallo en vez de responder vacío; favicon sin autenticación; edición del chat de Claude (`internal/gui/session/chat.go:52`, Q7). IDs: E-B1, E-B4, E-B3, E-P1 a E-P4, E-m2, Gi-4, Gi-6, SES-01 a SES-04, M-07 (arranque). Aceptación: 191 a 0 errores de consola en una sesión nueva; chat de Codex y OpenCode arrancan o muestran un motivo claro.
   ```
+
+## Verificación de G1 (Windows)
+
+- App compilada en carpeta temporal con perfil descartable. Codex CLI 0.167.1 abrió su interfaz interactiva. A 1440×900 y 390×844 la terminal midió 640 y 584 px de alto, respectivamente, con JetBrains Mono cargada y filas separadas 20 px. Una sesión adicional con salida ANSI controlada verificó tres colores y columnas alineadas en ambos tamaños. Se observaron cero errores de consola, violaciones CSP y respuestas HTTP con error durante esa prueba de terminal.
+- Impeccable en la app real detectó contraste de 3,3:1 en el texto ANSI atenuado por defecto. La segunda pasada validó el texto con el token muted y conservó los colores explícitos. El detector siguió señalando Inter, que forma parte de la revisión 2 aprobada.
+- El favicon respondió 200 sin sesión en la app real. Las pruebas del servidor conservan los controles de host, origen y rutas privadas.
+- Codex CLI 0.167.1 negoció el protocolo. En el perfil descartable sin login, Sesiones mostró que faltaba la sesión de suscripción y ofreció la terminal. Uso mostró que había que iniciar sesión para consultar el cupo. OpenCode no está instalado y el endpoint de arranque devolvió agent_missing. Los tests de ACP cubren el arranque simulado con una versión 1.x, negociación incompatible y requisitos de modelo.
+- Pruebas Go de GUI y app, go vet del mismo alcance, tests de CLI y frontend embebido verdes. Web pasó 137 tests, typecheck y build. Sigue la advertencia de tamaño de bundle de Vite (548,83 kB).
+- Falta la repetición con Claude Code real y la aprobación con diff en ese agente. Los fixtures de Claude y del gestor cubren la edición mediada. Validación externa registrada en «Validaciones para el usuario».
 
 ## Línea base de G0 (Windows)
 
@@ -213,13 +222,13 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 
 Commits `[revisar]` (governance ALTO) y cosas que solo puede validar una persona.
 
-- [revisar] G1, Q4: CSP de estilos para xterm. Los scripts quedan restringidos a self.
+- [revisar] 0f67bb3 (G1, Q4): CSP de estilos para xterm. Los scripts quedan restringidos a self.
 
-- [revisar] G1, Q7: perfil Claude Edit/Write mediado por defecto. Validar diff, rechazo y aprobación con Claude Code real.
+- [revisar] 9ac2330 (G1, Q7): perfil Claude Edit/Write mediado por defecto. Validar diff, rechazo y aprobación con Claude Code real.
 
 ### Validaciones para el usuario
 
 - Aprobar el hook de Impeccable en /hooks de Codex (Q14).
 - Teléfono y dedos reales, y mando físico, si algún goal los toca.
-- Validación con Claude Code por otra persona al final de la fase. OpenCode no está disponible en esta máquina.
+- G1, Claude Code real al cierre (Q12). Con un proyecto temporal y una sesión de suscripción ya iniciada en la CLI, abrir una terminal nueva de Claude Code a 1440×900 y 390×844. Comprobar colores, columnas y cero errores CSP de la sesión. Abrir el chat, pedir editar un archivo de prueba y comprobar que se muestra el diff. Rechazar una vez y verificar que el archivo conserva su contenido. Aprobar un nuevo pedido y verificar que solo se aplica el diff mostrado.
 - macOS (las pruebas previas fueron en Windows 11 y macOS por separado).

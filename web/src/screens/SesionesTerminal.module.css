@@ -39,6 +39,12 @@
   color: var(--as-color-text);
 }
 
+/* xterm halves the default foreground for ANSI dim text. Use the readable
+   muted token for the default color and keep explicitly colored cells. */
+.terminal :global(.xterm-rows .xterm-dim:not([class*="xterm-fg-"], [style*="color:"])) {
+  color: var(--as-color-text-muted);
+}
+
 @media (max-width: 48rem) {
   .columnas { grid-template-columns: minmax(0, 1fr); }
 }
