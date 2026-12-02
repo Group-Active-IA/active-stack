@@ -54,6 +54,11 @@ type ModelAssignmentSave struct {
 	Changed  bool   `json:"changed"`
 }
 
+// ClaudeModelAliases returns the stable supported CLI aliases.
+func ClaudeModelAliases() []string {
+	return slices.Clone(claudeAliases)
+}
+
 func validateModelAssignments(assignments map[string]string) error {
 	for phase, alias := range assignments {
 		if !slices.Contains(modelPhases, phase) || !slices.Contains(claudeAliases, alias) {
@@ -198,7 +203,7 @@ func ReadModelAssignmentsView(home string) (ModelAssignmentsView, error) {
 			defaults[phase] = strings.TrimSpace(parts[2])
 		}
 	}
-	view := ModelAssignmentsView{Aliases: slices.Clone(claudeAliases), Overrides: choices}
+	view := ModelAssignmentsView{Aliases: ClaudeModelAliases(), Overrides: choices}
 	for _, phase := range modelPhases {
 		value := defaults[phase]
 		if value == "" && phase == "verify" {

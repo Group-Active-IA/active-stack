@@ -13,6 +13,7 @@ import (
 	"sync"
 
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
+	"github.com/Group-Active-IA/active-stack/internal/gui/preferences"
 )
 
 const (
@@ -84,6 +85,7 @@ type Manager struct {
 	chats           map[string]*chat
 	drivers         map[string]drivers.AgentDriver
 	store           *ContentStore
+	preferences     *preferences.Store
 	closed          bool
 	workspacePolicy workspacePolicy
 	startProcess    func(string, []string, string, uint16, uint16) (process, error)
@@ -101,6 +103,22 @@ func NewManager(resolver projectResolver, programs []Program, store ...*ContentS
 		m.programs[program.ID] = program
 	}
 	return m
+}
+
+// ConfigurePreferences is called before serving requests.
+func (m *Manager) ConfigurePreferences(store *preferences.Store) {
+	m.preferences = store
+}
+
+func (m *Manager) preferredAgent() string {
+	if m.preferences == nil {
+		return ""
+	}
+	prefs, err := m.preferences.Load()
+	if err != nil {
+		return ""
+	}
+	return prefs.Agent
 }
 
 func (m *Manager) Programs() []Program {
@@ -218,6 +236,9 @@ func (m *Manager) start(projectID, agent, mode string, args []string, choice Dir
 		directory, branch = tree.path, tree.branch
 	} else {
 		branch = m.workspacePolicy.describe(directory).Branch
+	}
+	if model := m.preferences.Model(agent); model != "" && len(args) == 0 {
+		args = []string{"--model", model}
 	}
 	terminal, err := m.startProcess(path, args, directory, 100, 28)
 	if err != nil {

@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { ObjetivoSesion } from "./ObjetivoSesion";
+import { borrarObjetivo, leerObjetivo } from "./preferenciasGUI";
 import { ChatAgente, type PerfilChat } from "../agents/ChatAgente";
 import { GuardarSesion } from "./GuardarSesion";
 import { useIdioma } from "../i18n/idioma";
@@ -36,6 +38,8 @@ const textos = {
 export function SesionesTerminal({projectId}: {projectId: string | null}) {
   const {idioma} = useIdioma();
   const t = textos[idioma];
+  const [objetivo, setObjetivo] = useState(() => leerObjetivo(projectId));
+  const [desdeObjetivo, setDesdeObjetivo] = useState(false);
   const [lista, setLista] = useState<SesionTerminal[] | null>(null);
   const [programas, setProgramas] = useState<{id:string; name:string}[]>([]);
   const [soportado, setSoportado] = useState(true);
@@ -73,7 +77,8 @@ export function SesionesTerminal({projectId}: {projectId: string | null}) {
       if (datos.workspace?.createAllowed && datos.workspace.shared > 0) setCarpeta("isolated");
       setProgramas(datos.programs);
       setSoportado(datos.supported);
-      setAgente(datos.programs[0]?.id ?? "");
+      const preferido = datos.programs.find(p => p.id === (objetivo?.agente || datos.defaultAgent));
+      setAgente(preferido?.id ?? datos.programs[0]?.id ?? "");
       const anterior = sessionStorage.getItem(clave);
       seleccionar(datos.sessions.find(item => item.id === anterior)?.id ?? datos.sessions[0]?.id ?? "");
       setCaptura(datos.captureEnabled === true);
@@ -88,6 +93,13 @@ export function SesionesTerminal({projectId}: {projectId: string | null}) {
   const sesion = lista.find(s => s.id === actual);
   const proyecto = projectId;
   const chatActivo = chat?.projectId === proyecto ? chat : undefined;
+  const puedePreparar = Boolean(objetivo && soportado && !chatActivo && programas.length);
+  const agenteObjetivo = programas.find(p => p.id === objetivo?.agente) ?? programas.find(p => p.id === agente) ?? programas[0];
+  function limpiarObjetivo() {
+    borrarObjetivo(proyecto);
+    setObjetivo(null);
+    setDesdeObjetivo(false);
+  }
 
   async function abrir() {
     if (ocupado || !agente) return;
@@ -145,7 +157,15 @@ export function SesionesTerminal({projectId}: {projectId: string | null}) {
       <Boton disabled={!soportado || !programas.length || Boolean(chatActivo)} onClick={() => setMostrando(!mostrando)}>{t.nueva}</Boton>
     </div>
     {chatActivo && <ChatAgente key={proyecto} projectId={proyecto} agentId={chatActivo.agentId} agentName={chatActivo.agentName} perfil={chatActivo.perfil} directoryChoice={chatActivo.directoryChoice} allowShared={chatActivo.allowShared}
+      initialMessage={desdeObjetivo ? objetivo?.problema : undefined} onSendInitial={limpiarObjetivo}
       onClose={() => setChat(undefined)} onTerminal={() => {setChat(undefined); setAgente(chatActivo.agentId); setUsarChat(false); setMostrando(true);}} />}
+    {objetivo && !chatActivo && <ObjetivoSesion problema={objetivo.problema} agente={agenteObjetivo?.name}
+      traspaso={agenteObjetivo?.id === "claude"} preparar={puedePreparar ? () => {
+        setAgente(agenteObjetivo.id);
+        setUsarChat(agenteObjetivo.id === "claude");
+        setDesdeObjetivo(true);
+        setMostrando(true);
+      } : undefined} quitar={limpiarObjetivo} />}
     {error && <Aviso tono="error">{t.error}</Aviso>}
     {!error && (!soportado ? <Aviso tono="atencion">{t.noSoportado}</Aviso>
       : programas.length === 0 ? <Aviso tono="info">{t.noInstalado}</Aviso> : null)}

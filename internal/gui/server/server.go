@@ -48,6 +48,7 @@ type Options struct {
 	CatalogJSON []byte
 	// ModelAssignments serves the durable preferences behind the API gate.
 	ModelAssignments http.Handler
+	GUIPreferences   http.Handler
 	// MachineJSON is the display-only machine snapshot supplied by the caller.
 	MachineJSON func() ([]byte, error)
 	// Projects is the project provider supplied by the command.
@@ -77,14 +78,15 @@ type Server struct {
 	page             []byte
 	frontend         fs.FS
 	catalogJSON      []byte
-	modelAssignments http.Handler
 	machineJSON      func() ([]byte, error)
 	machineActions   http.Handler
 	projects         ProjectEndpoints
-	maintenance      http.Handler
-	now              func() time.Time
 	terminals        http.HandlerFunc
 	chat             http.HandlerFunc
+	now              func() time.Time
+	modelAssignments http.Handler
+	guiPreferences   http.Handler
+	maintenance      http.Handler
 	// firstCode is kept for URL only; access decides whether it still works.
 	firstCode    string
 	accessNotice func(AccessEvent)
@@ -119,7 +121,6 @@ func New(o Options) (*Server, error) {
 	}
 	s := &Server{
 		foundation:       o.Foundation,
-		modelAssignments: o.ModelAssignments,
 		listener:         o.Listener,
 		port:             addr.Port,
 		version:          o.Version,
@@ -129,12 +130,14 @@ func New(o Options) (*Server, error) {
 		machineJSON:      o.MachineJSON,
 		machineActions:   o.MachineActions,
 		projects:         o.Projects,
-		maintenance:      o.MachineMaintenance,
+		terminals:        o.Terminals,
+		chat:             o.Chat,
 		now:              o.Now,
 		firstCode:        code,
 		accessNotice:     o.AccessNotice,
-		terminals:        o.Terminals,
-		chat:             o.Chat,
+		modelAssignments: o.ModelAssignments,
+		guiPreferences:   o.GUIPreferences,
+		maintenance:      o.MachineMaintenance,
 	}
 	if s.now == nil {
 		s.now = time.Now
@@ -168,6 +171,12 @@ func (s *Server) routes() []route {
 	}
 	if len(s.catalogJSON) != 0 {
 		routes = append(routes, route{http.MethodGet, "/api/v1/catalog", false, s.serveCatalog})
+	}
+	if s.guiPreferences != nil {
+		routes = append(routes,
+			route{http.MethodGet, "/api/v1/machine/gui-preferences", false, s.guiPreferences.ServeHTTP},
+			route{http.MethodPost, "/api/v1/machine/gui-preferences", false, s.guiPreferences.ServeHTTP},
+		)
 	}
 	if s.foundation != nil {
 		routes = append(routes,

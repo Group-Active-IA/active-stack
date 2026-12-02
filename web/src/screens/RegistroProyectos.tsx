@@ -24,7 +24,7 @@ const textos = {
     invalid: "Revisá los datos y elegí una carpeta válida.", unavailable: "La carpeta ya no está disponible.",
     exists: "La carpeta de destino ya existe.", git: "Git no pudo completar la operación. Revisá la URL y el acceso al repositorio.",
     registry: "No se pudo acceder al registro de proyectos.", emptyList: "Todavía no hay proyectos registrados.",
-    addAction: "Agregar proyecto", retry: "Reintentar",
+    addAction: "Agregar proyecto", intentAction: "Empezar por un problema", retry: "Reintentar",
   },
   en: {
     intro: "Open an existing folder, create a new one, or clone a repository.",
@@ -42,7 +42,7 @@ const textos = {
     invalid: "Check the inputs and select a valid folder.", unavailable: "The folder is no longer available.",
     exists: "The destination folder already exists.", git: "Git could not complete the operation. Check the URL and repository access.",
     registry: "Could not access the project registry.", emptyList: "There are no registered projects yet.",
-    addAction: "Add project", retry: "Retry",
+    addAction: "Add project", intentAction: "Start with a problem", retry: "Retry",
   },
 } as const;
 
@@ -58,11 +58,14 @@ function mensajeError(error: unknown, texto: typeof textos.es | typeof textos.en
   }
 }
 
-export function RegistroProyectos({ enviar }: { enviar?: typeof fetch }) {
+export function RegistroProyectos({ enviar, intencion }: {
+  enviar?: typeof fetch;
+  intencion?: { puedeCrear: boolean; alCrear: (proyecto: Proyecto) => void };
+}) {
   const { idioma } = useIdioma();
   const texto = textos[idioma];
   const api = useMemo(() => crearApiProyectos(enviar), [enviar]);
-  const [origen, cambiarOrigen] = useState<OrigenProyecto>("open");
+  const [origen, cambiarOrigen] = useState<OrigenProyecto>(intencion ? "create" : "open");
   const [seleccion, cambiarSeleccion] = useState<Directorio | null>(null);
   const [inspeccion, cambiarInspeccion] = useState<InspeccionProyecto | null>(null);
   const [carpeta, cambiarCarpeta] = useState<Directorio | null>(null);
@@ -117,7 +120,8 @@ export function RegistroProyectos({ enviar }: { enviar?: typeof fetch }) {
       const proyecto = await api.agregar(request);
       seleccionarProyecto(proyecto.id);
       confirmacion.current?.close();
-      window.location.hash = "#/proyectos";
+      if (intencion) intencion.alCrear(proyecto);
+      else window.location.hash = "#/proyectos";
     } catch (e) {
       confirmacion.current?.close();
       cambiarError(mensajeError(e, texto));
@@ -128,7 +132,7 @@ export function RegistroProyectos({ enviar }: { enviar?: typeof fetch }) {
 
   function enviarFormulario(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (ocupado || !seleccion) return;
+    if (ocupado || !seleccion || intencion?.puedeCrear === false) return;
     const request: AltaProyecto = { action: origen, path: seleccion.path };
     if (origen === "open") {
       void guardar(request);
@@ -144,7 +148,7 @@ export function RegistroProyectos({ enviar }: { enviar?: typeof fetch }) {
 
   return (
     <div className={estilos.registro}>
-      <p>{texto.intro}</p>
+      {!intencion && <><p>{texto.intro}</p>
       <div role="group" aria-label={texto.origin} className={estilos.origenes}>
         {origenes.map(item => (
           <button type="button" key={item} aria-pressed={item === origen} disabled={ocupado} onClick={() => {
@@ -157,7 +161,8 @@ export function RegistroProyectos({ enviar }: { enviar?: typeof fetch }) {
           </button>
         ))}
       </div>
-      <form className={estilos.panel} onSubmit={enviarFormulario}>
+      </>}
+      <form className={intencion ? estilos.formularioIntencion : estilos.panel} onSubmit={enviarFormulario}>
         {origen === "create" && <label>{texto.name}<input value={nombre} onChange={e => cambiarNombre(e.target.value)} required /></label>}
         {origen === "clone" && <label>{texto.url}<input type="url" value={url} onChange={e => cambiarURL(e.target.value)} required /></label>}
         <div className={estilos.campo}>
@@ -178,7 +183,7 @@ export function RegistroProyectos({ enviar }: { enviar?: typeof fetch }) {
         {error && <Aviso tono="error">{error}</Aviso>}
         <div className={estilos.acciones}>
           <a href="#/proyectos">{texto.cancel}</a>
-          <Boton variante="primario" type="submit" enCurso={ocupado} disabled={!seleccion}>
+          <Boton variante="primario" type="submit" enCurso={ocupado} disabled={!seleccion || intencion?.puedeCrear === false}>
             {origen === "open" ? texto.add : texto.next}
           </Boton>
         </div>
@@ -236,7 +241,7 @@ export function ListaProyectos({ enviar }: { enviar?: typeof fetch }) {
   }, [api, intento]);
 
   return <div className={estilos.registro}>
-    <p><a href="#/proyectos/nuevo">{texto.addAction}</a></p>
+    <div className={estilos.acciones}><a href="#/proyectos/nuevo">{texto.addAction}</a> <a href="#/proyectos/intencion">{texto.intentAction}</a></div>
     {error ? <>
       <Aviso tono="error">{texto.registry}</Aviso>
       <Boton onClick={() => { cambiarError(false); cambiarIntento(intento + 1); }}>{texto.retry}</Boton>

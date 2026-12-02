@@ -8,8 +8,10 @@ import { Actualizaciones } from "../screens/Actualizaciones";
 import { OperacionesMaquina } from "../screens/OperacionesMaquina";
 import { Maquina } from "../screens/Maquina";
 import { Catalogo } from "../screens/Catalogo";
-import { ModelosFase } from "../screens/ModelosFase";
 import { ListaProyectos, RegistroProyectos } from "../screens/RegistroProyectos";
+import { ConfiguracionGUI } from "../screens/ConfiguracionGUI";
+import { IntencionGUI } from "../screens/IntencionGUI";
+import { ModelosFase } from "../screens/ModelosFase";
 import { FundacionProyecto } from "../screens/FundacionProyecto";
 import { DocumentosProyecto } from "../screens/DocumentosProyecto";
 import { Aviso } from "../ui/Aviso";
@@ -83,20 +85,15 @@ export function Pantalla({ actual }: { actual: string }) {
     );
   }
 
+  if (ruta.ruta === "proyectos/intencion") {
+    return <><h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1><IntencionGUI /></>;
+  }
+
   if (ruta.ruta === "proyectos" || ruta.ruta === "proyectos/nuevo") {
     return (
       <>
         <h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1>
         {ruta.ruta === "proyectos" ? <ListaProyectos /> : <RegistroProyectos />}
-      </>
-    );
-  }
-
-  if (ruta.ruta === "maquina/configuracion") {
-    return (
-      <>
-        <h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1>
-        <p><a href="#/maquina/configuracion/modelos">{t("ruta.modelosFase")}</a></p>
       </>
     );
   }
@@ -114,6 +111,15 @@ export function Pantalla({ actual }: { actual: string }) {
   if (ruta.ruta === "sesiones") {
     const id = proyectoActivo();
     return <><h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1><SesionesTerminal key={id} projectId={id} /></>;
+  }
+
+  if (ruta.ruta === "maquina/configuracion") {
+    return (
+      <>
+        <h1 ref={titulo} tabIndex={-1}>{t(ruta.texto)}</h1>
+        <ConfiguracionGUI />
+      </>
+    );
   }
 
   if (ruta.ruta === "fundacion") {

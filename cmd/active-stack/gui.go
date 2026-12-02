@@ -123,7 +123,10 @@ func runGUI(args []string, env guiEnv) int {
 		return code
 	}
 	projects := providers.NewProjectRegistry(env.home)
-	terminals := session.NewManager(projects, providers.TerminalPrograms(c), session.NewContentStore(env.home))
+	programs := providers.TerminalPrograms(c)
+	guiPreferences, preferenceHandler := providers.GUIPreferences(env.home, programs)
+	terminals := session.NewManager(projects, programs, session.NewContentStore(env.home))
+	terminals.ConfigurePreferences(guiPreferences)
 	defer terminals.Close()
 	terminals.ConfigureClaudeChat()
 	terminals.ConfigureCodexChat()
@@ -159,6 +162,7 @@ func runGUI(args []string, env guiEnv) int {
 		},
 		Foundation:       foundation,
 		ModelAssignments: providers.ModelAssignments(),
+		GUIPreferences:   preferenceHandler,
 		Page: server.PageText{
 			Lang:       string(o.lang),
 			Title:      i18n.T(o.lang, "gui.page.title"),

@@ -108,7 +108,19 @@ func (m *Manager) startChat(project, agent string, choice DirectoryChoice, allow
 	default:
 		return nil, ErrInvalid
 	}
-	session, err := driver.Start(context.Background(), drivers.SessionSpec{Directory: directory})
+	ctx, spec := context.Background(), drivers.SessionSpec{Directory: directory}
+	var session drivers.Session
+	if model := m.preferences.Model(agent); model != "" {
+		if configurable, ok := driver.(interface {
+			StartWithModel(context.Context, drivers.SessionSpec, string) (drivers.Session, error)
+		}); ok {
+			session, err = configurable.StartWithModel(ctx, spec, model)
+		} else {
+			session, err = driver.Start(ctx, spec)
+		}
+	} else {
+		session, err = driver.Start(ctx, spec)
+	}
 	if err != nil {
 		return nil, ErrUnavailable
 	}
