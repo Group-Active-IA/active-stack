@@ -57,6 +57,8 @@ type Options struct {
 	Terminals http.HandlerFunc
 	// Chat handles structured agent sessions behind both local access factors.
 	Chat http.HandlerFunc
+	// Usage handles normalized agent usage and validated usage evidence.
+	Usage http.HandlerFunc
 	// MachineActions exposes only the guarded operation routes.
 	MachineActions http.Handler
 	// MachineMaintenance exposes verification and self-update.
@@ -87,6 +89,7 @@ type Server struct {
 	modelAssignments http.Handler
 	guiPreferences   http.Handler
 	maintenance      http.Handler
+	usage            http.HandlerFunc
 	// firstCode is kept for URL only; access decides whether it still works.
 	firstCode    string
 	accessNotice func(AccessEvent)
@@ -138,6 +141,7 @@ func New(o Options) (*Server, error) {
 		modelAssignments: o.ModelAssignments,
 		guiPreferences:   o.GUIPreferences,
 		maintenance:      o.MachineMaintenance,
+		usage:            o.Usage,
 	}
 	if s.now == nil {
 		s.now = time.Now
@@ -242,6 +246,14 @@ func (s *Server) routes() []route {
 			route{http.MethodPost, "/api/v1/chat/decision", false, s.chat},
 			route{http.MethodPost, "/api/v1/chat/interrupt", false, s.chat},
 			route{http.MethodPost, "/api/v1/chat/close", false, s.chat},
+		)
+	}
+
+	if s.usage != nil {
+		routes = append(routes,
+			route{http.MethodGet, "/api/v1/usage", false, s.usage},
+			route{http.MethodGet, "/api/v1/usage/quota", false, s.usage},
+			route{http.MethodPost, "/api/v1/usage/evidence", false, s.usage},
 		)
 	}
 

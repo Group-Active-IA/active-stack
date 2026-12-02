@@ -1,0 +1,42 @@
+{
+  "branch": "sync-main-UI-20261201",
+  "intervals": [
+    {
+      "start": "2026-12-01T15:20:00Z",
+      "end": "2026-12-01T15:30:00Z",
+      "source": "synthetic test clock"
+    }
+  ],
+  "usage_status": "complete",
+  "rates": [
+    {
+      "id": "fixture-rate",
+      "provider": "OpenAI",
+      "model": "gpt-6.2-sol",
+      "tier": "standard-short-context",
+      "category": "input",
+      "usd_per_million": "2",
+      "source": "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
+      "checked_on": "2026-12-01"
+    }
+  ],
+  "usage": [
+    {
+      "id": "fixture-only",
+      "source": "synthetic integration test; no project accounting coverage",
+      "billing": "subscription",
+      "rate_id": "fixture-rate",
+      "tokens": 1000
+    }
+  ],
+  "pr": {
+    "state": "MERGED",
+    "headRefName": "sync-main-UI-20261201",
+    "baseRefName": "main-UI",
+    "mergedAt": "2026-12-01T15:39:40Z",
+    "mergeCommit": {
+      "oid": "4b63a28546e94e359067056d0ae0bf702c73e070"
+    },
+    "url": "https://github.com/Group-Active-IA/active-stack/pull/115"
+  }
+}

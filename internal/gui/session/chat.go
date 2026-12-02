@@ -18,6 +18,7 @@ type chat struct {
 	mu            sync.Mutex
 	id            string
 	project       string
+	agent         string
 	directory     string
 	running       bool
 	session       drivers.Session
@@ -120,10 +121,11 @@ func (m *Manager) startChat(request context.Context, project, agent string, choi
 
 	m.mu.Lock()
 	if err == nil && request.Err() == nil && !m.closed {
-		c := &chat{id: id, project: project, directory: reservation.directory, running: true, session: session, cancel: cancel,
+		c := &chat{id: id, project: project, agent: agent, directory: reservation.directory, running: true, session: session, cancel: cancel,
 			capabilities: driver.Capabilities(), approvalTTL: approvalLifetime, approvalsSeen: make(map[string]struct{}), done: make(chan struct{})}
 		delete(m.startingChats, id)
 		m.chats[id] = c
+		m.consumption.Observe(id, agent, nil, time.Now())
 		go m.watchChat(c)
 		m.mu.Unlock()
 		return c, nil
@@ -180,6 +182,9 @@ func (m *Manager) watchChat(c *chat) {
 	}()
 events:
 	for event := range c.session.Events() {
+		if event.Type == "usage.reported" && event.Usage != nil {
+			m.consumption.Observe(c.id, c.agent, event.Usage, time.Now())
+		}
 		c.mu.Lock()
 		if event.Type == "approval.requested" {
 			register, deny := c.trackApproval(event.Approval)

@@ -88,6 +88,27 @@ type Approval struct {
 }
 
 type Usage struct {
-	InputTokens  *int64 `json:"inputTokens"`
-	OutputTokens *int64 `json:"outputTokens"`
+	InputTokens           *int64 `json:"inputTokens"`
+	OutputTokens          *int64 `json:"outputTokens"`
+	CachedInputTokens     *int64 `json:"cachedInputTokens,omitempty"`
+	CacheWriteInputTokens *int64 `json:"cacheWriteInputTokens,omitempty"`
+	Model                 string `json:"model,omitempty"`
+	Cumulative            bool   `json:"cumulative,omitempty"`
+	Subscription          bool   `json:"subscription,omitempty"`
+}
+
+// QuotaProvider supplies only normalized account limits, without identity.
+type QuotaProvider interface {
+	ReadQuota(context.Context) (Quota, error)
+}
+
+type Quota struct {
+	Primary   *QuotaWindow `json:"primary"`
+	Secondary *QuotaWindow `json:"secondary"`
+}
+
+type QuotaWindow struct {
+	RemainingPercent   float64 `json:"remainingPercent"`
+	WindowDurationMins *int64  `json:"windowDurationMins"`
+	ResetsAt           *int64  `json:"resetsAt"`
 }

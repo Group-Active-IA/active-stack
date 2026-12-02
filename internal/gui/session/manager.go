@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/Group-Active-IA/active-stack/internal/consumption"
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
 	"github.com/Group-Active-IA/active-stack/internal/gui/preferences"
 )
@@ -78,6 +79,8 @@ type active struct {
 }
 
 type Manager struct {
+	consumption     consumption.Store
+	quotaRead       chan struct{}
 	mu              sync.Mutex
 	resolver        projectResolver
 	programs        map[string]Program
@@ -95,6 +98,7 @@ type Manager struct {
 func NewManager(resolver projectResolver, programs []Program, store ...*ContentStore) *Manager {
 	home, _ := os.UserHomeDir()
 	m := &Manager{startProcess: startTerminal, workspacePolicy: workspacePolicy{home}, resolver: resolver, programs: make(map[string]Program), sessions: make(map[string]*active)}
+	m.quotaRead = make(chan struct{}, 1)
 	m.chats = make(map[string]*chat)
 	m.startingChats = make(map[string]chatReservation)
 	m.drivers = make(map[string]drivers.AgentDriver)
