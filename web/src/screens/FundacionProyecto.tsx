@@ -5,7 +5,8 @@ import { Aviso, Boton, EstadoCarga } from "../ui";
 import { rutaProyecto } from "../shell/rutas";
 import { IdentidadProyecto } from "./IdentidadProyecto";
 import type { Proyecto } from "./proyectosApi";
-import type { SesionTerminal } from "./terminalApi";
+import type { SesionTerminal, TamanoTerminal } from "./terminalApi";
+import { medirTerminal, TerminalMedicion } from "./TerminalViewport";
 import estilos from "./FundacionProyecto.module.css";
 
 interface Fase {
@@ -88,11 +89,11 @@ export function FundacionProyecto({ proyecto, enviar = fetch }: { proyecto: Proy
       if (!response.ok) throw Error("foundation unavailable");
       return await response.json() as Fundacion;
     },
-    pedir: async (phase: string, agent: string, confirmed: boolean) => {
+    pedir: async (phase: string, agent: string, confirmed: boolean, size?: TamanoTerminal) => {
       const response = await fetchAPI(ruta, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phase, agent, confirmed }),
+        body: JSON.stringify({ phase, agent, confirmed, ...size }),
       }, enviar);
       if (!response.ok) throw Error("phase request unavailable");
       return await response.json() as Pedido;
@@ -107,6 +108,7 @@ export function FundacionProyecto({ proyecto, enviar = fetch }: { proyecto: Proy
   const [error, guardarError] = useState(false);
   const [intento, reintentar] = useState(0);
   const modal = useRef<HTMLDialogElement>(null);
+  const medida = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const control = new AbortController();
@@ -127,7 +129,8 @@ export function FundacionProyecto({ proyecto, enviar = fetch }: { proyecto: Proy
     guardarOcupado(true);
     guardarError(false);
     try {
-      const resultado = await api.pedir(fase, agente, confirmado);
+      const size = confirmado ? await medirTerminal(medida.current) : undefined;
+      const resultado = await api.pedir(fase, agente, confirmado, size);
       if (confirmado && resultado.session) {
         sessionStorage.setItem(`active-stack.terminal-selection.${project}`, resultado.session.id);
         modal.current?.close();
@@ -152,7 +155,9 @@ export function FundacionProyecto({ proyecto, enviar = fetch }: { proyecto: Proy
     reintentar(intento + 1);
   }}>{t.retry}</Boton></> : <EstadoCarga etiqueta={t.loading}/>;
 
-  return <div className={estilos.fundacion}>
+  return <div className={estilos.marco}>
+    {pedido?.launchable && <TerminalMedicion nodo={medida} />}
+    <div className={estilos.fundacion}>
     <section className={estilos.panel}>
       <h2>{t.fases}</h2>
       {datos.status === "unsupported" && <Aviso tono="atencion">{t.unsupported}</Aviso>}
@@ -189,5 +194,6 @@ export function FundacionProyecto({ proyecto, enviar = fetch }: { proyecto: Proy
         {pedido?.launchable && <Boton variante="primario" enCurso={ocupado} onClick={() => void pedir(true)}>{t.terminal}</Boton>}
       </div>
     </dialog>
+    </div>
   </div>;
 }

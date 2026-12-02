@@ -1,19 +1,22 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ObjetivoSesion } from "./ObjetivoSesion";
 import { borrarObjetivo, leerObjetivo } from "./preferenciasGUI";
 import { ChatAgente, type PerfilChat } from "../agents/ChatAgente";
 import { GuardarSesion } from "./GuardarSesion";
 import { useIdioma } from "../i18n/idioma";
 import { Aviso, Boton, EstadoCarga } from "../ui";
+import { Icono } from "../ui/Icono";
+import { ConfirmarCierreSesion } from "./ConfirmarCierreSesion";
 import { ErrorCarpetaCompartida, terminalAPI, type CarpetaTrabajo, type DirectorioSesion, type ModoTrabajo, type SesionTerminal } from "./terminalApi";
 import { SeleccionCarpeta } from "./SeleccionCarpeta";
-import { TerminalViewport } from "./TerminalViewport";
+import { medirTerminal, TerminalMedicion, TerminalViewport } from "./TerminalViewport";
 import estilos from "./SesionesTerminal.module.css";
 
 const textos = {
   es: {
     carga:"Cargando sesiones",
-    nueva:"Nueva sesión", clase:"Interfaz de sesión", chat:"Chat", elegirTerminal:"Terminal", ventana:"Este chat enviará los mensajes al proveedor configurado en el agente.", cerrar:"Cerrar terminal", agente:"Agente detectado", modo:"Modo de trabajo", iniciar:"Abrir terminal",
+    nueva:"Nueva sesión", clase:"Interfaz de sesión", chat:"Chat", elegirTerminal:"Terminal", ventana:"Este chat enviará los mensajes al proveedor configurado en el agente.", agente:"Agente detectado", modo:"Modo de trabajo", iniciar:"Abrir terminal",
+    cerrar: (nombre: string) => `Cerrar sesión ${nombre}`,
     cancelar:"Cancelar", vacio:"Todavía no hay sesiones abiertas.", activos:"Sesiones del proyecto",
     terminal:"Agente en terminal", carpeta:"Carpeta", accion:"Acción", finalizada:"La terminal terminó.",
     error:"No se pudo completar la operación de terminal.", noInstalado:"No se detectó un agente con CLI interactiva.",
@@ -24,7 +27,8 @@ const textos = {
   },
   en: {
     carga:"Loading sessions",
-    nueva:"New session", clase:"Session interface", chat:"Chat", elegirTerminal:"Terminal", ventana:"This chat sends messages to the provider configured in the agent.", cerrar:"Close terminal", agente:"Detected agent", modo:"Work mode", iniciar:"Open terminal",
+    nueva:"New session", clase:"Session interface", chat:"Chat", elegirTerminal:"Terminal", ventana:"This chat sends messages to the provider configured in the agent.", agente:"Detected agent", modo:"Work mode", iniciar:"Open terminal",
+    cerrar: (nombre: string) => `Close session ${nombre}`,
     cancelar:"Cancel", vacio:"No open sessions yet.", activos:"Project sessions",
     terminal:"Agent terminal", carpeta:"Folder", accion:"Action", finalizada:"The terminal exited.",
     error:"The terminal operation could not be completed.", noInstalado:"No interactive agent CLI was detected.",
@@ -35,6 +39,37 @@ const textos = {
   },
 } as const;
 
+function sesionCercana(lista: SesionTerminal[], id: string) {
+  const indice = lista.findIndex(s => s.id === id);
+  const derecha = lista.slice(indice + 1);
+  const izquierda = lista.slice(0, indice).reverse();
+  const siguienteActiva = derecha.findIndex(s => s.running);
+  const previaActiva = izquierda.findIndex(s => s.running);
+  if (previaActiva >= 0 && (siguienteActiva < 0 || previaActiva < siguienteActiva)) return izquierda[previaActiva].id;
+  return (derecha[siguienteActiva] ?? derecha[0] ?? izquierda[0])?.id ?? "";
+}
+
+function PanelTerminal({sesion, visible, suspendida, historial, alParar}: {
+  sesion: SesionTerminal; visible: boolean; suspendida: boolean; historial: number; alParar: () => void;
+}) {
+  const {idioma} = useIdioma();
+  const t = textos[idioma];
+  const [desconectada,setDesconectada] = useState(false);
+  const [incompleta,setIncompleta] = useState(false);
+  const [reintento,setReintento] = useState(0);
+  return <section className={estilos.panel} hidden={!visible}>
+    <h2>{t.terminal}</h2>
+    <p className={estilos.carpeta}>{t.carpeta}: {sesion.directory}{sesion.branch ? " · " + sesion.branch : ""}</p>
+    {desconectada && <><Aviso tono="atencion">{t.interrumpida}</Aviso>
+      <Boton onClick={() => setReintento(n => n+1)}>{t.reconectar}</Boton></>}
+    {incompleta && <Aviso tono="atencion">{t.incompleta}</Aviso>}
+    <TerminalViewport key={sesion.archived ? historial : 0} sesion={sesion} etiqueta={t.terminal} visible={visible && !suspendida}
+      reintento={reintento} alError={() => setDesconectada(true)} alConectar={() => setDesconectada(false)}
+      alPerderSalida={() => setIncompleta(true)} alParar={alParar} />
+    {!sesion.running && <p role="status">{sesion.archived ? t.historial : t.finalizada}</p>}
+  </section>;
+}
+
 export function SesionesTerminal({projectId}: {projectId: string}) {
   const {idioma} = useIdioma();
   const t = textos[idioma];
@@ -44,6 +79,7 @@ export function SesionesTerminal({projectId}: {projectId: string}) {
   const [programas, setProgramas] = useState<{id:string; name:string}[]>([]);
   const [soportado, setSoportado] = useState(true);
   const [actual, setActual] = useState("");
+  const [visitadas, setVisitadas] = useState(() => new Set<string>());
   const [agente, setAgente] = useState("");
   const [modo, setModo] = useState<ModoTrabajo>("SDD");
   const [mostrando, setMostrando] = useState(false);
@@ -52,19 +88,29 @@ export function SesionesTerminal({projectId}: {projectId: string}) {
   const [workspace, setWorkspace] = useState<CarpetaTrabajo>();
   const [carpeta, setCarpeta] = useState<DirectorioSesion>("current");
   const [captura,setCaptura] = useState(false);
-  const [desconectada,setDesconectada] = useState(false);
-  const [incompleta,setIncompleta] = useState(false);
-  const [reintento,setReintento] = useState(0);
   const [historial,setHistorial] = useState(0);
   const [perfiles, setPerfiles] = useState<Record<string, PerfilChat>>({});
   const [usarChat,setUsarChat] = useState(false);
   const [chat,setChat] = useState<{projectId:string; directoryChoice:DirectorioSesion; allowShared:boolean; agentId:string; agentName:string; perfil:PerfilChat}>();
   const clave = `active-stack.terminal-selection.${projectId ?? ""}`;
+  const [cierre, setCierre] = useState<{id: string; nombre: string}>();
+  const [cerrandoId, setCerrandoId] = useState("");
+  const medida = useRef<HTMLDivElement>(null);
+  const pestanas = useRef<HTMLDivElement>(null);
+  const restaurarFoco = useRef(false);
 
   function seleccionar(id:string) {
-    setActual(id); setError(false); setDesconectada(false); setIncompleta(false);
+    setActual(id); setError(false);
+    if (id) setVisitadas(anteriores => anteriores.has(id) ? anteriores : new Set(anteriores).add(id));
     sessionStorage.setItem(clave,id);
   }
+
+  useLayoutEffect(() => {
+    if (!restaurarFoco.current) return;
+    restaurarFoco.current = false;
+    const siguiente = pestanas.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"], [data-nueva]:only-child');
+    siguiente?.focus();
+  }, [lista]);
 
   useEffect(() => {
     const control = new AbortController();
@@ -109,7 +155,8 @@ export function SesionesTerminal({projectId}: {projectId: string}) {
     }
     setOcupado(true); setError(false);
     try {
-      const nueva = await terminalAPI.abrir(proyecto, agente, modo, workspace ? carpeta : undefined,
+      const size = await medirTerminal(medida.current);
+      const nueva = await terminalAPI.abrir(proyecto, agente, modo, size, workspace ? carpeta : undefined,
         workspace ? carpeta === "current" && workspace.shared > 0 : undefined);
       setLista(anteriores => [...(anteriores ?? []), nueva]); seleccionar(nueva.id); setMostrando(false);
       if (!nueva.isolated) {
@@ -130,30 +177,69 @@ export function SesionesTerminal({projectId}: {projectId: string}) {
     } finally { setOcupado(false); }
   }
 
-  async function cerrar(id: string) {
-    if (ocupado) return;
-    setOcupado(true); setError(false);
+  async function consultarSesiones(anteriores: SesionTerminal[]) {
     try {
-      await terminalAPI.cerrar(id);
-      const cerrada = lista?.find(s => s.id === id);
+      const {sessions} = await terminalAPI.listar(proyecto, AbortSignal.timeout(3000));
+      const vivas = new Set(sessions.filter(s => s.running).map(s => s.id));
+      return anteriores.map(s => s.running === vivas.has(s.id) ? s : {...s, running: vivas.has(s.id)});
+    } catch {
+      return anteriores;
+    }
+  }
+
+  async function pedirCierre(s: SesionTerminal, nombre: string) {
+    if (ocupado) return;
+    let anteriores = lista ?? [];
+    if (s.running && s.id !== actual) {
+      setOcupado(true);
+      anteriores = await consultarSesiones(anteriores);
+      setLista(anteriores);
+      setOcupado(false);
+    }
+    if (anteriores.find(item => item.id === s.id)?.running) setCierre({id: s.id, nombre});
+    else await cerrar(s.id, anteriores);
+  }
+
+  async function cerrar(id: string, anteriores = lista ?? []) {
+    if (ocupado) return;
+    setOcupado(true); setError(false); setCerrandoId(id);
+    try {
+      await terminalAPI.cerrar(proyecto, id);
+      const cerrada = anteriores.find(s => s.id === id);
       if (cerrada?.running && !cerrada.isolated) setWorkspace(dato => dato ? { ...dato, shared: Math.max(0, dato.shared - 1) } : dato);
-      const siguientes = lista?.filter(s => s.id !== id) ?? [];
-      setLista(siguientes); seleccionar(siguientes[0]?.id ?? "");
-    } catch { setError(true); } finally { setOcupado(false); }
+      const vigentes = actual === id && anteriores.some(s => s.running && s.id !== id)
+        ? await consultarSesiones(anteriores) : anteriores;
+      setVisitadas(anteriores => new Set([...anteriores].filter(visitada => visitada !== id)));
+      restaurarFoco.current = true;
+      setLista(vigentes.filter(s => s.id !== id));
+      if (actual === id) seleccionar(sesionCercana(vigentes, id));
+    } catch { setError(true); } finally { setOcupado(false); setCerrandoId(""); }
   }
 
   const guardado = <GuardarSesion projectId={proyecto} activo={captura} alCambiar={(activar,borrar) => {
     setCaptura(activar);
     if (borrar) setHistorial(n => n+1);
   }} />;
-  return <>
-    <div role="group" aria-label={t.activos} className={estilos.sesiones}>
-      {lista.map((s, i) => <Boton key={s.id} aria-pressed={s.id === actual}
-        variante={s.id === actual ? "primario" : "secundario"} onClick={() => {setChat(undefined); seleccionar(s.id);}}>
-        {s.agentName} · {i+1}
-      </Boton>)}
-      <Boton disabled={!soportado || !programas.length || Boolean(chatActivo)} onClick={() => setMostrando(!mostrando)}>{t.nueva}</Boton>
+  return <div className={estilos.pantalla}>
+    <div ref={pestanas} role="group" aria-label={t.activos} className={estilos.sesiones}>
+      {lista.map((s, i) => {
+        const nombre = `${s.agentName} · ${i+1}`;
+        return <div className={estilos.pestana} key={s.id}>
+          <Boton aria-pressed={s.id === actual && !chatActivo} disabled={ocupado}
+            variante={s.id === actual && !chatActivo ? "primario" : "secundario"} onClick={() => {setChat(undefined); seleccionar(s.id);}}>
+            {nombre}
+          </Boton>
+          <Boton aria-label={t.cerrar(nombre)} title={t.cerrar(nombre)} disabled={ocupado}
+            onClick={() => void pedirCierre(s, nombre)}><Icono nombre="cerrar" /></Boton>
+        </div>;
+      })}
+      <Boton data-nueva disabled={ocupado || !soportado || !programas.length || Boolean(chatActivo)} onClick={() => setMostrando(!mostrando)}>{t.nueva}</Boton>
     </div>
+    {cierre && <ConfirmarCierreSesion titulo={t.cerrar(cierre.nombre)} cancelar={() => setCierre(undefined)} confirmar={() => {
+      setCierre(undefined);
+      void cerrar(cierre.id);
+    }} />}
+    {mostrando && !usarChat && <TerminalMedicion nodo={medida} />}
     {chatActivo && <ChatAgente key={proyecto} projectId={proyecto} agentId={chatActivo.agentId} agentName={chatActivo.agentName} perfil={chatActivo.perfil} directoryChoice={chatActivo.directoryChoice} allowShared={chatActivo.allowShared}
       initialMessage={desdeObjetivo ? objetivo?.problema : undefined} onSendInitial={limpiarObjetivo}
       onClose={() => setChat(undefined)} onTerminal={() => {setChat(undefined); setAgente(chatActivo.agentId); setUsarChat(false); setMostrando(true);}} />}
@@ -185,21 +271,12 @@ export function SesionesTerminal({projectId}: {projectId: string}) {
         <Boton onClick={() => setMostrando(false)} disabled={ocupado}>{t.cancelar}</Boton>
       </div>
     </form>}
-    {!chatActivo && (sesion ? <div className={estilos.columnas}>
-      <section className={estilos.panel}>
-        <h2>{t.terminal}</h2>
-        <p className={estilos.carpeta}>{t.carpeta}: {sesion.directory}{sesion.branch ? " · " + sesion.branch : ""}</p>
-        {desconectada && <><Aviso tono="atencion">{t.interrumpida}</Aviso>
-          <Boton onClick={() => setReintento(n => n+1)}>{t.reconectar}</Boton></>}
-        {incompleta && <Aviso tono="atencion">{t.incompleta}</Aviso>}
-        <TerminalViewport key={`${sesion.id}:${sesion.archived ? historial : 0}`} sesion={sesion} etiqueta={t.terminal}
-          reintento={reintento} alError={() => setDesconectada(true)} alConectar={() => setDesconectada(false)}
-          alPerderSalida={() => setIncompleta(true)}
-          alParar={() => setLista(actuales => actuales?.map(s => s.id === sesion.id ? {...s,running:false} : s) ?? [])} />
-        {!sesion.running && <p role="status">{sesion.archived ? t.historial : t.finalizada}</p>}
-        {!sesion.archived && <Boton enCurso={ocupado} onClick={() => void cerrar(sesion.id)}>{t.cerrar}</Boton>}
-      </section>
-      <div className={estilos.contexto}>
+    <div className={estilos.columnas} hidden={!sesion || Boolean(chatActivo)}>
+      {lista.filter(s => visitadas.has(s.id)).map(s => <PanelTerminal key={s.id} sesion={s} historial={historial}
+        visible={s.id === actual && !chatActivo} suspendida={s.id === cerrandoId} alParar={() => {
+          if (s.running) setLista(actuales => actuales?.map(item => item.id === s.id ? {...item,running:false} : item) ?? []);
+        }} />)}
+      {sesion && <div className={estilos.contexto}>
         {guardado}
         <section className={estilos.panel}>
           <h2>{t.accion}</h2>
@@ -211,7 +288,8 @@ export function SesionesTerminal({projectId}: {projectId: string}) {
                 : <><h3>{t.oddTitulo}</h3><p>{t.odd}</p></>}
             </>}
         </section>
-      </div>
-    </div> : <>{!mostrando && <p>{t.vacio}</p>}{guardado}</>)}
-  </>;
+      </div>}
+    </div>
+    {!chatActivo && !sesion && <>{!mostrando && <p>{t.vacio}</p>}{guardado}</>}
+  </div>;
 }

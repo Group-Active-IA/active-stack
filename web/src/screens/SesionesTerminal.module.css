@@ -1,7 +1,69 @@
+.pantalla {
+  position: relative;
+  min-width: 0;
+  display: grid;
+  gap: var(--as-space-4);
+}
+
 .sesiones {
   display: flex;
   flex-wrap: wrap;
   gap: var(--as-space-2);
+}
+
+.pestana {
+  display: inline-flex;
+  max-width: 100%;
+}
+
+.pestana > button {
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+
+.pestana > button:first-child {
+  min-width: 0;
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+  border-inline-end: 0;
+}
+
+.pestana > button:last-child {
+  width: 44px;
+  flex: none;
+  justify-content: center;
+  padding-inline: var(--as-space-2);
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.pestana > button:focus-visible { z-index: 1; }
+.pestana svg { width: 1rem; height: 1rem; }
+
+.cierre {
+  width: min(92%, 29rem);
+  overflow-wrap: anywhere;
+  padding: var(--as-space-4);
+  color: var(--as-color-text);
+  background: var(--as-color-surface);
+  border: 1px solid var(--as-color-line);
+  border-radius: var(--as-radius-lg);
+}
+
+.cierre h2 { margin-block-start: 0; }
+.accionesCierre {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: var(--as-space-2);
+}
+
+.medicion {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
 }
 
 .columnas {
@@ -9,6 +71,8 @@
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   gap: var(--as-space-4);
 }
+
+.columnas[hidden], .panel[hidden] { display: none; }
 
 .panel {
   min-width: 0;

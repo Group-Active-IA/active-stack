@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProveedorIdioma } from "../i18n/idioma";
 import { FundacionProyecto } from "./FundacionProyecto";
 
+vi.mock("./TerminalViewport", () => ({ TerminalMedicion: () => null, medirTerminal: async () => ({columns:74, rows:29}) }));
+
 const showModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "showModal");
 const close = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "close");
 beforeEach(() => {
@@ -56,7 +58,7 @@ describe("Fundación", () => {
     fireEvent.click(screen.getByRole("button", {name:"Abrir terminal"}));
     await vi.waitFor(() => expect(location.hash).toBe("#/proyectos/demo/sesiones"));
     expect(sessionStorage.getItem("active-stack.terminal-selection.demo")).toBe("session-id");
-    expect(JSON.parse(pedir.mock.calls[2]?.[1]?.body)).toEqual({ phase:"team-mode",agent:"codex",confirmed:true });
+    expect(JSON.parse(pedir.mock.calls[2]?.[1]?.body)).toEqual({ phase:"team-mode",agent:"codex",confirmed:true,columns:74,rows:29 });
   });
 
   it("deja visible el pedido en clientes sin terminal", async () => {

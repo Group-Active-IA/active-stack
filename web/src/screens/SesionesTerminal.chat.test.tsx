@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ProveedorIdioma } from "../i18n/idioma";
 import { SesionesTerminal } from "./SesionesTerminal";
@@ -61,4 +61,39 @@ it("explains a driver startup rejection without displaying raw driver text", asy
   await selectChat();
   expect((await screen.findByRole("alert")).textContent).toContain("protocolo de chat compatible");
   expect(screen.queryByText("raw driver stderr")).toBeNull();
+});
+
+it("asks before explicitly closing a live chat", async () => {
+  const showModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "showModal");
+  const close = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "close");
+  Object.defineProperties(HTMLDialogElement.prototype, {
+    showModal: {configurable:true, value(this: HTMLDialogElement) { this.open = true; }},
+    close: {configurable:true, value(this: HTMLDialogElement) { this.open = false; }},
+  });
+  try {
+    const fetcher = vi.fn(async (route: string, _?: RequestInit) => {
+      if (route.startsWith("/api/v1/sessions?")) return Response.json({
+        supported:true, programs:[{id:"codex",name:"Codex"}], chatDrivers:{codex:perfil}, sessions:[],
+      });
+      if (route.endsWith("/close")) return new Response(null, {status:204});
+      return Response.json({id:"chat", running:true, events:[], dropped:false});
+    });
+    vi.stubGlobal("fetch", fetcher);
+    await selectChat();
+    await screen.findByLabelText("Mensaje");
+    fireEvent.click(screen.getByRole("button", {name:"Cerrar chat"}));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", {name:"Cancelar"}));
+    expect(fetcher.mock.calls.some(([route]) => route.endsWith("/close"))).toBe(false);
+    fireEvent.click(screen.getByRole("button", {name:"Cerrar chat"}));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", {name:"Cerrar y olvidar"}));
+    await waitFor(() => expect(screen.queryByLabelText("Mensaje")).toBeNull());
+    expect(fetcher).toHaveBeenCalledWith("/api/v1/chat/close", expect.objectContaining({
+      method:"POST", body:JSON.stringify({projectId:"project", id:"chat"}),
+    }));
+  } finally {
+    if (showModal) Object.defineProperty(HTMLDialogElement.prototype, "showModal", showModal);
+    else Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+    if (close) Object.defineProperty(HTMLDialogElement.prototype, "close", close);
+    else Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+  }
 });

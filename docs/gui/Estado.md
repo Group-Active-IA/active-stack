@@ -171,11 +171,11 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 
 ## Punto de reanudación
 
-- **Goals cerrados:** G0 y G2.
-- **Siguiente goal de implementación:** G3.
+- **Goals cerrados:** G0, G2 y G3.
+- **Siguiente goal de implementación:** G4.
 - **Hecho:** respuestas Q1–Q15 registradas, skills de diseño preparadas, contexto de Impeccable versionado y línea base verificada en Windows.
 - **G1, aceptación pendiente:** el usuario difirió la validación con Claude Code real al cierre de la fase y autorizó avanzar con G2 (2026-12-02, Q12).
-- **Siguiente acción:** integrar la interfaz de G3 y verificar el cierre, la reanudación del búfer y el tamaño inicial del PTY en la app compilada.
+- **Siguiente acción:** iniciar G4 (cimientos visuales) al retomar.
 - **G1, CSP (Q4):** xterm puede aplicar estilos inline y los scripts quedan en self. Regresión Go vista en rojo y suite de server verde.
 - **G1, favicon (Gi-6, E-m2):** ruta pública local, marca embebida y regresión de aislamiento HTTP en verde.
 - **G1, cupo:** API distingue proveedor sin soporte, apagado, fallo al consultar y ausencia de ventanas. La prueba de contrato está en verde.
@@ -187,12 +187,21 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 - **G2, API:** la consulta autenticada por ID devuelve nombre y carpeta del proyecto validado. Las pruebas de servidor y proveedores confirman 400 para ID mal formado y 404 para registro o carpeta ausentes.
 - **G2, web:** navegación por ID, vista de proyecto con migas y carpeta, guarda común para enlaces sin proyecto y selección explícita del destino en Uso. Comprobado con dos proyectos en la app compilada.
 - **G3, API:** el cierre valida el proyecto y borra los metadatos y la copia de salida de esa sesión tras terminar el proceso. Sesiones y Fundación aceptan filas y columnas iniciales. Regresiones de sesión, proveedores y servidor en verde.
+- **G3, web:** cada pestaña de terminal tiene una X con área de 44×44 px. La confirmación del cierre vivo devuelve el foco a la pestaña seleccionada tras cerrar. Cada terminal visitada conserva su salida y retoma el sondeo al volver. El cierre explícito del chat usa la misma confirmación. La incorporación del chat como pestaña sigue en G5.
 - **Mensaje para pegar:**
 
   ```
   continuar
-  /goal Cualquier sesión se puede cerrar y olvidar (X en cada pestaña, también las anteriores, con confirmación si está viva), al cerrar se selecciona la activa más cercana, volver a una sesión no relee el búfer desde `offset=0` (offset por sesión) y el PTY nace con el tamaño real del xterm. IDs: E-B2, E-M5, E-P6, SES-05, SES-08, SES-09, M-17, G-12, G-13. Líneas: `SesionesTerminal.tsx:143` y `:202`, `TerminalViewport.tsx:30`. Aceptación: cerrar 4 sesiones seguidas deja la lista vacía; ida y vuelta entre dos sesiones pide `offset>0`.
+  /goal Con el bucle de diseño por pantalla (ver «Skills de diseño»). Shell sin desborde, logo definitivo sin chip PROVISORIO, `Boton` con todas sus variantes y estados, foco visible, jerarquía tipográfica y un componente de campo común; ningún `<button>` crudo. IDs: VIS-01, 02, 04 a 07, 11 a 13, 19, G-01, G-02, E-M11.
   ```
+
+## Verificación de G3 (Windows)
+
+- La app compilada se probó en Chrome con un perfil descartable. Se cerraron tres terminales vivas y una anterior. Cancelar conservó la terminal. Al cerrar la seleccionada pasó a la viva más cercana y al cerrar otra conservó la selección. La sesión anterior se quitó con un clic. La lista quedó vacía al recargar y en el historial en disco solo quedó la preferencia `capture`.
+- Al alternar entre dos sesiones, la primera lectura de cada regreso pidió offsets 550, 232 y 550. La salida ya dibujada seguía visible. El proceso de prueba midió ConPTY al nacer en 34×29 a 390×844 y 80×32 a 1440×900, tanto desde Sesiones como desde Fundación.
+- OpenCode 1.18.34 abrió el chat. Cancelar el cierre conservó el compositor y confirmar cerró la sesión con HTTP 204. No se enviaron mensajes. El recorrido registró cero errores de consola y cero respuestas HTTP fallidas.
+- Se revisaron capturas de Sesiones, del cierre y de Fundación en ambos tamaños. Impeccable señaló Inter, parte del sistema de diseño aprobado. Se verificaron el control de cierre de 44×44 px y el diálogo sin desborde móvil.
+- Pasaron las pruebas Go de GUI, app, CLI y frontend embebido, `go vet` de GUI y app, 148 pruebas web, typecheck y build. Vite conserva la advertencia de tamaño de bundle (554,86 kB).
 
 ## Verificación de G2 (Windows)
 
@@ -222,6 +231,8 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 - App compilada y levantada en el puerto 17420 con perfil temporal. Proyectos abrió a 390×844 y 1440×900 sin errores de consola, solicitudes fallidas ni desborde horizontal. La cabecera móvil ocupa unos 380 px de alto antes del contenido (referencia para G4).
 
 ## Decisiones tomadas por defecto
+
+- 2026-12-02 (G3): en un empate entre sesiones vivas a la misma distancia se selecciona la de la derecha. Si ninguna sigue viva, se selecciona la pestaña vecina, primero a la derecha y luego a la izquierda. Al cerrar una pestaña de fondo se conserva la selección.
 
 - 2026-12-02 (Q13): Impeccable 4.13.0 para Codex instalado globalmente. Motor Windows 0.1.34 y detector con 62 reglas verificados. El archivo instalado de emil-design-eng coincide con el único archivo de la skill en el commit e8a175de22ae1e49370fc144c1f3bb9aeedf988d.
 

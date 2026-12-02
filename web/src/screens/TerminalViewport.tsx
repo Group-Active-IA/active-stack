@@ -1,26 +1,70 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type Ref } from "react";
 import type { Terminal } from "@xterm/xterm";
 import type { FitAddon } from "@xterm/addon-fit";
-import { terminalAPI, type SesionTerminal } from "./terminalApi";
+import { terminalAPI, type SesionTerminal, type TamanoTerminal } from "./terminalApi";
 import estilos from "./SesionesTerminal.module.css";
 import "@xterm/xterm/css/xterm.css";
 
 const fuenteTerminal = '"JetBrains Mono", Consolas, monospace';
 
+async function cargarTerminal() {
+  const [{Terminal}, {FitAddon}] = await Promise.all([
+    import("@xterm/xterm"),
+    import("@xterm/addon-fit"),
+    // Measure with the packaged face, falling back to Consolas or monospace.
+    document.fonts?.load(`1em ${fuenteTerminal}`).catch(() => {}),
+  ]);
+  return {Terminal, FitAddon};
+}
+
+function tamanoCompatible(cols: number, rows: number): TamanoTerminal {
+  return {columns: Math.max(2, Math.min(400, cols)), rows: Math.max(2, Math.min(200, rows))};
+}
+
+export function TerminalMedicion({nodo}: {nodo: Ref<HTMLDivElement>}) {
+  return <div className={estilos.medicion} aria-hidden="true" inert>
+    <div className={estilos.columnas}>
+      <div className={estilos.panel}><div ref={nodo} className={estilos.terminal} /></div>
+    </div>
+  </div>;
+}
+
+export async function medirTerminal(nodo: HTMLDivElement | null): Promise<TamanoTerminal> {
+  const {Terminal, FitAddon} = await cargarTerminal();
+  if (!nodo?.isConnected) throw Error("Terminal viewport unavailable");
+  const terminal = new Terminal({fontFamily: fuenteTerminal, disableStdin: true});
+  try {
+    const adaptador = new FitAddon();
+    terminal.loadAddon(adaptador);
+    terminal.open(nodo);
+    const medidas = adaptador.proposeDimensions();
+    if (!medidas || !Number.isFinite(medidas.cols) || !Number.isFinite(medidas.rows)) {
+      throw Error("Terminal dimensions unavailable");
+    }
+    return tamanoCompatible(medidas.cols, medidas.rows);
+  } finally {
+    terminal.dispose();
+  }
+}
+
 export function TerminalViewport({
-  sesion, etiqueta, reintento, alParar, alError, alConectar, alPerderSalida,
-}: {sesion: SesionTerminal; etiqueta: string; reintento: number; alParar: () => void; alError: () => void; alConectar: () => void; alPerderSalida: () => void}) {
+  sesion, etiqueta, visible = true, reintento, alParar, alError, alConectar, alPerderSalida,
+}: {sesion: SesionTerminal; etiqueta: string; visible?: boolean; reintento: number; alParar: () => void; alError: () => void; alConectar: () => void; alPerderSalida: () => void}) {
   const nodo = useRef<HTMLDivElement>(null);
   const alPararRef = useRef(alParar);
   const alErrorRef = useRef(alError);
   const alConectarRef = useRef(alConectar);
   const alPerderRef = useRef(alPerderSalida);
   const recuperar = useRef<() => void>(() => {});
+  const actualizarVisibilidad = useRef<() => void>(() => {});
+  const visibleRef = useRef(visible);
   alPararRef.current = alParar;
   alErrorRef.current = alError;
   alConectarRef.current = alConectar;
   alPerderRef.current = alPerderSalida;
+  visibleRef.current = visible;
   useEffect(() => { if (reintento) recuperar.current(); }, [reintento]);
+  useEffect(() => actualizarVisibilidad.current(), [visible]);
 
   useEffect(() => {
     const control = new AbortController();
@@ -33,7 +77,8 @@ export function TerminalViewport({
     let cola = Promise.resolve();
     let activo = sesion.running;
     let conectado = true;
-    let leyendo = false;
+    let lectura: AbortController | undefined;
+    let salidaFinalizada = false;
 
     function error() {
       if (!signal.aborted) {
@@ -43,12 +88,13 @@ export function TerminalViewport({
       }
     }
     async function leer() {
-      if (!terminal || leyendo || signal.aborted) return;
-      leyendo = true;
+      if (!terminal || lectura || salidaFinalizada || !visibleRef.current || signal.aborted) return;
+      const consulta = new AbortController();
+      lectura = consulta;
       window.clearTimeout(espera);
       try {
-        const salida = await terminalAPI.salida(sesion.projectId, sesion.id, offset, signal);
-        if (signal.aborted) return;
+        const salida = await terminalAPI.salida(sesion.projectId, sesion.id, offset, consulta.signal);
+        if (consulta.signal.aborted) return;
         offset = salida.offset;
         if (!conectado) {
           conectado = true;
@@ -64,25 +110,44 @@ export function TerminalViewport({
         if (salida.running) espera = window.setTimeout(leer, 120);
         else {
           activo = false;
+          salidaFinalizada = true;
           alPararRef.current();
         }
-      } catch { error(); } finally { leyendo = false; }
+      } catch {
+        if (!consulta.signal.aborted) error();
+      } finally {
+        if (lectura === consulta) lectura = undefined;
+      }
     }
     recuperar.current = () => { void leer(); };
+    function pausar() {
+      window.clearTimeout(espera);
+      lectura?.abort();
+      lectura = undefined;
+    }
+    actualizarVisibilidad.current = () => {
+      if (!visibleRef.current) { pausar(); return; }
+      adjust();
+      if (conectado) void leer();
+    };
+    function adjust() {
+      if (visibleRef.current && terminal && adaptador) {
+        const medidas = adaptador.proposeDimensions();
+        if (medidas && Number.isFinite(medidas.cols) && Number.isFinite(medidas.rows)) {
+          const {columns, rows} = tamanoCompatible(medidas.cols, medidas.rows);
+          if (columns !== terminal.cols || rows !== terminal.rows) terminal.resize(columns, rows);
+        }
+      }
+    }
 
     void (async () => {
       try {
-        const [{Terminal}, {FitAddon}] = await Promise.all([
-          import("@xterm/xterm"),
-          import("@xterm/addon-fit"),
-          // Measure with the packaged face. If loading fails, xterm measures Consolas or monospace.
-          document.fonts?.load(`1em ${fuenteTerminal}`).catch(() => {}),
-        ]);
+        const {Terminal, FitAddon} = await cargarTerminal();
         if (signal.aborted || !nodo.current) return;
         const tokens = getComputedStyle(document.documentElement);
         const color = (nombre: string) => tokens.getPropertyValue(`--as-color-${nombre}`).trim();
         terminal = new Terminal({
-          disableStdin: false,
+          disableStdin: !activo,
           fontFamily: fuenteTerminal,
           theme: {
             background: color("surface-subtle"),
@@ -100,14 +165,14 @@ export function TerminalViewport({
         adaptador = new FitAddon();
         terminal.loadAddon(adaptador);
         terminal.open(nodo.current);
-        observado = new ResizeObserver(() => adaptador?.fit());
+        observado = new ResizeObserver(adjust);
         observado.observe(nodo.current);
         terminal.onResize(({cols, rows}) => {
-          if (activo && conectado) void terminalAPI.ajustar(sesion.id, Math.min(400, cols), Math.min(200, rows), signal)
+          if (activo && conectado && visibleRef.current) void terminalAPI.ajustar(sesion.id, cols, rows, signal)
             .catch(() => { /* The process may have stopped before the fit completed. */ });
         });
         terminal.onData(data => {
-          if (!activo || !conectado) return;
+          if (!activo || !conectado || !visibleRef.current) return;
           const bytes = new TextEncoder().encode(data);
           cola = cola.then(async () => {
             for (let i = 0; i < bytes.length && !signal.aborted && activo && conectado; i += 4096) {
@@ -116,14 +181,15 @@ export function TerminalViewport({
             }
           }).catch(error);
         });
-        adaptador.fit();
+        adjust();
         void leer();
       } catch { error(); }
     })();
     return () => {
       control.abort();
       recuperar.current = () => {};
-      window.clearTimeout(espera);
+      actualizarVisibilidad.current = () => {};
+      pausar();
       observado?.disconnect();
       terminal?.dispose();
     };

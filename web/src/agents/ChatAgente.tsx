@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { fetchAPI } from "../generic/api";
 import { EstadoDecision, PermisoPendiente, PermisosAmplios, type DecisionCambio, type SolicitudCambio } from "../generic/chat/PermisoPendiente";
 import { useIdioma } from "../i18n/idioma";
+import { ConfirmarCierreSesion } from "../screens/ConfirmarCierreSesion";
 import type { DirectorioSesion } from "../screens/terminalApi";
 import { Aviso, Boton, EstadoCarga } from "../ui";
 import styles from "./ChatAgente.module.css";
@@ -112,6 +113,8 @@ export function ChatAgente({projectId, agentId, agentName, perfil, directoryChoi
   const [failed, setFailed] = useState(false);
   const [dropped, setDropped] = useState(false);
   const [details, setDetails] = useState<DetallesChat>();
+  const [running, setRunning] = useState(true);
+  const [confirmarCierre, setConfirmarCierre] = useState(false);
   const canEdit = perfil.approvals && perfil.diff;
 
   useEffect(() => {
@@ -146,7 +149,7 @@ export function ChatAgente({projectId, agentId, agentName, perfil, directoryChoi
         setDetails(next.details);
         if (next.dropped) setDropped(true);
         if (next.running) timer = setTimeout(() => void poll(), 350);
-        else setUnavailable(true);
+        else { setRunning(false); setUnavailable(true); }
       } catch {
         if (!stop.signal.aborted) setUnavailable(true);
       }
@@ -161,10 +164,12 @@ export function ChatAgente({projectId, agentId, agentName, perfil, directoryChoi
         }
         setId(current);
         setDetails(first.details);
+        setRunning(first.running);
         void poll();
       } catch (error) {
         if (!stop.signal.aborted) {
           if (error instanceof ErrorInicioChat) setRazonArranque(error.razon);
+          setRunning(false);
           setUnavailable(true);
         }
       }
@@ -231,8 +236,9 @@ export function ChatAgente({projectId, agentId, agentName, perfil, directoryChoi
       {resultado && <EstadoDecision resultado={resultado} />}
       <div className={styles.buttons}>
         <Boton onClick={onTerminal}>{t.terminal}</Boton>
-        <Boton onClick={onClose}>{t.cierre}</Boton>
+        <Boton onClick={() => { if (running) setConfirmarCierre(true); else onClose(); }}>{t.cierre}</Boton>
       </div>
+      {confirmarCierre && <ConfirmarCierreSesion titulo={t.cierre} cancelar={() => setConfirmarCierre(false)} confirmar={onClose} />}
     </section>
   </div>;
 }

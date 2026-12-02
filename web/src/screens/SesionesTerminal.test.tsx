@@ -4,7 +4,16 @@ import { ProveedorIdioma } from "../i18n/idioma";
 import { SesionesTerminal } from "./SesionesTerminal";
 import type { SesionTerminal } from "./terminalApi";
 
-vi.mock("./TerminalViewport", () => ({TerminalViewport: () => <div>PTY</div>}));
+vi.mock("./TerminalViewport", () => ({
+  TerminalViewport: ({sesion}: {sesion: SesionTerminal}) => <div data-testid={`pty-${sesion.id}`}>PTY</div>,
+  TerminalMedicion: () => null,
+  medirTerminal: async () => ({columns: 74, rows: 29}),
+}));
+
+Object.defineProperties(HTMLDialogElement.prototype, {
+  showModal: {configurable:true, value:function(this: HTMLDialogElement) { this.open = true; }},
+  close: {configurable:true, value:function(this: HTMLDialogElement) { this.open = false; }},
+});
 
 const sesion: SesionTerminal = {
   id:"terminal", projectId:"project", directory:"/fixture", agent:"codex", agentName:"Codex", mode:"ODD", running:true,
@@ -24,28 +33,71 @@ it("opens ODD without showing OpenSpec", async () => {
   expect(await screen.findByText("Criterios de entrega")).toBeDefined();
   expect(screen.queryByText("OpenSpec")).toBeNull();
   expect(fetcher).toHaveBeenCalledWith("/api/v1/sessions", expect.objectContaining({
-    method:"POST", body:JSON.stringify({projectId:"project",agent:"codex",mode:"ODD"}),
+    method:"POST", body:JSON.stringify({projectId:"project",agent:"codex",mode:"ODD",columns:74,rows:29}),
   }));
 });
 
-it("shows the selected SDD context and closes the session", async () => {
-  const fetcher = vi.fn().mockResolvedValueOnce(Response.json({...vista,sessions:[{...sesion,mode:"SDD"}]}))
-    .mockResolvedValueOnce(new Response(null,{status:204}));
+it("closes four sessions, confirms only the live session, and selects the nearest active tab", async () => {
+  const fetcher = vi.fn(async (route: string) => route.includes("?") ? Response.json({...vista,sessions:[
+    {...sesion,id:"past",agentName:"Past",running:false,archived:true},
+    {...sesion,id:"terminal",agentName:"Middle",mode:"SDD"},
+    {...sesion,id:"finished",agentName:"Finished",running:false},
+    {...sesion,id:"nearby",agentName:"Nearby"},
+  ]}) : new Response(null,{status:204}));
   vi.stubGlobal("fetch", fetcher);
   render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  fireEvent.click(await screen.findByRole("button", {name:"Middle · 2"}));
   expect(await screen.findByText("OpenSpec")).toBeDefined();
-  fireEvent.click(screen.getByRole("button", {name:"Cerrar terminal"}));
+  const instancia = screen.getByTestId("pty-terminal");
+  fireEvent.click(screen.getByRole("button", {name:"Past · 1"}));
+  fireEvent.click(screen.getByRole("button", {name:"Middle · 2"}));
+  expect(screen.getByTestId("pty-terminal")).toBe(instancia);
+
+  fireEvent.click(screen.getByRole("button", {name:"Cerrar sesión Middle · 2"}));
+  expect(screen.getByRole("dialog")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", {name:"Cancelar"}));
+  expect(fetcher.mock.calls.some(([url]) => url.endsWith("/close"))).toBe(false);
+  fireEvent.click(screen.getByRole("button", {name:"Cerrar sesión Middle · 2"}));
+  fireEvent.click(screen.getByRole("button", {name:"Cerrar y olvidar"}));
+  expect((await screen.findByRole("button", {name:"Nearby · 3"})).getAttribute("aria-pressed")).toBe("true");
+
+  fireEvent.click(screen.getByRole("button", {name:"Cerrar sesión Past · 1"}));
+  expect((await screen.findByRole("button", {name:"Nearby · 2"})).getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(screen.getByRole("button", {name:"Cerrar sesión Finished · 1"}));
+  fireEvent.click(await screen.findByRole("button", {name:"Cerrar sesión Nearby · 1"}));
+  fireEvent.click(screen.getByRole("button", {name:"Cerrar y olvidar"}));
   expect(await screen.findByText("Todavía no hay sesiones abiertas.")).toBeDefined();
-  expect(fetcher).toHaveBeenCalledWith("/api/v1/sessions/close", expect.objectContaining({
-    method:"POST",body:JSON.stringify({id:"terminal"}),
-  }));
+  expect(fetcher.mock.calls.filter(([url]) => url.endsWith("/close"))).toHaveLength(4);
+});
+
+it("skips confirmation when a background process has exited and clears tabs already removed elsewhere", async () => {
+  const fetcher = vi.fn().mockResolvedValueOnce(Response.json({...vista,sessions:[
+    {...sesion,id:"first",agentName:"First"},
+    {...sesion,id:"other",agentName:"Other"},
+  ]})).mockResolvedValueOnce(Response.json({...vista,sessions:[{...sesion,id:"first",agentName:"First"}]}))
+    .mockResolvedValueOnce(new Response(null,{status:404}));
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  fireEvent.click(await screen.findByRole("button", {name:"Cerrar sesión Other · 2"}));
+  await waitFor(() => expect(screen.queryByRole("button", {name:"Other · 2"})).toBeNull());
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByRole("button", {name:"First · 1"}).getAttribute("aria-pressed")).toBe("true");
+});
+
+it("checks which nearby tabs are still active before moving the selection", async () => {
+  const nearby = {...sesion,id:"nearby",agentName:"Nearby"};
+  const active = {...sesion,id:"active",agentName:"Active"};
+  const fetcher = vi.fn().mockResolvedValueOnce(Response.json({...vista,sessions:[sesion,nearby,active]}))
+    .mockResolvedValueOnce(new Response(null,{status:204}))
+    .mockResolvedValueOnce(Response.json({...vista,sessions:[{...nearby,running:false},active]}));
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  fireEvent.click(await screen.findByRole("button", {name:"Cerrar sesión Codex · 1"}));
+  fireEvent.click(screen.getByRole("button", {name:"Cerrar y olvidar"}));
+  expect((await screen.findByRole("button", {name:"Active · 2"})).getAttribute("aria-pressed")).toBe("true");
 });
 
 it("warns about a shared folder and confirms an isolated worktree without changing the original", async () => {
-  Object.defineProperties(HTMLDialogElement.prototype, {
-    showModal: {configurable:true, value:function(this: HTMLDialogElement) { this.open = true; }},
-    close: {configurable:true, value:function(this: HTMLDialogElement) { this.open = false; }},
-  });
   const fetcher = vi.fn().mockResolvedValueOnce(Response.json({
     ...vista, workspace:{directory:"/fixture", branch:"main", shared:1, createAllowed:true},
   })).mockResolvedValueOnce(Response.json({
@@ -63,7 +115,7 @@ it("warns about a shared folder and confirms an isolated worktree without changi
   expect(await screen.findByText(/\/worktrees\/fixture · active-stack\/gui-fixture/)).toBeDefined();
   expect(fetcher).toHaveBeenCalledWith("/api/v1/sessions", expect.objectContaining({
     method:"POST", body:JSON.stringify({
-      projectId:"project", agent:"codex", mode:"SDD", directoryChoice:"isolated", allowShared:false,
+      projectId:"project", agent:"codex", mode:"SDD", directoryChoice:"isolated", allowShared:false, columns:74, rows:29,
     }),
   }));
 });
