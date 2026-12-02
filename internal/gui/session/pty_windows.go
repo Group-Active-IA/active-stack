@@ -2,11 +2,13 @@ package session
 
 import (
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
 	"unsafe"
 
+	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
 	"golang.org/x/sys/windows"
 )
 
@@ -47,6 +49,26 @@ func startTerminal(path string, args []string, dir string, cols, rows uint16) (p
 	if err != nil {
 		return nil, err
 	}
+
+	environment := drivers.WithoutClaudeSession(os.Environ())
+	// CreateProcess requires a sorted, double-NUL-terminated environment block.
+	slices.SortFunc(environment, func(a, b string) int {
+		left, _, _ := strings.Cut(a, "=")
+		right, _, _ := strings.Cut(b, "=")
+		return strings.Compare(strings.ToUpper(left), strings.ToUpper(right))
+	})
+	var envBlock []uint16
+	for _, entry := range environment {
+		encoded, err := windows.UTF16FromString(entry)
+		if err != nil {
+			return nil, err
+		}
+		envBlock = append(envBlock, encoded...)
+	}
+	if len(envBlock) == 0 {
+		envBlock = append(envBlock, 0)
+	}
+	envBlock = append(envBlock, 0)
 
 	stdin, in, err := os.Pipe()
 	if err != nil {
@@ -112,8 +134,8 @@ func startTerminal(path string, args []string, dir string, cols, rows uint16) (p
 	// when the parent has redirected stdin, stdout, or stderr.
 	startup.Flags = windows.STARTF_USESTDHANDLES
 	// Assign the process to a job before it can launch children.
-	flags := uint32(windows.EXTENDED_STARTUPINFO_PRESENT | windows.CREATE_SUSPENDED)
-	if err := windows.CreateProcess(app, commandLine, nil, nil, false, flags, nil, folder, &startup.StartupInfo, &info); err != nil {
+	flags := uint32(windows.EXTENDED_STARTUPINFO_PRESENT | windows.CREATE_SUSPENDED | windows.CREATE_UNICODE_ENVIRONMENT)
+	if err := windows.CreateProcess(app, commandLine, nil, nil, false, flags, &envBlock[0], folder, &startup.StartupInfo, &info); err != nil {
 		return nil, err
 	}
 	defer windows.CloseHandle(info.Thread)

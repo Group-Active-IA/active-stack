@@ -22,7 +22,7 @@ func TestLiveCodex(t *testing.T) {
 	folder := t.TempDir()
 	sess, err := New("codex").Start(ctx, drivers.SessionSpec{Directory: folder})
 	if err != nil {
-		t.Fatalf("start version-pinned app server: %v", err)
+		t.Fatalf("start compatible app server: %v", err)
 	}
 	defer sess.Close()
 	for _, test := range []struct {

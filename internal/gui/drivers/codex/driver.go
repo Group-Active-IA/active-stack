@@ -17,9 +17,6 @@ import (
 	"github.com/Group-Active-IA/active-stack/internal/model"
 )
 
-// VerifiedVersion is the CLI release with which the mutation protocol was tested.
-const VerifiedVersion = "codex-cli 0.171.0-alpha.13.2"
-
 type Driver struct{ binary string }
 
 func New(binary string) Driver { return Driver{binary} }
@@ -31,13 +28,17 @@ func (Driver) Capabilities() drivers.Capabilities {
 }
 
 func (d Driver) Start(ctx context.Context, spec drivers.SessionSpec) (drivers.Session, error) {
-	return d.connect(ctx, spec.Directory, true)
+	session, err := d.connect(ctx, spec.Directory, true)
+	if err != nil {
+		return nil, err
+	}
+	return session, nil
 }
 
 func (d Driver) connect(ctx context.Context, directory string, thread bool) (*conversation, error) {
 	path, err := exec.LookPath(d.binary)
 	if err != nil {
-		return nil, drivers.ErrUnavailable
+		return nil, drivers.ErrExecutableNotFound
 	}
 	dir, err := filepath.EvalSymlinks(directory)
 	if err != nil || !filepath.IsAbs(dir) {
@@ -45,35 +46,27 @@ func (d Driver) connect(ctx context.Context, directory string, thread bool) (*co
 	}
 	startup, finish := context.WithTimeout(ctx, 10*time.Second)
 	defer finish()
-	version := exec.CommandContext(startup, path, "--version")
-	version.Dir = dir
-	version.Env = subscriptionEnvironment(os.Environ())
-	raw, err := version.Output()
-	if err != nil || strings.TrimSpace(string(raw)) != VerifiedVersion {
-		return nil, drivers.ErrUnavailable
-	}
-
 	procCtx, stop := context.WithCancel(ctx)
 	proc := exec.CommandContext(procCtx, path, "app-server", "--listen", "stdio://", "--disable", "hooks",
 		"--disable", "plugins", "--disable", "shell_tool", "-c", "mcp_servers={}")
-	proc.Dir, proc.Env = dir, version.Env
+	proc.Dir, proc.Env = dir, subscriptionEnvironment(os.Environ())
 	proc.WaitDelay = 2 * time.Second
 	stdin, err := proc.StdinPipe()
 	if err != nil {
 		stop()
-		return nil, drivers.ErrUnavailable
+		return nil, drivers.ErrLaunch
 	}
 	stdout, err := proc.StdoutPipe()
 	if err != nil {
 		stdin.Close()
 		stop()
-		return nil, drivers.ErrUnavailable
+		return nil, drivers.ErrLaunch
 	}
 	if err := proc.Start(); err != nil {
 		stdin.Close()
 		stdout.Close()
 		stop()
-		return nil, drivers.ErrUnavailable
+		return nil, drivers.ErrLaunch
 	}
 	client := &conversation{
 		ctx: procCtx, stop: stop, dir: dir, process: proc, events: make(chan drivers.Event, 128),
@@ -84,14 +77,14 @@ func (d Driver) connect(ctx context.Context, directory string, thread bool) (*co
 	go client.readFrom(stdout)
 	if err := client.initialize(startup, thread); err != nil {
 		_ = client.Close()
-		return nil, drivers.ErrUnavailable
+		return nil, err
 	}
 	return client, nil
 }
 
 func subscriptionEnvironment(env []string) []string {
 	var out []string
-	for _, entry := range env {
+	for _, entry := range drivers.WithoutClaudeSession(env) {
 		key, _, _ := strings.Cut(entry, "=")
 		switch strings.ToUpper(key) {
 		case "OPENAI_API_KEY", "CODEX_API_KEY", "AZURE_OPENAI_API_KEY", "OPENAI_BASE_URL":
@@ -210,17 +203,21 @@ func (c *conversation) request(ctx context.Context, method string, params, resul
 
 func (c *conversation) initialize(ctx context.Context, thread bool) error {
 	params := map[string]any{"clientInfo": map[string]string{"name": "active_stack", "version": "1"}}
-	if err := c.request(ctx, "initialize", params, nil); err != nil {
-		return err
+	var initialized map[string]json.RawMessage
+	if err := c.request(ctx, "initialize", params, &initialized); err != nil || initialized == nil {
+		return drivers.ErrProtocol
 	}
 	if err := c.queue(map[string]string{"method": "initialized"}); err != nil {
-		return err
+		return drivers.ErrProtocol
 	}
 	var account struct {
 		Account struct{ Type string } `json:"account"`
 	}
-	if err := c.request(ctx, "account/read", map[string]bool{"refreshToken": false}, &account); err != nil || account.Account.Type != "chatgpt" {
-		return drivers.ErrUnavailable
+	if err := c.request(ctx, "account/read", map[string]bool{"refreshToken": false}, &account); err != nil {
+		return drivers.ErrProtocol
+	}
+	if account.Account.Type != "chatgpt" {
+		return drivers.ErrSubscription
 	}
 	if !thread {
 		return nil
@@ -242,7 +239,7 @@ func (c *conversation) initialize(ctx context.Context, thread bool) error {
 	if err := c.request(ctx, "thread/start", threadOptions, &started); err != nil ||
 		started.Cwd != c.dir || started.ApprovalPolicy != "on-request" || started.ApprovalsReviewer != "user" || started.Sandbox.Type != "readOnly" ||
 		started.Sandbox.NetworkAccess || started.Thread.ID == "" {
-		return drivers.ErrUnavailable
+		return drivers.ErrSessionPolicy
 	}
 	c.mu.Lock()
 	c.thread = started.Thread.ID

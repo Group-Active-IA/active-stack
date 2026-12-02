@@ -9,6 +9,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
 	"github.com/creack/pty"
 )
 
@@ -24,7 +25,7 @@ func terminalSupported() bool { return true }
 func startTerminal(path string, args []string, dir string, cols, rows uint16) (process, error) {
 	cmd := exec.Command(path, args...)
 	cmd.Dir = dir
-	cmd.Env = append(cmd.Environ(), "TERM=xterm-256color")
+	cmd.Env = append(drivers.WithoutClaudeSession(cmd.Environ()), "TERM=xterm-256color")
 	file, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: cols, Rows: rows})
 	if err != nil {
 		return nil, err

@@ -178,6 +178,7 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 - **G1, CSP (Q4):** xterm puede aplicar estilos inline y los scripts quedan en self. Regresión Go vista en rojo y suite de server verde.
 - **G1, favicon (Gi-6, E-m2):** ruta pública local, marca embebida y regresión de aislamiento HTTP en verde.
 - **G1, cupo:** API distingue proveedor sin soporte, apagado, fallo al consultar y ausencia de ventanas. La prueba de contrato está en verde.
+- **G1, drivers y entorno (Q6):** negociación de protocolo, validaciones de sesión y filtrado de marcadores de Claude aplicados. Pruebas de drivers, ConPTY y compilación del launcher Linux en verde.
 - **Mensaje para pegar:**
 
   ```

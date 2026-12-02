@@ -10,8 +10,10 @@ func TestPermissionVerificationIsExplicitAndFiltersAPIEnvironment(t *testing.T) 
 	t.Setenv("CLAUDE_CODE_OAUTH_TOKEN", "fixture")
 	t.Setenv("ANTHROPIC_BASE_URL", "fixture")
 	t.Setenv("CLAUDE_CONFIG_DIR", "fixture")
+	t.Setenv("CLAUDECODE", "fixture")
+	t.Setenv("CLAUDE_CODE_CHILD_SESSION", "fixture")
 	env := subscriptionEnv()
-	for _, secret := range []string{"ANTHROPIC_API_KEY=fixture", "CLAUDE_CODE_OAUTH_TOKEN=fixture", "ANTHROPIC_BASE_URL=fixture"} {
+	for _, secret := range []string{"ANTHROPIC_API_KEY=fixture", "CLAUDE_CODE_OAUTH_TOKEN=fixture", "ANTHROPIC_BASE_URL=fixture", "CLAUDECODE=fixture", "CLAUDE_CODE_CHILD_SESSION=fixture"} {
 		if slices.Contains(env, secret) {
 			t.Fatalf("unexpected child variable %s", secret)
 		}

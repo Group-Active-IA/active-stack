@@ -9,12 +9,11 @@ import (
 	"os"
 	"os/exec"
 	"slices"
-
-	"github.com/Group-Active-IA/active-stack/internal/gui/preferences"
 	"strings"
 	"time"
 
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
+	"github.com/Group-Active-IA/active-stack/internal/gui/preferences"
 	"github.com/Group-Active-IA/active-stack/internal/model"
 )
 
@@ -54,7 +53,7 @@ func (d Driver) StartWithModel(ctx context.Context, spec drivers.SessionSpec, mo
 	}
 	path, err := exec.LookPath(d.binary)
 	if err != nil {
-		return nil, drivers.ErrUnavailable
+		return nil, drivers.ErrExecutableNotFound
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	args := []string{
@@ -90,7 +89,7 @@ func (d Driver) StartWithModel(ctx context.Context, spec drivers.SessionSpec, mo
 		if err != nil || json.Unmarshal(output, &status) != nil || !status.LoggedIn ||
 			status.AuthMethod != "claude.ai" || status.Provider != "firstParty" || !paidSubscription(status.Subscription) {
 			cancel()
-			return nil, drivers.ErrUnavailable
+			return nil, drivers.ErrSubscription
 		}
 	}
 	// The official CLI resolves its own sign-in. Do not load or copy tokens.
@@ -98,19 +97,19 @@ func (d Driver) StartWithModel(ctx context.Context, spec drivers.SessionSpec, mo
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		cancel()
-		return nil, drivers.ErrUnavailable
+		return nil, drivers.ErrLaunch
 	}
 	out, err := cmd.StdoutPipe()
 	if err != nil {
 		cancel()
 		in.Close()
-		return nil, drivers.ErrUnavailable
+		return nil, drivers.ErrLaunch
 	}
 	if err := cmd.Start(); err != nil {
 		cancel()
 		in.Close()
 		out.Close()
-		return nil, drivers.ErrUnavailable
+		return nil, drivers.ErrLaunch
 	}
 	s := &conversation{
 		ctx: ctx, cancel: cancel, events: make(chan drivers.Event, 128), requests: make(chan action),
@@ -292,12 +291,11 @@ var _ drivers.Session = (*conversation)(nil)
 // Keep the official sign-in profile while filtering API credential and endpoint overrides.
 func subscriptionEnv() []string {
 	env := make([]string, 0)
-	for _, entry := range os.Environ() {
+	for _, entry := range drivers.WithoutClaudeSession(os.Environ()) {
 		name, _, _ := strings.Cut(entry, "=")
 		switch strings.ToUpper(name) {
 		case "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL",
-			"CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX",
-			"CLAUDE_CODE_USE_FOUNDRY", "OPENAI_API_KEY":
+			"OPENAI_API_KEY":
 			continue
 		}
 		env = append(env, entry)

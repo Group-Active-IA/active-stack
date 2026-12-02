@@ -9,10 +9,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -64,8 +65,8 @@ type session struct {
 
 	events chan drivers.Event
 	done   chan struct{}
-	ready  chan struct{}
-	id     string
+
+	id string
 
 	actions     sync.Mutex
 	mu          sync.Mutex
@@ -82,51 +83,62 @@ func (d *Driver) Start(ctx context.Context, spec drivers.SessionSpec) (drivers.S
 	if !filepath.IsAbs(spec.Directory) {
 		return nil, drivers.ErrInvalid
 	}
+	info, err := os.Stat(spec.Directory)
+	if err != nil || !info.IsDir() {
+		return nil, drivers.ErrInvalid
+	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	life, cancel := context.WithCancel(context.Background())
 	cmd := d.command(life)
 	cmd.Dir = spec.Directory
+	cmd.Env = drivers.WithoutClaudeSession(cmd.Environ())
 	cmd.WaitDelay = 2 * time.Second
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		cancel()
-		return nil, drivers.ErrUnavailable
+		return nil, drivers.ErrLaunch
 	}
 	out, err := cmd.StdoutPipe()
 	if err != nil {
 		in.Close()
 		cancel()
-		return nil, drivers.ErrUnavailable
+		return nil, drivers.ErrLaunch
 	}
 	if err := cmd.Start(); err != nil {
 		in.Close()
 		out.Close()
 		cancel()
-		return nil, drivers.ErrUnavailable
+		if errors.Is(err, exec.ErrNotFound) || errors.Is(err, fs.ErrNotExist) {
+			return nil, drivers.ErrExecutableNotFound
+		}
+		return nil, drivers.ErrLaunch
 	}
 
 	s := &session{
 		cmd: cmd, dir: spec.Directory, stdin: in, stdout: out, cancel: cancel, closed: life.Done(),
-		events: make(chan drivers.Event, 64), done: make(chan struct{}), ready: make(chan struct{}), sequence: 2,
+		events: make(chan drivers.Event, 64), done: make(chan struct{}), sequence: 2,
 	}
 	s.modelForVerification = d.modelForVerification
-	go s.read(out, d.verificationResult)
+	started := make(chan error, 1)
+	go s.read(out, d.verificationResult, started)
 	startup, stop := context.WithTimeout(ctx, 12*time.Second)
 	defer stop()
 	select {
 	case <-startup.Done():
 		s.Close()
-		return nil, errors.Join(drivers.ErrUnavailable, startup.Err())
-	case <-s.done:
-		return nil, drivers.ErrUnavailable
-	case <-s.ready:
+		return nil, errors.Join(drivers.ErrProtocol, startup.Err())
+	case err := <-started:
+		if err != nil {
+			s.Close()
+			return nil, err
+		}
 		return s, nil
 	}
 }
 
-func (s *session) read(stdout io.Reader, verificationResult chan error) {
+func (s *session) read(stdout io.Reader, verificationResult chan error, started chan<- error) {
 	defer close(s.done)
 	defer func() {
 		s.eventMu.Lock()
@@ -139,34 +151,11 @@ func (s *session) read(stdout io.Reader, verificationResult chan error) {
 
 	scan := bufio.NewScanner(stdout)
 	scan.Buffer(make([]byte, 32<<10), 1<<20)
-	var init struct {
-		Version int `json:"protocolVersion"`
-		Agent   struct {
-			Version string `json:"version"`
-		} `json:"agentInfo"`
-	}
-	if !s.handshake(scan, 1, "initialize", map[string]any{"protocolVersion": 1, "clientCapabilities": map[string]any{}}, &init) || init.Version != 1 || !supportedClient(init.Agent.Version) {
+	if err := s.initialize(scan, verificationResult); err != nil {
+		started <- err
 		return
 	}
-	var start struct {
-		SessionID string         `json:"sessionId"`
-		Options   []configOption `json:"configOptions"`
-	}
-	if !s.handshake(scan, 2, "session/new", map[string]any{"cwd": s.dir, "mcpServers": []any{}}, &start) ||
-		start.SessionID == "" {
-		return
-	}
-	s.id = start.SessionID
-	if s.modelForVerification != "" {
-		err := s.selectVerificationModel(scan, start.Options, s.modelForVerification)
-		verificationResult <- err
-		if err != nil {
-			return
-		}
-	} else if !s.setModel(start.Options) {
-		return
-	}
-	close(s.ready)
+	started <- nil
 
 	var response strings.Builder
 	permissions := make(map[string][sha256.Size]byte)
@@ -208,6 +197,34 @@ func (s *session) read(stdout io.Reader, verificationResult chan error) {
 			s.finish(message, &response)
 		}
 	}
+}
+
+func (s *session) initialize(scan *bufio.Scanner, verificationResult chan error) error {
+	var init struct {
+		Version int `json:"protocolVersion"`
+	}
+	if !s.handshake(scan, 1, "initialize", map[string]any{"protocolVersion": 1, "clientCapabilities": map[string]any{}}, &init) || init.Version != 1 {
+		return drivers.ErrProtocol
+	}
+	var start struct {
+		SessionID string         `json:"sessionId"`
+		Options   []configOption `json:"configOptions"`
+	}
+	if !s.handshake(scan, 2, "session/new", map[string]any{"cwd": s.dir, "mcpServers": []any{}}, &start) ||
+		start.SessionID == "" {
+		return drivers.ErrSessionPolicy
+	}
+	s.id = start.SessionID
+	if s.modelForVerification != "" {
+		err := s.selectVerificationModel(scan, start.Options, s.modelForVerification)
+		verificationResult <- err
+		if err != nil {
+			return drivers.ErrSessionPolicy
+		}
+	} else if !s.setModel(start.Options) {
+		return drivers.ErrSessionPolicy
+	}
+	return nil
 }
 
 func (s *session) handshake(scan *bufio.Scanner, id uint64, method string, params, result any) bool {
@@ -277,12 +294,6 @@ func (s *session) selectVerificationModel(scan *bufio.Scanner, options []configO
 }
 
 var modelID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}/[A-Za-z0-9][A-Za-z0-9._+/#:-]{0,127}$`)
-
-func supportedClient(version string) bool {
-	major, _, found := strings.Cut(version, ".")
-	n, err := strconv.Atoi(major)
-	return found && err == nil && n == 2
-}
 
 func (s *session) setModel(options []configOption) bool {
 	s.mu.Lock()

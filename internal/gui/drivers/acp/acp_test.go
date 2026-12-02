@@ -145,18 +145,40 @@ func testVerificationModelUpdate(t *testing.T, scenario string) {
 	nextEvent(t, s, "turn.completed")
 }
 
+func TestACPStartAcceptsProtocolOneFromEarlierClient(t *testing.T) {
+	t.Setenv("CLAUDECODE", "fixture")
+	t.Setenv("CLAUDE_CODE_CHILD_SESSION", "fixture")
+	s, err := fixtureDriver("client-version").Start(t.Context(), drivers.SessionSpec{Directory: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if got := s.(drivers.DescribedSession).Details(); got.Protocol != "ACP 1" || got.Provider != "fixture" {
+		t.Fatalf("session details: %+v", got)
+	}
+}
+
 func TestACPStartupFallback(t *testing.T) {
-	for _, scenario := range []string{"claude-agent", "no-model", "version", "client-version", "exited", "silent"} {
-		t.Run(scenario, func(t *testing.T) {
+	for _, test := range []struct {
+		scenario string
+		want     error
+	}{
+		{"claude-agent", drivers.ErrSessionPolicy},
+		{"no-model", drivers.ErrSessionPolicy},
+		{"version", drivers.ErrProtocol},
+		{"exited", drivers.ErrProtocol},
+		{"silent", drivers.ErrProtocol},
+	} {
+		t.Run(test.scenario, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 			defer cancel()
-			if scenario == "silent" {
+			if test.scenario == "silent" {
 				cancelTimer := time.AfterFunc(100*time.Millisecond, cancel)
 				defer cancelTimer.Stop()
 			}
-			s, err := fixtureDriver(scenario).Start(ctx, drivers.SessionSpec{Directory: t.TempDir()})
-			if s != nil || !errors.Is(err, drivers.ErrUnavailable) {
-				t.Fatalf("expected terminal fallback, got %v %v", s, err)
+			s, err := fixtureDriver(test.scenario).Start(ctx, drivers.SessionSpec{Directory: t.TempDir()})
+			if s != nil || !errors.Is(err, test.want) || !errors.Is(err, drivers.ErrUnavailable) {
+				t.Fatalf("expected terminal fallback with %v, got %v %v", test.want, s, err)
 			}
 		})
 	}
@@ -198,6 +220,9 @@ func TestACPProcess(t *testing.T) {
 		}
 		return msg
 	}
+	if os.Getenv("CLAUDECODE") != "" || os.Getenv("CLAUDE_CODE_CHILD_SESSION") != "" {
+		t.Fatal("inherited Claude session markers")
+	}
 	init := read("initialize")
 	if scenario == "silent" {
 		read("never")
@@ -211,7 +236,7 @@ func TestACPProcess(t *testing.T) {
 		agentVersion = "1.1.0"
 	}
 	send(map[string]any{"id": init.ID, "result": map[string]any{"protocolVersion": version, "agentInfo": map[string]string{"version": agentVersion}}})
-	if scenario == "version" || scenario == "client-version" {
+	if scenario == "version" {
 		os.Exit(0)
 	}
 	setup := read("session/new")
