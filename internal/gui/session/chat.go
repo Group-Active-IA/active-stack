@@ -21,6 +21,7 @@ type chat struct {
 	directory     string
 	running       bool
 	session       drivers.Session
+	cancel        context.CancelFunc
 	events        []chatEvent
 	sequence      uint64
 	pending       *pendingChatApproval
@@ -36,11 +37,12 @@ type chatEvent struct {
 }
 
 type chatOutput struct {
-	ID      string               `json:"id"`
-	Events  []chatEvent          `json:"events"`
-	Pending *pendingChatApproval `json:"pending,omitempty"`
-	Running bool                 `json:"running"`
-	Dropped bool                 `json:"dropped"`
+	ID      string                  `json:"id"`
+	Events  []chatEvent             `json:"events"`
+	Pending *pendingChatApproval    `json:"pending,omitempty"`
+	Running bool                    `json:"running"`
+	Dropped bool                    `json:"dropped"`
+	Details *drivers.SessionDetails `json:"details,omitempty"`
 }
 
 // ConfigureClaudeChat uses the CLI program selected from the catalog.
@@ -72,7 +74,13 @@ func (m *Manager) listChatDrivers() map[string]drivers.Capabilities {
 	return out
 }
 
-func (m *Manager) startChat(project, agent string, choice DirectoryChoice, allowShared bool) (*chat, error) {
+type chatReservation struct {
+	directory string
+	cancel    context.CancelFunc
+	done      chan struct{}
+}
+
+func (m *Manager) startChat(request context.Context, project, agent string, choice DirectoryChoice, allowShared bool) (*chat, error) {
 	root, err := m.resolver.OpenProject(project)
 	if err != nil {
 		return nil, ErrUnavailable
@@ -83,56 +91,86 @@ func (m *Manager) startChat(project, agent string, choice DirectoryChoice, allow
 		return nil, ErrUnavailable
 	}
 	id := hex.EncodeToString(random[:])
+	life, cancel := context.WithCancel(context.Background())
+	reservation := chatReservation{directory: root.Name(), cancel: cancel, done: make(chan struct{})}
+	driver, err := m.reserveChat(id, agent, choice, allowShared, &reservation)
+	if err != nil {
+		cancel()
+		return nil, err
+	}
+	defer close(reservation.done)
+
+	// The request can cancel initialization. A published chat has a longer
+	// lifetime and is cancelled by the session manager or its own exit.
+	stopRequest := context.AfterFunc(request, cancel)
+	if request.Err() != nil {
+		cancel()
+	}
+	spec := drivers.SessionSpec{Directory: reservation.directory}
+	var session drivers.Session
+	configurable, supportsModel := driver.(interface {
+		StartWithModel(context.Context, drivers.SessionSpec, string) (drivers.Session, error)
+	})
+	if model := m.preferences.Model(agent); model != "" && supportsModel {
+		session, err = configurable.StartWithModel(life, spec, model)
+	} else {
+		session, err = driver.Start(life, spec)
+	}
+	stopRequest()
+
+	m.mu.Lock()
+	if err == nil && request.Err() == nil && !m.closed {
+		c := &chat{id: id, project: project, directory: reservation.directory, running: true, session: session, cancel: cancel,
+			capabilities: driver.Capabilities(), approvalTTL: approvalLifetime, approvalsSeen: make(map[string]struct{}), done: make(chan struct{})}
+		delete(m.startingChats, id)
+		m.chats[id] = c
+		go m.watchChat(c)
+		m.mu.Unlock()
+		return c, nil
+	}
+	m.mu.Unlock()
+
+	cancel()
+	if session != nil {
+		_ = session.Close()
+	}
+	m.mu.Lock()
+	delete(m.startingChats, id)
+	m.mu.Unlock()
+	return nil, ErrUnavailable
+}
+
+func (m *Manager) reserveChat(id, agent string, choice DirectoryChoice, allowShared bool, start *chatReservation) (drivers.AgentDriver, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	driver := m.drivers[agent]
 	if driver == nil || !driver.Capabilities().Chat {
 		return nil, ErrUnavailable
 	}
-	if m.closed || len(m.sessions)+len(m.chats) >= maxSessions {
+	if m.closed || len(m.sessions)+len(m.chats)+len(m.startingChats) >= maxSessions {
 		return nil, ErrBusy
 	}
-	directory := root.Name()
-	if choice == DirectoryCurrent && !allowShared && m.countInDirectory(directory) != 0 {
-		return nil, ErrSharedDirectory
-	}
-	var tree *ownedWorktree
 	switch choice {
 	case DirectoryCurrent:
+		if !allowShared && m.countInDirectory(start.directory) != 0 {
+			return nil, ErrSharedDirectory
+		}
 	case DirectoryIsolated:
-		tree, err = m.workspacePolicy.create(directory, id)
+		tree, err := m.workspacePolicy.create(start.directory, id)
 		if err != nil {
 			return nil, ErrUnavailable
 		}
-		directory = tree.path
+		start.directory = tree.path
 	default:
 		return nil, ErrInvalid
 	}
-	ctx, spec := context.Background(), drivers.SessionSpec{Directory: directory}
-	var session drivers.Session
-	if model := m.preferences.Model(agent); model != "" {
-		if configurable, ok := driver.(interface {
-			StartWithModel(context.Context, drivers.SessionSpec, string) (drivers.Session, error)
-		}); ok {
-			session, err = configurable.StartWithModel(ctx, spec, model)
-		} else {
-			session, err = driver.Start(ctx, spec)
-		}
-	} else {
-		session, err = driver.Start(ctx, spec)
-	}
-	if err != nil {
-		return nil, ErrUnavailable
-	}
-	c := &chat{id: id, project: project, directory: directory, running: true, session: session,
-		capabilities: driver.Capabilities(), approvalTTL: approvalLifetime, approvalsSeen: make(map[string]struct{}), done: make(chan struct{})}
-	m.chats[id] = c
-	go m.watchChat(c)
-	return c, nil
+	m.startingChats[id] = *start
+	return driver, nil
 }
 
 func (m *Manager) watchChat(c *chat) {
 	defer close(c.done)
+	defer c.cancel()
 	rejected := make(chan string, 8)
 	defer close(rejected)
 	go func() {
@@ -219,8 +257,15 @@ func (c *chat) output(after uint64) (chatOutput, error) {
 	dropped := after < first
 	offset := max(after, first) - first
 	end := min(offset+16, uint64(len(c.events)))
+	var details *drivers.SessionDetails
+	if described, ok := c.session.(drivers.DescribedSession); ok {
+		current := described.Details()
+		if current != (drivers.SessionDetails{}) {
+			details = &current
+		}
+	}
 	return chatOutput{ID: c.id, Events: append([]chatEvent{}, c.events[offset:end]...),
-		Pending: c.pending, Running: c.running || end < uint64(len(c.events)), Dropped: dropped}, nil
+		Pending: c.pending, Running: c.running || end < uint64(len(c.events)), Dropped: dropped, Details: details}, nil
 }
 
 func (m *Manager) stopChat(c *chat) error {

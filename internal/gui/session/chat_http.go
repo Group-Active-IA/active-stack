@@ -36,7 +36,7 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 	case "/api/v1/chat/drivers":
 		writeReply(w, m.listChatDrivers(), nil)
 	case "/api/v1/chat/start":
-		c, err := m.startChat(input.Project, input.Agent, input.Directory, input.AllowShared)
+		c, err := m.startChat(r.Context(), input.Project, input.Agent, input.Directory, input.AllowShared)
 		if err != nil {
 			writeReply(w, nil, err)
 			return

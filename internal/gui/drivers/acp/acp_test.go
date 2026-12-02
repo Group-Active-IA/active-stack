@@ -37,6 +37,9 @@ func TestACPTransportAndFileDecisions(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
+	if got := s.(drivers.DescribedSession).Details(); got.Provider != "fixture" || got.Model != "example" || got.Protocol != "ACP 1" {
+		t.Fatalf("model details: %+v", got)
+	}
 	if err := s.Send(ctx, drivers.Message{Text: "Change the fixture files"}); err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +146,7 @@ func testVerificationModelUpdate(t *testing.T, scenario string) {
 }
 
 func TestACPStartupFallback(t *testing.T) {
-	for _, scenario := range []string{"claude-agent", "no-model", "version", "exited", "silent"} {
+	for _, scenario := range []string{"claude-agent", "no-model", "version", "client-version", "exited", "silent"} {
 		t.Run(scenario, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 			defer cancel()
@@ -203,8 +206,12 @@ func TestACPProcess(t *testing.T) {
 	if scenario == "version" {
 		version = 2
 	}
-	send(map[string]any{"id": init.ID, "result": map[string]any{"protocolVersion": version}})
-	if scenario == "version" {
+	agentVersion := "2.4.3"
+	if scenario == "client-version" {
+		agentVersion = "1.1.0"
+	}
+	send(map[string]any{"id": init.ID, "result": map[string]any{"protocolVersion": version, "agentInfo": map[string]string{"version": agentVersion}}})
+	if scenario == "version" || scenario == "client-version" {
 		os.Exit(0)
 	}
 	setup := read("session/new")

@@ -130,6 +130,7 @@ func runGUI(args []string, env guiEnv) int {
 	defer terminals.Close()
 	terminals.ConfigureClaudeChat()
 	terminals.ConfigureCodexChat()
+	terminals.ConfigureOpenCodeChat()
 	foundation, err := providers.NewFoundation(projects, terminals, c)
 	if err != nil {
 		_ = listener.Close()

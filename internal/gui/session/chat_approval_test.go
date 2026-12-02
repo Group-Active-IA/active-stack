@@ -55,7 +55,7 @@ func newApprovalFixture(t *testing.T, ttl time.Duration, capable bool) (*Manager
 		t.Fatal(err)
 	}
 	m := NewManager(nil, nil)
-	c := &chat{id: "chat", project: "project", directory: dir, running: true, session: fixture,
+	c := &chat{id: "chat", project: "project", directory: dir, running: true, session: fixture, cancel: func() {},
 		capabilities: drivers.Capabilities{Approvals: capable, Diff: capable}, approvalTTL: ttl,
 		approvalsSeen: make(map[string]struct{}), done: make(chan struct{})}
 	m.chats[c.id] = c
