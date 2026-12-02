@@ -2,11 +2,17 @@ package claude
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
 )
+
+// The machine's own managed policy must not change these tests.
+func init() { managedSettingsFunc = func() []string { return nil } }
 
 func flagValue(t *testing.T, args []string, flag string) string {
 	t.Helper()
@@ -17,24 +23,35 @@ func flagValue(t *testing.T, args []string, flag string) string {
 	return args[i+1]
 }
 
+type inlineSettings struct {
+	DisableAllHooks bool `json:"disableAllHooks"`
+	Permissions     struct {
+		Ask  []string `json:"ask"`
+		Deny []string `json:"deny"`
+	} `json:"permissions"`
+}
+
+func parseSettings(t *testing.T, args []string) inlineSettings {
+	t.Helper()
+	var settings inlineSettings
+	if err := json.Unmarshal([]byte(flagValue(t, args, "--settings")), &settings); err != nil {
+		t.Fatal(err)
+	}
+	return settings
+}
+
 func TestEditProfileOffersReadWithSecretDenyRules(t *testing.T) {
-	args := arguments(true, "")
+	args := arguments(true, "", nil, true)
 	if got := flagValue(t, args, "--tools"); got != "Edit,Write,Read" {
 		t.Fatalf("tools = %q", got)
 	}
 	if got := flagValue(t, args, "--permission-mode"); got != "default" {
 		t.Fatalf("permission mode = %q", got)
 	}
-	var settings struct {
-		DisableAllHooks bool `json:"disableAllHooks"`
-		Permissions     struct {
-			Ask  []string `json:"ask"`
-			Deny []string `json:"deny"`
-		} `json:"permissions"`
+	if got := flagValue(t, args, "--setting-sources"); got != "" {
+		t.Fatalf("setting sources = %q: no settings source may be loaded", got)
 	}
-	if err := json.Unmarshal([]byte(flagValue(t, args, "--settings")), &settings); err != nil {
-		t.Fatal(err)
-	}
+	settings := parseSettings(t, args)
 	if !settings.DisableAllHooks || !slices.Equal(settings.Permissions.Ask, []string{"Edit", "Write"}) {
 		t.Fatalf("settings = %+v", settings)
 	}
@@ -48,8 +65,26 @@ func TestEditProfileOffersReadWithSecretDenyRules(t *testing.T) {
 	}
 }
 
+func TestPersonalReadDenialsJoinTheFixedList(t *testing.T) {
+	args := arguments(true, "", []string{"Read(datos/**)", "Read(**/.env)"}, true)
+	deny := parseSettings(t, args).Permissions.Deny
+	if !slices.Contains(deny, "Read(datos/**)") || !slices.Contains(deny, "Read(**/.env)") {
+		t.Fatalf("deny = %v", deny)
+	}
+	if n := strings.Count(strings.Join(deny, "\n"), "Read(**/.env)\n"); n > 1 {
+		t.Fatalf("duplicate rule in %v", deny)
+	}
+}
+
+func TestReadIsNotOfferedWhenPersonalDenialsCannotBeLoaded(t *testing.T) {
+	args := arguments(true, "", nil, false)
+	if got := flagValue(t, args, "--tools"); got != "Edit,Write" {
+		t.Fatalf("tools = %q", got)
+	}
+}
+
 func TestReadOnlyProfileKeepsNoTools(t *testing.T) {
-	args := arguments(false, "model-x")
+	args := arguments(false, "model-x", []string{"Read(x)"}, true)
 	if got := flagValue(t, args, "--tools"); got != "" {
 		t.Fatalf("tools = %q", got)
 	}
@@ -58,6 +93,102 @@ func TestReadOnlyProfileKeepsNoTools(t *testing.T) {
 	}
 	if got := flagValue(t, args, "--model"); got != "model-x" {
 		t.Fatalf("model = %q", got)
+	}
+	if strings.Contains(flagValue(t, args, "--settings"), "Read") {
+		t.Fatal("the read-only profile carries Read rules")
+	}
+}
+
+func writeSettings(t *testing.T, dir, name, body string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Join(dir, ".claude"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".claude", name), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A file with a common name is blocked only by the person's own rule. The
+// panel keeps --setting-sources empty, so the rule has to be copied inline.
+func TestCustomRuleForCommonFileNameIsPreserved(t *testing.T) {
+	home, dir := t.TempDir(), t.TempDir()
+	writeSettings(t, dir, "settings.json", `{"permissions":{"deny":["Read(notas.txt)","Bash(rm *)"],"allow":["Read(**)"]},"hooks":{"x":1}}`)
+	rules, ok := readDenyRules(home, dir)
+	if !ok || !slices.Equal(rules, []string{"Read(notas.txt)"}) {
+		t.Fatalf("rules = %v, ok = %v", rules, ok)
+	}
+	deny := parseSettings(t, arguments(true, "", rules, ok)).Permissions.Deny
+	if !slices.Contains(deny, "Read(notas.txt)") {
+		t.Fatalf("deny = %v", deny)
+	}
+}
+
+func TestOnlyReadDenyRulesAreCopiedFromEverySource(t *testing.T) {
+	home, dir := t.TempDir(), t.TempDir()
+	writeSettings(t, home, "settings.json", `{"permissions":{"deny":["Read(/privado/**)","Read(~/otro/**)"],"allow":["Edit"]},"hooks":{}}`)
+	writeSettings(t, dir, "settings.local.json", `{"permissions":{"deny":["Read","Edit(x)"]}}`)
+	rules, ok := readDenyRules(home, dir)
+	want := []string{"Read(~/.claude/privado/**)", "Read(~/otro/**)", "Read"}
+	if !ok || !slices.Equal(rules, want) {
+		t.Fatalf("rules = %v, ok = %v", rules, ok)
+	}
+}
+
+func TestProjectRootRelativeRuleBecomesAbsolute(t *testing.T) {
+	home, dir := t.TempDir(), t.TempDir()
+	writeSettings(t, dir, "settings.json", `{"permissions":{"deny":["Read(/datos/**)","Read(//abs/x)","Read(./y)"]}}`)
+	rules, ok := readDenyRules(home, dir)
+	anchored := "Read(//" + posixAbsolute(dir) + "/datos/**)"
+	want := []string{anchored, "Read(//abs/x)", "Read(./y)"}
+	if !ok || !slices.Equal(rules, want) {
+		t.Fatalf("rules = %v, ok = %v", rules, ok)
+	}
+	if strings.HasPrefix(posixAbsolute(dir), "/") || strings.Contains(posixAbsolute(dir), `\`) || strings.Contains(posixAbsolute(dir), ":") {
+		t.Fatalf("absolute spelling = %q", posixAbsolute(dir))
+	}
+}
+
+func TestUnreadableSettingsFailClosed(t *testing.T) {
+	for name, body := range map[string]string{
+		"json":     `{"permissions":`,
+		"rule":     `{"permissions":{"deny":["Read(broken"]}}`,
+		"not text": `{"permissions":{"deny":[3]}}`,
+		"empty":    `{"permissions":{"deny":["Read()"]}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			home, dir := t.TempDir(), t.TempDir()
+			writeSettings(t, dir, "settings.json", body)
+			if rules, ok := readDenyRules(home, dir); ok || rules != nil {
+				t.Fatalf("rules = %v, ok = %v", rules, ok)
+			}
+		})
+	}
+}
+
+func TestMissingSettingsAreNotAnError(t *testing.T) {
+	rules, ok := readDenyRules(t.TempDir(), t.TempDir())
+	if !ok || len(rules) != 0 {
+		t.Fatalf("rules = %v, ok = %v", rules, ok)
+	}
+}
+
+func TestLinkedWorktreeAlsoReadsLocalSettingsOfItsCheckout(t *testing.T) {
+	home, main, linked := t.TempDir(), t.TempDir(), t.TempDir()
+	gitdir := filepath.Join(main, ".git", "worktrees", "w")
+	if err := os.MkdirAll(gitdir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(gitdir, "commondir"), []byte("../.."), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(linked, ".git"), []byte("gitdir: "+gitdir+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	writeSettings(t, main, "settings.local.json", `{"permissions":{"deny":["Read(secretos.txt)"]}}`)
+	rules, ok := readDenyRules(home, linked)
+	if !ok || !slices.Equal(rules, []string{"Read(secretos.txt)"}) {
+		t.Fatalf("rules = %v, ok = %v", rules, ok)
 	}
 }
 

@@ -28,25 +28,49 @@ type Driver struct {
 
 func New(binary string) Driver { return Driver{binary: binary} }
 
+// baseReadDeny keeps secret-looking files out of reach even when the person's
+// own settings have no rule for them.
+var baseReadDeny = []string{
+	"Read(**/.env)", "Read(**/.env.*)", "Read(**/*.pem)", "Read(**/*.key)", "Read(**/*.p12)", "Read(**/*.pfx)",
+	"Read(**/id_rsa)", "Read(**/id_ed25519)", "Read(**/.npmrc)", "Read(**/.netrc)", "Read(**/credentials*)",
+}
+
 // editSettings asks the panel about every Edit and Write. Read is available so
 // Claude Code can satisfy its read-before-edit rule: it needs no approval inside
-// the project folder, and the deny rules keep secret-looking files out of reach.
-// Reads outside the folder are refused by Claude Code, and the driver denies any
-// permission request that is not a reviewable Edit or Write.
-const editSettings = `{"disableAllHooks":true,"permissions":{"ask":["Edit","Write"],"deny":[` +
-	`"Read(**/.env)","Read(**/.env.*)","Read(**/*.pem)","Read(**/*.key)","Read(**/*.p12)","Read(**/*.pfx)",` +
-	`"Read(**/id_rsa)","Read(**/id_ed25519)","Read(**/.npmrc)","Read(**/.netrc)","Read(**/credentials*)"]}}`
+// the project folder, and the deny rules (the fixed list plus the person's own
+// Read denials) keep protected files out of reach. Reads outside the folder are
+// refused by Claude Code, and the driver denies any permission request that is
+// not a reviewable Edit or Write.
+func editSettings(personalDeny []string) string {
+	deny := slices.Clone(baseReadDeny)
+	for _, rule := range personalDeny {
+		if !slices.Contains(deny, rule) {
+			deny = append(deny, rule)
+		}
+	}
+	settings, _ := json.Marshal(map[string]any{
+		"disableAllHooks": true,
+		"permissions":     map[string]any{"ask": []string{"Edit", "Write"}, "deny": deny},
+	})
+	return string(settings)
+}
 
-// arguments is the command line of the structured Claude Code process.
-func arguments(edit bool, model string) []string {
+// arguments is the command line of the structured Claude Code process. read
+// says whether Read can be offered: it cannot when the person's Read denials
+// could not be loaded, because they would not apply.
+func arguments(edit bool, model string, personalDeny []string, read bool) []string {
 	args := []string{
 		"--print", "--verbose", "--input-format", "stream-json", "--output-format", "stream-json",
 		"--no-session-persistence", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
 		"--mcp-config", `{"mcpServers":{}}`,
 	}
 	if edit {
-		args = append(args, "--permission-mode", "default", "--tools", "Edit,Write,Read", "--permission-prompt-tool", "stdio",
-			"--settings", editSettings)
+		tools := "Edit,Write"
+		if read {
+			tools += ",Read"
+		}
+		args = append(args, "--permission-mode", "default", "--tools", tools, "--permission-prompt-tool", "stdio",
+			"--settings", editSettings(personalDeny))
 	} else {
 		args = append(args, "--permission-mode", "plan", "--tools", "", "--settings", `{"disableAllHooks":true}`)
 	}
@@ -84,7 +108,9 @@ func (d Driver) StartWithModel(ctx context.Context, spec drivers.SessionSpec, mo
 		return nil, drivers.ErrExecutableNotFound
 	}
 	ctx, cancel := context.WithCancel(ctx)
-	cmd := exec.CommandContext(ctx, path, arguments(d.edit, model)...)
+	home, _ := os.UserHomeDir()
+	personalDeny, read := readDenyRules(home, spec.Directory)
+	cmd := exec.CommandContext(ctx, path, arguments(d.edit, model, personalDeny, read)...)
 	cmd.Dir = spec.Directory
 	cmd.Env = subscriptionEnv()
 	if d.verifySubscription {
