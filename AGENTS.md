@@ -8,13 +8,13 @@
 
 ## 0. Empezá acá
 
-El trabajo activo es la **interfaz visual (GUI)** de Active Stack. Antes de tocar algo relacionado:
+El trabajo activo es la **interfaz visual (GUI)** de Active Stack, en su **fase de mejoras** (rama `ui-mejoras-UI`, que sale de `main-UI`).
 
-1. [Índice de la interfaz](docs/gui/index.md): en qué ficha estamos y cómo arrancar.
-2. [Propuesta](docs/gui/propuesta.md): qué se construye, en qué fases y con qué criterios.
-3. [Reglas para trabajar en la UI](docs/reglas-para-trabajar-en-la-ui.md): ramas, PR y revisión.
+**Si alguien dice «continuar» (o pide seguir con las mejoras):** leé [docs/gui/Estado.md](docs/gui/Estado.md) y seguí lo que dice. No hay fichas ni hace falta decir un nombre. Ahí están las reglas de ejecución sin interrupciones, las preguntas iniciales (se hacen una sola vez, todas juntas), los goals en orden, el punto de reanudación y la verificación. Contrastá con `git` antes de dar algo por hecho. Si la rama actual no es `ui-mejoras-UI`, cambiá a ella (`git switch ui-mejoras-UI`) antes de empezar.
 
-**Para retomar:** si alguien dice «soy <nombre>, quiero continuar con lo que me queda», buscá en [CHANGES.md](CHANGES.md) las fichas de la interfaz a su nombre sin cerrar, abrí `knowledge-base/entrega/<id>.md` y seguí su sección «Cómo retomar». Contrastá con `git` antes de dar algo por hecho. Si no tiene ninguna ficha, decilo. Si tiene varias, preguntá cuál.
+Qué se corrige y por qué: [informe unificado](docs/gui/informe-unificado-ui-2026-12-02.md) y [auditoría](docs/gui/auditoria-ui-2026-12-02.md). Contexto de la construcción original: [índice de la interfaz](docs/gui/index.md), [propuesta](docs/gui/propuesta.md) y [reglas para trabajar en la UI](docs/reglas-para-trabajar-en-la-ui.md).
+
+Durante la fase de mejoras, `docs/gui/Estado.md` prevalece sobre las reglas de ramas y PR de la UI y sobre «NUNCA build después de cambios» (compilar para verificar está autorizado). No prevalece sobre la seguridad: lo governance ALTO sigue marcado `[revisar]`.
 
 El resto del trabajo sobre el instalador sigue las reglas generales de este archivo.
 
