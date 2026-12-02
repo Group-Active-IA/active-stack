@@ -54,7 +54,7 @@ Durante un goal no se pregunta nada. Sin excepciones:
 ### Ramas y PR (excepción a las reglas de la UI, solo esta fase)
 
 - Una sola rama larga `ui-mejoras-UI`. Commits chicos, `conventional commits`, sin atribución de IA. Push a `origin ui-mejoras-UI` (no a `main-UI`).
-- Un único PR de `ui-mejoras-UI` a `main-UI`, abierto con la plantilla `ui.md` cuando el usuario lo pida o al terminar el último goal. **El agente nunca lo mergea** ni abre ningún PR de `main-UI` a `main`.
+- Un único PR de `ui-mejoras-UI` a `main-UI`, abierto con la plantilla `ui.md` cuando el usuario lo pida o al terminar el último goal. Por Q1, habilitar el merge automático del PR final a `main-UI` tras los checks y las revisiones requeridos. El agente nunca abre un PR de `main-UI` a `main`.
 - Todo, documentos incluidos, vive en `main-UI`. Cuándo pasan los documentos de seguimiento a `main` lo decide Juan Cruz.
 
 ### Cada goal termina así
@@ -115,25 +115,25 @@ Copy-Item "$d\skills\emil-design-eng" "$HOME\.claude\skills\emil-design-eng" -Re
 
 ## Preguntas iniciales (una sola tanda)
 
-Estado de la tanda: **pendiente**. Hacerlas juntas, con estos defaults. Registrar la respuesta en la columna final.
+Estado de la tanda: **respondida** el 2026-12-02.
 
 | N.º | Pregunta | Default recomendado | Respuesta |
 |---|---|---|---|
-| Q1 | Rama larga `ui-mejoras-UI` con un PR sin mergear, en lugar de una rama por cambio | Sí | pendiente |
-| Q2 | Todo (documentos incluidos) en `main-UI` durante esta fase | Sí | pendiente |
-| Q3 | Compilar y levantar la app en un puerto aparte para verificar (excepción a «NUNCA build») | Sí | pendiente |
-| Q4 | U-26 (governance ALTO): CSP con `style-src 'self' 'unsafe-inline'` en `internal/gui/server/controls.go` | Sí, solo estilos; los scripts siguen en `self` | pendiente |
-| Q5 | U-15: tema de la terminal | Colores del sistema de diseño y fuente mono concreta (no `var(--as-font-mono)`) | pendiente |
-| Q6 | U-27 y U-29: aceptar drivers por rango de versión o por `initialize`, y filtrar `CLAUDECODE` y `CLAUDE_CODE_*` al lanzar agentes | Sí | pendiente |
-| Q7 | U-28: edición del chat de Claude (`claude.NewPermissionVerification`) | Encendida por defecto; la aprobación con diff por cambio sigue siendo la barrera | pendiente |
-| Q8 | U-2: proyecto activo en la URL (`#/proyectos/<id>/…`) | Sí | pendiente |
-| Q9 | U-4 y U-16: cerrar y olvidar sesiones (borra metadatos de `~/.active-stack/gui/`), con confirmación si la sesión está viva | Sí | pendiente |
-| Q10 | U-11: verificar con la app real (390×844 y 1440×900) y tomar el Figma como referencia, sin un mockup por pantalla | Sí | pendiente |
-| Q11 | U-31: los 17 cambios archivados con «Visual verify: differences» no se reabren; el informe es la fuente | Sí | pendiente |
-| Q12 | Agentes reales instalados en esta máquina (Claude Code, Codex, OpenCode) para verificar los drivers | Responder cuáles hay | pendiente |
-| Q13 | Instalar las skills de diseño núcleo (Impeccable `4.13.0` global y emil-design-eng) desde las fuentes de «Skills de diseño», con versión fijada | Sí, las instala el agente en G0 | pendiente |
-| Q14 | Aceptar el hook de diseño de Impeccable (escribe en la configuración de Claude Code de esta máquina y revisa cada archivo de UI editado) | Sí | pendiente |
-| Q15 | Versionar `PRODUCT.md` y `.impeccable/config.json` generados por `/impeccable init` (`DESIGN.md` se deriva de `design-system/`) | Sí | pendiente |
+| Q1 | Rama larga `ui-mejoras-UI` con un único PR | Sí | Sí. Habilitar merge automático del PR final a main-UI cuando cumpla las revisiones y los checks requeridos. |
+| Q2 | Todo (documentos incluidos) en `main-UI` durante esta fase | Sí | Sí. |
+| Q3 | Compilar y levantar la app en un puerto aparte para verificar (excepción a «NUNCA build») | Sí | Sí. |
+| Q4 | U-26 (governance ALTO): CSP con `style-src 'self' 'unsafe-inline'` en `internal/gui/server/controls.go` | Sí, solo estilos; los scripts siguen en `self` | Sí, solo estilos. Mantener los scripts en self. |
+| Q5 | U-15: tema de la terminal | Colores del sistema de diseño y fuente mono concreta (no `var(--as-font-mono)`) | Colores del sistema de diseño y fuente monoespaciada concreta. |
+| Q6 | U-27 y U-29: aceptar drivers por rango de versión o por `initialize`, y filtrar `CLAUDECODE` y `CLAUDE_CODE_*` al lanzar agentes | Sí | Sí. |
+| Q7 | U-28: edición del chat de Claude (`claude.NewPermissionVerification`) | Encendida por defecto; la aprobación con diff por cambio sigue siendo la barrera | Encendida por defecto, con aprobación y diff por cambio. |
+| Q8 | U-2: proyecto activo en la URL (`#/proyectos/<id>/…`) | Sí | Sí. |
+| Q9 | U-4 y U-16: cerrar y olvidar sesiones (borra metadatos de `~/.active-stack/gui/`), con confirmación si la sesión está viva | Sí | Sí. |
+| Q10 | U-11: verificar con la app real (390×844 y 1440×900) y tomar el Figma como referencia, sin un mockup por pantalla | Sí | Sí. |
+| Q11 | U-31: los 17 cambios archivados con «Visual verify: differences» no se reabren; el informe es la fuente | Sí | Sí. |
+| Q12 | Agentes reales instalados en esta máquina (Claude Code, Codex, OpenCode) para verificar los drivers | Responder cuáles hay | Solo Codex en esta máquina. Otra persona valida con Claude Code al final de la fase. |
+| Q13 | Instalar las skills de diseño núcleo (Impeccable `4.13.0` global y emil-design-eng) desde las fuentes de «Skills de diseño», con versión fijada | Sí, las instala el agente en G0 | Sí. |
+| Q14 | Aceptar el hook de diseño de Impeccable (escribe en la configuración de Claude Code de esta máquina y revisa cada archivo de UI editado) | Sí | Sí. En Codex el usuario lo aprueba en /hooks. |
+| Q15 | Versionar `PRODUCT.md` y `.impeccable/config.json` generados por `/impeccable init` (`DESIGN.md` se deriva de `design-system/`) | Sí | Sí. |
 
 Fuera de alcance de esta fase, salvo que el usuario lo pida: selector nativo de carpeta y cupo por statusline (paso 9, governance ALTO), barra contraíble y «Esta máquina» (paso 6), modo de trabajo y Sesiones completa (paso 7), Codex y modelos (paso 8), alineación con el Figma (paso 11). Decisiones que los bloquean: U-3, U-5, U-6, U-12 a U-14, U-18 a U-20, U-30, U-32.
 
@@ -174,8 +174,8 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 (Se sobrescribe al cerrar cada goal: evidencia, tareas abiertas, decisiones, siguiente acción.)
 
 - **Goal actual:** G0.
-- **Hecho:** nada todavía. El repo está preparado con este archivo, los dos informes y las reglas.
-- **Siguiente acción:** las preguntas iniciales, luego G0.
+- **Hecho:** se registraron las respuestas Q1–Q15.
+- **Siguiente acción:** instalar las skills de diseño y medir la línea base de G0.
 - **Mensaje para pegar** (se reescribe en cada cierre con el goal que sigue; el agente lo copia tal cual al bloque del paso 6):
 
   ```
@@ -198,5 +198,5 @@ Commits `[revisar]` (governance ALTO) y cosas que solo puede validar una persona
 ### Validaciones para el usuario
 
 - Teléfono y dedos reales, y mando físico, si algún goal los toca.
-- Agentes reales no instalados en esta máquina.
+- Validación con Claude Code por otra persona al final de la fase. OpenCode no está disponible en esta máquina.
 - macOS (las pruebas previas fueron en Windows 11 y macOS por separado).
