@@ -12,6 +12,12 @@ import (
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
 )
 
+type quotaResponse struct {
+	drivers.Quota
+	Available bool   `json:"available"`
+	Reason    string `json:"reason,omitempty"`
+}
+
 // ServeUsage protects usage and evidence with the normal local GUI auth router.
 func (m *Manager) ServeUsage(w http.ResponseWriter, r *http.Request) {
 	switch r.Method + " " + r.URL.Path {
@@ -35,11 +41,16 @@ func (m *Manager) ServeUsage(w http.ResponseWriter, r *http.Request) {
 	case "GET /api/v1/usage/quota":
 		agent := r.URL.Query().Get("agent")
 		m.mu.Lock()
-		provider, ok := m.drivers[agent].(drivers.QuotaProvider)
+		driver := m.drivers[agent]
 		closed := m.closed
 		m.mu.Unlock()
-		if !ok || closed {
-			writeReply(w, drivers.Quota{}, nil)
+		if closed {
+			writeReply(w, quotaResponse{Reason: "quota_closed"}, nil)
+			return
+		}
+		provider, ok := driver.(drivers.QuotaProvider)
+		if !ok || !driver.Capabilities().Quota {
+			writeReply(w, quotaResponse{Reason: "quota_unsupported"}, nil)
 			return
 		}
 		select {
@@ -50,10 +61,14 @@ func (m *Manager) ServeUsage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		quota, err := provider.ReadQuota(r.Context())
-		if err != nil {
-			quota = drivers.Quota{}
+		switch {
+		case err != nil:
+			writeReply(w, quotaResponse{Reason: "quota_failed"}, nil)
+		case quota.Primary == nil && quota.Secondary == nil:
+			writeReply(w, quotaResponse{Reason: "quota_unavailable"}, nil)
+		default:
+			writeReply(w, quotaResponse{Quota: quota, Available: true}, nil)
 		}
-		writeReply(w, quota, nil)
 	case "POST /api/v1/usage/evidence":
 		var input struct {
 			ProjectID string            `json:"projectId"`
