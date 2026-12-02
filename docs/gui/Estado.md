@@ -175,7 +175,7 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 - **Siguiente goal de implementación:** G5.
 - **Hecho:** respuestas Q1–Q15 registradas, skills de diseño preparadas, contexto de Impeccable versionado y línea base verificada en Windows.
 - **G1, aceptación pendiente:** el usuario difirió la validación con Claude Code real al cierre de la fase y autorizó avanzar con G2 (2026-12-02, Q12).
-- **Siguiente acción:** revisar la revisión 3 del sistema de diseño y retomar G5 (chat). La aceptación diferida de G1 sigue en la revisión final.
+- **Siguiente acción:** retomar G5 (chat) con la revisión 3 del sistema de diseño aprobada el 2026-12-02. La aceptación diferida de G1 sigue en la revisión final.
 - **G1, CSP (Q4):** xterm puede aplicar estilos inline y los scripts quedan en self. Regresión Go vista en rojo y suite de server verde.
 - **G1, favicon (Gi-6, E-m2):** ruta pública local, marca embebida y regresión de aislamiento HTTP en verde.
 - **G1, cupo:** API distingue proveedor sin soporte, apagado, fallo al consultar y ausencia de ventanas. La prueba de contrato está en verde.
@@ -262,7 +262,7 @@ Commits `[revisar]` (governance ALTO) y cosas que solo puede validar una persona
 - [revisar] 0f67bb3 (G1, Q4): CSP de estilos para xterm. Los scripts quedan restringidos a self.
 
 - [revisar] 9ac2330 (G1, Q7): perfil Claude Edit/Write mediado por defecto. Validar diff, rechazo y aprobación con Claude Code real.
-- G4: revisión visual 3 del sistema de diseño pendiente de aprobación. Ver el [catálogo de componentes](../../design-system/components.html) y sus [capturas renovadas](../../design-system/previews).
+- G4: el usuario aprobó la revisión visual 3 del sistema de diseño el 2026-12-02. Ver el [catálogo de componentes](../../design-system/components.html) y sus [capturas renovadas](../../design-system/previews).
 
 ### Validaciones para el usuario
 

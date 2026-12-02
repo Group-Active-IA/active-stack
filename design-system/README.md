@@ -2,7 +2,7 @@
 
 Mode: system-only
 Revision: 3
-Approval: pending
+Approval: approved (2026-12-02, por el usuario)
 
 Base visual de la interfaz de Active Stack. La usa el frontend de `web/`. Desde el 2026-12-02 los cambios visuales no requieren mockup por pantalla: se guían por el sistema de diseño, las reglas de estructura y un contrato corto por pantalla.
 
