@@ -56,6 +56,9 @@ func launchGUIWorker(exe string, o guiOptions) guiResult {
 		args = append(args, "--port", strconv.Itoa(o.port))
 	}
 	message, err := launchproc.Start(exe, args)
+	if errors.Is(err, launchproc.ErrWorkerUnreaped) {
+		return guiResult{Status: "error", Error: "worker_unreaped"}
+	}
 	var result guiResult
 	if err != nil || json.Unmarshal(message, &result) != nil || result.Status == "" {
 		return guiResult{Status: "error", Error: "start_failed"}
@@ -77,6 +80,9 @@ func runGUIWorker(args []string, env guiEnv) int {
 	if errors.Is(err, launchcontrol.ErrRunning) {
 		info, waitErr := waitForManagedPanel(env.home)
 		if waitErr == nil {
+			if o.portExplicit && info.Port != o.port {
+				return writeGUIResult(o, env, guiResult{Status: "error", Error: "port_mismatch", PID: info.PID, Port: info.Port})
+			}
 			return writeGUIResult(o, env, guiResult{Status: "already_running", PID: info.PID, Port: info.Port})
 		}
 		return writeGUIResult(o, env, guiResult{Status: "error", Error: "instance_busy"})
@@ -141,8 +147,11 @@ func restartManagedGUI(exe string, port int, o guiOptions, env guiEnv) int {
 		case "already_running":
 			return providers.ErrPanelAlreadyRunning
 		default:
-			if result.Error == "instance_busy" {
+			switch result.Error {
+			case "instance_busy", "port_mismatch":
 				return providers.ErrPanelAlreadyRunning
+			case "worker_unreaped":
+				return providers.ErrUnreapedPanel
 			}
 			return errors.New(result.Error)
 		}

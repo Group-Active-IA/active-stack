@@ -1,11 +1,20 @@
 package launchproc
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"testing"
 	"time"
 )
+
+func TestWorkerReapReportsAnUnconfirmedExit(t *testing.T) {
+	waiting := make(chan struct{})
+	err := reapWorker(func() error { return errors.New("cannot terminate worker") }, waiting, time.Millisecond)
+	if !errors.Is(err, ErrWorkerUnreaped) {
+		t.Fatalf("reap returned %v", err)
+	}
+}
 
 func TestStartReturnsAfterReady(t *testing.T) {
 	exe, err := os.Executable()

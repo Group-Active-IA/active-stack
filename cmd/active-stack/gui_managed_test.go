@@ -5,11 +5,14 @@ import (
 	"context"
 	"encoding/json"
 	"io/fs"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/Group-Active-IA/active-stack/internal/gui/launchcontrol"
 	"github.com/Group-Active-IA/active-stack/internal/i18n"
 )
 
@@ -84,6 +87,14 @@ func TestManagedGUIRepeatingStartKeepsTheExistingPanel(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &repeat); err != nil || repeat.Status != "already_running" || repeat.Port == 0 || len(opened) != 0 {
 		t.Fatalf("second start %s, err %v, repeat browser calls %d", &out, err, len(opened))
 	}
+	out.Reset()
+	if code := runGUIWorker([]string{"--port", freePort(t)}, client); code != 1 {
+		t.Fatalf("second start on different explicit port %d: %s", code, &out)
+	}
+	var mismatch guiResult
+	if err := json.Unmarshal(out.Bytes(), &mismatch); err != nil || mismatch.Error != "port_mismatch" || mismatch.Port != repeat.Port || len(opened) != 0 {
+		t.Fatalf("different explicit port: %s (%v)", &out, err)
+	}
 	if accessAddress.MatchString(startup.String()) || accessAddress.MatchString(out.String()) || accessAddress.MatchString(diagnostics.String()) {
 		t.Fatal("managed output exposes the browser bootstrap address")
 	}
@@ -126,5 +137,54 @@ func TestManagedGUIBusyPortNeverReadsStdin(t *testing.T) {
 			t.Fatalf("default port fallback: %v, %d", listener, code)
 		}
 		_ = listener.Close()
+	}
+}
+
+func TestManagedReplacementRestoresAndPublishesItsOwnState(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("APPDATA", home)
+	t.Setenv("LOCALAPPDATA", home)
+	t.Setenv("ACTIVE_STACK_GUI_WORKER_FIXTURE", "1")
+	port, err := strconv.Atoi(freePort(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	options := guiOptions{port: port, portExplicit: true, lang: i18n.LangEN}
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	t.Cleanup(func() { _, _ = launchcontrol.Stop(context.Background(), home) })
+	first := launchGUIWorker(exe, options)
+	if first.Status != "started" || first.Port != port {
+		t.Fatalf("old worker did not start: %+v", first)
+	}
+	if _, err := launchcontrol.Stop(context.Background(), home); err != nil {
+		t.Fatal(err)
+	}
+	// The update has installed an unusable executable and saved the previous one.
+	previous, err := os.ReadFile(exe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	replacement := filepath.Join(root, "active-stack.exe")
+	for path, data := range map[string][]byte{replacement: []byte("invalid fixture"), replacement + ".old": previous} {
+		if err := os.WriteFile(path, data, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var diagnostic bytes.Buffer
+	if code := restartManagedGUI(replacement, port, options, guiEnv{stderr: &diagnostic}); code != 0 {
+		t.Fatalf("restart after rollback exited %d: %s", code, &diagnostic)
+	}
+	info, err := launchcontrol.Inspect(context.Background(), home)
+	if err != nil || info.Port != port || info.PID == first.PID {
+		t.Fatalf("replacement state: %+v, err %v, original %+v", info, err, first)
+	}
+	if status, _ := get(t, "http://127.0.0.1:"+strconv.Itoa(port)+"/"); status != 200 {
+		t.Fatalf("replacement HTTP status %d", status)
 	}
 }

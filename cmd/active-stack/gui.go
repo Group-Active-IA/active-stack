@@ -147,6 +147,9 @@ func writeGUIResult(o guiOptions, env guiEnv, result guiResult) int {
 		}
 	} else if result.Error != "" {
 		fmt.Fprintln(env.stderr, i18n.T(o.lang, "gui.managed.error."+result.Error))
+		if result.Port != 0 {
+			fmt.Fprintln(env.stderr, i18n.Tf(o.lang, "gui.managed.port", result.Port))
+		}
 	} else {
 		fmt.Fprintln(env.stdout, i18n.T(o.lang, "gui.managed."+result.Status))
 		if result.Port != 0 {

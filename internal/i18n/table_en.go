@@ -185,6 +185,8 @@ var tableEN = map[string]string{
 	"gui.managed.error.port_unavailable": "The requested port is unavailable.",
 	"gui.managed.error.control_failed":   "The operation with the managed panel could not be verified or completed.",
 	"gui.managed.error.instance_busy":    "A managed instance is busy. Check its status again.",
+	"gui.managed.error.port_mismatch":    "The panel is already open on a different port than requested.",
+	"gui.managed.error.worker_unreaped":  "The panel worker's exit could not be confirmed. Check its status before starting again.",
 	"gui.listening":                      "Panel address: %s",
 	"gui.stop":                           "The address works once and expires in 2 minutes. Press Ctrl+C to stop.",
 	"gui.session.redeemed":               "The panel access code was redeemed.",

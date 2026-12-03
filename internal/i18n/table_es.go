@@ -184,6 +184,8 @@ var tableES = map[string]string{
 	"gui.managed.error.port_unavailable": "El puerto indicado no está disponible.",
 	"gui.managed.error.control_failed":   "No se pudo comprobar o completar la operación con el panel administrado.",
 	"gui.managed.error.instance_busy":    "Hay una instancia administrada ocupada. Volvé a consultar su estado.",
+	"gui.managed.error.port_mismatch":    "El panel ya está abierto en un puerto distinto del indicado.",
+	"gui.managed.error.worker_unreaped":  "No se pudo confirmar que haya terminado el proceso del panel. Consultá su estado antes de volver a arrancar.",
 	"gui.listening":                      "Dirección del panel: %s",
 	"gui.stop":                           "La dirección sirve una sola vez y vence en 2 minutos. Para apagarlo, Ctrl+C.",
 	"gui.session.redeemed":               "Se canjeó el código de acceso al panel.",
