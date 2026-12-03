@@ -1,7 +1,7 @@
 ## 1. Revisión del contrato
 
-- [ ] 1.1 Obtener aprobación humana de las decisiones de gobernanza ALTO de `design.md`. Registrar en el diseño quién aprobó el alcance del canal local, la identidad, el cierre, las carreras de procesos y el reemplazo por actualización.
-- [ ] 1.2 Obtener aprobación del alcance de instalación administrada antes de agregar o escribir archivos en la configuración de agentes. Registrar en el diseño el flujo autorizado y los casos de archivos propios del usuario.
+- [x] 1.1 Obtener aprobación humana de las decisiones de gobernanza ALTO de `design.md`. Registrar en el diseño quién aprobó el alcance del canal local, la identidad, el cierre, las carreras de procesos y el reemplazo por actualización.
+- [x] 1.2 Obtener aprobación del alcance de instalación administrada antes de agregar o escribir archivos en la configuración de agentes. Registrar en el diseño el flujo autorizado y los casos de archivos propios del usuario.
 
 ## 2. Lanzador CLI y ciclo de vida
 

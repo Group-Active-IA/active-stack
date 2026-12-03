@@ -40,8 +40,8 @@ Primero entregar el lanzador en `main-UI`. Después empaquetar los accesos como 
 
 ## Risks / Trade-offs
 
-- **Gobernanza ALTO, revisión pendiente**. El canal local de estado y apagado, la identidad del proceso, las carreras de arranque y la transferencia tras actualización requieren revisión humana previa a cualquier cambio de código. Verificar la ACL del canal y la negativa a detener una identidad ajena en cada plataforma.
-- **Gobernanza ALTO, revisión pendiente**. La instalación de los accesos toca configuración del usuario. Usar el flujo existente de propiedad y respaldo y verificar con perfiles descartables, incluido un conflicto con un archivo de usuario.
+- **Gobernanza ALTO, alcance aprobado por el usuario el 2026-12-03**. La aprobación cubre el canal local de estado y apagado, la identidad del proceso, las carreras de arranque y la transferencia tras actualización. Verificar la ACL del canal y la negativa a detener una identidad ajena en cada plataforma.
+- **Gobernanza ALTO, alcance aprobado por el usuario el 2026-12-03**. Usar el flujo existente de instalación explícita, propiedad y respaldo. Verificar con perfiles descartables, incluido un conflicto con un archivo de usuario.
 - **Servidor seguro**. La URL con código vive en el flujo de apertura del navegador. Los diagnósticos, el registro operativo y el JSON de automatización excluyen el código y las credenciales de sesión.
 
 ## Migration Plan
