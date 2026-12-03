@@ -198,9 +198,27 @@ Alcance acotado al shell, a la navegación de proyecto validado y de máquina, y
 - **Arranque de referencia en Windows, `adefd43`:** `go test ./web ./cmd/active-stack` verde. Tras el build de web, también pasó `ACTIVE_STACK_REQUIRE_WEB=1 go test ./web -run '^TestFrontendEmbebido$' -count=1`. Se compiló `./cmd/active-stack` en una carpeta temporal y se levantó `gui --port <puerto libre> --no-open` con `HOME` y `USERPROFILE` descartables. El intercambio del código de un solo uso permitió obtener HTTP 200 en `/app/` y en el JavaScript embebido. Se detuvo el servidor y se eliminó la carpeta temporal.
 - **Tanda inicial:** aprobada el 2026-12-02 («ok a todo»). G8 queda acordado para diseñar las acciones por agente y de backups restantes del paso 6, con revisión previa para las escrituras.
 - **Pantallas de máquina, `96fd518`:** Agentes y Backups tienen contenido propio basado en la lectura existente. Verificación reutiliza el GET de mantenimiento y Actualizaciones enlaza a la nueva ruta. TDD: 4 fallos esperados en rojo, 10 pruebas verdes en las 3 suites del área; typecheck verde.
-- **Shell:** se integraron el control de plegado, el enlace global de máquina, las secciones por URL y el resaltado de destinos desde el historial. TDD: 15 fallos esperados en rojo, 41 pruebas verdes en las 3 suites del área; typecheck verde.
-- **Próximo paso:** comprobar rutas, teclado y estados en la app compilada y correr las suites completas.
-- **Validaciones pendientes:** repetir pruebas Go y web, vet, typecheck y build sobre el cambio. Correr la app compilada y verificar teclado, navegación, capturas y consola. Las acciones de escritura quedan pendientes de revisión del alcance y del contrato de operación.
+- **Shell, `2550676`:** se integraron el control de plegado, el enlace global de máquina, las secciones por URL y el resaltado de destinos desde el historial. TDD: 15 fallos esperados en rojo, 41 pruebas verdes en las 3 suites del área; typecheck verde.
+- **G7 verificado en Windows:** suites Go de GUI y app, `go vet` y verificación del frontend embebido verdes. Web pasó 168 pruebas en 28 archivos, typecheck y build. Vite mantiene el aviso de chunks mayores a 500 kB (bundle principal de 576,59 kB).
+- **Próximo paso:** abrir el PR a `main-UI` y comprobar el estado de revisión. G8 retoma el contrato de las acciones de máquina indicado abajo.
+- **Validaciones pendientes:** aprobación del PR y CI en las plataformas configuradas. Pruebas con teléfono físico y macOS. Las acciones de escritura quedan pendientes de revisión del alcance y del contrato de operación.
+
+### Verificación de G7 en la app compilada
+
+- Windows y Chrome, perfil descartable y puerto local libre. Enter contrajo la barra de escritorio y Espacio la expandió. El foco quedó en el control y los nombres accesibles, el enlace activo y el indicador visual se conservaron. Menú móvil abierto y cerrado con teclado y cerrado al navegar. Sin desborde horizontal en las cuatro secciones.
+- Agentes listó agentes y dependencias reales. Backups mostró el estado vacío del perfil. Configuración cargó las preferencias del servidor. Verificación respondió HTTP 200 por GET, mostró el catálogo correcto y explicó que faltaban agentes en el registro de instalación para verificar la configuración. Se visitaron los enlaces secundarios de Operaciones, Actualizaciones y Uso.
+- Un proyecto registrado dentro del perfil permitió entrar a Documentos, volver a la barra global y restaurar el contexto con Atrás y Adelante. Al entrar al proyecto solo se mostraron enlaces de proyecto. Se comprobó también la apertura directa de Verificación al recargar.
+- Cero errores y advertencias de consola y cero respuestas HTTP de error. Las únicas solicitudes canceladas correspondieron a vistas abandonadas durante la navegación. Se detuvo el servidor y se limpió el perfil de prueba.
+- Impeccable revisó las cuatro secciones a ambos tamaños a través de la sesión autenticada. Reportó el uso de Inter, tipografía del sistema aprobado revisión 3. Se inspeccionaron las capturas, incluida la cuadrícula móvil de secciones y el foco de los controles.
+
+| Pantalla | 390×844 | 1440×900 |
+|---|---|---|
+| Agentes | [Móvil](evidencia/g7/390-agentes.png) | [Escritorio](evidencia/g7/1440-agentes.png) |
+| Backups | [Móvil](evidencia/g7/390-backups.png) | [Escritorio](evidencia/g7/1440-backups.png) |
+| Configuración | [Móvil](evidencia/g7/390-configuracion.png) | [Escritorio](evidencia/g7/1440-configuracion.png) |
+| Verificación | [Móvil](evidencia/g7/390-verificacion.png) | [Escritorio](evidencia/g7/1440-verificacion.png) |
+| Barra global | [Menú abierto](evidencia/g7/390-menu-abierto.png) | [Barra contraída](evidencia/g7/1440-barra-contraida.png) |
+| Proyecto activo | [Móvil](evidencia/g7/390-proyecto.png) | [Escritorio](evidencia/g7/1440-proyecto.png) |
 
 #### Mensaje para pegar si G7 se interrumpe
 
