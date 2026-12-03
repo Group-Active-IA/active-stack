@@ -37,7 +37,15 @@ public static bool RaiseDialogs() {
   EnumThreadWindows(GetCurrentThreadId(), (h, l) => {
     var s = new System.Text.StringBuilder(64);
     GetClassName(h, s, 64);
-    if (s.ToString() == "#32770") { found = SetWindowPos(h, (IntPtr)(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0040) || found; }
+    if (s.ToString() == "#32770") {
+      const int HWND_TOPMOST = -1;
+      const uint SWP_NOSIZE = 0x0001;
+      const uint SWP_NOMOVE = 0x0002;
+      const uint SWP_NOACTIVATE = 0x0010;
+      const uint SWP_SHOWWINDOW = 0x0040;
+      found = SetWindowPos(h, (IntPtr)HWND_TOPMOST, 0, 0, 0, 0,
+        SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_SHOWWINDOW) || found;
+    }
     return true;
   }, IntPtr.Zero);
   return found;
