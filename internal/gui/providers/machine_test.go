@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -13,6 +14,110 @@ import (
 	"github.com/Group-Active-IA/active-stack/internal/catalog"
 	"github.com/Group-Active-IA/active-stack/internal/model"
 )
+
+func TestMachineJSONReusesOnlySessionStatus(t *testing.T) {
+	home := t.TempDir()
+	receipt := filepath.Join(home, ".active-stack", "installation.json")
+	if err := os.MkdirAll(filepath.Dir(receipt), 0700); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	executable := "codex-one"
+	probes := 0
+	status := SessionStarted
+	c := &catalog.Catalog{Harnesses: []model.Harness{{Agents: []model.Agent{model.AgentCodex}}}}
+	read := newMachineJSON(c, func() string { return home }, func(program string) string {
+		if program == "codex" {
+			return executable
+		}
+		return ""
+	}, func(string, model.Agent) MachineSession {
+		probes++
+		return status
+	}, func() time.Time { return now })
+
+	check := func(wantProbes int, wantSession MachineSession, wantConfiguration MachineConfiguration) {
+		t.Helper()
+		data, err := read()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var snapshot MachineSnapshot
+		if err := json.Unmarshal(data, &snapshot); err != nil {
+			t.Fatal(err)
+		}
+		agent := snapshot.Agents[0]
+		if probes != wantProbes || agent.Session != wantSession || agent.Configuration != wantConfiguration {
+			t.Fatalf("probes=%d agent=%+v, want %d, %s, %s", probes, agent, wantProbes, wantSession, wantConfiguration)
+		}
+	}
+
+	check(1, SessionStarted, ConfigurationUnmanaged)
+	if err := os.WriteFile(receipt, []byte(`{"version":1,"agents":{"codex":{"mode":"lite"}}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	status = SessionNotStarted
+	check(1, SessionStarted, ConfigurationManaged)
+	executable = "codex-two"
+	check(2, SessionNotStarted, ConfigurationManaged)
+	status = SessionUnknown
+	now = now.Add(machineSessionTTL)
+	check(3, SessionUnknown, ConfigurationManaged)
+	check(3, SessionUnknown, ConfigurationManaged)
+}
+
+func TestMachineJSONSharesConcurrentSessionProbes(t *testing.T) {
+	home := t.TempDir()
+	c := &catalog.Catalog{Harnesses: []model.Harness{{Agents: []model.Agent{model.AgentClaude, model.AgentCodex}}}}
+	var probes atomic.Int32
+	started := make(chan model.Agent, 4)
+	resume := make(chan struct{})
+	t.Cleanup(func() {
+		select {
+		case <-resume:
+		default:
+			close(resume)
+		}
+	})
+	read := newMachineJSON(c, func() string { return home }, func(program string) string { return program }, func(_ string, id model.Agent) MachineSession {
+		probes.Add(1)
+		started <- id
+		<-resume
+		return SessionStarted
+	}, time.Now)
+
+	finished := make(chan error, 2)
+	for range 2 {
+		go func() {
+			_, err := read()
+			finished <- err
+		}()
+	}
+	deadline := time.After(2 * time.Second)
+	agents := make(map[model.Agent]bool)
+	for range 2 {
+		select {
+		case id := <-started:
+			agents[id] = true
+		case <-deadline:
+			t.Fatal("the Claude and Codex probes did not run concurrently")
+		}
+	}
+	close(resume)
+	for range 2 {
+		select {
+		case err := <-finished:
+			if err != nil {
+				t.Fatal(err)
+			}
+		case <-deadline:
+			t.Fatal("machine snapshot did not finish")
+		}
+	}
+	if len(agents) != 2 || probes.Load() != 2 {
+		t.Fatalf("agents=%v, probes=%d, want one probe per agent across both reads", agents, probes.Load())
+	}
+}
 
 func TestInspectMachineProjectsOnlyReadOnlyMetadata(t *testing.T) {
 	home := t.TempDir()

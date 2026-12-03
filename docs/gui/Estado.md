@@ -1,6 +1,6 @@
 # Estado: fase de mejoras de la interfaz
 
-Rama de trabajo de G11: `ui09-selector-cupo-claude-UI`, derivada de `main-UI` con G10 integrado. La fase 1 se trabajó en `ui-mejoras-UI`. Este archivo es la fuente de verdad para retomar ambas fases.
+Rama de trabajo de G12: `ui10-pulido-regresion-UI`, derivada de `main-UI` con G11 integrado. La fase 1 se trabajó en `ui-mejoras-UI`. Este archivo es la fuente de verdad para retomar ambas fases.
 
 ## Objetivo
 
@@ -303,13 +303,22 @@ Mensaje 2
 - **Escrituras fuera de HOME:** el selector permite abrir carpetas. Para crear o clonar, Linux requiere un cwd anclado a un descriptor de directorio en procfs. En Windows, el manejo por ruta no es suficiente en volúmenes que admiten puntos de reanálisis, incluido NTFS. Esos destinos, y macOS, mantienen el fallback para escrituras dentro de HOME. La UI informa cuando no puede usar un destino de escritura externo. [Indicadores del volumen en Windows](https://learn.microsoft.com/windows/win32/api/fileapi/nf-fileapi-getvolumeinformationbyhandlew)
 - **Cupo de Claude:** en la app compilada, Chrome/Windows a 390×844 y 1440×900, un doble local de la CLI invocó el colector desde Git Bash con un ejecutable en una ruta con espacios. Se comprobó consentimiento desactivado de inicio, 48 % restante para 5 h, 0 % para 7 d, fecha de observación y `settings.json` preexistente intacto. Falta repetir con una suscripción real, y probar los diálogos en macOS/Linux. Las capturas ocultan las rutas de prueba. Los recorridos positivos no mostraron errores de consola, fallos HTTP ni desborde; Impeccable conservó el aviso de Inter y las tarjetas existentes del selector de carpeta.
 - **Pruebas:** Windows pasó `go test -p 4 ./internal/gui/... ./internal/app/... ./web/...` con `ACTIVE_STACK_REQUIRE_WEB=1`, `go vet ./...`, 191 pruebas web, chequeo de tipos y build. Se compilaron las pruebas del backend para Linux amd64 y macOS arm64. La regresión de Git con sustitución de directorio en Linux se ejecuta en CI.
-- **Entrega:** [PR #150](https://github.com/Group-Active-IA/active-stack/pull/150) abierto a `main-UI` con merge automático, pendiente de CI y de la revisión obligatoria.
+- **Entrega:** [PR #150](https://github.com/Group-Active-IA/active-stack/pull/150) integrado en `origin/main-UI` como `3356fa4` el 2026-12-03. GitHub confirma una aprobación obligatoria, también para administradores.
 
 | Pantalla | 390×844 | 1440×900 |
 |---|---|---|
 | Alta e inspección de carpeta externa | [Móvil](evidencia/g11/390-selector-nativo.png) | [Escritorio](evidencia/g11/1440-selector-nativo.png) |
 | Consentimiento por terminal | [Móvil](evidencia/g11/390-consentimiento.png) | [Escritorio](evidencia/g11/1440-consentimiento.png) |
 | Cupo observado de Claude | [Móvil](evidencia/g11/390-cupo-claude.png) | [Escritorio](evidencia/g11/1440-cupo-claude.png) |
+
+## G12 · Pulido y regresión (paso 10)
+
+### Punto de reanudación
+
+- **Base y rama:** `3356fa4`, merge de G11, verificado contra GitHub y `origin/main-UI`. Rama `ui10-pulido-regresion-UI`.
+- **Contrato:** el shell móvil muestra marca, menú e idioma en la cabecera y mantiene el indicador local en el menú abierto. Escape cierra el menú y devuelve el foco. Proyectos y Configuración conservan la selección en sus rutas auxiliares. El alta por intención empieza por la consigna, conserva el borrador al alternar ejemplos y pide nombre y destino al avanzar. La confirmación de Sesiones describe el destino que se va a usar. Agentes y Operaciones conservan las lecturas del disco vigentes y reutilizan observaciones recientes de sesión. Se aplica el sistema de diseño `system-only`, revisión 3.
+- **E-m3:** Agentes y Operaciones comparten la lectura de máquina. Las consultas de estado de Claude y Codex se ejecutan a la vez y se reutilizan por 15 segundos para el mismo HOME y ejecutable, incluso tras un timeout. Catálogo de binarios, dependencias, registro de instalación y backups se siguen leyendo en cada pedido. Prueba HTTP autenticada de la app compilada con HOME descartable y CLIs locales de prueba de 1,2 s por consulta. Base: 2560/2500/2504 ms, tres consultas por CLI. G12: 1262/77/76 ms, una por CLI. Con ambos CLI agotando el plazo, G12 volvió con estado desconocido en 2047/76/73 ms. `go test` dirigido y `go vet` de GUI y app verdes. Windows local carece de compilador C para repetir con `-race`.
+- **En curso:** terminar pulido web, verificaciones de regresión, capturas y publicación del PR a `main-UI`.
 
 ## Punto de reanudación de la fase 1 (histórico)
 
