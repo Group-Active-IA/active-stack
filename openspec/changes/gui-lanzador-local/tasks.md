@@ -9,7 +9,8 @@
 - [x] 2.2 Implementar arranque con confirmación privada y apertura del navegador desde el binario. Verificar en pruebas de proceso que el comando retorna, el servidor sigue vivo, el fallo y el timeout se informan, y la salida omite los secretos. Cubrir stdin cerrado, puerto predeterminado ocupado y puerto explícito ocupado.
 - [x] 2.3 Implementar exclusión por perfil, publicación atómica del estado, canal local y `--status`/`--stop`. Probar arranques concurrentes, estado obsoleto, PID reutilizado, identidad ajena, cierre comprobado y una segunda apertura con sesiones existentes.
 - [x] 2.4 Conectar el reinicio de actualización al mismo ciclo de vida administrado. Probar transferencia tras arranque sano, restauración ante fallo, y que el cierre anterior no borra el estado del sucesor. Mantener verdes las pruebas de acceso, revocación y frontera del servidor.
-- [ ] 2.5 Verificar el lanzador en Windows, Linux y macOS con build embebido y perfil descartable. Registrar evidencia de primera apertura, sesión preservada, estado y apagado. Integrar el PR del lanzador en `main-UI` tras CI y revisión independiente.
+- [x] 2.5 Verificar en Windows con build embebido y perfil descartable, probar el lanzador en CI de Windows y Linux e integrar el PR en `main-UI` tras revisión independiente. Registrar evidencia de apertura, segunda invocación, estado y apagado.
+- [ ] 2.6 Verificar arranque y apagado en un macOS real con GUI embebida y perfil descartable. El usuario aprobó integrar el primer PR dejando esta prueba nativa pendiente. La compilación cruzada queda como evidencia de build.
 
 ## 3. Accesos por agente
 
