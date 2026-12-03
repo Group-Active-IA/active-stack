@@ -1,6 +1,6 @@
 # Estado: fase de mejoras de la interfaz
 
-Rama de trabajo: `ui-mejoras-UI` (sale de `main-UI`). Este archivo es la única fuente de verdad de la fase. Si dice otra cosa que un chat anterior, vale este archivo.
+Rama de trabajo de la fase 2: `ui06-barra-lateral-esta-maquina-UI` (sale de `origin/main-UI`). La fase 1 se trabajó en `ui-mejoras-UI`. Este archivo es la fuente de verdad para retomar ambas fases.
 
 ## Objetivo
 
@@ -29,7 +29,7 @@ Corregir la interfaz ya implementada (GUI-00 a GUI-27) según el [informe unific
    Goal Gn cerrado (resumen en una línea, con evidencia). Para seguir:
 
    1. En esta sesión: escribí /compact. Cuando termine, escribí «continuar» y pegá el goal.
-   2. O en una sesión nueva (misma rama ui-mejoras-UI): abrila y pegá los dos mensajes.
+   2. O abrí una sesión nueva en la rama indicada en el punto de reanudación y pegá los dos mensajes.
 
    Mensaje 1:
    continuar
@@ -51,7 +51,7 @@ Durante un goal no se pregunta nada. Sin excepciones:
 - **Algo no se puede probar** (teléfono, mando físico, agente no instalado): anotarlo en «Validaciones para el usuario» y seguir.
 - **No pedir confirmación** para commit, push, tests, typecheck ni para compilar y levantar la app en un puerto aparte con `HOME` descartable. La tanda inicial lo autoriza para esta fase.
 
-### Ramas y PR (excepción a las reglas de la UI, solo esta fase)
+### Ramas y PR de la fase 1 (histórico)
 
 - Una sola rama larga `ui-mejoras-UI`. Commits chicos, `conventional commits`, sin atribución de IA. Push a `origin ui-mejoras-UI` (no a `main-UI`).
 - Un único PR de `ui-mejoras-UI` a `main-UI`, abierto con la plantilla `ui.md` cuando el usuario lo pida o al terminar el último goal. Por Q1, habilitar el merge automático del PR final a `main-UI` tras los checks y las revisiones requeridos. El agente nunca abre un PR de `main-UI` a `main`.
@@ -135,7 +135,7 @@ Estado de la tanda: **respondida** el 2026-12-02.
 | Q14 | Aceptar el hook de diseño de Impeccable (escribe en la configuración de Claude Code de esta máquina y revisa cada archivo de UI editado) | Sí | Sí. En Codex el usuario lo aprueba en /hooks. |
 | Q15 | Versionar `PRODUCT.md` y `.impeccable/config.json` generados por `/impeccable init` (`DESIGN.md` se deriva de `design-system/`) | Sí | Sí. |
 
-Fuera de alcance de esta fase, salvo que el usuario lo pida: selector nativo de carpeta y cupo por statusline (paso 9, governance ALTO), barra contraíble y «Esta máquina» (paso 6), modo de trabajo y Sesiones completa (paso 7), Codex y modelos (paso 8), alineación con el Figma (paso 11). Decisiones que los bloquean: U-3, U-5, U-6, U-12 a U-14, U-18 a U-20, U-30, U-32.
+Quedaron fuera de la fase 1 los pasos 6 a 11. La fase 2 empieza por el primer bloque del paso 6, detallado abajo.
 
 ## Goals (en orden; ejecutar uno por vez)
 
@@ -169,7 +169,74 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 
 > Con el bucle de diseño por pantalla (ver «Skills de diseño»). Proyectos como tablero (contadores, filtros, estado y rama), Fundación con la información por fase que el backend ya entrega, Arneses con la versión instalada, Resumen y Trabajo con contrato, alta de carpeta que abre el proyecto. IDs: Gi-1, E-M2, E-M7, NAV-06, NAV-08, NAV-15, NAV-16, M-09 a M-12. Depende de G2.
 
-## Punto de reanudación
+## Fase 2 · G7: barra lateral y «Esta máquina» (paso 6, primer bloque)
+
+Alcance acotado al shell, a la navegación de proyecto validado y de máquina, y a las capacidades existentes de lectura o consulta. Se reutiliza el sistema de diseño aprobado, revisión 3, `system-only`. La entrega continúa el flujo acotado de la fase 1 con contrato previo, TDD, delegación por área si los archivos son independientes, verificación y commit/push por tarea. La rama sigue la convención `uiNN-descripcion-UI` y su PR tiene base `main-UI`.
+
+### Decisiones del bloque
+
+| ID | Decisión registrada y evidencia actual | Disposición |
+|---|---|---|
+| U-13 · Documentos y Uso | D6 de [GUI-00](../../knowledge-base/entrega/GUI-00.md) ubica Documentos en proyecto y Uso en «Esta máquina». `rutas.ts` conserva ambos destinos en esos ámbitos. | Resuelta. Documentos requiere proyecto validado y Uso queda accesible desde «Esta máquina». |
+| U-13 · Operaciones y Actualizaciones | `Pantalla.tsx` enruta a `OperacionesMaquina` y a `Actualizaciones`, ambas con acciones existentes. La verificación está dentro de Actualizaciones en la línea base y llama por GET a `/api/v1/machine/maintenance/verify`. | Aprobada el 2026-12-02. Conservar las URLs y ofrecer enlaces secundarios desde «Esta máquina» junto a Uso. |
+| U-14 · Entrada y secciones | El goal activo pide acceso a Agentes, Backups, Configuración y Verificación. Hoy la barra tiene varias entradas de máquina y `Maquina.tsx` tiene pestañas internas que duplican destinos. | Una entrada «Esta máquina» y cuatro enlaces de sección con ruta propia. Las acciones por fila y el panel de instalación quedan para revisión de governance ALTO. |
+| U-18 · Preferencias por agente | `ConfiguracionGUI.tsx` usa los agentes y modelos que informa la API y explica cuándo la elección de modelo o idioma depende del agente. `ModelosFase.tsx` corresponde al enrutamiento de Claude Code. | Mantener las capacidades existentes. Definir ampliaciones por driver y «Restablecer» fuera de este bloque, con revisión previa si implican escrituras. |
+
+### Contrato de navegación
+
+- La barra de escritorio tiene un control con nombre accesible y estado anunciado. Se opera con Tab, Enter y Espacio. En vista compacta los enlaces conservan nombre accesible, foco visible e indicador de ruta activa. En móvil el menú sigue siendo plegable y la ruta activa se identifica al abrirlo.
+- La navegación de proyecto se muestra únicamente cuando el ID de la URL corresponde a un proyecto validado. «Todos los proyectos» vuelve a la navegación global. La ruta de Documentos conserva el ID del proyecto y el recorrido Atrás/Adelante conserva el contexto.
+- Desde la navegación global, «Esta máquina» abre Agentes. Agentes, Backups, Configuración y Verificación son accesibles por enlace, URL directa e historial. El enlace de la sección actual se identifica semántica y visualmente.
+- Agentes y Backups consumen la lectura de máquina. Configuración conserva el origen de datos actual. Verificación reutiliza la consulta existente y distingue carga, resultado y error. Los estados vacíos o no disponibles reflejan la respuesta de la fuente. Las modificaciones a instalación, configuración o backups requieren revisión previa.
+- Aceptación: pruebas web en rojo y verde para las rutas, los estados del control y el contexto de proyecto. Verificar el recorrido por teclado en la app compilada con un perfil descartable, capturas de 390×844 y 1440×900, y revisión de consola.
+
+### Punto de reanudación de la fase 2
+
+- **Rama y base:** `ui06-barra-lateral-esta-maquina-UI`, creada desde `755cfdb`. Después de `git fetch origin --prune`, `origin/main-UI` y el HEAD inicial resolvieron al merge `755cfdb` del [PR #145](https://github.com/Group-Active-IA/active-stack/pull/145). `git merge-base --is-ancestor 755cfdb origin/main-UI` devolvió 0.
+- **Estado:** G0–G6 cerrados. El goal activo de Codex coincide con G7. Contrato y revisión de U-13, U-14 y U-18 en `19cf83f`.
+- **Línea base en Windows, `19cf83f`:** `go test ./internal/gui/... ./internal/app/...` y `go vet ./internal/gui/... ./internal/app/...` verdes. En `web/`, `npm test -- --run` (160 pruebas, 27 archivos), `npm run typecheck` y `npm run build` verdes. Vite informó el aviso preexistente del bundle de 573,28 kB.
+- **Arranque de referencia en Windows, `adefd43`:** `go test ./web ./cmd/active-stack` verde. Tras el build de web, también pasó `ACTIVE_STACK_REQUIRE_WEB=1 go test ./web -run '^TestFrontendEmbebido$' -count=1`. Se compiló `./cmd/active-stack` en una carpeta temporal y se levantó `gui --port <puerto libre> --no-open` con `HOME` y `USERPROFILE` descartables. El intercambio del código de un solo uso permitió obtener HTTP 200 en `/app/` y en el JavaScript embebido. Se detuvo el servidor y se eliminó la carpeta temporal.
+- **Tanda inicial:** aprobada el 2026-12-02 («ok a todo»). G8 queda acordado para diseñar las acciones por agente y de backups restantes del paso 6, con revisión previa para las escrituras.
+- **Pantallas de máquina, `96fd518`:** Agentes y Backups tienen contenido propio basado en la lectura existente. Verificación reutiliza el GET de mantenimiento y Actualizaciones enlaza a la nueva ruta. TDD: 4 fallos esperados en rojo, 10 pruebas verdes en las 3 suites del área; typecheck verde.
+- **Shell, `2550676`:** se integraron el control de plegado, el enlace global de máquina, las secciones por URL y el resaltado de destinos desde el historial. TDD: 15 fallos esperados en rojo, 41 pruebas verdes en las 3 suites del área; typecheck verde.
+- **G7 cerrado y verificado en Windows, evidencia en `8cea12a`:** `go test ./...`, `go vet ./...` y verificación del frontend embebido verdes. Web pasó 168 pruebas en 28 archivos, typecheck y build. Vite mantiene el aviso de chunks mayores a 500 kB (bundle principal de 576,59 kB).
+- **Entrega:** [PR #146](https://github.com/Group-Active-IA/active-stack/pull/146) abierto a `main-UI`, con revisión solicitada a Gianfranco05. GitHub reportó los seis checks exitosos en `8cea12a`.
+- **Próximo paso:** verificar la integración del PR #146 al retomar y seguir con el diseño de las acciones de máquina de G8.
+- **Validaciones pendientes:** aprobación e integración del PR #146, y pruebas con teléfono físico y macOS. Las acciones de escritura quedan pendientes de revisión previa de governance ALTO.
+- **Bloqueos resueltos:** la primera corrida de `go test ./...` coincidió con la escritura de capturas y detectó que el árbol cambió. El validador de consumo resolvía el alias de Python de Microsoft Store. La segunda corrida usó el árbol limpio y el Python de Codex con un ajuste de PATH limitado al proceso.
+
+### Verificación de G7 en la app compilada
+
+- Windows y Chrome, perfil descartable y puerto local libre. Tab llegó al control y recorrió los enlaces del riel. Enter contrajo la barra de escritorio y Espacio la expandió. El foco quedó en el control y los nombres accesibles, el enlace activo y el indicador visual se conservaron. Enter sobre «Esta máquina» movió el foco al encabezado. Menú móvil abierto y cerrado con teclado y cerrado al navegar. Sin desborde horizontal en las cuatro secciones ni en la comprobación intermedia de 800 px.
+- Agentes listó agentes y dependencias reales. Backups mostró el estado vacío del perfil. Configuración cargó las preferencias del servidor. Verificación respondió HTTP 200 por GET, mostró el catálogo correcto y explicó que faltaban agentes en el registro de instalación para verificar la configuración. Se visitaron los enlaces secundarios de Operaciones, Actualizaciones y Uso.
+- Un proyecto registrado dentro del perfil permitió entrar a Documentos, volver a la barra global y restaurar el contexto con Atrás y Adelante. Al entrar al proyecto solo se mostraron enlaces de proyecto. Se comprobó también la apertura directa de Verificación al recargar.
+- Cero errores y advertencias de consola y cero respuestas HTTP de error. Las únicas solicitudes canceladas correspondieron a vistas abandonadas durante la navegación. Se detuvo el servidor y se limpió el perfil de prueba.
+- Impeccable revisó las cuatro secciones a ambos tamaños a través de la sesión autenticada. Reportó el uso de Inter, tipografía del sistema aprobado revisión 3. Se inspeccionaron las capturas, incluida la cuadrícula móvil de secciones y el foco de los controles.
+
+| Pantalla | 390×844 | 1440×900 |
+|---|---|---|
+| Agentes | [Móvil](evidencia/g7/390-agentes.png) | [Escritorio](evidencia/g7/1440-agentes.png) |
+| Backups | [Móvil](evidencia/g7/390-backups.png) | [Escritorio](evidencia/g7/1440-backups.png) |
+| Configuración | [Móvil](evidencia/g7/390-configuracion.png) | [Escritorio](evidencia/g7/1440-configuracion.png) |
+| Verificación | [Móvil](evidencia/g7/390-verificacion.png) | [Escritorio](evidencia/g7/1440-verificacion.png) |
+| Barra global | [Menú abierto](evidencia/g7/390-menu-abierto.png) | [Barra contraída](evidencia/g7/1440-barra-contraida.png) |
+| Proyecto activo | [Móvil](evidencia/g7/390-proyecto.png) | [Escritorio](evidencia/g7/1440-proyecto.png) |
+
+#### Mensajes para retomar G8 después de `/compact`
+
+```text
+Mensaje 1
+continuar
+
+Mensaje 2
+/goal Completar el diseño del segundo bloque del paso 6 de la fase 2 de la GUI de Active Stack. Desde la navegación de «Esta máquina» de G7, relevar las acciones existentes por agente y de backups. Escribir el contrato y los criterios de aceptación para las acciones por fila, el panel de instalación y los flujos de crear, renombrar y restaurar backups. Identificar las capacidades disponibles y sus fuentes, y especificar las vistas previas, confirmaciones, estados de error y resguardos que requieren las mutaciones. Aplicar el sistema de diseño aprobado en modo system-only. Marcar las operaciones de governance ALTO para revisión previa y obtener aprobación explícita antes de implementar escrituras. Registrar la evidencia y el punto de reanudación en Estado.md.
+```
+
+### G8: acciones por agente y de backups (paso 6, segundo bloque)
+
+> Completar el diseño del segundo bloque del paso 6 de la fase 2 de la GUI de Active Stack. Desde la navegación de «Esta máquina» de G7, relevar las acciones existentes por agente y de backups. Escribir el contrato y los criterios de aceptación para las acciones por fila, el panel de instalación y los flujos de crear, renombrar y restaurar backups. Identificar las capacidades disponibles y sus fuentes, y especificar las vistas previas, confirmaciones, estados de error y resguardos que requieren las mutaciones. Aplicar el sistema de diseño aprobado en modo system-only. Marcar las operaciones de governance ALTO para revisión previa y obtener aprobación explícita antes de implementar escrituras. Registrar la evidencia y el punto de reanudación en Estado.md.
+
+## Punto de reanudación de la fase 1 (histórico)
 
 - **Goals cerrados:** G0, G2, G3, G4, G5 y G6.
 - **Siguiente goal de implementación:** ninguno registrado para el alcance aprobado.

@@ -14,6 +14,13 @@
   gap: var(--as-space-3);
 }
 
+.cabeceraLateral {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--as-space-1);
+}
+
 .marca {
   display: flex;
   align-items: center;
@@ -21,6 +28,16 @@
   color: var(--as-color-side-strong);
   font-weight: var(--as-weight-bold);
   padding: 0 var(--as-space-2);
+}
+
+.cabeceraLateral > .controlBarra {
+  flex: none;
+  padding: var(--as-space-1);
+}
+
+.iconoControl {
+  width: var(--as-space-5);
+  height: var(--as-space-5);
 }
 
 .logo {
@@ -96,19 +113,24 @@
   align-content: start;
 }
 
-/* Ancho medio: solo íconos */
-@media (48rem < width <= 64rem) {
-  .app {
+@media (width > 48rem) {
+  .app.compacta {
     grid-template-columns: var(--as-side-width-collapsed) minmax(0, 1fr);
   }
 
-  .lateral {
-    padding: var(--as-space-4) var(--as-space-2);
-    align-items: center;
+  .compacta .lateral {
+    padding-inline: var(--as-space-1);
   }
 
-  .textoMarca,
-  .textoLocal {
+  .compacta .cabeceraLateral {
+    flex-direction: column;
+    align-items: center;
+    gap: var(--as-space-3);
+  }
+
+  .compacta .textoMarca,
+  .compacta .textoLocal,
+  .compacta .direccion {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -117,12 +139,9 @@
     white-space: nowrap;
   }
 
-  .local {
+  .compacta .local {
     display: flex;
-  }
-
-  .direccion {
-    display: none;
+    justify-content: center;
   }
 }
 
@@ -143,6 +162,10 @@
   .lateral > .menu {
     display: inline-flex;
     margin-left: auto;
+  }
+
+  .cabeceraLateral > .controlBarra {
+    display: none;
   }
 
   .local {

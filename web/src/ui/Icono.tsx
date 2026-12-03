@@ -15,6 +15,9 @@ const TRAZOS = {
   engranaje: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1",
   medidor: "M4 18a8 8 0 1 1 16 0M12 18l4-6",
   cerrar: "M6 6l12 12M18 6 6 18",
+  computadora: "M4 5h16v11H4zM12 16v4M8 20h8",
+  contraerBarra: "M3 5h18v14H3zM9 5v14M16 9l-3 3 3 3",
+  expandirBarra: "M3 5h18v14H3zM9 5v14M13 9l3 3-3 3",
 } as const;
 
 export type NombreIcono = keyof typeof TRAZOS;

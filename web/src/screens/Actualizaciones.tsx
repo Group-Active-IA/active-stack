@@ -1,16 +1,13 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { fetchAPI } from "../generic/api";
 import { useIdioma } from "../i18n/idioma";
-import { Aviso, Boton, EstadoCarga, EstadoVacio, Insignia } from "../ui";
+import { Aviso, Boton, EnlaceAccion, EstadoCarga, EstadoVacio } from "../ui";
 import estilos from "./Actualizaciones.module.css";
 
 const endpoint = "/api/v1/machine/maintenance";
-const estados = ["passed", "failed", "skipped", "warning"] as const;
 const registros = ["started", "succeeded", "failed"] as const;
 
-type Estado = (typeof estados)[number];
 type Registro = (typeof registros)[number];
-type Verificacion = { schemaVersion: 1; checks: { id: string; status: Estado }[] };
 type Resumen = { current: string; historyAvailable: boolean; history: { action: string; status: Registro; finishedAt: string }[] };
 type Oferta = { id: string; version: string; expiresAt: string };
 
@@ -25,9 +22,6 @@ export function Actualizaciones() {
   const [resumen, setResumen] = useState<Resumen>();
   const [errorResumen, setErrorResumen] = useState(false);
   const [reintento, setReintento] = useState(0);
-  const [resultado, setResultado] = useState<Verificacion>();
-  const [verificando, setVerificando] = useState(false);
-  const [errorVerificacion, setErrorVerificacion] = useState(false);
   const [oferta, setOferta] = useState<Oferta>();
   const [consultando, setConsultando] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
@@ -44,24 +38,6 @@ export function Actualizaciones() {
     );
     return () => controlador.abort();
   }, [reintento]);
-
-  async function verificar() {
-    setVerificando(true);
-    setErrorVerificacion(false);
-    try {
-      const informe = await leer<Verificacion>("/verify");
-      if (informe.schemaVersion !== 1 || !Array.isArray(informe.checks)
-          || informe.checks.some(item => typeof item.id !== "string" || !estados.includes(item.status))) {
-        throw new Error("unexpected verification schema");
-      }
-      setResultado(informe);
-    } catch {
-      setErrorVerificacion(true);
-      setResultado(undefined);
-    } finally {
-      setVerificando(false);
-    }
-  }
 
   async function buscar() {
     setConsultando(true);
@@ -140,26 +116,7 @@ export function Actualizaciones() {
         </section>
         <section className={estilos.tarjeta}>
           <h2>{t("actualizacion.verificacion")}</h2>
-          <Boton variante="primario" disabled={reiniciando} enCurso={verificando} onClick={() => void verificar()}>
-            {t("actualizacion.verificar")}
-          </Boton>
-          {errorVerificacion && <Aviso tono="error">{t("actualizacion.verificacionError")}</Aviso>}
-          {resultado && (
-            <>
-              <ul className={estilos.lista}>{resultado.checks.map(check => (
-                <li key={check.id}>
-                  <span>{check.id === "catalog" ? t("ruta.catalogo") : check.id === "configuration" ? t("ruta.configuracion") : check.id}</span>
-                  <Insignia tono={check.status === "passed" ? "ok" : check.status === "failed" ? "error" : "atencion"}>
-                    {t(`actualizacion.check.${check.status}`)}
-                  </Insignia>
-                </li>
-              ))}</ul>
-              <details>
-                <summary>{t("actualizacion.json")}</summary>
-                <pre className={estilos.json}>{JSON.stringify(resultado, null, 2)}</pre>
-              </details>
-            </>
-          )}
+          <EnlaceAccion href="#/maquina/verificacion">{t("actualizacion.verificar")}</EnlaceAccion>
         </section>
       </div>
       {estado && <Aviso tono={estado === "actual" ? "info" : "atencion"}>{t(`actualizacion.estado.${estado}`)}</Aviso>}

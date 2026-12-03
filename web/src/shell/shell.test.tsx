@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App";
 import { DICCIONARIOS } from "../i18n/idioma";
@@ -20,7 +20,7 @@ afterEach(() => {
 const RUTAS_DEL_SPEC = [
   "proyectos", "proyectos/nuevo", "proyectos/intencion", "catalogo",
   "resumen", "trabajo", "sesiones", "fundacion", "arneses", "documentos",
-  "maquina/agentes", "maquina/actualizaciones", "maquina/operaciones", "maquina/backups", "maquina/configuracion", "maquina/configuracion/modelos", "maquina/uso",
+  "maquina/agentes", "maquina/actualizaciones", "maquina/operaciones", "maquina/backups", "maquina/configuracion", "maquina/configuracion/modelos", "maquina/verificacion", "maquina/uso",
 ];
 
 describe("tabla de rutas", () => {
@@ -43,8 +43,7 @@ describe("recorrido de la navegación", () => {
       render(<App />);
       const ruta = RUTAS.find((x) => x.ruta === r)!;
       const titulo = DICCIONARIOS.es[ruta.texto];
-      const fichaMaquina = r === "maquina/agentes" || r === "maquina/backups" || r === "maquina/operaciones" || r === "maquina/actualizaciones";
-      expect(screen.getByRole("heading", { level: 1, name: fichaMaquina ? DICCIONARIOS.es["nav.grupo.maquina"] : titulo })).toBeDefined();
+      expect(screen.getByRole("heading", { level: 1, name: titulo })).toBeDefined();
       if (r === "maquina/configuracion") {
         expect(screen.getByRole("link", { name: "Modelos por fase" })).toBeDefined();
       } else if (r === "maquina/configuracion/modelos") {
@@ -53,8 +52,10 @@ describe("recorrido de la navegación", () => {
         expect(screen.getByRole("link", { name: "Ver proyectos" })).toBeDefined();
       } else if (r === "catalogo") {
         expect(screen.getByText(DICCIONARIOS.es["catalogo.descripcion"])).toBeDefined();
-      } else if (fichaMaquina) {
-        expect(screen.getByText(DICCIONARIOS.es[r === "maquina/operaciones" ? "operacion.descripcion" : r === "maquina/actualizaciones" ? "actualizacion.descripcion" : "maquina.descripcion"])).toBeDefined();
+      } else if (r === "maquina/agentes" || r === "maquina/backups") {
+        expect(screen.getByRole("status", { name: DICCIONARIOS.es["maquina.cargando"] })).toBeDefined();
+      } else if (r === "maquina/operaciones" || r === "maquina/actualizaciones") {
+        expect(screen.getByText(DICCIONARIOS.es[r === "maquina/operaciones" ? "operacion.descripcion" : "actualizacion.descripcion"])).toBeDefined();
       } else if (r === "proyectos") {
         expect(screen.getByRole("link", { name: "Agregar proyecto" })).toBeDefined();
       } else if (r === "proyectos/intencion") {
@@ -63,12 +64,23 @@ describe("recorrido de la navegación", () => {
         expect(screen.getByRole("group", { name: "Origen del proyecto" })).toBeDefined();
       } else if (r === "maquina/uso") {
         expect(screen.getByRole("heading", {name: "Consumo por sesión"})).toBeDefined();
-      } else {
-        expect(screen.getByRole("status").textContent).toContain(DICCIONARIOS.es["pantalla.pendiente.titulo"]);
+      } else if (r === "maquina/verificacion") {
+        expect(screen.getByRole("button", { name: DICCIONARIOS.es["actualizacion.verificar"] })).toBeDefined();
       }
-      const actual = document.querySelector('nav [aria-current="page"]');
-      if (ruta.grupo && ruta.grupo !== "proyecto") expect(actual?.textContent).toBe(titulo);
-      else expect(actual).toBeNull();
+      const principal = within(screen.getByRole("navigation", { name: "Navegación principal" }));
+      if (r.startsWith("maquina/")) {
+        expect(principal.getByRole("link", { name: "Esta máquina", current: "location" })).toBeDefined();
+        const maquina = within(screen.getByRole("navigation", { name: "Secciones de Esta máquina" }));
+        if (r === "maquina/configuracion/modelos") {
+          expect(maquina.getByRole("link", { name: "Configuración", current: "location" })).toBeDefined();
+        } else {
+          expect(maquina.getByRole("link", { name: titulo, current: "page" })).toBeDefined();
+        }
+      } else if (ruta.grupo === "interfaz") {
+        expect(principal.getByRole("link", { name: titulo, current: "page" })).toBeDefined();
+      } else {
+        expect(principal.queryByRole("link", { current: "page" })).toBeNull();
+      }
     });
   }
 
@@ -93,6 +105,30 @@ describe("recorrido de la navegación", () => {
     const enlace = screen.getByRole("link", { name: "Agregar proyecto" });
     expect(enlace.getAttribute("href")).toBe("#/proyectos/nuevo");
   });
+
+  it("entra a Esta máquina y navega a sus cuatro secciones y enlaces secundarios", async () => {
+    render(<App />);
+    const principal = within(screen.getByRole("navigation", { name: "Navegación principal" }));
+    const entrada = principal.getByRole("link", { name: "Esta máquina" });
+    expect(entrada.getAttribute("href")).toBe("#/maquina/agentes");
+    expect(principal.queryByRole("link", { name: "Backups" })).toBeNull();
+    fireEvent.click(entrada);
+    const nav = await screen.findByRole("navigation", { name: "Secciones de Esta máquina" });
+    const maquina = within(nav);
+    const destinos = [
+      ["Agentes", "agentes"], ["Backups", "backups"], ["Configuración", "configuracion"],
+      ["Verificación", "verificacion"], ["Operaciones", "operaciones"],
+      ["Actualizaciones", "actualizaciones"], ["Uso", "uso"],
+    ];
+    for (const [nombre, slug] of destinos) {
+      const enlace = maquina.getByRole("link", { name: nombre });
+      expect(enlace.getAttribute("href")).toBe("#/maquina/" + slug);
+      fireEvent.click(enlace);
+      expect(await maquina.findByRole("link", { name: nombre, current: "page" })).toBeDefined();
+    }
+    act(() => history.back());
+    expect(await maquina.findByRole("link", { name: "Actualizaciones", current: "page" })).toBeDefined();
+  });
 });
 
 describe("ruta inexistente", () => {
@@ -109,10 +145,10 @@ describe("recarga", () => {
   it("recargar en Esta máquina, Backups vuelve a mostrar Backups", () => {
     window.location.hash = "#/maquina/backups";
     const primera = render(<App />);
-    expect(screen.getByRole("heading", { level: 1, name: "Esta máquina" })).toBeDefined();
+    expect(screen.getByRole("heading", { level: 1, name: "Backups" })).toBeDefined();
     primera.unmount(); // «recargar»: se destruye la aplicación y se monta de nuevo
     render(<App />);
-    expect(screen.getByRole("heading", { level: 1, name: "Esta máquina" })).toBeDefined();
+    expect(screen.getByRole("heading", { level: 1, name: "Backups" })).toBeDefined();
     expect(window.location.hash).toBe("#/maquina/backups");
   });
 });
@@ -124,6 +160,6 @@ describe("idioma en la navegación", () => {
     fireEvent.click(screen.getByRole("button", { name: "EN" }));
     expect(screen.getByRole("heading", { level: 1, name: "Sessions" })).toBeDefined();
     expect(screen.getByRole("navigation", { name: "Main navigation" })).toBeDefined();
-    expect(screen.getByRole("link", { name: "Backups" })).toBeDefined();
+    expect(screen.getByRole("link", { name: "This machine" })).toBeDefined();
   });
 });
