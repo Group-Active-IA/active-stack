@@ -8,6 +8,20 @@
 .columns[hidden] { display: none; }
 .expanded { grid-template-columns: minmax(0, 1fr); }
 
+.expanded .panel {
+  /* «Ampliar conversación» crece hacia arriba y a los costados, no solo a lo
+     ancho: sale del flujo de la grilla para no depender del margen reservado
+     para la cabecera de la página por encima del panel. Con top y bottom
+     fijados por `inset`, el alto queda determinado por la ventana (no por el
+     contenido), así que la fila `1fr` de `.messages` sigue acotada y
+     desplazable. Pinta por encima del panel lateral, que sigue montado debajo
+     sin cambios: un elemento posicionado pinta después de uno estático en el
+     mismo contexto de apilamiento aunque no tenga z-index propio. */
+  position: fixed;
+  inset: var(--as-space-4);
+  height: auto;
+}
+
 .panel {
   display: grid;
   grid-template-rows: auto 1fr auto;
