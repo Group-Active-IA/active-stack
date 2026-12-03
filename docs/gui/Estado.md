@@ -1,6 +1,6 @@
 # Estado: fase de mejoras de la interfaz
 
-Rama de trabajo de G12: `ui10-pulido-regresion-UI`, derivada de `main-UI` con G11 integrado. La fase 1 se trabajó en `ui-mejoras-UI`. Este archivo es la fuente de verdad para retomar ambas fases.
+Rama de trabajo de G14: `ui33-chat-layout-y-cierre-datos-UI` (y `ui32-ocultar-consola-claude-codex-UI`, `ui31-propuesta-chat-consola-UI`), derivadas de `main-UI` con G13 integrado. La fase 1 se trabajó en `ui-mejoras-UI`. Este archivo es la fuente de verdad para retomar las fases.
 
 ## Objetivo
 
@@ -355,6 +355,16 @@ Mensaje 2
 - **Integración:** el [PR #152](https://github.com/Group-Active-IA/active-stack/pull/152) tuvo aprobación independiente y seis checks verdes. El merge `d9c544f` está en `origin/main-UI`.
 - **Cierre preparado:** `ui11-cierre-g13-UI` desde `d9c544f`. Están implementados y verificados localmente la revisión antes de aplicar, los datos que recibe el agente y el aviso de cupo de Claude. Ver [contraste, capturas y diferencias](alineacion-g13.md#verificación-de-cierre). La guía de primer uso quedó diferida según U-32.
 - **Punto de reanudación:** completar CI y revisión independiente a `main-UI`. Confirmar la disposición de las diferencias de las cinco fichas y conservar en el cierre las validaciones manuales que correspondan.
+
+## G14 · Consola al usar `--detach` y layout del chat (fuera de secuencia del informe)
+
+Pedido directo del usuario, no una fila del informe unificado: arreglar la consola que se abría al usar el panel con `--detach`, rediseñar el layout del modo chat para que la conversación sea el elemento dominante y deje el resto del espacio al panel lateral, y permitir cerrar el aviso «Qué datos recibe el agente». Propuesta y roadmap en [propuesta-chat-consola-2026-12-03.md](propuesta-chat-consola-2026-12-03.md). Modo ODD (confirmado por el usuario).
+
+- **PR #157** (documentación, aprobado por Gianfranco05): propuesta y roadmap de los tres cambios, rama `ui31-propuesta-chat-consola-UI`.
+- **PR #158** (arreglo de la consola): diagnóstico inicial equivocado (parche por-driver en `claude.go`/`codex/driver.go` con `drivers.HideConsole`) corregido tras seguir probando en vivo con el usuario — el síntoma real («aun se siguen abriendo multiples pestañas cmd») no era el CLI de `claude`/`codex`, sino que **cualquier** subproceso que el panel lanza sin su propia bandera de consola (`git` para carpeta/rama, detección de agentes, los drivers) heredaba «sin consola» de `DETACHED_PROCESS` y Windows le asignaba una consola nueva y visible a cada uno, en cascada, mientras el panel corría con `gui --detach`. Arreglo de raíz en `internal/gui/launchproc/detach_windows.go`: `CREATE_NO_WINDOW` en vez de `DETACHED_PROCESS`, así el worker queda con una consola real pero invisible que todos sus descendientes comparten sin abrir ventana. Se sacó el parche por-driver de la primera vuelta por quedar redundante. Verificado con un test de comportamiento real (reexec de dos generaciones en `detach_windows_test.go`, igual al patrón de `acp_test.go`): falla contra `DETACHED_PROCESS` reproduciendo el bug exacto, pasa con `CREATE_NO_WINDOW`. `go test ./...` y `go vet ./...` completos, verdes. Rama `ui32-ocultar-consola-claude-codex-UI`. Revisión solicitada a Gianfranco05 y a MatyAlts.
+- **PR #159** (layout del chat y cierre del aviso de datos): botón «x» de 44×44 px para cerrar «Qué datos recibe el agente» (con enlace para reabrirlo). La conversación pasa a usar el alto real de la ventana (`calc(100dvh - var(--chat-chrome))`, una sola fuente de alto) y el panel lateral se achica a su contenido (`fit-content(28rem)`) en vez de ocupar una fracción fija del ancho. Corregidos en el camino, al verificar con la app real (no estaban en la propuesta original): `minmax(18rem, min(max-content, 28rem))` es CSS inválido (se usó `fit-content(28rem)`); `--chat-chrome` necesita un valor distinto por breakpoint (240px escritorio, 320px móvil, medido en la app real, porque la cabecera apilada de móvil ocupa más arriba del panel). Verificado con una sesión real de chat de OpenCode (sin enviar mensajes) a 390×844 y 1440×900: cero errores de consola, cero solicitudes fallidas, compositor y botón de cierre visibles sin recortes en los dos tamaños. `npm test` (219 pruebas), typecheck y build verdes. Rama `ui33-chat-layout-y-cierre-datos-UI`.
+- **Verificación en vivo del arreglo de consola (2026-12-03):** el usuario probó el panel real con `--detach` tras el arreglo de raíz — chat con una tool call, sesión de Terminal (usa ConPTY, mecanismo aparte que no debía verse afectado) y selector nativo de carpeta. Todo aprobado, sin consolas parpadeando.
+- **Punto de reanudación:** los tres PR (#157 aprobado, #158 y #159 con revisión pendiente) siguen abiertos a `main-UI`. Falta la aprobación de otra persona en #158 y #159, y el paso 6 del roadmap de la propuesta (verificación conjunta final una vez mergeados los tres).
 
 ## Punto de reanudación de la fase 1 (histórico)
 
