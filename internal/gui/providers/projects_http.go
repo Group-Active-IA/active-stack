@@ -138,13 +138,11 @@ func (r *ProjectRegistry) ServeProjects(w http.ResponseWriter, req *http.Request
 		writeProjectReply(w, http.StatusOK, list, err)
 	case http.MethodPost:
 		var input ProjectRequest
-		decoder := json.NewDecoder(http.MaxBytesReader(w, req.Body, projectRequestLimit))
-		decoder.DisallowUnknownFields()
-		if err := decoder.Decode(&input); err != nil || decoder.Decode(new(any)) != io.EOF {
+		if err := readProjectInput(w, req, &input); err != nil {
 			writeProjectReply(w, http.StatusOK, nil, ErrProjectInput)
 			return
 		}
-		dir, root, err := r.directorySelection(input.Path)
+		dir, root, err := r.projectFolderForRegistration(req, input)
 		if err != nil {
 			writeProjectReply(w, http.StatusOK, nil, err)
 			return
@@ -157,6 +155,25 @@ func (r *ProjectRegistry) ServeProjects(w http.ResponseWriter, req *http.Request
 	}
 }
 
+func readProjectInput(w http.ResponseWriter, req *http.Request, input any) error {
+	decoder := json.NewDecoder(http.MaxBytesReader(w, req.Body, projectRequestLimit))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(input); err != nil || decoder.Decode(new(any)) != io.EOF {
+		return ErrProjectInput
+	}
+	return nil
+}
+
+func (r *ProjectRegistry) projectFolderForRegistration(req *http.Request, input ProjectRequest) (string, *os.Root, error) {
+	if input.Selection == "" {
+		return r.directorySelection(input.Path)
+	}
+	if input.Path != "" || !input.Confirmed {
+		return "", nil, ErrProjectInput
+	}
+	return r.useNativeDirectory(input.Selection, req.Header.Get(nativeSessionHeader), input.Action, true)
+}
+
 func (r *ProjectRegistry) ServeProjectDirectories(w http.ResponseWriter, req *http.Request) {
 	if req.Method != http.MethodGet {
 		w.WriteHeader(http.StatusMethodNotAllowed)
@@ -167,12 +184,29 @@ func (r *ProjectRegistry) ServeProjectDirectories(w http.ResponseWriter, req *ht
 }
 
 func (r *ProjectRegistry) ServeProjectInspection(w http.ResponseWriter, req *http.Request) {
-	if req.Method != http.MethodGet {
+	switch req.Method {
+	case http.MethodGet:
+		inspection, err := r.inspect(req.URL.Query().Get("path"))
+		writeProjectReply(w, http.StatusOK, inspection, err)
+	case http.MethodPost:
+		w.Header().Set("Cache-Control", "no-store")
+		var input struct {
+			Selection string `json:"selection"`
+		}
+		if err := readProjectInput(w, req, &input); err != nil || input.Selection == "" {
+			writeProjectReply(w, http.StatusOK, nil, ErrProjectInput)
+			return
+		}
+		_, root, err := r.useNativeDirectory(input.Selection, req.Header.Get(nativeSessionHeader), "open", false)
+		if err != nil {
+			writeProjectReply(w, http.StatusOK, nil, err)
+			return
+		}
+		defer root.Close()
+		writeProjectReply(w, http.StatusOK, inspectProjectRoot(root), nil)
+	default:
 		w.WriteHeader(http.StatusMethodNotAllowed)
-		return
 	}
-	inspection, err := r.inspect(req.URL.Query().Get("path"))
-	writeProjectReply(w, http.StatusOK, inspection, err)
 }
 
 // ServeRegisteredProject resolves an ID through the same folder checks used by
@@ -208,6 +242,14 @@ func writeProjectReply(w http.ResponseWriter, status int, payload any, err error
 			status, code = http.StatusConflict, "exists"
 		case errors.Is(err, ErrProjectGit):
 			status, code = http.StatusBadGateway, "git"
+		case errors.Is(err, errNativePickerUnavailable):
+			status, code = http.StatusServiceUnavailable, "native_picker_unavailable"
+		case errors.Is(err, errNativePickerBusy):
+			status, code = http.StatusConflict, "native_picker_busy"
+		case errors.Is(err, errNativeWriteUnavailable):
+			status, code = http.StatusUnprocessableEntity, "native_write_unavailable"
+		case errors.Is(err, errNativeSelectionExpired):
+			status, code = http.StatusGone, "native_selection_expired"
 		default:
 			status, code = http.StatusInternalServerError, "registry"
 		}

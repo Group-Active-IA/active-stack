@@ -116,6 +116,9 @@ func (s *Server) exchange(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
+	if event == AccessRevoked {
+		s.clearNativeDirectoryGrants()
+	}
 	if event != accessUnchanged && s.accessNotice != nil {
 		s.accessNotice(event)
 	}
