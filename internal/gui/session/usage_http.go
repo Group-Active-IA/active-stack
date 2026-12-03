@@ -27,9 +27,6 @@ func (m *Manager) ServeUsage(w http.ResponseWriter, r *http.Request) {
 		m.mu.Lock()
 		providers := make([]Program, 0, len(m.drivers))
 		claude, hasClaude := m.claudeQuotaProgram()
-		if hasClaude {
-			providers = append(providers, claude)
-		}
 		for agent, driver := range m.drivers {
 			if hasClaude && agent == claudeAgentID {
 				continue
@@ -41,6 +38,9 @@ func (m *Manager) ServeUsage(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 			}
+		}
+		if hasClaude {
+			providers = append(providers, claude)
 		}
 		m.mu.Unlock()
 		writeReply(w, struct {

@@ -50,10 +50,10 @@ func TestClaudeQuotaCaptureExpiresAndRevokes(t *testing.T) {
 	}
 	now := time.Unix(1_800_000_000, 0)
 	input := `{"rate_limits":{"five_hour":{"used_percentage":25,"resets_at":1800000120},"seven_day":{"used_percentage":60,"resets_at":1800007200}}}`
-	if err := collectClaudeQuota(c.home, c.run, token, strings.NewReader(input), now); err != nil {
+	if err := collectClaudeQuota(temp, c.run, token, strings.NewReader(input), now); err != nil {
 		t.Fatal(err)
 	}
-	if err := collectClaudeQuota(c.home, c.run, token, strings.NewReader(input), now.Add(-time.Second)); err != nil {
+	if err := collectClaudeQuota(temp, c.run, token, strings.NewReader(input), now.Add(-time.Second)); err != nil {
 		t.Fatal(err)
 	}
 	assertQuota := func(at time.Time, wantPrimary bool, reason string) {
@@ -65,7 +65,7 @@ func TestClaudeQuotaCaptureExpiresAndRevokes(t *testing.T) {
 	}
 	assertQuota(now, true, "")
 	c.revoke(token)
-	if err := collectClaudeQuota(c.home, c.run, token, strings.NewReader(input), now); !errors.Is(err, os.ErrNotExist) {
+	if err := collectClaudeQuota(temp, c.run, token, strings.NewReader(input), now); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("late write: %v", err)
 	}
 	assertQuota(now.Add(3*time.Minute), false, "")

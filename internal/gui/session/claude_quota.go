@@ -78,7 +78,6 @@ func normalizeClaudeWindow(w *nativeClaudeQuotaWindow, minutes int64) *drivers.Q
 
 type claudeQuotaStore struct {
 	mu     sync.Mutex
-	home   string
 	run    string
 	exe    string
 	parent *os.Root
@@ -152,7 +151,7 @@ func newClaudeQuotaStore(home, exe string) (*claudeQuotaStore, error) {
 		parent.Close()
 		return nil, err
 	}
-	return &claudeQuotaStore{home: home, run: run, exe: exe, parent: parent, root: root, slots: make(map[string]*os.Root)}, nil
+	return &claudeQuotaStore{run: run, exe: exe, parent: parent, root: root, slots: make(map[string]*os.Root)}, nil
 }
 
 // Store observations in an Active Stack state directory which the project
