@@ -1,6 +1,6 @@
 # Estado: fase de mejoras de la interfaz
 
-Rama de trabajo de la fase 2: `ui06-barra-lateral-esta-maquina-UI` (sale de `origin/main-UI`). La fase 1 se trabajó en `ui-mejoras-UI`. Este archivo es la fuente de verdad para retomar ambas fases.
+Rama de trabajo de G8: `ui06-acciones-agentes-backups-UI`, derivada de G7 (`ui06-barra-lateral-esta-maquina-UI`). La fase 1 se trabajó en `ui-mejoras-UI`. Este archivo es la fuente de verdad para retomar ambas fases.
 
 ## Objetivo
 
@@ -193,7 +193,7 @@ Alcance acotado al shell, a la navegación de proyecto validado y de máquina, y
 ### Punto de reanudación de la fase 2
 
 - **Rama y base:** `ui06-barra-lateral-esta-maquina-UI`, creada desde `755cfdb`. Después de `git fetch origin --prune`, `origin/main-UI` y el HEAD inicial resolvieron al merge `755cfdb` del [PR #145](https://github.com/Group-Active-IA/active-stack/pull/145). `git merge-base --is-ancestor 755cfdb origin/main-UI` devolvió 0.
-- **Estado:** G0–G6 cerrados. El goal activo de Codex coincide con G7. Contrato y revisión de U-13, U-14 y U-18 en `19cf83f`.
+- **Estado:** G0–G6 cerrados. G7 verificado y en revisión. Contrato y revisión de U-13, U-14 y U-18 en `19cf83f`. G8 tiene contrato de diseño y está pendiente de revisión de governance ALTO.
 - **Línea base en Windows, `19cf83f`:** `go test ./internal/gui/... ./internal/app/...` y `go vet ./internal/gui/... ./internal/app/...` verdes. En `web/`, `npm test -- --run` (160 pruebas, 27 archivos), `npm run typecheck` y `npm run build` verdes. Vite informó el aviso preexistente del bundle de 573,28 kB.
 - **Arranque de referencia en Windows, `adefd43`:** `go test ./web ./cmd/active-stack` verde. Tras el build de web, también pasó `ACTIVE_STACK_REQUIRE_WEB=1 go test ./web -run '^TestFrontendEmbebido$' -count=1`. Se compiló `./cmd/active-stack` en una carpeta temporal y se levantó `gui --port <puerto libre> --no-open` con `HOME` y `USERPROFILE` descartables. El intercambio del código de un solo uso permitió obtener HTTP 200 en `/app/` y en el JavaScript embebido. Se detuvo el servidor y se eliminó la carpeta temporal.
 - **Tanda inicial:** aprobada el 2026-12-02 («ok a todo»). G8 queda acordado para diseñar las acciones por agente y de backups restantes del paso 6, con revisión previa para las escrituras.
@@ -201,7 +201,7 @@ Alcance acotado al shell, a la navegación de proyecto validado y de máquina, y
 - **Shell, `2550676`:** se integraron el control de plegado, el enlace global de máquina, las secciones por URL y el resaltado de destinos desde el historial. TDD: 15 fallos esperados en rojo, 41 pruebas verdes en las 3 suites del área; typecheck verde.
 - **G7 cerrado y verificado en Windows, evidencia en `8cea12a`:** `go test ./...`, `go vet ./...` y verificación del frontend embebido verdes. Web pasó 168 pruebas en 28 archivos, typecheck y build. Vite mantiene el aviso de chunks mayores a 500 kB (bundle principal de 576,59 kB).
 - **Entrega:** [PR #146](https://github.com/Group-Active-IA/active-stack/pull/146) abierto a `main-UI`, con revisión solicitada a Gianfranco05. GitHub reportó los seis checks exitosos en `8cea12a`.
-- **Próximo paso:** verificar la integración del PR #146 al retomar y seguir con el diseño de las acciones de máquina de G8.
+- **Próximo paso:** revisar el [contrato de G8](contrato-g8-acciones-maquina.md) y registrar la aprobación explícita por operación antes de escribir código de mutación. Verificar la integración del PR #146 antes de basar la implementación en G7.
 - **Validaciones pendientes:** aprobación e integración del PR #146, y pruebas con teléfono físico y macOS. Las acciones de escritura quedan pendientes de revisión previa de governance ALTO.
 - **Bloqueos resueltos:** la primera corrida de `go test ./...` coincidió con la escritura de capturas y detectó que el árbol cambió. El validador de consumo resolvía el alias de Python de Microsoft Store. La segunda corrida usó el árbol limpio y el Python de Codex con un ajuste de PATH limitado al proceso.
 
@@ -222,7 +222,7 @@ Alcance acotado al shell, a la navegación de proyecto validado y de máquina, y
 | Barra global | [Menú abierto](evidencia/g7/390-menu-abierto.png) | [Barra contraída](evidencia/g7/1440-barra-contraida.png) |
 | Proyecto activo | [Móvil](evidencia/g7/390-proyecto.png) | [Escritorio](evidencia/g7/1440-proyecto.png) |
 
-#### Mensajes para retomar G8 después de `/compact`
+#### Mensajes de inicio de G8 (histórico)
 
 ```text
 Mensaje 1
@@ -235,6 +235,15 @@ Mensaje 2
 ### G8: acciones por agente y de backups (paso 6, segundo bloque)
 
 > Completar el diseño del segundo bloque del paso 6 de la fase 2 de la GUI de Active Stack. Desde la navegación de «Esta máquina» de G7, relevar las acciones existentes por agente y de backups. Escribir el contrato y los criterios de aceptación para las acciones por fila, el panel de instalación y los flujos de crear, renombrar y restaurar backups. Identificar las capacidades disponibles y sus fuentes, y especificar las vistas previas, confirmaciones, estados de error y resguardos que requieren las mutaciones. Aplicar el sistema de diseño aprobado en modo system-only. Marcar las operaciones de governance ALTO para revisión previa y obtener aprobación explícita antes de implementar escrituras. Registrar la evidencia y el punto de reanudación en Estado.md.
+
+#### Punto de reanudación de G8
+
+- **Contrato:** [Acciones de agentes y backups](contrato-g8-acciones-maquina.md). Incluye fuentes de datos, capacidades, confirmación, recuperación, criterios de aceptación y el flujo Mermaid editable. Revisión 3 aprobada, `system-only`.
+- **Base verificada el 2026-12-02:** `e3cfd76` es el head de G7. El [PR #146](https://github.com/Group-Active-IA/active-stack/pull/146) figura abierto, con revisión pendiente y base `main-UI`. `origin/main-UI` está en `755cfdb` y `git merge-base --is-ancestor e3cfd76 origin/main-UI` devolvió 1. El contrato vive en una rama derivada para mantener separado el PR de G7.
+- **Propuestas para revisar:** conservar Operaciones como acceso secundario, incluir el retiro sin recibo solamente allí y habilitar el renombrado inicialmente en copias manuales de la GUI. Extender el contrato para devolver el ID creado, la elegibilidad de renombrado y el resultado de recuperación. El cambio de permisos está incluido. Borrar backups queda fuera de este bloque.
+- **Aprobación ALTO:** pendiente para instalación, reinstalación, desinstalación, permisos, creación, renombrado y restauración de backups, y las extensiones de máquina que habilitan esas escrituras. La entrega actual es documental. Las capturas y los criterios de aceptación de interacción se verifican en la implementación.
+- **Verificación de referencia:** `go test ./internal/gui/providers ./internal/gui/server ./internal/backup` verde. `Maquina.test.tsx` y `OperacionesMaquina.test.tsx` pasaron sus 7 pruebas. Enlaces locales del contrato verificados. G8 se sigue por goal en este archivo. El roadmap describe las fichas históricas GUI-06, GUI-09 y GUI-10 y no tiene un vínculo propio para G8.
+- **Retomar:** registrar las operaciones aprobadas. Si G7 ya está integrado, contrastar la rama de G8 con `origin/main-UI` y llevar allí la implementación autorizada según el flujo de la fase 2. Preparar las pruebas por operación y conservar el prefijo `[revisar]` para los commits ALTO.
 
 ## Punto de reanudación de la fase 1 (histórico)
 
