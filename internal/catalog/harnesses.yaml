@@ -107,6 +107,15 @@ harnesses:
     install_modes: [lite, full]
     agents: [codex, claude]
 
+  - id: active-ui
+    name: Active UI
+    description: { es: "Abrí, consultá o detené el panel local en lenguaje natural.", en: "Open, check, or stop the local panel in natural language." }
+    long_description: { es: "Delega al lanzador de Active Stack para abrir el navegador, conservar las sesiones de un panel abierto y detenerlo cuando se pide explícitamente.", en: "Delegates to the Active Stack launcher to open the browser, preserve an open panel's sessions, and stop it when explicitly requested." }
+    type: skill
+    source: { method: embed }
+    install_modes: [lite, full]
+    agents: [claude, codex]
+
   - id: active-roadmap
     name: Active Roadmap
     description: { es: "Previsualiza, publica y reconcilia tareas de ClickUp por proyecto.", en: "Preview, publish and reconcile ClickUp tasks per project." }
@@ -199,6 +208,14 @@ harnesses:
     agents: [claude, opencode]
     # Lite + Full: the command surface is part of the minimal useful install.
     install_modes: [lite, full]
+
+  - id: ui-command
+    name: Active UI Command
+    description: { es: "Abrí el panel con /active:ui en Claude o /active-ui en OpenCode.", en: "Open the panel with /active:ui in Claude or /active-ui in OpenCode." }
+    long_description: { es: "Comando para abrir el panel desde el agente. Usa el lanzador local del binario y mantiene las sesiones si ya existe una instancia administrada.", en: "Agent command that opens the panel using the binary's local launcher and preserves sessions when a managed panel is already running." }
+    type: command
+    install_modes: [lite, full]
+    agents: [claude, opencode]
 
   # ── Skills de terceros (se descargan con el stack) ────────────────────────
   - id: find-skill

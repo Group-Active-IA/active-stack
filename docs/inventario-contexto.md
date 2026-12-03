@@ -105,19 +105,22 @@ Las cinco más grandes están en negrita: Skill tup-campus-navigator (60.699 B),
 | 42 | Skill fastapi-code-review | skill | 3.686 | terceros @782565f7 |
 | 43 | Skill requesting-code-review | skill | 2.974 | terceros @22f0b463 |
 | 44 | Skill multi-stage-dockerfile | skill | 2.314 | terceros @222eba62 |
-| 45 | Comando claude/active/starter-add.md | comando | 885 |  |
-| 46 | Comando opencode/active-starter-add.md | comando | 790 |  |
-| 47 | Skill openspec-archive | skill | 179 | embebida sin harness en el catálogo |
-| 48 | Skill openspec-explore | skill | 179 | embebida sin harness en el catálogo |
-| 49 | Skill openspec-onboard | skill | 179 | embebida sin harness en el catálogo |
-| 50 | Skill openspec-propose | skill | 179 | embebida sin harness en el catálogo |
-| 51 | Skill openspec-design | skill | 177 | embebida sin harness en el catálogo |
-| 52 | Skill openspec-verify | skill | 177 | embebida sin harness en el catálogo |
-| 53 | Skill openspec-apply | skill | 175 | embebida sin harness en el catálogo |
-| 54 | Skill openspec-tasks | skill | 175 | embebida sin harness en el catálogo |
-| 55 | Skill openspec-init | skill | 173 | embebida sin harness en el catálogo |
-| 56 | Skill openspec-spec | skill | 173 | embebida sin harness en el catálogo |
-| 57 | Skill judgment-day | skill | 171 | embebida sin harness en el catálogo |
+| 45 | Skill active-ui | skill | 1.858 | embebida |
+| 46 | Comando claude/active/starter-add.md | comando | 885 |  |
+| 47 | Comando opencode/active-starter-add.md | comando | 790 |  |
+| 48 | Comando claude/active/ui.md | comando | 692 |  |
+| 49 | Comando opencode/active-ui.md | comando | 631 |  |
+| 50 | Skill openspec-archive | skill | 179 | embebida sin harness en el catálogo |
+| 51 | Skill openspec-explore | skill | 179 | embebida sin harness en el catálogo |
+| 52 | Skill openspec-onboard | skill | 179 | embebida sin harness en el catálogo |
+| 53 | Skill openspec-propose | skill | 179 | embebida sin harness en el catálogo |
+| 54 | Skill openspec-design | skill | 177 | embebida sin harness en el catálogo |
+| 55 | Skill openspec-verify | skill | 177 | embebida sin harness en el catálogo |
+| 56 | Skill openspec-apply | skill | 175 | embebida sin harness en el catálogo |
+| 57 | Skill openspec-tasks | skill | 175 | embebida sin harness en el catálogo |
+| 58 | Skill openspec-init | skill | 173 | embebida sin harness en el catálogo |
+| 59 | Skill openspec-spec | skill | 173 | embebida sin harness en el catálogo |
+| 60 | Skill judgment-day | skill | 171 | embebida sin harness en el catálogo |
 
 ### Skills del catálogo sin medición
 

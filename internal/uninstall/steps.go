@@ -13,6 +13,7 @@ import (
 	"github.com/Group-Active-IA/active-stack/internal/filemerge"
 	"github.com/Group-Active-IA/active-stack/internal/harness/command"
 	"github.com/Group-Active-IA/active-stack/internal/harness/config"
+	"github.com/Group-Active-IA/active-stack/internal/harness/skill"
 	"github.com/Group-Active-IA/active-stack/internal/model"
 	"github.com/Group-Active-IA/active-stack/internal/pipeline"
 )
@@ -268,16 +269,30 @@ var skillRemovalFn = func(path string) error {
 }
 
 type skillRemovalStep struct {
-	h        model.Harness
-	adapters []AgentAdapter
-	homeDir  string
-	manifest *backup.Manifest
+	managedUndo func() error
+	h           model.Harness
+	adapters    []AgentAdapter
+	homeDir     string
+	manifest    *backup.Manifest
 }
 
 func (s *skillRemovalStep) ID() string                     { return "skill-removal:" + s.h.ID }
 func (s *skillRemovalStep) setManifest(m *backup.Manifest) { s.manifest = m }
 
+func (s *skillRemovalStep) managedAdapters() []skill.AgentAdapter {
+	adapters := make([]skill.AgentAdapter, 0, len(s.adapters))
+	for _, a := range s.adapters {
+		adapters = append(adapters, a)
+	}
+	return adapters
+}
+
 func (s *skillRemovalStep) Run() error {
+	if s.h.ID == skill.ActiveUI {
+		undo, err := skill.RemoveActiveUI(s.h, s.managedAdapters(), s.homeDir)
+		s.managedUndo = undo
+		return err
+	}
 	for _, a := range s.adapters {
 		skillPath := filepath.Join(a.SkillsDir(s.homeDir), s.h.ID)
 		if err := skillRemovalFn(skillPath); err != nil {
@@ -288,6 +303,9 @@ func (s *skillRemovalStep) Run() error {
 }
 
 func (s *skillRemovalStep) Rollback() error {
+	if s.managedUndo != nil {
+		return s.managedUndo()
+	}
 	if s.manifest == nil {
 		return nil
 	}
@@ -313,32 +331,52 @@ type commandRemovalStep struct {
 	adapters []AgentAdapter
 	homeDir  string
 	manifest *backup.Manifest
+	undo     func() error
 }
 
 func (s *commandRemovalStep) ID() string                     { return "command-removal:" + s.h.ID }
 func (s *commandRemovalStep) setManifest(m *backup.Manifest) { s.manifest = m }
 
 func (s *commandRemovalStep) Run() error {
+	if s.h.ID == command.GUICommand {
+		var err error
+		s.undo, err = command.RemoveManagedWithRollback(s.homeDir, s.managedAdapters())
+		return err
+	}
 	for _, a := range s.adapters {
 		commandsDir := a.CommandsDir(s.homeDir)
-		if commandsDir == "" {
-			// Adapter does not support commands; skip silently.
+		if commandsDir == "" || !s.h.SupportsAgent(a.Agent()) {
 			continue
 		}
-		relPath := command.RelPathForVariant(a.VariantKey())
+		relPath := command.RelPathForHarness(s.h.ID, a.VariantKey())
 		if relPath == "" {
 			// Unknown variant — no command file to remove; skip silently.
 			continue
 		}
-		commandPath := filepath.Join(commandsDir, relPath)
-		if err := commandRemovalFn(commandPath); err != nil {
+		if err := commandRemovalFn(filepath.Join(commandsDir, relPath)); err != nil {
 			return fmt.Errorf("command removal for harness %q on agent %q: %w", s.h.ID, a.Agent(), err)
 		}
 	}
 	return nil
 }
 
+func (s *commandRemovalStep) managedAdapters() []command.AgentAdapter {
+	var adapters []command.AgentAdapter
+	for _, a := range s.adapters {
+		if s.h.SupportsAgent(a.Agent()) {
+			adapters = append(adapters, a)
+		}
+	}
+	return adapters
+}
+
 func (s *commandRemovalStep) Rollback() error {
+	if s.h.ID == command.GUICommand {
+		if s.undo == nil {
+			return nil
+		}
+		return s.undo()
+	}
 	if s.manifest == nil {
 		return nil
 	}

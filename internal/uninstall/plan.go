@@ -10,6 +10,7 @@ import (
 	"github.com/Group-Active-IA/active-stack/internal/harness/autosync"
 	"github.com/Group-Active-IA/active-stack/internal/harness/command"
 	"github.com/Group-Active-IA/active-stack/internal/harness/config"
+	"github.com/Group-Active-IA/active-stack/internal/harness/skill"
 	"github.com/Group-Active-IA/active-stack/internal/model"
 	"github.com/Group-Active-IA/active-stack/internal/pipeline"
 )
@@ -126,11 +127,20 @@ func BuildPlan(cat Catalog, intent Intent, opts Options) (Plan, error) {
 		}
 	}
 
+	targets := slices.Clone(snapshotPaths)
+	for _, step := range applySteps {
+		if s, ok := step.(*commandRemovalStep); ok && s.h.ID == command.GUICommand {
+			targets = append(targets, command.ManagedTargets(s.homeDir, s.managedAdapters())...)
+		}
+		if s, ok := step.(*skillRemovalStep); ok && s.h.ID == skill.ActiveUI {
+			targets = append(targets, skill.ActiveUITargets(s.h, s.managedAdapters(), s.homeDir)...)
+		}
+	}
 	return Plan{
 		StagePlan: pipeline.StagePlan{
 			Prepare: prepareSteps,
 			Apply:   applySteps,
-			Targets: snapshotPaths,
+			Targets: targets,
 		},
 		OnProgress: opts.OnProgress,
 	}, nil
@@ -233,6 +243,10 @@ func collectUninstallPaths(adapters []AgentAdapter, homeDir string, harnesses []
 				}
 			}
 		case model.HarnessSkill:
+			if h.ID == skill.ActiveUI {
+				// The owned skill snapshots and compensates only its document.
+				continue
+			}
 			for _, a := range adapters {
 				add(filepath.Join(a.SkillsDir(homeDir), h.ID))
 			}
@@ -245,14 +259,17 @@ func collectUninstallPaths(adapters []AgentAdapter, homeDir string, harnesses []
 				}
 			}
 		case model.HarnessCommand:
+			if h.ID == command.GUICommand {
+				continue // the command step backs up only the file it removes
+			}
 			// Command harnesses write a single file per adapter under CommandsDir.
 			// Skip adapters with empty CommandsDir or unknown VariantKey.
 			for _, a := range adapters {
 				commandsDir := a.CommandsDir(homeDir)
-				if commandsDir == "" {
+				if commandsDir == "" || !h.SupportsAgent(a.Agent()) {
 					continue
 				}
-				relPath := command.RelPathForVariant(a.VariantKey())
+				relPath := command.RelPathForHarness(h.ID, a.VariantKey())
 				if relPath == "" {
 					continue
 				}

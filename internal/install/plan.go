@@ -9,8 +9,10 @@ import (
 	"strings"
 
 	"github.com/Group-Active-IA/active-stack/internal/backup"
+	"github.com/Group-Active-IA/active-stack/internal/harness/command"
 	cfginstaller "github.com/Group-Active-IA/active-stack/internal/harness/config"
 	"github.com/Group-Active-IA/active-stack/internal/harness/external"
+	"github.com/Group-Active-IA/active-stack/internal/harness/skill"
 	"github.com/Group-Active-IA/active-stack/internal/model"
 	"github.com/Group-Active-IA/active-stack/internal/pipeline"
 	"github.com/Group-Active-IA/active-stack/internal/planner"
@@ -185,11 +187,20 @@ func BuildPlan(cat Catalog, intent Intent, opts Options) (Plan, error) {
 		applySteps = append(applySteps, &verifyStep{fn: opts.VerifyHook})
 	}
 
+	targets := slices.Clone(writePaths.Paths)
+	for _, step := range applySteps {
+		if s, ok := step.(*commandStep); ok && s.h.ID == command.GUICommand {
+			targets = append(targets, command.ManagedTargets(s.homeDir, toCommandAdapters(s.adapters))...)
+		}
+		if s, ok := step.(*skillStep); ok && s.h.ID == skill.ActiveUI {
+			targets = append(targets, skill.ActiveUITargets(s.h, toSkillAdapters(s.adapters), s.homeDir)...)
+		}
+	}
 	return Plan{
 		StagePlan: pipeline.StagePlan{
 			Prepare: prepareSteps,
 			Apply:   applySteps,
-			Targets: writePaths.Paths,
+			Targets: targets,
 		},
 		OnProgress: opts.OnProgress,
 	}, nil
@@ -337,6 +348,10 @@ func collectWritePaths(adapters []AgentAdapter, effectiveBase string, target mod
 				}
 			}
 		case model.HarnessSkill:
+			if h.ID == skill.ActiveUI {
+				// The owned skill snapshots and compensates only its document.
+				continue
+			}
 			for _, a := range adapters {
 				// SkillsDir is a directory path — must be tracked as a dir hint.
 				addDir(resolvedSkillsDir(a, effectiveBase, target))
@@ -349,8 +364,13 @@ func collectWritePaths(adapters []AgentAdapter, effectiveBase string, target mod
 			}
 		case model.HarnessCommand:
 			for _, a := range adapters {
-				// CommandsDir is a directory — track as dir hint so rollback can RemoveAll.
-				addDir(resolvedCommandsDir(a, effectiveBase, target))
+				dir := resolvedCommandsDir(a, effectiveBase, target)
+				// ui-command handles backup and rollback at the actual write.
+				// Record only the legacy command leaf, since both harnesses
+				// share a directory that must survive a sibling's rollback.
+				if rel := command.RelPathForHarness(h.ID, a.VariantKey()); h.ID != command.GUICommand && dir != "" && rel != "" && h.SupportsAgent(a.Agent()) {
+					addFile(filepath.Join(dir, rel))
+				}
 			}
 		}
 		cloudWritePaths(h, adapters, effectiveBase, target, addFile)
@@ -581,10 +601,11 @@ func buildHarnessStep(h model.Harness, adapters []AgentAdapter, opts Options, ef
 
 	case model.HarnessCommand:
 		return &commandStep{
-			h:         h,
-			adapters:  stepAdapters,
-			homeDir:   effectiveBase,
-			backupDir: filepath.Join(effectiveBase, ".active-stack", "backups", "commands", h.ID),
+			h:          h,
+			adapters:   stepAdapters,
+			homeDir:    effectiveBase,
+			backupDir:  filepath.Join(effectiveBase, ".active-stack", "backups", "commands", h.ID),
+			backupHome: resolveSnapshotHomeDir(opts),
 		}, nil
 
 	default:

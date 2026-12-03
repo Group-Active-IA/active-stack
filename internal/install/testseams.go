@@ -154,7 +154,9 @@ func SetMCPWriteFn(fn func(mcp model.MCP, configPath string, strategy model.MCPS
 // Injected fake avoids real filesystem writes during pipeline-only tests.
 func SetCommandInstallFn(fn func(adapters []AgentAdapter, homeDir, backupDir string) error) (restore func()) {
 	old := commandInstallFn
-	commandInstallFn = fn
+	commandInstallFn = func(_ string, adapters []AgentAdapter, homeDir, backupDir string) error {
+		return fn(adapters, homeDir, backupDir)
+	}
 	return func() { commandInstallFn = old }
 }
 

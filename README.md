@@ -452,7 +452,7 @@ go test ./...                          # suite completa
 
 ## Interfaz visual (en preparación)
 
-Hay una propuesta para sumar una interfaz visual a Active Stack. Todavía no tiene código. Para conocerla y saber cómo participar, empezá por el [índice de la interfaz](docs/gui/index.md).
+La interfaz visual se integra en `main-UI`. La [guía para abrir el panel](docs/gui/abrir-panel.md) cubre el lanzador y los accesos desde agentes. El [índice de la interfaz](docs/gui/index.md) reúne las decisiones y el seguimiento del trabajo.
 
 ## Licencia
 

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/Group-Active-IA/active-stack/assets"
 	"github.com/Group-Active-IA/active-stack/internal/agents/claude"
 	"github.com/Group-Active-IA/active-stack/internal/backup"
 	cmdinstaller "github.com/Group-Active-IA/active-stack/internal/harness/command"
@@ -119,13 +120,14 @@ var skillInstallFn = func(
 }
 
 type skillStep struct {
-	h          model.Harness
-	adapters   []AgentAdapter
-	homeDir    string
-	backupDir  string
-	embeddedFS fs.FS
-	runner     skillRunner
-	manifest   *backup.Manifest
+	managedUndo func() error
+	h           model.Harness
+	adapters    []AgentAdapter
+	homeDir     string
+	backupDir   string
+	embeddedFS  fs.FS
+	runner      skillRunner
+	manifest    *backup.Manifest
 	// bestEffort mirrors h.BestEffort: when true a Run() failure is soft
 	// (warning emitted, nil returned) so the pipeline does not abort/rollback.
 	bestEffort bool
@@ -139,6 +141,16 @@ func (s *skillStep) setManifest(m *backup.Manifest) { s.manifest = m }
 
 func (s *skillStep) Run() error {
 	skill := toSkillAdapters(s.adapters)
+	if s.h.ID == skillinstaller.ActiveUI {
+		bundle := s.embeddedFS
+		if bundle == nil {
+			bundle = assets.SkillsFS
+		}
+		installer := skillinstaller.NewInstaller(s.runner, bundle)
+		_, undo, err := installer.InstallActiveUI(s.h, skill, s.homeDir)
+		s.managedUndo = undo
+		return err
+	}
 	_, err := skillInstallFn(s.runner, s.embeddedFS, context.Background(), s.h, skill, s.homeDir, s.backupDir)
 	if err == nil {
 		return nil
@@ -164,6 +176,9 @@ func (s *skillStep) Run() error {
 }
 
 func (s *skillStep) Rollback() error {
+	if s.managedUndo != nil {
+		return s.managedUndo()
+	}
 	if s.manifest == nil {
 		return nil
 	}
@@ -505,36 +520,50 @@ func toCommandAdapters(adapters []AgentAdapter) []cmdinstaller.AgentAdapter {
 // commandInstallFn is the backing function for command installation.
 // It is a package-level variable so tests can inject a fake without real writes.
 var commandInstallFn = func(
+	harnessID string,
 	adapters []AgentAdapter,
 	homeDir, backupDir string,
 ) error {
 	ins := cmdinstaller.NewInstaller(embeddedCommandsFS)
 	cmdAdapters := toCommandAdapters(adapters)
-	_, err := ins.Install(cmdAdapters, homeDir, backupDir)
+	_, err := ins.InstallForHarness(harnessID, cmdAdapters, homeDir, backupDir)
 	return err
 }
 
 // embeddedCommandsFS is the fs.FS for command assets. It is set via
 // WithEmbeddedCommandsFS so the production binary passes assets.CommandsFS.
-// When nil, commandInstallFn falls back to an empty FS (nothing installed).
 var embeddedCommandsFS fs.FS
 
 type commandStep struct {
-	h         model.Harness
-	adapters  []AgentAdapter
-	homeDir   string
-	backupDir string
-	manifest  *backup.Manifest
+	h          model.Harness
+	adapters   []AgentAdapter
+	homeDir    string
+	backupDir  string
+	backupHome string
+	manifest   *backup.Manifest
+	undo       func() error
 }
 
 func (s *commandStep) ID() string                     { return "command:" + s.h.ID }
 func (s *commandStep) setManifest(m *backup.Manifest) { s.manifest = m }
 
 func (s *commandStep) Run() error {
-	return commandInstallFn(s.adapters, s.homeDir, s.backupDir)
+	if s.h.ID == cmdinstaller.GUICommand {
+		ins := cmdinstaller.NewInstaller(embeddedCommandsFS)
+		var err error
+		s.undo, err = ins.InstallManagedWithRollback(toCommandAdapters(s.adapters), s.homeDir, s.backupHome)
+		return err
+	}
+	return commandInstallFn(s.h.ID, s.adapters, s.homeDir, s.backupDir)
 }
 
 func (s *commandStep) Rollback() error {
+	if s.h.ID == cmdinstaller.GUICommand {
+		if s.undo == nil {
+			return nil
+		}
+		return s.undo()
+	}
 	if s.manifest == nil {
 		return nil
 	}

@@ -341,7 +341,7 @@ func TestForMode_CustomReturnsOnlyGlobal(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load(): %v", err)
 	}
-	const wantFoundationGlobal = 23
+	const wantFoundationGlobal = 25
 	got := c.ForMode(model.ModeCustom)
 	if len(got) != wantFoundationGlobal {
 		t.Errorf("custom mode returned %d harnesses, want %d foundation-global", len(got), wantFoundationGlobal)
@@ -370,9 +370,9 @@ func TestForMode_ExcludesStarterOnlyHarnesses(t *testing.T) {
 		mode      model.InstallMode
 		wantCount int
 	}{
-		{model.ModeLite, 7},
-		{model.ModeFull, 23},
-		{model.ModeCustom, 23},
+		{model.ModeLite, 9},
+		{model.ModeFull, 25},
+		{model.ModeCustom, 25},
 	}
 
 	for _, tc := range cases {

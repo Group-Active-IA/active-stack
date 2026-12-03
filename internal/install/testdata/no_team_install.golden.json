@@ -78,7 +78,9 @@
     ".claude.json": "3e12ef40ad168df0aea972019694698106dd5e29ad499c522b83e183b8c26be4",
     ".claude/CLAUDE.md": "e0e50e15697bb6f1edc2e4721d37265fc0bfae44c0bb23a16cbda8e53cae459d",
     ".claude/commands/active/starter-add.md": "c53734725cc53c59887241b1a38d31756ab8e8e000c4bd93d4bcc9206a774bbc",
+    ".claude/commands/active/ui.md": "ec324431feee9af80ced55dc755574b0a8af80491dc2833c9d2f190a398176aa",
     ".claude/settings.json": "431891234246a898a7b2e7761c104c409a42878aaf929f57cc885ca4c1eb14ca",
+    ".claude/skills/active-ui/SKILL.md": "657117b8fec210a6a9be733c0b3da8040e6848b47aee82c1d58c716fa027fcd6",
     ".claude/skills/sdd-orchestrator/SKILL.md": "637400b845cdd76054eb72a94f69291d90f54fdb4e331ac4194491a5594261f9",
     ".claude/skills/sdd-orchestrator/modules/artifacts.md": "a1c70ff90040cad4cd580f6a94281b18de16143ad6a72a0301706674792fb247",
     ".claude/skills/sdd-orchestrator/modules/bounded-command-output.md": "fcc5b089881d48ad6e466d250bb9825aa6e5bc81f06b8d98f9e9e5290494c0e9",
@@ -95,6 +97,7 @@
     ".gemini/config/mcp_config.json": "ce47fff1621e9323ea84133cdbb3df229d026fde54c49a891a447b26b47735a9"
   },
   "lite/codex": {
+    ".agents/skills/active-ui/SKILL.md": "657117b8fec210a6a9be733c0b3da8040e6848b47aee82c1d58c716fa027fcd6",
     ".agents/skills/sdd-orchestrator/.active-stack-managed.json": "18077d59e76c7ce34fb5709037de8ea275e7728b6a656a1c610bc077404abdd4",
     ".agents/skills/sdd-orchestrator/SKILL.md": "43ba7376c8e60bd523044d506073e8f4d8a9bc39bb50c46d669d6a8b90b982b9",
     ".agents/skills/sdd-orchestrator/agents/openai.yaml": "83f31288abcfbf75996693608a61b9b803c0c2a12805a750611b4ce764986f7e",
@@ -125,6 +128,7 @@
     ".codex/config.toml": "2b22e2d2c0b4d3f7a193655ec195005c5bcadbaf320653cbc1bda647d0b15727",
     ".config/opencode/AGENTS.md": "3f049325f7b2031a9d08c12bdd154aaeb9ffca16cbfde644b10484a8da8a7b72",
     ".config/opencode/commands/active-starter-add.md": "860e8c3756c50e42eb329b056c18597e157fd484de3478fd141c78ec21a547df",
+    ".config/opencode/commands/active-ui.md": "6d9c6b7355950a83169c53a354ca0d334c3522f2a774522c1b40b7e9378108d8",
     ".config/opencode/opencode.json": "7f3766eb4b6f274cecfa5329d6d44f58276f445f4fe3d335801c24f4eabae668",
     ".gemini/config/AGENTS.md": "3f049325f7b2031a9d08c12bdd154aaeb9ffca16cbfde644b10484a8da8a7b72",
     ".gemini/config/mcp_config.json": "ce47fff1621e9323ea84133cdbb3df229d026fde54c49a891a447b26b47735a9"
