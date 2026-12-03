@@ -10,7 +10,11 @@ const close = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "clos
 beforeEach(() => {
   Object.defineProperties(HTMLDialogElement.prototype, {
     showModal: { configurable: true, value(this: HTMLDialogElement) { this.open = true; } },
-    close: { configurable: true, value(this: HTMLDialogElement) { this.open = false; } },
+    close: { configurable: true, value(this: HTMLDialogElement) {
+      if (!this.open) return;
+      this.open = false;
+      this.dispatchEvent(new Event("close"));
+    } },
   });
 });
 afterEach(() => {
@@ -31,7 +35,10 @@ describe("registro de proyectos", () => {
       .mockResolvedValueOnce(Response.json({ git: true, openSpec: false, foundation: false,
         gitInfo: { available: true, branch: "feature/demo", detached: false, worktrees: 1 }, checks: [
           { id: "git", status: "present", source: ".git" },
+          { id: "foundation", status: "missing", source: ".active-orchestrator-state.json" },
           { id: "roadmap", status: "missing", source: "CHANGES.md" },
+          { id: "design", status: "missing", source: "design-system/README.md" },
+          { id: "openSpec", status: "missing", source: "openspec" },
           { id: "agentRules", status: "unreadable", source: "AGENTS.md" },
         ],
       }))
@@ -43,6 +50,7 @@ describe("registro de proyectos", () => {
     fireEvent.click(screen.getByRole("button", { name: "Usar esta carpeta" }));
     expect(await screen.findByText("Detectado")).toBeDefined();
     expect(screen.getByText("feature/demo")).toBeDefined();
+    expect(screen.getByText(".git").closest("dl")?.querySelectorAll("dt")).toHaveLength(6);
     expect(screen.getByText("CHANGES.md").closest("div")?.textContent).toContain("Sin detectar");
     expect(screen.getByText("AGENTS.md").closest("div")?.textContent).toContain("No se pudo leer");
     expect(enviar).toHaveBeenCalledTimes(3);
@@ -168,6 +176,59 @@ describe("registro de proyectos", () => {
     expect(proyecto.getAttribute("href")).toBe("#/proyectos/id/resumen");
     fireEvent.click(proyecto);
     await vi.waitFor(() => expect(location.hash).toBe("#/proyectos/id/resumen"));
+  });
+
+  it("abre el alta desde el tablero y al cerrar con Escape vuelve al disparador y conserva la búsqueda", async () => {
+    const enviar = vi.fn().mockResolvedValue(Response.json({ installedAgents: 0, projects: [] }));
+    render(<ProveedorIdioma inicial="es"><ListaProyectos enviar={enviar} /></ProveedorIdioma>);
+    const busqueda = await screen.findByRole("searchbox", { name: "Buscar proyectos" }) as HTMLInputElement;
+    fireEvent.change(busqueda, { target: { value: "demo" } });
+
+    const enlace = screen.getByRole("link", { name: "Agregar proyecto" });
+    enlace.focus();
+    fireEvent.click(enlace);
+    const modal = screen.getByRole<HTMLDialogElement>("dialog", { name: "Agregar proyecto" });
+    expect(within(modal).getByRole("heading", { name: "Agregar proyecto" })).toBe(document.activeElement);
+    expect(location.hash).toBe("");
+
+    if (fireEvent(modal, new Event("cancel", { cancelable: true }))) modal.close();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(enlace).toBe(document.activeElement);
+    expect(busqueda.value).toBe("demo");
+    expect(enlace.getAttribute("href")).toBe("#/proyectos/nuevo");
+  });
+
+  it("mantiene el alta abierta al cerrar la confirmación anidada y registra al confirmarla", async () => {
+    let completarAlta: (respuesta: Response) => void = () => {};
+    const enviar = vi.fn()
+      .mockResolvedValueOnce(Response.json({ installedAgents: 0, projects: [] }))
+      .mockResolvedValueOnce(Response.json({ path: "", display: "/home", children: [] }))
+      .mockImplementationOnce(() => new Promise<Response>(resolver => { completarAlta = resolver; }));
+    render(<ProveedorIdioma inicial="es"><ListaProyectos enviar={enviar} /></ProveedorIdioma>);
+    fireEvent.click(screen.getByRole("link", { name: "Agregar proyecto" }));
+    const alta = screen.getByRole<HTMLDialogElement>("dialog", { name: "Agregar proyecto" });
+    fireEvent.click(within(alta).getByRole("button", { name: /Crear carpeta nueva/ }));
+    fireEvent.change(within(alta).getByLabelText("Nombre del proyecto"), { target: { value: "demo" } });
+    fireEvent.click(within(alta).getByRole("button", { name: "Elegir carpeta" }));
+    const selector = within(alta).getByRole("dialog", { name: "Elegir carpeta" });
+    await within(selector).findByText("/home");
+    fireEvent.click(within(selector).getByRole("button", { name: "Usar esta carpeta" }));
+    expect(alta.open).toBe(true);
+
+    const continuar = within(alta).getByRole("button", { name: "Continuar" });
+    fireEvent.click(continuar);
+    const confirmacion = within(alta).getByRole<HTMLDialogElement>("dialog", { name: "Crear carpeta" });
+    if (fireEvent(confirmacion, new Event("cancel", { cancelable: true }))) confirmacion.close();
+    expect(alta.open).toBe(true);
+    expect(enviar).toHaveBeenCalledTimes(2);
+
+    fireEvent.click(continuar);
+    fireEvent.click(within(confirmacion).getByRole("button", { name: "Confirmar" }));
+    expect(JSON.parse(enviar.mock.calls[2]?.[1]?.body)).toEqual({ action: "create", path: "", name: "demo", confirmed: true });
+    expect(fireEvent(confirmacion, new Event("cancel", { cancelable: true }))).toBe(false);
+    expect(confirmacion.open).toBe(true);
+    completarAlta(Response.json({ id: "demo-id", name: "demo", path: "/home/demo" }));
+    await vi.waitFor(() => expect(location.hash).toBe("#/proyectos/demo-id/resumen"));
   });
 
   it("muestra contadores reales, filtra proyectos y enlaza una revisión al chat que la pidió", async () => {
