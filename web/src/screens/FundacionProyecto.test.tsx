@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProveedorIdioma } from "../i18n/idioma";
 import { FundacionProyecto } from "./FundacionProyecto";
 
+vi.mock("./TerminalViewport", () => ({ TerminalMedicion: () => null, medirTerminal: async () => ({columns:74, rows:29}) }));
+
 const showModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "showModal");
 const close = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "close");
 beforeEach(() => {
@@ -21,10 +23,12 @@ afterEach(() => {
   location.hash = "";
 });
 
+const proyecto = { id: "demo", name: "Proyecto de ejemplo", path: "/proyectos/demo" };
 const plan = {
   status: "available", version: 5, step: "team-mode",
   phases: [
-    {id:"team-mode",status:"in_progress",action:"team"},
+    {id:"team-mode",status:"in_progress",action:"team",required:true,skill:"active-orchestrator",
+      purpose:"Define the team",requirements:"Local roadmap",variants:["new","reuse"]},
     {id:"memory-policy",status:"deferred",action:"memory"},
     {id:"roadmap",status:"pending",action:null},
   ],
@@ -40,28 +44,42 @@ describe("Fundación", () => {
       .mockResolvedValueOnce(Response.json(plan))
       .mockResolvedValueOnce(Response.json({command:"$active-orchestrator team",launchable:true}))
       .mockResolvedValueOnce(Response.json({command:"$active-orchestrator team",launchable:true,session:{id:"session-id"}}));
-    render(<ProveedorIdioma inicial="es"><FundacionProyecto project="demo" enviar={pedir}/></ProveedorIdioma>);
+    render(<ProveedorIdioma inicial="es"><FundacionProyecto proyecto={proyecto} enviar={pedir}/></ProveedorIdioma>);
     expect(await screen.findByText("En curso")).toBeDefined();
     expect(screen.getByText("Diferida")).toBeDefined();
-    const fases = screen.getByLabelText("Fase");
-    expect(within(fases).queryByRole("option", {name:"Roadmap"})).toBeNull();
-    fireEvent.click(screen.getByRole("button", {name:"Revisar pedido"}));
+    const equipo = screen.getByRole("region", {name:"Modo de equipo"});
+    expect(within(equipo).getByText("Define the team")).toBeDefined();
+    expect(within(equipo).getByText("Local roadmap")).toBeDefined();
+    expect(within(equipo).getByText("Obligatoria")).toBeDefined();
+    expect(within(equipo).getByText("active-orchestrator")).toBeDefined();
+    expect(within(equipo).getByText("reuse")).toBeDefined();
+    const roadmap = screen.getByRole("region", {name:"Roadmap"});
+    expect(within(roadmap).queryByRole("button")).toBeNull();
+    expect(within(roadmap).getByText(/no tiene un pedido individual/)).toBeDefined();
+    fireEvent.click(within(equipo).getByRole("button", {name:"Revisar pedido"}));
     expect(await screen.findByText("$active-orchestrator team")).toBeDefined();
+    const pedido = within(screen.getByRole("dialog"));
+    expect(pedido.getByText(proyecto.name)).toBeDefined();
+    expect(pedido.getByText(proyecto.path)).toBeDefined();
     expect(pedir).toHaveBeenCalledTimes(2);
     expect(JSON.parse(pedir.mock.calls[1]?.[1]?.body)).toEqual({ phase:"team-mode",agent:"codex",confirmed:false });
     fireEvent.click(screen.getByRole("button", {name:"Abrir terminal"}));
-    await vi.waitFor(() => expect(location.hash).toBe("#/sesiones"));
+    await vi.waitFor(() => expect(location.hash).toBe("#/proyectos/demo/sesiones"));
     expect(sessionStorage.getItem("active-stack.terminal-selection.demo")).toBe("session-id");
-    expect(JSON.parse(pedir.mock.calls[2]?.[1]?.body)).toEqual({ phase:"team-mode",agent:"codex",confirmed:true });
+    expect(JSON.parse(pedir.mock.calls[2]?.[1]?.body)).toEqual({ phase:"team-mode",agent:"codex",confirmed:true,columns:74,rows:29 });
   });
 
   it("deja visible el pedido en clientes sin terminal", async () => {
     const pedir = vi.fn().mockResolvedValueOnce(Response.json(plan))
       .mockResolvedValueOnce(Response.json({command:"/active-orchestrator:team",launchable:false}));
-    render(<ProveedorIdioma inicial="es"><FundacionProyecto project="demo" enviar={pedir}/></ProveedorIdioma>);
-    fireEvent.change(await screen.findByLabelText("Agente"),{target:{value:"antigravity"}});
-    fireEvent.click(screen.getByRole("button",{name:"Revisar pedido"}));
+    render(<ProveedorIdioma inicial="es"><FundacionProyecto proyecto={proyecto} enviar={pedir}/></ProveedorIdioma>);
+    fireEvent.change(await screen.findByLabelText("Agente para las fases"),{target:{value:"antigravity"}});
+    const memoria = screen.getByRole("region", {name:"Política de memoria"});
+    fireEvent.click(within(memoria).getByRole("button",{name:"Revisar pedido"}));
     expect(await screen.findByText("/active-orchestrator:team")).toBeDefined();
     expect(screen.queryByRole("button",{name:"Abrir terminal"})).toBeNull();
+    fireEvent.click(screen.getByRole("button",{name:"Volver"}));
+    expect(pedir).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(pedir.mock.calls[1]?.[1]?.body)).toEqual({ phase:"memory-policy",agent:"antigravity",confirmed:false });
   });
 });

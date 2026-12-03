@@ -1,0 +1,76 @@
+:root {
+  accent-color: var(--as-color-accent);
+}
+
+.as-field {
+  display: grid;
+  gap: var(--as-space-2);
+  min-width: 0;
+  color: var(--as-color-text);
+  font-weight: var(--as-weight-medium);
+}
+
+.as-field-control {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.25rem;
+  padding: var(--as-space-2) var(--as-space-3);
+  border: 1px solid var(--as-color-control-border);
+  border-radius: var(--as-radius-md);
+  background: var(--as-color-surface);
+  color: var(--as-color-text);
+  font: inherit;
+  font-weight: var(--as-weight-regular);
+}
+
+.as-field-control::placeholder { color: var(--as-color-text-muted); }
+
+select.as-field-control:not([multiple], [size]) {
+  appearance: none;
+  padding-inline-end: var(--as-space-6);
+  background-image: url("./assets/chevron.svg");
+  background-repeat: no-repeat;
+  background-size: 1rem;
+  background-position: right var(--as-space-3) center;
+}
+
+select.as-field-control:dir(rtl):not([multiple], [size]) {
+  background-position: left var(--as-space-3) center;
+}
+
+textarea.as-field-control { resize: vertical; }
+
+.as-field-control:read-only:is(input:not([type="file"]), textarea) {
+  background-color: var(--as-color-surface-subtle);
+}
+
+.as-field-control:is([aria-invalid="true"], :user-invalid) {
+  border-color: var(--as-color-danger);
+}
+
+.as-field-control:disabled {
+  background-color: var(--as-color-surface-sunken);
+  color: var(--as-color-text-faint);
+  cursor: not-allowed;
+}
+
+.as-field-control::file-selector-button {
+  border: 1px solid var(--as-color-control-border);
+  border-radius: var(--as-radius-sm);
+  margin-inline-end: var(--as-space-2);
+  background: var(--as-color-surface-subtle);
+  color: inherit;
+  font: inherit;
+}
+
+.as-field-control:not(:disabled)::file-selector-button { cursor: pointer; }
+
+@media (forced-colors: active) {
+  select.as-field-control:not([multiple], [size]) {
+    appearance: auto;
+    background-image: none;
+    padding-inline-end: var(--as-space-3);
+  }
+}

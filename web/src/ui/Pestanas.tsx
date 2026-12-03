@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Boton } from "./Boton";
 import estilos from "./Pestanas.module.css";
 
 export interface Pestana {
@@ -75,7 +76,9 @@ export function Pestanas({ etiqueta, pestanas, inicial = 0 }: { etiqueta: string
     <div>
       <div role="tablist" aria-label={etiqueta} className={estilos.lista}>
         {pestanas.map((p, i) => (
-          <button
+          <Boton
+            variante="fantasma"
+            tamano="sm"
             key={p.id}
             ref={(el) => {
               botones.current[i] = el;
@@ -91,7 +94,7 @@ export function Pestanas({ etiqueta, pestanas, inicial = 0 }: { etiqueta: string
             onKeyDown={alTeclear}
           >
             {p.etiqueta}
-          </button>
+          </Boton>
         ))}
       </div>
       {pestanas.map((p, i) => (

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { fetchAPI } from "../generic/api";
 import { useIdioma } from "../i18n/idioma";
-import { Aviso, Boton, EstadoCarga, EstadoVacio, Insignia } from "../ui";
+import { Aviso, Boton, Campo, EstadoCarga, EstadoVacio, Insignia } from "../ui";
 import { cargarMaquina, type LecturaMaquina } from "./datosMaquina";
 import estilos from "./OperacionesMaquina.module.css";
 
@@ -162,31 +162,23 @@ export function OperacionesMaquina() {
         </section>
         <section className={estilos.tarjeta}>
           <h2>{t("operacion.titulo")}</h2>
-          <label>{t("operacion.accion")}
-            <select value={accion} onChange={evento => setAccion(evento.target.value as Operacion)}>
-              {acciones.map(item => <option key={item} value={item}>{t(`operacion.accion.${item}`)}</option>)}
-            </select>
-          </label>
+          <Campo como="select" etiqueta={t("operacion.accion")} value={accion} onChange={evento => setAccion(evento.target.value as Operacion)}>
+            {acciones.map(item => <option key={item} value={item}>{t(`operacion.accion.${item}`)}</option>)}
+          </Campo>
           {accion === "restore" ? (
-            <label>{t("operacion.backup")}
-              <select value={backup} onChange={evento => setBackup(evento.target.value)}>
-                {datos.maquina.backups.map(item => <option key={item.id} value={item.id}>{item.id} · {formatoFecha.format(new Date(item.createdAt))}</option>)}
-              </select>
-            </label>
+            <Campo como="select" etiqueta={t("operacion.backup")} value={backup} onChange={evento => setBackup(evento.target.value)}>
+              {datos.maquina.backups.map(item => <option key={item.id} value={item.id}>{item.id} · {formatoFecha.format(new Date(item.createdAt))}</option>)}
+            </Campo>
           ) : (
-            <label>{t("maquina.agente")}
-              <select value={agente} onChange={evento => { setAgente(evento.target.value); setComponentes([]); setTier("balanceado"); }}>
-                {datos.agents.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </select>
-            </label>
+            <Campo como="select" etiqueta={t("maquina.agente")} value={agente} onChange={evento => { setAgente(evento.target.value); setComponentes([]); setTier("balanceado"); }}>
+              {datos.agents.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </Campo>
           )}
           {requiereModo && (
-            <label>{t("operacion.modo")}
-              <select value={modo} onChange={evento => setModo(evento.target.value)}>
-                <option value="lite">Lite</option><option value="full">Full</option>
-                <option value="custom">{t("operacion.personalizado")}</option>
-              </select>
-            </label>
+            <Campo como="select" etiqueta={t("operacion.modo")} value={modo} onChange={evento => setModo(evento.target.value)}>
+              <option value="lite">Lite</option><option value="full">Full</option>
+              <option value="custom">{t("operacion.personalizado")}</option>
+            </Campo>
           )}
           {requiereModo && modo === "custom" && configuracion && (
             <fieldset className={estilos.componentes}>
@@ -204,11 +196,9 @@ export function OperacionesMaquina() {
           )}
           {requiereTier && (
             <>
-              <label>{t("operacion.permisos")}
-                <select value={tier} onChange={evento => setTier(evento.target.value as (typeof tiers)[number])}>
-                  {tiers.map(item => <option key={item} value={item}>{t(`operacion.tier.${item}`)}</option>)}
-                </select>
-              </label>
+              <Campo como="select" etiqueta={t("operacion.permisos")} value={tier} onChange={evento => setTier(evento.target.value as (typeof tiers)[number])}>
+                {tiers.map(item => <option key={item} value={item}>{t(`operacion.tier.${item}`)}</option>)}
+              </Campo>
               {tier === "bypass" && <Aviso tono="atencion">{t("operacion.bypassAviso")}</Aviso>}
             </>
           )}

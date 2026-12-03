@@ -1,0 +1,15 @@
+.identidad {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--as-space-3);
+  row-gap: var(--as-space-1);
+  margin: var(--as-space-2) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.carpeta {
+  color: var(--as-color-text-muted);
+  font-family: var(--as-font-mono);
+  font-size: var(--as-text-sm);
+}

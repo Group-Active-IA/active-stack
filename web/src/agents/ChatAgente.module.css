@@ -1,63 +1,115 @@
 .columns {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  align-items: start;
   gap: var(--as-space-4);
 }
 
-.panel {
-  padding: var(--as-space-4);
-  background: var(--as-color-surface);
-  border: 1px solid var(--as-color-line);
-  border-radius: var(--as-radius-lg);
-  min-width: 0;
-}
+.columns[hidden] { display: none; }
+.expanded { grid-template-columns: minmax(0, 1fr); }
 
-.messages {
+.panel {
   display: grid;
   gap: var(--as-space-3);
-  margin-block: var(--as-space-3);
-  max-height: 32rem;
-  overflow: auto;
+  min-width: 0;
+  padding: var(--as-space-4);
+  border: 1px solid var(--as-color-line);
+  border-radius: var(--as-radius-lg);
+  background: var(--as-color-surface);
+  overflow-wrap: anywhere;
 }
 
-.user, .agent {
-  padding: var(--as-space-3);
+.panel h2, .panel > p, .heading p { margin: 0; }
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--as-space-1) var(--as-space-2);
+}
+
+.directory, .meta { color: var(--as-color-text-muted); font-size: var(--as-text-sm); }
+.directory { flex-basis: 100%; }
+
+.messages {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: var(--as-space-3);
+  min-height: clamp(8rem, 24dvh, 14rem);
+  max-height: clamp(12rem, 43dvh, 32rem);
+  overflow: auto;
+  scrollbar-gutter: stable;
+  padding: var(--as-space-2);
+}
+
+.expanded .messages { max-height: clamp(16rem, 65dvh, 44rem); }
+.empty { margin: auto; padding: var(--as-space-3); color: var(--as-color-text-muted); }
+
+.message {
+  min-width: 0;
+  max-width: min(100%, 65ch);
+  padding: var(--as-space-2) var(--as-space-3);
+  border: 1px solid var(--as-color-line);
   border-radius: var(--as-radius-md);
-  background: var(--as-color-surface-sunken);
+  background: var(--as-color-surface);
+  font-size: var(--as-text-md);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .user {
+  align-self: end;
   background: var(--as-color-accent-soft);
 }
 
-.messages p, .panel pre {
+.author { color: var(--as-color-text-secondary); font-size: var(--as-text-sm); }
+.message > :last-child { margin-block-end: 0; }
+.message p, .message ul, .message ol, .message pre { margin-block: var(--as-space-1) var(--as-space-2); }
+.literal { white-space: pre-wrap; }
+.message pre {
+  max-height: 18rem;
+  padding: var(--as-space-2);
+  overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  margin-block: var(--as-space-1);
+  border-radius: var(--as-radius-sm);
+  background: var(--as-color-surface-sunken);
 }
+.message code { font-family: var(--as-font-mono); }
+.message blockquote { margin-inline: 0; padding-inline-start: var(--as-space-3); border-inline-start: 2px solid var(--as-color-line-strong); }
+.message table { border-collapse: collapse; table-layout: fixed; inline-size: 100%; }
+.message :is(th, td) { border: 1px solid var(--as-color-line); padding: var(--as-space-2); text-align: start; }
 
-.panel textarea {
-  display: block;
-  width: 100%;
-  margin-block: var(--as-space-2);
-  font: inherit;
+.composer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--as-space-2);
+  align-items: center;
 }
+.composer .input { block-size: 2.75rem; resize: none; line-height: 1.5; }
+.composer .send { min-height: 2.75rem; }
+.composer p, .pending { grid-column: 1 / -1; margin: 0; }
+.identity { display: flex; flex-wrap: wrap; gap: var(--as-space-1) var(--as-space-2); font-size: var(--as-text-sm); }
+.identity span { color: var(--as-color-text-muted); }
 
 .details {
   display: grid;
   grid-template-columns: minmax(0, auto) minmax(0, 1fr);
   gap: var(--as-space-2) var(--as-space-3);
+  margin: 0;
+  font-size: var(--as-text-md);
 }
-
 .details dt { color: var(--as-color-text-muted); }
-.details dd { margin: 0; overflow-wrap: anywhere; }
-
-.buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--as-space-2);
-}
+.details dd { margin: 0; }
+.actions { display: flex; flex-wrap: wrap; gap: var(--as-space-2); }
 
 @media (max-width: 48rem) {
   .columns { grid-template-columns: minmax(0, 1fr); }
+  .panel { padding: var(--as-space-3); }
+  .messages { max-height: clamp(10rem, 29dvh, 20rem); }
+}
+
+@media (max-width: 26rem) {
+  .composer .input { font-size: 1rem; }
 }

@@ -45,5 +45,10 @@ describe("contraste de los tokens (texto normal, mínimo 4,5:1)", () => {
   it("el foco (accent-bright) se distingue de la superficie: mínimo 3:1 para componentes", () => {
     expect(contraste(color("accent-bright"), color("surface"))).toBeGreaterThanOrEqual(3);
     expect(contraste(color("accent-bright"), color("bg"))).toBeGreaterThanOrEqual(3);
+    expect(contraste(color("accent-bright"), color("side-bg"))).toBeGreaterThanOrEqual(3);
+  });
+
+  it.each(["surface", "bg", "surface-sunken", "side-bg"])("el borde de control contrasta al menos 3:1 sobre %s", fondo => {
+    expect(contraste(color("control-border"), color(fondo))).toBeGreaterThanOrEqual(3);
   });
 });

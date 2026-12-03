@@ -22,7 +22,14 @@ func TestTerminalFixtureProcess(t *testing.T) {
 	if !term.IsTerminal(int(os.Stdin.Fd())) || !term.IsTerminal(int(os.Stdout.Fd())) {
 		t.Fatal("stdio is not a terminal")
 	}
-	fmt.Println("TERMINAL_READY")
+	if os.Getenv("CLAUDECODE") != "" || os.Getenv("CLAUDE_CODE_CHILD_SESSION") != "" || os.Getenv("ACTIVE_STACK_TERMINAL_PROFILE") != "perfil" || os.Getenv("TERM") != "xterm-256color" {
+		t.Fatal("unexpected terminal child environment")
+	}
+	cols, rows, err := term.GetSize(int(os.Stdout.Fd()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fmt.Printf("TERMINAL_READY=%dx%d\n", cols, rows)
 	scanner := bufio.NewScanner(os.Stdin)
 	for scanner.Scan() {
 		switch strings.TrimSpace(scanner.Text()) {
@@ -42,11 +49,15 @@ func TestNativeTerminalInputOutputResizeAndClose(t *testing.T) {
 	if !terminalSupported() {
 		t.Skip("native terminal is not available on this platform")
 	}
+	t.Setenv("TERM", "dumb")
+	t.Setenv("CLAUDECODE", "fixture")
+	t.Setenv("CLAUDE_CODE_CHILD_SESSION", "fixture")
+	t.Setenv("ACTIVE_STACK_TERMINAL_PROFILE", "perfil")
 	bin, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
-	console, err := startTerminal(bin, []string{"-test.run=^TestTerminalFixtureProcess$", "--", terminalFixtureArg}, t.TempDir(), 100, 28)
+	console, err := startTerminal(bin, []string{"-test.run=^TestTerminalFixtureProcess$", "--", terminalFixtureArg}, t.TempDir(), 57, 22)
 	if err != nil {
 		t.Fatalf("start native terminal: %v", err)
 	}
@@ -99,7 +110,7 @@ func TestNativeTerminalInputOutputResizeAndClose(t *testing.T) {
 		}
 	}
 
-	expect("TERMINAL_READY")
+	expect("TERMINAL_READY=57x22")
 	send("probe")
 	expect("TERMINAL_IO_OK")
 	if err := console.Resize(112, 31); err != nil {

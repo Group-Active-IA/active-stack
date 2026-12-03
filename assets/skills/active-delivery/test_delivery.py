@@ -80,12 +80,16 @@ class DeliveryTest(unittest.TestCase):
     def test_work_json_requires_confirmation_and_labels_clickup_observations(self):
         self.configure_team(names_versioned=False)
         (self.root / "CHANGES.md").write_text(
-            "| Ficha | Resultado | Responsable | Estado | Modo |\n"
-            "| --- | --- | --- | --- | --- |\n"
-            "| [R-01](knowledge-base/entrega/R-01.md) | Local | Ana | pendiente | SDD |\n"
-            "| [R-02](knowledge-base/entrega/R-02.md) | Remota | Otro | pendiente | ODD |\n"
-            "| [R-03](knowledge-base/entrega/R-03.md) | Reasignada | Ana | pendiente | SDD |\n",
+            "| Ficha | Resultado | Responsable | Estado | Modo | Depende de |\n"
+            "| --- | --- | --- | --- | --- | --- |\n"
+            "| [R-01](knowledge-base/entrega/R-01.md) | Local | Ana | pendiente | SDD | R-04, #12@abcdef0 |\n"
+            "| [R-02](knowledge-base/entrega/R-02.md) | Remota | Otro | pendiente | ODD | |\n"
+            "| [R-03](knowledge-base/entrega/R-03.md) | Reasignada | Ana | pendiente | SDD | — |\n"
+            "| [R-04](knowledge-base/entrega/R-04.md) | Referencia inválida | Ana | pendiente | ODD | fixture-ghp_NOT_A_TOKEN |\n",
             encoding="utf-8")
+        ficha = self.root / "knowledge-base/entrega/R-02.md"
+        ficha.parent.mkdir(parents=True)
+        ficha.write_text("- **Dependencias:** R-01.\n", encoding="utf-8")
         (self.root / ".active-stack/roadmap-state.json").write_text(json.dumps({"tasks": {
             "R-02": {"observed": {"assignees": ["123"], "status": "en curso", "at": "2026-12-01"}},
             "R-03": {"observed": {"assignees": ["456"], "status": "pendiente", "at": "2026-12-01"}},
@@ -96,7 +100,9 @@ class DeliveryTest(unittest.TestCase):
         self.assertEqual((suggested["suggested"], suggested["fichas"], forged["fichas"]), ("m1", [], []))
         self.assertEqual(confirmed["me"], "m1")
         self.assertEqual([(f["id"], f["source"], f["status"], f["mode"]) for f in confirmed["fichas"]],
-                         [("R-01", "roadmap", "pendiente", "SDD"), ("R-02", "clickupSnapshot", "en curso", "ODD")])
+                         [("R-01", "roadmap", "pendiente", "SDD"), ("R-02", "clickupSnapshot", "en curso", "ODD"),
+                          ("R-04", "roadmap", "pendiente", "ODD")])
+        self.assertEqual([f.get("dependencies") for f in confirmed["fichas"]], [["R-04", "#12@abcdef0"], ["R-01"], None])
         self.assertFalse((self.root / team.ME_LOCAL_PATH).exists())
 
     def test_select_writes_only_local_ignored_identity(self):

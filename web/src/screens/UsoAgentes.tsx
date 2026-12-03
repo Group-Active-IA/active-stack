@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { fetchAPI } from "../generic/api";
 import { useIdioma } from "../i18n/idioma";
-import { Aviso, Boton, EstadoCarga } from "../ui";
-import { proyectoActivo } from "./proyectosApi";
+import { Aviso, Boton, Campo, EstadoCarga } from "../ui";
+import { crearApiProyectos, type Proyecto } from "./proyectosApi";
 import styles from "./UsoAgentes.module.css";
 
 interface Usage {
@@ -27,7 +27,7 @@ interface Window {
   windowDurationMins: number | null;
   resetsAt: number | null;
 }
-interface Quota {primary: Window | null; secondary: Window | null}
+interface Quota {primary?: Window | null; secondary?: Window | null; available?: boolean; reason?: unknown}
 interface Preview {
   evidence: object;
   result: {branch: string; active_seconds: string; total_tokens: number; subscription_api_equivalent_usd: string; pr: {url: string}};
@@ -42,9 +42,18 @@ const copy = {
     no: "No disponible", descargar: "Descargar JSON validado", segundos: "Segundos activos",
     rama: "Rama", pr: "PR fusionado", cerrar: "Cerrar", archivo: "Borrador de evidencia JSON",
     ayuda: "Incluí la rama, intervalos medidos, tarifas y uso en el formato de Active Delivery. La GUI verifica el PR y completa sus datos.",
-    proyecto: "Elegí un proyecto registrado para preparar la evidencia.", proyectos: "Ver proyectos",
+    proyecto: "Proyecto", elegirProyecto: "Seleccioná un proyecto", proyectos: "Ver proyectos",
+    proyectosCargando: "Cargando proyectos", proyectosError: "No se pudieron cargar los proyectos.",
+    proyectosVacio: "Todavía no hay proyectos registrados.",
     error: "No se pudo validar la evidencia. Verificá el borrador, el PR fusionado y la disponibilidad de GitHub CLI y Python.",
     fallo: "No se pudo cargar el uso.", minutos: "min", reinicio: "Se restablece",
+    cupoError: {
+      quota_unsupported: "El agente seleccionado no admite la consulta de cupo.",
+      quota_closed: "El panel se está cerrando. Volvé a abrirlo para consultar el cupo.",
+      quota_subscription: "Iniciá sesión en la CLI del agente para consultar el cupo de tu suscripción.",
+      quota_failed: "No se pudo consultar el cupo. Revisá la sesión del agente e intentá de nuevo.",
+      quota_unavailable: "El agente no informó el cupo restante.",
+    },
   },
   en: {
     carga: "Loading usage", consumo: "Usage by session", sesion: "Session", tokens: "Tokens",
@@ -54,11 +63,22 @@ const copy = {
     no: "Unavailable", descargar: "Download validated JSON", segundos: "Active seconds",
     rama: "Branch", pr: "Merged PR", cerrar: "Close", archivo: "JSON evidence draft",
     ayuda: "Include the branch, measured intervals, rates and usage in Active Delivery format. The GUI verifies the PR and fills in its details.",
-    proyecto: "Choose a registered project to prepare evidence.", proyectos: "View projects",
+    proyecto: "Project", elegirProyecto: "Select a project", proyectos: "View projects",
+    proyectosCargando: "Loading projects", proyectosError: "Projects could not be loaded.",
+    proyectosVacio: "No projects have been registered yet.",
     error: "Could not validate evidence. Check the draft, merged PR, and availability of GitHub CLI and Python.",
     fallo: "Could not load usage.", minutos: "min", reinicio: "Resets",
+    cupoError: {
+      quota_unsupported: "The selected agent does not support quota checks.",
+      quota_closed: "The panel is shutting down. Reopen it to check the quota.",
+      quota_subscription: "Sign in from the agent CLI to check your subscription quota.",
+      quota_failed: "Could not check the quota. Check the agent session and try again.",
+      quota_unavailable: "The agent did not report its remaining quota.",
+    },
   },
 } as const;
+
+type RazonCupo = keyof typeof copy.es.cupoError;
 
 async function read<T>(path: string, init?: RequestInit) {
   const response = await fetchAPI("/api/v1/usage" + path, init);
@@ -74,13 +94,16 @@ export function UsoAgentes() {
   const [sessionID, setSessionID] = useState("");
   const [agent, setAgent] = useState("");
   const [quota, setQuota] = useState<Quota>();
+  const [razonCupo, setRazonCupo] = useState<RazonCupo>();
   const [checking, setChecking] = useState(false);
   const [pullUrl, setPullUrl] = useState("");
   const [file, setFile] = useState<File>();
   const [working, setWorking] = useState(false);
   const [preview, setPreview] = useState<Preview>();
   const [badEvidence, setBadEvidence] = useState(false);
-  const projectId = proyectoActivo();
+  const [proyectos, setProyectos] = useState<Proyecto[] | null>();
+  const [projectId, setProjectId] = useState("");
+  const proyectoSeleccionado = proyectos?.find(proyecto => proyecto.id === projectId);
 
   useEffect(() => {
     const control = new AbortController();
@@ -92,16 +115,29 @@ export function UsoAgentes() {
     }, () => {
       if (!control.signal.aborted) setFailed(true);
     });
+    void crearApiProyectos().listar(control.signal).then(
+      datos => { if (!control.signal.aborted) setProyectos(datos); },
+      () => { if (!control.signal.aborted) setProyectos(null); },
+    );
     return () => control.abort();
   }, []);
 
   async function checkQuota() {
     setQuota(undefined);
+    setRazonCupo(undefined);
     setChecking(true);
     try {
-      setQuota(await read<Quota>("/quota?" + new URLSearchParams({agent})));
+      const result = await read<Quota>("/quota?" + new URLSearchParams({agent}));
+      if (result.available === false) {
+        const {reason} = result;
+        setRazonCupo(typeof reason === "string" && Object.hasOwn(copy.es.cupoError, reason)
+          ? reason as RazonCupo
+          : "quota_unavailable");
+      } else {
+        setQuota(result);
+      }
     } catch {
-      setQuota(undefined);
+      setRazonCupo("quota_failed");
     } finally {
       setChecking(false);
     }
@@ -149,11 +185,11 @@ export function UsoAgentes() {
       <h2>{t.consumo}</h2>
       {!overview && !failed && <EstadoCarga etiqueta={t.carga} />}
       {failed && <Aviso tono="error">{t.fallo}</Aviso>}
-      {Boolean(overview?.sessions.length) && <label>{t.sesion}<select value={sessionID} onChange={event => setSessionID(event.target.value)}>
+      {Boolean(overview?.sessions.length) && <Campo como="select" etiqueta={t.sesion} value={sessionID} onChange={event => setSessionID(event.target.value)}>
         {overview?.sessions.map(session => <option key={session.id} value={session.id}>
           {session.agent} · {time.format(new Date(session.observedAt))}
         </option>)}
-      </select></label>}
+      </Campo>}
       <dl>
         <dt>{selected?.usage && !selected.usage.cumulative ? t.reporte : t.tokens}</dt>
         <dd>{selected?.usage ? <>
@@ -163,13 +199,16 @@ export function UsoAgentes() {
         <dt>{t.cupo}</dt>
         <dd>
           {Boolean(overview?.quotaProviders.length) && <div className={styles.actions}>
-            <select aria-label={t.cupo} disabled={checking} value={agent} onChange={event => {
+            <Campo como="select" className={styles.proveedor} aria-label={t.cupo} disabled={checking} value={agent} onChange={event => {
               setAgent(event.target.value);
               setQuota(undefined);
-            }}>{overview?.quotaProviders.map(provider => <option key={provider.id} value={provider.id}>{provider.name}</option>)}</select>
+              setRazonCupo(undefined);
+            }}>{overview?.quotaProviders.map(provider => <option key={provider.id} value={provider.id}>{provider.name}</option>)}</Campo>
             <Boton enCurso={checking} onClick={() => void checkQuota()}>{t.consulta}</Boton>
           </div>}
-          {windows.length === 0 ? t.no : <ul>{windows.map((window, index) => <li key={index}>
+          {razonCupo && <Aviso tono="error">{t.cupoError[razonCupo]}</Aviso>}
+          {!razonCupo && windows.length === 0 && t.no}
+          {windows.length > 0 && <ul>{windows.map((window, index) => <li key={index}>
             {number.format(window.remainingPercent)}%
             {window.windowDurationMins != null && ` · ${number.format(window.windowDurationMins)} ${t.minutos}`}
             {window.resetsAt != null && ` · ${t.reinicio} ${time.format(window.resetsAt * 1000)}`}
@@ -184,18 +223,34 @@ export function UsoAgentes() {
     </section>
     <section className={styles.panel}>
       <h2>{t.evidencia}</h2>
-      {projectId ? <form onSubmit={event => {event.preventDefault(); void reviewEvidence();}}>
-        <p>{t.ayuda}</p>
-        <label>{t.pr}<input type="url" disabled={working} value={pullUrl} onChange={event => {
-          setPullUrl(event.target.value);
+      {proyectos === undefined && <EstadoCarga etiqueta={t.proyectosCargando} />}
+      {proyectos === null && <Aviso tono="error">{t.proyectosError}</Aviso>}
+      {proyectos?.length === 0 && <p>{t.proyectosVacio} <a href="#/proyectos">{t.proyectos}</a></p>}
+      {Boolean(proyectos?.length) && <form onSubmit={event => {event.preventDefault(); void reviewEvidence();}}>
+        <Campo como="select" etiqueta={t.proyecto} value={projectId} disabled={working} onChange={event => {
+          setProjectId(event.target.value);
+          setPullUrl("");
+          setFile(undefined);
           setPreview(undefined);
-        }} required /></label>
-        <label>{t.archivo}<input type="file" disabled={working} accept=".json,application/json" required onChange={event => {
-          setFile(event.target.files?.[0]);
-          setPreview(undefined);
-        }} /></label>
-        <Boton type="submit" variante="primario" enCurso={working}>{t.revisar}</Boton>
-      </form> : <p>{t.proyecto} <a href="#/proyectos">{t.proyectos}</a></p>}
+          setBadEvidence(false);
+        }}>
+          <option value="">{t.elegirProyecto}</option>
+          {proyectos?.map(p => <option key={p.id} value={p.id}>{p.name} · {p.path}</option>)}
+        </Campo>
+        {proyectoSeleccionado && <>
+          <p className={styles.carpeta}>{proyectoSeleccionado.path}</p>
+          <p>{t.ayuda}</p>
+          <Campo etiqueta={t.pr} type="url" disabled={working} value={pullUrl} onChange={event => {
+            setPullUrl(event.target.value);
+            setPreview(undefined);
+          }} required />
+          <Campo etiqueta={t.archivo} key={projectId} type="file" disabled={working} accept=".json,application/json" required onChange={event => {
+            setFile(event.target.files?.[0]);
+            setPreview(undefined);
+          }} />
+          <Boton type="submit" variante="primario" enCurso={working}>{t.revisar}</Boton>
+        </>}
+      </form>}
       {badEvidence && <Aviso tono="error">{t.error}</Aviso>}
       {preview && <div className={styles.preview} aria-live="polite">
         <h3>{t.vista}</h3>

@@ -48,3 +48,13 @@ func serveScript(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 	_, _ = w.Write(script)
 }
+
+// favicon is the current mark from design-system/assets/logo.svg.
+//
+//go:embed assets/favicon.svg
+var favicon []byte
+
+func serveFavicon(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "image/svg+xml")
+	_, _ = w.Write(favicon)
+}

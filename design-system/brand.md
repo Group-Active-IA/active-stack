@@ -3,7 +3,7 @@
 | Elemento | Valor | Fuente |
 |---|---|---|
 | Nombre del producto | Active Stack | `docs/gui/propuesta.md`; se cambia en `brand.js` |
-| Logo | Provisorio: cuadrado violeta con "AS" | `assets/logo.svg` (TBD: logo definitivo) |
+| Logo | Cuadrado violeta con las iniciales blancas «AS» trazadas en SVG | `assets/logo.svg`; criterio D-9 y VIS-02 de la auditoría |
 | Tono visual | Herramienta técnica, sobria y densa. Barra lateral oscura, contenido claro, un solo acento violeta. | Figma, pantalla "Proyecto · Sesiones · SDD" |
 | Acento | `--as-color-accent` (violeta) | `tokens.css` |
 | Tipografía | Inter; monoespaciada para rutas, comandos y código | Figma (Inter); mono (TBD) |

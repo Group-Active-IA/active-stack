@@ -24,10 +24,12 @@ type ProjectSummary struct {
 	Git           ProjectGit        `json:"git"`
 	Foundation    ProjectFoundation `json:"foundation"`
 	Files         ProjectFiles      `json:"files"`
+	FileStates    map[string]string `json:"fileStates"`
 	Harnesses     ProjectHarnesses  `json:"harnesses"`
 }
 
 type ProjectGit struct {
+	Status         string `json:"status,omitempty"`
 	Available      bool   `json:"available"`
 	Branch         string `json:"branch,omitempty"`
 	Detached       bool   `json:"detached"`
@@ -62,11 +64,12 @@ type ProjectHarnesses struct {
 }
 
 type ProjectHarness struct {
-	ID              string        `json:"id"`
-	Name            string        `json:"name"`
-	Description     LocalizedText `json:"description"`
-	LongDescription LocalizedText `json:"longDescription"`
-	Source          string        `json:"source"`
+	ID               string        `json:"id"`
+	Name             string        `json:"name"`
+	Description      LocalizedText `json:"description"`
+	LongDescription  LocalizedText `json:"longDescription"`
+	Source           string        `json:"source"`
+	InstalledVersion string        `json:"installedVersion,omitempty"`
 }
 
 func (r *ProjectRegistry) Summary(id string, c *catalog.Catalog) (ProjectSummary, error) {
@@ -79,23 +82,61 @@ func (r *ProjectRegistry) Summary(id string, c *catalog.Catalog) (ProjectSummary
 	}
 	defer root.Close()
 
+	fileStates := map[string]string{
+		"roadmap":  projectMarkerStatus(root, "CHANGES.md", false),
+		"openSpec": projectMarkerStatus(root, "openspec", true),
+		"memory":   projectMarkerStatus(root, ".engram/active-stack.json", false),
+		"handoffs": projectMarkerStatus(root, "knowledge-base/entrega", true),
+		"design":   projectMarkerStatus(root, "design-system/README.md", false),
+	}
 	files := ProjectFiles{
-		Roadmap:  projectMarker(root, "CHANGES.md", false),
-		OpenSpec: projectMarker(root, "openspec", true),
-		Memory:   projectMarker(root, filepath.Join(".engram", "active-stack.json"), false),
-		Handoffs: projectMarker(root, filepath.Join("knowledge-base", "entrega"), true),
-		Design:   projectMarker(root, filepath.Join("design-system", "README.md"), false),
+		Roadmap: fileStates["roadmap"] == "present", OpenSpec: fileStates["openSpec"] == "present",
+		Memory: fileStates["memory"] == "present", Handoffs: fileStates["handoffs"] == "present",
+		Design: fileStates["design"] == "present",
 	}
 	return ProjectSummary{
 		SchemaVersion: 1, Name: filepath.Base(root.Name()), Git: projectGit(root),
-		Foundation: projectFoundation(root), Files: files,
+		Foundation: projectFoundationWithMissing(root), Files: files, FileStates: fileStates,
 		Harnesses: projectHarnesses(root, r.home, files, c),
 	}, nil
 }
 
 func projectMarker(root *os.Root, name string, directory bool) bool {
 	info, err := root.Lstat(name)
-	return err == nil && ((directory && info.IsDir()) || (!directory && info.Mode().IsRegular()))
+	return err == nil && hasMarkerType(info, directory)
+}
+
+func projectMarkerStatus(root *os.Root, name string, directory bool) string {
+	info, err := root.Lstat(name)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return "missing"
+	case err != nil || !hasMarkerType(info, directory):
+		return "unreadable"
+	}
+	file, err := openCheckedProjectFile(root, name, info)
+	if err != nil {
+		return "unreadable"
+	}
+	file.Close()
+	return "present"
+}
+
+func hasMarkerType(info os.FileInfo, directory bool) bool {
+	return (directory && info.IsDir()) || (!directory && info.Mode().IsRegular())
+}
+
+func openCheckedProjectFile(root *os.Root, name string, info os.FileInfo) (*os.File, error) {
+	file, err := root.OpenFile(name, os.O_RDONLY|projectReadFlags, 0)
+	if err != nil {
+		return nil, err
+	}
+	opened, err := file.Stat()
+	if err != nil || !os.SameFile(info, opened) {
+		file.Close()
+		return nil, ErrProjectUnavailable
+	}
+	return file, nil
 }
 
 func readSummaryFile(root *os.Root, name string, limit int64) ([]byte, error) {
@@ -106,15 +147,11 @@ func readSummaryFile(root *os.Root, name string, limit int64) ([]byte, error) {
 	if !info.Mode().IsRegular() || info.Size() > limit {
 		return nil, ErrProjectUnavailable
 	}
-	file, err := root.Open(name)
+	file, err := openCheckedProjectFile(root, name, info)
 	if err != nil {
 		return nil, err
 	}
 	defer file.Close()
-	opened, err := file.Stat()
-	if err != nil || !os.SameFile(info, opened) {
-		return nil, ErrProjectUnavailable
-	}
 	data, err := io.ReadAll(io.LimitReader(file, limit+1))
 	if int64(len(data)) > limit {
 		return nil, ErrProjectUnavailable
@@ -125,29 +162,43 @@ func readSummaryFile(root *os.Root, name string, limit int64) ([]byte, error) {
 // Linked worktrees have a .git pointer into another directory. The panel
 // cannot use that pointer as authority to read outside the registered root.
 func projectGit(root *os.Root) ProjectGit {
-	if !projectMarker(root, ".git", true) {
+	marker, err := root.Lstat(".git")
+	if errors.Is(err, os.ErrNotExist) {
+		return ProjectGit{Status: "missing"}
+	}
+	unreadable := ProjectGit{Status: "unreadable"}
+	if err != nil {
+		return unreadable
+	}
+	if !marker.IsDir() {
 		gitfile, err := readSummaryFile(root, ".git", 4096)
 		target, linked := strings.CutPrefix(strings.TrimRight(string(gitfile), "\r\n"), "gitdir: ")
-		return ProjectGit{LinkedMetadata: err == nil && linked && target != "" &&
-			!strings.ContainsAny(target, "\r\n\x00")}
+		if err == nil && linked && target != "" && !strings.ContainsAny(target, "\r\n\x00") {
+			return ProjectGit{Status: "present", LinkedMetadata: true}
+		}
+		return unreadable
 	}
 	repo, err := root.OpenRoot(".git")
 	if err != nil {
-		return ProjectGit{}
+		return unreadable
 	}
 	defer repo.Close()
+	repoInfo, err := repo.Stat(".")
+	if err != nil || !os.SameFile(marker, repoInfo) {
+		return unreadable
+	}
 	head, err := readSummaryFile(repo, "HEAD", 4096)
 	if err != nil {
-		return ProjectGit{}
+		return unreadable
 	}
 	ref := strings.TrimSpace(string(head))
 	if branch, ok := strings.CutPrefix(ref, "ref: refs/heads/"); ok && branch != "" && !strings.ContainsAny(branch, " \t\r\n\x00") {
-		return ProjectGit{Available: true, Branch: branch, Worktrees: worktreeCount(repo)}
+		return ProjectGit{Status: "present", Available: true, Branch: branch, Worktrees: worktreeCount(repo)}
 	}
 	if _, err := hex.DecodeString(ref); err == nil && (len(ref) == 40 || len(ref) == 64) {
-		return ProjectGit{Available: true, Detached: true, Worktrees: worktreeCount(repo)}
+		return ProjectGit{Status: "present", Available: true, Detached: true, Worktrees: worktreeCount(repo)}
 	}
-	return ProjectGit{}
+	return unreadable
 }
 
 func worktreeCount(repo *os.Root) *int {
@@ -172,6 +223,14 @@ func worktreeCount(repo *os.Root) *int {
 }
 
 var phaseID = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
+
+func projectFoundationWithMissing(root *os.Root) ProjectFoundation {
+	state := projectFoundation(root)
+	if state.Status == "unavailable" && projectMarkerStatus(root, ".active-orchestrator-state.json", false) == "missing" {
+		state.Status = "missing"
+	}
+	return state
+}
 
 func projectFoundation(root *os.Root) ProjectFoundation {
 	out := ProjectFoundation{Status: "unavailable", Phases: []ProjectPhase{}}
@@ -236,6 +295,7 @@ func projectFoundation(root *os.Root) ProjectFoundation {
 func projectHarnesses(root *os.Root, home string, files ProjectFiles, c *catalog.Catalog) ProjectHarnesses {
 	out := ProjectHarnesses{Own: []ProjectHarness{}, Inherited: []ProjectHarness{}}
 	own := make(map[string]bool)
+	projectVersions := make(installedHarnessVersions)
 	for id, present := range map[string]bool{
 		"openspec": files.OpenSpec, "roadmap-generator": files.Roadmap,
 		"engram-cloud": files.Memory, "design-system": files.Design,
@@ -249,32 +309,52 @@ func projectHarnesses(root *os.Root, home string, files ProjectFiles, c *catalog
 		for _, agentID := range registry.SupportedAgents() {
 			adapter, _ := registry.Get(agentID)
 			skills := adapter.PathsFor(root.Name(), model.Project).SkillsDir
-			relative, err := filepath.Rel(root.Name(), skills)
-			if err != nil || !filepath.IsLocal(relative) || relative == "." {
-				continue
-			}
 			for _, h := range c.ForAgent(adapter.Agent()) {
-				if h.Type == model.HarnessSkill && projectMarker(root, filepath.Join(relative, h.ID, "SKILL.md"), false) {
+				name := installedSkillPath(root, skills, h.ID)
+				if h.Type == model.HarnessSkill && name != "" && projectMarker(root, name, false) {
 					own[h.ID] = true
+					projectVersions.observe(h.ID, readInstalledSkillVersion(root, name))
 				}
 			}
 		}
 	}
 
 	inherited := make(map[string]bool)
+	inheritedVersions := make(installedHarnessVersions)
 	if state, err := update.LoadState(home); err == nil {
 		out.InheritedAvailable = true
+		machine, _ := os.OpenRoot(home)
+		if machine != nil {
+			defer machine.Close()
+		}
 		for agent, selection := range state.Agents {
+			var selected []model.Harness
 			if selection.Mode == model.ModeCustom {
 				for _, id := range selection.Custom {
 					if h, ok := c.ByID(id); ok && !h.IsStarterOnly() && h.SupportsAgent(agent) {
-						inherited[h.ID] = true
+						selected = append(selected, h)
 					}
 				}
 			} else if selection.Mode.IsValid() {
 				for _, h := range c.ForMode(selection.Mode) {
 					if h.SupportsAgent(agent) {
-						inherited[h.ID] = true
+						selected = append(selected, h)
+					}
+				}
+			}
+			for _, h := range selected {
+				inherited[h.ID] = true
+			}
+			if registry != nil && machine != nil {
+				if adapter, exists := registry.Get(agent); exists {
+					for _, h := range selected {
+						if h.Type != model.HarnessSkill || own[h.ID] {
+							continue
+						}
+						name := installedSkillPath(machine, adapter.SkillsDir(home), h.ID)
+						if name != "" {
+							inheritedVersions.observe(h.ID, readInstalledSkillVersion(machine, name))
+						}
 					}
 				}
 			}
@@ -285,9 +365,11 @@ func projectHarnesses(root *os.Root, home string, files ProjectFiles, c *catalog
 		switch {
 		case own[h.ID]:
 			entry.Source = "project"
+			entry.InstalledVersion = projectVersions.onlyVersion(h.ID)
 			out.Own = append(out.Own, entry)
 		case inherited[h.ID]:
 			entry.Source = "machine"
+			entry.InstalledVersion = inheritedVersions.onlyVersion(h.ID)
 			out.Inherited = append(out.Inherited, entry)
 		}
 	}

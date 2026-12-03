@@ -17,10 +17,26 @@ body {
   line-height: var(--as-leading-body);
 }
 
-h1 {
+h1, h2, h3 {
   margin: 0;
-  font-size: var(--as-text-xl);
   line-height: var(--as-leading-tight);
+  overflow-wrap: anywhere;
+}
+
+h1 {
+  font-size: var(--as-text-2xl);
+}
+
+h2 {
+  margin-block-end: var(--as-space-3);
+  font-size: var(--as-text-lg);
+  font-weight: var(--as-weight-medium);
+}
+
+h3 {
+  margin-block-end: var(--as-space-2);
+  font-size: var(--as-text-md);
+  font-weight: var(--as-weight-bold);
 }
 
 a {

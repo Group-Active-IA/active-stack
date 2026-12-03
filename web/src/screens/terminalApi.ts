@@ -1,8 +1,9 @@
-import type { PerfilChat } from "../agents/ChatAgente";
+import type { PerfilChat, SesionChat } from "../agents/chatApi";
 import { fetchAPI } from "../generic/api";
 
 export type ModoTrabajo = "SDD" | "ODD";
 export type DirectorioSesion = "current" | "isolated";
+export interface TamanoTerminal {columns: number; rows: number}
 export interface CarpetaTrabajo {
   directory: string;
   branch?: string;
@@ -10,7 +11,9 @@ export interface CarpetaTrabajo {
   createAllowed: boolean;
 }
 export class ErrorCarpetaCompartida extends Error {}
+class ErrorSesionAusente extends Error {}
 export interface SesionTerminal {
+  kind?: "terminal";
   id: string;
   projectId: string;
   directory: string;
@@ -28,6 +31,7 @@ interface VistaTerminal {
   captureEnabled: boolean;
   programs: {id: string; name: string}[];
   sessions: SesionTerminal[];
+  chatSessions?: Omit<SesionChat, "kind">[];
   workspace?: CarpetaTrabajo;
   chatDrivers?: Record<string, PerfilChat>;
 }
@@ -36,6 +40,7 @@ interface Salida {data: string; offset: number; running: boolean; dropped: boole
 async function pedir<T>(ruta: string, init?: RequestInit): Promise<T> {
   const respuesta = await fetchAPI(`/api/v1/sessions${ruta}`, init);
   if (!respuesta.ok) {
+    if (respuesta.status === 404) throw new ErrorSesionAusente();
     if (respuesta.status === 409 && respuesta.headers.get("Content-Type")?.includes("application/json")) {
       const dato = await respuesta.json();
       if (dato.code === "shared_directory") throw new ErrorCarpetaCompartida();
@@ -55,8 +60,8 @@ function enviar<T>(ruta: string, cuerpo: object, signal?: AbortSignal) {
 export const terminalAPI = {
   listar: (projectId: string, signal: AbortSignal) =>
     pedir<VistaTerminal>(`?${new URLSearchParams({projectId})}`, {signal}),
-  abrir: (projectId: string, agent: string, mode: ModoTrabajo, directoryChoice?: DirectorioSesion, allowShared?: boolean) =>
-    enviar<SesionTerminal>("", {projectId, agent, mode, directoryChoice, allowShared}),
+  abrir: (projectId: string, agent: string, mode: ModoTrabajo, size: TamanoTerminal, directoryChoice?: DirectorioSesion, allowShared?: boolean) =>
+    enviar<SesionTerminal>("", {projectId, agent, mode, directoryChoice, allowShared, ...size}),
   salida: (projectId: string, id: string, offset: number, signal: AbortSignal) =>
     pedir<Salida>(`/output?${new URLSearchParams({projectId,id,offset:String(offset)})}`, {signal}),
   escribir: (id: string, data: string, signal: AbortSignal) => enviar<void>("/input", {id,data}, signal),
@@ -64,5 +69,7 @@ export const terminalAPI = {
     enviar<void>("/size", {id,columns,rows}, signal),
   guardar: (projectId: string, enabled: boolean) => enviar<void>("/content", {projectId,enabled}),
   borrar: (projectId: string) => enviar<void>("/erase", {projectId}),
-  cerrar: (id: string) => enviar<void>("/close", {id}),
+  cerrar: (projectId: string, id: string) => enviar<void>("/close", {projectId,id}).catch(error => {
+    if (!(error instanceof ErrorSesionAusente)) throw error;
+  }),
 };

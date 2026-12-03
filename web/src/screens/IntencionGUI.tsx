@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
+import { rutaProyecto } from "../shell/rutas";
 import { useIdioma } from "../i18n/idioma";
-import { Aviso } from "../ui";
+import { Aviso, Campo } from "../ui";
 import { RegistroProyectos } from "./RegistroProyectos";
 import { consultarPreferencias, guardarObjetivo, type PreferenciasGUI } from "./preferenciasGUI";
 import styles from "./IntencionGUI.module.css";
@@ -44,7 +45,7 @@ export function IntencionGUI() {
   const [agent, setAgent] = useState("");
   const [datos, setDatos] = useState<PreferenciasGUI>();
   const [error, setError] = useState(false);
-  const [objetivoSinGuardar, setObjetivoSinGuardar] = useState(false);
+  const [proyectoSinObjetivo, setProyectoSinObjetivo] = useState<string>();
   useEffect(() => {
     const control = new AbortController();
     void consultarPreferencias(control.signal).then((respuesta) => {
@@ -62,34 +63,34 @@ export function IntencionGUI() {
   return <div className={styles.grid}>
     <section className={styles.panel}>
       <h2>{t.objetivo}</h2>
-      <label>{t.problema}<textarea rows={4} maxLength={4000} value={problema} onChange={(evento) => setProblema(evento.target.value)} /></label>
-      <label>{t.ejemplo}<select value={ejemplo} onChange={(evento) => {
+      <Campo como="textarea" etiqueta={t.problema} rows={4} maxLength={4000} value={problema} onChange={(evento) => setProblema(evento.target.value)} />
+      <Campo como="select" etiqueta={t.ejemplo} value={ejemplo} onChange={(evento) => {
         const id = evento.target.value;
         setEjemplo(id);
         if (id !== "") setProblema(t.ejemplos[Number(id)][1]);
       }}>
         <option value="">{t.sinEjemplo}</option>
         {t.ejemplos.map(([nombre], index) => <option key={nombre} value={String(index)}>{nombre}</option>)}
-      </select></label>
-      {objetivoSinGuardar && <><Aviso tono="error">{t.objetivoSinGuardar}</Aviso><a href="#/sesiones">{t.sesiones}</a></>}
+      </Campo>
+      {proyectoSinObjetivo && <><Aviso tono="error">{t.objetivoSinGuardar}</Aviso><a href={"#/" + rutaProyecto(proyectoSinObjetivo, "sesiones")}>{t.sesiones}</a></>}
       <RegistroProyectos intencion={{puedeCrear: Boolean(problema.trim()), alCrear: ({id}) => {
         try {
           guardarObjetivo(id, {problema: problema.trim(), agente:agent});
         } catch {
-          setObjetivoSinGuardar(true);
+          setProyectoSinObjetivo(id);
           return;
         }
-        window.location.hash = "#/sesiones";
+        window.location.hash = "#/" + rutaProyecto(id, "sesiones");
       }}} />
     </section>
     <section className={styles.panel}>
       <h2>{t.opciones}</h2>
       {error && <Aviso tono="error">{t.error}</Aviso>}
       {datos && !opciones.length && <p>{t.sinAgentes}</p>}
-      <label>{t.agente}<select value={agent} disabled={!opciones.length} onChange={(evento) => setAgent(evento.target.value)}>
+      <Campo como="select" etiqueta={t.agente} value={agent} disabled={!opciones.length} onChange={(evento) => setAgent(evento.target.value)}>
         <option value="">{t.elegirAgente}</option>
         {opciones.map((opcion) => <option key={opcion.id} value={opcion.id}>{opcion.name}</option>)}
-      </select></label>
+      </Campo>
       {agent === "claude" ? <a href="#/maquina/configuracion/modelos">{t.config}</a> : agent && <p>{t.sinModelo}</p>}
     </section>
   </div>;

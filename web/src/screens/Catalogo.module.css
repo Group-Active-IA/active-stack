@@ -8,41 +8,7 @@
 .descripcion {
   margin: 0;
   color: var(--as-color-text-muted);
-}
-
-.filtros {
-  display: inline-flex;
-  flex-wrap: wrap;
-  overflow: hidden;
-  max-width: 100%;
-  border: 1px solid var(--as-color-line-strong);
-  border-radius: var(--as-radius-lg);
-  background: var(--as-color-surface);
-}
-
-.filtros button {
-  font: inherit;
-  padding: var(--as-space-2) var(--as-space-3);
-  border: 0;
-  color: var(--as-color-text);
-  background: var(--as-color-surface);
-  cursor: pointer;
-}
-
-.filtros button[aria-pressed="true"] {
-  color: var(--as-color-on-accent);
-  background: var(--as-color-accent);
-}
-
-.filtros button:focus-visible {
-  outline-offset: calc(-1 * var(--as-space-1));
-}
-
-@media (forced-colors: active) {
-  .filtros button[aria-pressed="true"] {
-    outline: 1px solid CanvasText;
-    outline-offset: -1px;
-  }
+  text-wrap: pretty;
 }
 
 .arneses {

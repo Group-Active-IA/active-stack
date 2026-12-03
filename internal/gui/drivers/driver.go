@@ -4,6 +4,7 @@ package drivers
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/Group-Active-IA/active-stack/internal/model"
 )
@@ -13,8 +14,15 @@ var (
 	ErrUnsupported = errors.New("operation unsupported by agent driver")
 	ErrClosed      = errors.New("agent session closed")
 	ErrInvalid     = errors.New("invalid agent request")
-	ErrPending     = errors.New("agent turn in progress")
-	ErrRequestGone = errors.New("agent approval is no longer pending")
+
+	// Startup errors describe a stage without exposing the agent output.
+	ErrExecutableNotFound = fmt.Errorf("%w: executable not found", ErrUnavailable)
+	ErrLaunch             = fmt.Errorf("%w: executable could not start", ErrUnavailable)
+	ErrProtocol           = fmt.Errorf("%w: incompatible or incomplete protocol exchange", ErrUnavailable)
+	ErrSubscription       = fmt.Errorf("%w: official CLI subscription could not be verified", ErrUnavailable)
+	ErrSessionPolicy      = fmt.Errorf("%w: session requirements could not be verified", ErrUnavailable)
+	ErrPending            = errors.New("agent turn in progress")
+	ErrRequestGone        = errors.New("agent approval is no longer pending")
 )
 
 type AgentDriver interface {

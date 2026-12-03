@@ -21,7 +21,7 @@ flowchart LR
 
 ## Para retomar
 
-Abrí una sesión en el repo y decí: **«Soy <tu nombre>, quiero continuar con lo que me queda»**. El agente busca tu ficha y sigue desde donde quedó.
+**Fase de mejoras:** cambiá a la rama `ui-mejoras-UI`, abrí una sesión en el repo y decí **«continuar»**. El agente lee [Estado.md](Estado.md), hace las preguntas iniciales una sola vez y trabaja por goals. El informe que se está aplicando es el [unificado](informe-unificado-ui-2026-12-02.md).
 
 ## Qué leer, en orden
 

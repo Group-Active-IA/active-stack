@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { cargarCatalogo, entradasCatalogo, type EntradaCatalogo } from "../generic/catalogo";
 import { etiquetaTipo, VistaCatalogo } from "../generic/VistaCatalogo";
 import { useIdioma } from "../i18n/idioma";
-import { Aviso, Boton, EstadoCarga, EstadoVacio } from "../ui";
+import { Aviso, Boton, EstadoCarga, EstadoVacio, Segmentado } from "../ui";
 import estilos from "./Catalogo.module.css";
 
 type EstadoCatalogo =
@@ -52,13 +52,11 @@ export function Catalogo() {
       )}
       {datos.estado === "listo" && (
         <>
-          <div role="group" aria-label={t("catalogo.tipo")} className={estilos.filtros}>
-            {["", ...tipos].map(tipo => (
-              <button key={tipo} type="button" aria-pressed={filtro === tipo} onClick={() => setFiltro(tipo)}>
-                {tipo === "" ? t("catalogo.todos") : tipo === "starter" ? "Starters" : etiquetaTipo(tipo)}
-              </button>
-            ))}
-          </div>
+          <Segmentado etiqueta={t("catalogo.tipo")} valor={filtro} cambiar={setFiltro}
+            opciones={["", ...tipos].map(tipo => ({
+              valor: tipo,
+              contenido: tipo === "" ? t("catalogo.todos") : tipo === "starter" ? "Starters" : etiquetaTipo(tipo),
+            }))} />
           {visibles.length === 0 ? (
             <EstadoVacio titulo={t(filtro ? "catalogo.sinTipo" : "catalogo.vacio")} />
           ) : (

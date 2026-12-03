@@ -36,12 +36,30 @@ export const RUTAS: readonly Ruta[] = [
   { ruta: "maquina/uso", texto: "ruta.uso", grupo: "maquina", icono: "medidor" },
 ];
 
-export const GRUPOS: readonly { grupo: GrupoNav; texto: ClaveTexto }[] = [
-  { grupo: "interfaz", texto: "nav.grupo.interfaz" },
-  { grupo: "proyecto", texto: "nav.grupo.proyecto" },
+export const GRUPOS_GLOBALES: readonly { grupo: GrupoNav; texto?: ClaveTexto }[] = [
+  { grupo: "interfaz" },
   { grupo: "maquina", texto: "nav.grupo.maquina" },
 ];
 
-export function buscarRuta(ruta: string): Ruta | undefined {
-  return RUTAS.find((r) => r.ruta === ruta);
+export function rutaProyecto(id: string, seccion: string) {
+  return "proyectos/" + encodeURIComponent(id) + "/" + seccion;
+}
+
+export function resolverRuta(actual: string): { ruta?: Ruta; proyectoId: string | null } {
+  const [camino] = actual.split("?", 1);
+  const directa = RUTAS.find(r => r.ruta === camino);
+  if (directa) return { ruta: directa, proyectoId: null };
+
+  const [grupo, id, seccion, ...extra] = camino.split("/");
+  if (grupo !== "proyectos" || !id || extra.length) return { proyectoId: null };
+  const ruta = RUTAS.find(r => r.ruta === (seccion ?? "resumen") && r.grupo === "proyecto");
+  if (!ruta) return { proyectoId: null };
+
+  try {
+    const proyectoId = decodeURIComponent(id);
+    if (!/[/\\]/.test(proyectoId) && proyectoId !== "." && proyectoId !== "..") return { ruta, proyectoId };
+  } catch {
+    return { ruta, proyectoId: null };
+  }
+  return { ruta, proyectoId: null };
 }

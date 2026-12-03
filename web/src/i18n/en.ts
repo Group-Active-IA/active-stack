@@ -3,7 +3,16 @@ import type { ClaveTexto } from "./es";
 // Inglés: el tipo Record obliga a tener las mismas claves que es.ts.
 export const en: Record<ClaveTexto, string> = {
   "nav.principal": "Main navigation",
+  "nav.todosProyectos": "All projects",
+  "proyecto.migas": "Project breadcrumb",
+  "proyecto.cargando": "Loading project",
+  "proyecto.ausente": "This project is no longer available.",
+  "proyecto.error": "The project could not be checked.",
+  "proyecto.reintentar": "Try again",
+  "proyecto.elegir": "Choose a registered project to continue.",
+  "proyecto.verLista": "View projects",
   "nav.menu": "Menu",
+  "nav.panelLocal": "Local panel",
   "nav.local": "Only on this machine",
   "nav.grupo.interfaz": "Interface",
   "nav.grupo.proyecto": "Project",

@@ -75,19 +75,13 @@ func inspectMachine(c *catalog.Catalog, home string, hasProgram func(string) boo
 		Dependencies:  []MachineDependency{},
 		Backups:       []MachineBackup{},
 	}
-	ids := make(map[model.Agent]bool)
-	for _, harness := range c.Harnesses {
-		for _, id := range harness.Agents {
-			ids[id] = true
-		}
-	}
 	var configurados map[model.Agent]update.AgentSelection
 	if home != "" {
 		if state, err := update.LoadState(home); err == nil {
 			configurados = state.Agents
 		}
 	}
-	for id := range ids {
+	for id := range catalogAgentIDs(c) {
 		if program, known := agentPrograms[id]; known {
 			installed := hasProgram(program.executable)
 			status := SessionNotApplicable
@@ -137,4 +131,14 @@ func inspectMachine(c *catalog.Catalog, home string, hasProgram func(string) boo
 		slices.SortFunc(out.Backups, func(a, b MachineBackup) int { return b.CreatedAt.Compare(a.CreatedAt) })
 	}
 	return out
+}
+
+func catalogAgentIDs(c *catalog.Catalog) map[model.Agent]bool {
+	ids := make(map[model.Agent]bool)
+	for _, harness := range c.Harnesses {
+		for _, id := range harness.Agents {
+			ids[id] = true
+		}
+	}
+	return ids
 }

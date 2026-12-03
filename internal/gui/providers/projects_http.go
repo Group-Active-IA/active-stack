@@ -92,16 +92,41 @@ func (r *ProjectRegistry) inspect(selection string) (ProjectInspection, error) {
 }
 
 func inspectProjectRoot(root *os.Root) ProjectInspection {
-	// Marker metadata only. In particular, do not open .git or any user
-	// configuration, even when a file or link uses a marker name.
 	git, gitErr := root.Lstat(".git")
-	spec, specErr := root.Lstat("openspec")
-	foundation, foundationErr := root.Lstat(".active-orchestrator-state.json")
-	return ProjectInspection{
-		Git:        gitErr == nil && (git.IsDir() || git.Mode().IsRegular()),
-		OpenSpec:   specErr == nil && spec.IsDir(),
-		Foundation: foundationErr == nil && foundation.Mode().IsRegular(),
+	hasGit := gitErr == nil && (git.IsDir() || git.Mode().IsRegular())
+	gitInfo := projectGit(root)
+	openSpecStatus := projectMarkerStatus(root, "openspec", true)
+	foundationMarker := projectMarkerStatus(root, ".active-orchestrator-state.json", false)
+	foundationStatus := foundationMarker
+	if foundationMarker == "present" && projectFoundation(root).Status != "available" {
+		foundationStatus = "unreadable"
 	}
+	return ProjectInspection{
+		Git: hasGit, GitInfo: gitInfo, OpenSpec: openSpecStatus == "present", Foundation: foundationMarker == "present",
+		Checks: []ProjectCheck{
+			{ID: "git", Source: ".git", Status: gitInfo.Status},
+			{ID: "foundation", Source: ".active-orchestrator-state.json", Status: foundationStatus},
+			{ID: "roadmap", Source: "CHANGES.md", Status: projectMarkerStatus(root, "CHANGES.md", false)},
+			{ID: "design", Source: "design-system/README.md", Status: projectMarkerStatus(root, "design-system/README.md", false)},
+			{ID: "openSpec", Source: "openspec/", Status: openSpecStatus},
+			inspectAgentRules(root),
+		},
+	}
+}
+
+func inspectAgentRules(root *os.Root) ProjectCheck {
+	names := []string{"AGENTS.md", "CLAUDE.md", "GEMINI.md"}
+	check := ProjectCheck{ID: "agentRules", Source: strings.Join(names, " · "), Status: "missing"}
+	for _, name := range names {
+		switch projectMarkerStatus(root, name, false) {
+		case "present":
+			check.Source, check.Status = name, "present"
+			return check
+		case "unreadable":
+			check.Source, check.Status = name, "unreadable"
+		}
+	}
+	return check
 }
 
 // ServeProjects is the handler for the authenticated project collection.
@@ -148,6 +173,27 @@ func (r *ProjectRegistry) ServeProjectInspection(w http.ResponseWriter, req *htt
 	}
 	inspection, err := r.inspect(req.URL.Query().Get("path"))
 	writeProjectReply(w, http.StatusOK, inspection, err)
+}
+
+// ServeRegisteredProject resolves an ID through the same folder checks used by
+// project operations before publishing the registered name and path.
+func (r *ProjectRegistry) ServeRegisteredProject(w http.ResponseWriter, req *http.Request) {
+	if req.Method != http.MethodGet {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	id := req.PathValue("id")
+	root, err := r.OpenProject(id)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			err = ErrProjectUnavailable
+		}
+		writeProjectReply(w, http.StatusOK, nil, err)
+		return
+	}
+	defer root.Close()
+	folder := root.Name()
+	writeProjectReply(w, http.StatusOK, Project{ID: id, Name: filepath.Base(folder), Path: folder}, nil)
 }
 
 func writeProjectReply(w http.ResponseWriter, status int, payload any, err error) {

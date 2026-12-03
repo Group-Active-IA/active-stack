@@ -30,6 +30,7 @@ const (
 // normal API authentication and provenance checks.
 type ProjectEndpoints interface {
 	ServeProjects(http.ResponseWriter, *http.Request)
+	ServeRegisteredProject(http.ResponseWriter, *http.Request)
 	ServeProjectDirectories(http.ResponseWriter, *http.Request)
 	ServeProjectInspection(http.ResponseWriter, *http.Request)
 }
@@ -162,6 +163,7 @@ func (s *Server) routes() []route {
 	routes := []route{
 		{http.MethodGet, "/", true, s.servePage},
 		{http.MethodGet, "/access.js", true, serveScript},
+		{http.MethodGet, "/favicon.ico", true, serveFavicon},
 		{http.MethodPost, "/api/v1/auth/exchange", true, s.exchange},
 		{http.MethodGet, "/api/v1/meta", false, s.serveMeta},
 	}
@@ -200,6 +202,7 @@ func (s *Server) routes() []route {
 	if s.projects != nil {
 		routes = append(routes,
 			route{http.MethodGet, "/api/v1/projects", false, s.projects.ServeProjects},
+			route{http.MethodGet, "/api/v1/projects/{id}", false, s.projects.ServeRegisteredProject},
 			route{http.MethodPost, "/api/v1/projects", false, s.projects.ServeProjects},
 			route{http.MethodGet, "/api/v1/projects/directories", false, s.projects.ServeProjectDirectories},
 			route{http.MethodGet, "/api/v1/projects/inspect", false, s.projects.ServeProjectInspection},
@@ -209,6 +212,11 @@ func (s *Server) routes() []route {
 		ServeProjectWork(http.ResponseWriter, *http.Request)
 	}); ok {
 		routes = append(routes, route{http.MethodGet, "/api/v1/projects/work", false, work.ServeProjectWork})
+	}
+	if dashboard, ok := s.projects.(interface {
+		ServeProjectDashboard(http.ResponseWriter, *http.Request)
+	}); ok {
+		routes = append(routes, route{http.MethodGet, "/api/v1/projects/dashboard", false, dashboard.ServeProjectDashboard})
 	}
 
 	if summary, ok := s.projects.(interface {

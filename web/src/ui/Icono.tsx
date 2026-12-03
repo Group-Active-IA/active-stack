@@ -14,6 +14,7 @@ const TRAZOS = {
   guardar: "M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6",
   engranaje: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1",
   medidor: "M4 18a8 8 0 1 1 16 0M12 18l4-6",
+  cerrar: "M6 6l12 12M18 6 6 18",
 } as const;
 
 export type NombreIcono = keyof typeof TRAZOS;

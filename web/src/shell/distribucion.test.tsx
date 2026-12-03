@@ -20,12 +20,15 @@ describe("distribución", () => {
     expect(screen.getByRole("navigation", { name: "Navegación principal" })).toBeDefined();
     expect(screen.getByRole("group", { name: "Idioma" })).toBeDefined();
     expect(screen.getByText("Solo en esta máquina")).toBeDefined();
+    expect(screen.getByText("Active Stack")).toBeDefined();
+    expect(screen.getByText("Panel local")).toBeDefined();
+    expect(screen.getByText(window.location.host)).toBeDefined();
   });
 
-  it("todas las entradas con grupo siguen en el DOM (nada se pierde al plegar)", () => {
+  it("las entradas globales siguen en el DOM cuando se pliega el menú", () => {
     render(<App />);
     const enNav = screen.getByRole("navigation").querySelectorAll("a");
-    expect(enNav.length).toBe(RUTAS.filter((r) => r.grupo !== null).length);
+    expect(enNav.length).toBe(RUTAS.filter((r) => r.grupo !== null && r.grupo !== "proyecto").length);
   });
 
   it("el botón de menú abre y cierra la navegación y expone aria-expanded", () => {
@@ -42,7 +45,7 @@ describe("distribución", () => {
 
   it("cada enlace conserva su nombre accesible aunque el texto se oculte visualmente", () => {
     render(<App />);
-    for (const r of RUTAS.filter((x) => x.grupo !== null)) {
+    for (const r of RUTAS.filter((x) => x.grupo !== null && x.grupo !== "proyecto")) {
       const enlace = document.querySelector(`nav a[href="#/${r.ruta}"]`)!;
       expect(enlace.textContent?.trim()).not.toBe("");
       expect(enlace.getAttribute("title")).toBe(enlace.textContent);
@@ -50,15 +53,16 @@ describe("distribución", () => {
   });
 
   it("elegir la pantalla actual cierra el menú y le devuelve el foco", () => {
+    window.location.hash = "#/proyectos";
     render(<App />);
     const menu = screen.getByRole("button", { name: "Menú" });
     fireEvent.click(menu);
-    const enlace = screen.getByRole("link", { name: "Sesiones", current: "page" });
+    const enlace = screen.getByRole("link", { name: "Proyectos", current: "page" });
     enlace.focus();
     fireEvent.click(enlace);
     expect(menu.getAttribute("aria-expanded")).toBe("false");
     expect(document.activeElement).toBe(menu);
-    expect(window.location.hash).toBe("#/sesiones");
+    expect(window.location.hash).toBe("#/proyectos");
   });
 
   it("sin violaciones de accesibilidad en la pantalla y en el 404", async () => {

@@ -1,0 +1,23 @@
+.migas {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--as-space-2);
+  color: var(--as-color-text-secondary);
+  font-size: var(--as-text-sm);
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--as-space-2);
+  overflow-wrap: anywhere;
+}
+
+.migas li + li::before {
+  content: "›";
+  margin-inline-end: var(--as-space-2);
+  color: var(--as-color-text-muted);
+}
+
+.carpeta {
+  margin: var(--as-space-1) 0 0;
+  overflow-wrap: anywhere;
+}

@@ -53,7 +53,7 @@ export function GuardarSesion({projectId, activo, alCambiar}: {
       <p>{t.aviso}</p>
       <div className={estilos.sesiones}>
         <Boton disabled={ocupado} onClick={() => dialogo.current?.close()}>{t.cancelar}</Boton>
-        <Boton variante="primario" enCurso={ocupado} onClick={() => void actualizar(false,true)}>{t.borrar}</Boton>
+        <Boton variante="peligro" enCurso={ocupado} onClick={() => void actualizar(false,true)}>{t.borrar}</Boton>
       </div>
     </dialog>
   </section>;

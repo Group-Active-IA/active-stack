@@ -8,13 +8,24 @@
 
 ## 0. Empezá acá
 
-El trabajo activo es la **interfaz visual (GUI)** de Active Stack. Antes de tocar algo relacionado:
+El trabajo activo es la **interfaz visual (GUI)** de Active Stack, en su **fase de mejoras** (rama `ui-mejoras-UI`, que sale de `main-UI`).
 
-1. [Índice de la interfaz](docs/gui/index.md): en qué ficha estamos y cómo arrancar.
-2. [Propuesta](docs/gui/propuesta.md): qué se construye, en qué fases y con qué criterios.
-3. [Reglas para trabajar en la UI](docs/reglas-para-trabajar-en-la-ui.md): ramas, PR y revisión.
+**Si alguien dice «continuar» (o pide seguir con las mejoras):** leé [docs/gui/Estado.md](docs/gui/Estado.md) y seguí lo que dice. No hay fichas ni hace falta decir un nombre. Ahí están las reglas de ejecución sin interrupciones, las preguntas iniciales (se hacen una sola vez, todas juntas), los goals en orden, el punto de reanudación y la verificación. Contrastá con `git` antes de dar algo por hecho. Si la rama actual no es `ui-mejoras-UI`, cambiá a ella (`git switch ui-mejoras-UI`) antes de empezar.
 
-**Para retomar:** si alguien dice «soy <nombre>, quiero continuar con lo que me queda», buscá en [CHANGES.md](CHANGES.md) las fichas de la interfaz a su nombre sin cerrar, abrí `knowledge-base/entrega/<id>.md` y seguí su sección «Cómo retomar». Contrastá con `git` antes de dar algo por hecho. Si no tiene ninguna ficha, decilo. Si tiene varias, preguntá cuál.
+Qué se corrige y por qué: [informe unificado](docs/gui/informe-unificado-ui-2026-12-02.md) y [auditoría](docs/gui/auditoria-ui-2026-12-02.md). Contexto de la construcción original: [índice de la interfaz](docs/gui/index.md), [propuesta](docs/gui/propuesta.md) y [reglas para trabajar en la UI](docs/reglas-para-trabajar-en-la-ui.md).
+
+Las pantallas se construyen con skills de diseño (Impeccable y emil-design-eng, instaladas por el agente en G0): ver «Skills de diseño» en `docs/gui/Estado.md`. El sistema de diseño aprobado (`design-system/`) manda sobre ellas.
+
+Durante la fase de mejoras, `docs/gui/Estado.md` prevalece sobre las reglas de ramas y PR de la UI y sobre «NUNCA build después de cambios» (compilar para verificar está autorizado). No prevalece sobre la seguridad: lo governance ALTO sigue marcado `[revisar]`.
+
+### Si el agente es Codex
+
+- **Goal:** si existen `get_goal` y `create_goal`, usarlos. Con «continuar» en un chat nuevo, y una vez registradas las respuestas de la tanda inicial, consultar `get_goal`; si no hay objetivo activo, crear uno con el texto del goal actual de `docs/gui/Estado.md`. Esta línea deja autorizada esa creación. Si el chat ya tiene un objetivo activo, conservarlo. Sin esas herramientas, mostrar el bloque `/goal` listo para pegar como dice `Estado.md`.
+- **Subagentes:** usar el mecanismo de subagentes de Codex, por área (Go y web), con las mismas reglas de `Estado.md`. Si no está disponible, trabajar por áreas en secuencia desde el orquestador.
+- **Compactar:** recomendar `/compact` al cerrar cada goal, con el bloque de `Estado.md`.
+- **Skills de diseño:** instalar Impeccable con `--providers=codex` (se invoca como `$impeccable init`). Su hook de diseño hay que aprobarlo en `/hooks`, y eso lo hace el usuario: anotarlo en «Validaciones para el usuario». Para `emil-design-eng` resolver el directorio de skills de Codex en vez de asumir `~/.claude/skills` `(TBD: verificar la ruta)`.
+- **Memoria:** usar `mem_*` de Engram si está disponible.
+- Este flujo se escribió pensando en Claude Code; con Codex no se probó. Lo que no encaje, anotarlo en «Bloqueos» y seguir.
 
 El resto del trabajo sobre el instalador sigue las reglas generales de este archivo.
 

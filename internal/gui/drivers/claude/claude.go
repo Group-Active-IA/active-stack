@@ -9,12 +9,11 @@ import (
 	"os"
 	"os/exec"
 	"slices"
-
-	"github.com/Group-Active-IA/active-stack/internal/gui/preferences"
 	"strings"
 	"time"
 
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
+	"github.com/Group-Active-IA/active-stack/internal/gui/preferences"
 	"github.com/Group-Active-IA/active-stack/internal/model"
 )
 
@@ -28,6 +27,58 @@ type Driver struct {
 }
 
 func New(binary string) Driver { return Driver{binary: binary} }
+
+// baseReadDeny keeps secret-looking files out of reach even when the person's
+// own settings have no rule for them.
+var baseReadDeny = []string{
+	"Read(**/.env)", "Read(**/.env.*)", "Read(**/*.pem)", "Read(**/*.key)", "Read(**/*.p12)", "Read(**/*.pfx)",
+	"Read(**/id_rsa)", "Read(**/id_ed25519)", "Read(**/.npmrc)", "Read(**/.netrc)", "Read(**/credentials*)",
+}
+
+// editSettings asks the panel about every Edit and Write. Read is available so
+// Claude Code can satisfy its read-before-edit rule: it needs no approval inside
+// the project folder, and the deny rules (the fixed list plus the person's own
+// Read denials) keep protected files out of reach. Reads outside the folder are
+// refused by Claude Code, and the driver denies any permission request that is
+// not a reviewable Edit or Write.
+func editSettings(personalDeny []string) string {
+	deny := slices.Clone(baseReadDeny)
+	for _, rule := range personalDeny {
+		if !slices.Contains(deny, rule) {
+			deny = append(deny, rule)
+		}
+	}
+	settings, _ := json.Marshal(map[string]any{
+		"disableAllHooks": true,
+		"permissions":     map[string]any{"ask": []string{"Edit", "Write"}, "deny": deny},
+	})
+	return string(settings)
+}
+
+// arguments is the command line of the structured Claude Code process. read
+// says whether Read can be offered: it cannot when the person's Read denials
+// could not be loaded, because they would not apply.
+func arguments(edit bool, model string, personalDeny []string, read bool) []string {
+	args := []string{
+		"--print", "--verbose", "--input-format", "stream-json", "--output-format", "stream-json",
+		"--no-session-persistence", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
+		"--mcp-config", `{"mcpServers":{}}`,
+	}
+	if edit {
+		tools := "Edit,Write"
+		if read {
+			tools += ",Read"
+		}
+		args = append(args, "--permission-mode", "default", "--tools", tools, "--permission-prompt-tool", "stdio",
+			"--settings", editSettings(personalDeny))
+	} else {
+		args = append(args, "--permission-mode", "plan", "--tools", "", "--settings", `{"disableAllHooks":true}`)
+	}
+	if model != "" {
+		args = append(args, "--model", model)
+	}
+	return args
+}
 
 // NewPermissionVerification enables the existing mediated Edit/Write profile.
 func NewPermissionVerification(binary string) Driver {
@@ -54,24 +105,12 @@ func (d Driver) StartWithModel(ctx context.Context, spec drivers.SessionSpec, mo
 	}
 	path, err := exec.LookPath(d.binary)
 	if err != nil {
-		return nil, drivers.ErrUnavailable
+		return nil, drivers.ErrExecutableNotFound
 	}
 	ctx, cancel := context.WithCancel(ctx)
-	args := []string{
-		"--print", "--verbose", "--input-format", "stream-json", "--output-format", "stream-json",
-		"--no-session-persistence", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
-		"--mcp-config", `{"mcpServers":{}}`,
-	}
-	if d.edit {
-		args = append(args, "--permission-mode", "default", "--tools", "Edit,Write", "--permission-prompt-tool", "stdio",
-			"--settings", `{"disableAllHooks":true,"permissions":{"ask":["Edit","Write"]}}`)
-	} else {
-		args = append(args, "--permission-mode", "plan", "--tools", "", "--settings", `{"disableAllHooks":true}`)
-	}
-	if model != "" {
-		args = append(args, "--model", model)
-	}
-	cmd := exec.CommandContext(ctx, path, args...)
+	home, _ := os.UserHomeDir()
+	personalDeny, read := readDenyRules(home, spec.Directory)
+	cmd := exec.CommandContext(ctx, path, arguments(d.edit, model, personalDeny, read)...)
 	cmd.Dir = spec.Directory
 	cmd.Env = subscriptionEnv()
 	if d.verifySubscription {
@@ -90,7 +129,7 @@ func (d Driver) StartWithModel(ctx context.Context, spec drivers.SessionSpec, mo
 		if err != nil || json.Unmarshal(output, &status) != nil || !status.LoggedIn ||
 			status.AuthMethod != "claude.ai" || status.Provider != "firstParty" || !paidSubscription(status.Subscription) {
 			cancel()
-			return nil, drivers.ErrUnavailable
+			return nil, drivers.ErrSubscription
 		}
 	}
 	// The official CLI resolves its own sign-in. Do not load or copy tokens.
@@ -98,19 +137,19 @@ func (d Driver) StartWithModel(ctx context.Context, spec drivers.SessionSpec, mo
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		cancel()
-		return nil, drivers.ErrUnavailable
+		return nil, drivers.ErrLaunch
 	}
 	out, err := cmd.StdoutPipe()
 	if err != nil {
 		cancel()
 		in.Close()
-		return nil, drivers.ErrUnavailable
+		return nil, drivers.ErrLaunch
 	}
 	if err := cmd.Start(); err != nil {
 		cancel()
 		in.Close()
 		out.Close()
-		return nil, drivers.ErrUnavailable
+		return nil, drivers.ErrLaunch
 	}
 	s := &conversation{
 		ctx: ctx, cancel: cancel, events: make(chan drivers.Event, 128), requests: make(chan action),
@@ -292,12 +331,11 @@ var _ drivers.Session = (*conversation)(nil)
 // Keep the official sign-in profile while filtering API credential and endpoint overrides.
 func subscriptionEnv() []string {
 	env := make([]string, 0)
-	for _, entry := range os.Environ() {
+	for _, entry := range drivers.WithoutClaudeSession(os.Environ()) {
 		name, _, _ := strings.Cut(entry, "=")
 		switch strings.ToUpper(name) {
 		case "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL",
-			"CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX",
-			"CLAUDE_CODE_USE_FOUNDRY", "OPENAI_API_KEY":
+			"OPENAI_API_KEY":
 			continue
 		}
 		env = append(env, entry)

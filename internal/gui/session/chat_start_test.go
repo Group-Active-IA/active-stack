@@ -3,7 +3,10 @@ package session
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -137,4 +140,44 @@ func TestPublishedChatOutlivesRequestAndCloseCancelsPendingStart(t *testing.T) {
 	}
 	waitChatStart(t, c.done)
 	waitChatStart(t, current.Done())
+}
+
+func TestChatStartReportsSafeFailure(t *testing.T) {
+	m := NewManager(chatStartProjects{"project": t.TempDir()}, nil)
+	t.Cleanup(m.Close)
+	m.AddDriver(chatStartDriver(func(context.Context, drivers.SessionSpec) (drivers.Session, error) {
+		return nil, errors.New("private executable output")
+	}))
+	for _, tc := range []struct {
+		name, input, reason string
+	}{
+		{"driver", "{\"projectId\":\"project\",\"agent\":\"opencode\",\"directoryChoice\":\"current\"}", "agent_start"},
+		{"project", "{\"projectId\":\"absent\",\"agent\":\"opencode\",\"directoryChoice\":\"current\"}", "project_unavailable"},
+		{"missing", "{\"projectId\":\"project\",\"agent\":\"codex\",\"directoryChoice\":\"current\"}", "agent_missing"},
+		{"worktree", "{\"projectId\":\"project\",\"agent\":\"opencode\",\"directoryChoice\":\"isolated\"}", "workspace_unavailable"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			m.ServeChat(w, httptest.NewRequest(http.MethodPost, "/api/v1/chat/start", strings.NewReader(tc.input)))
+			body := w.Body.String()
+			if w.Code != http.StatusServiceUnavailable || !strings.Contains(body, tc.reason) || strings.Contains(body, "private executable output") {
+				t.Fatalf("start response: %d %q", w.Code, body)
+			}
+		})
+	}
+}
+
+func TestConfigureClaudeChatDefaultsToMediatedEdits(t *testing.T) {
+	m := NewManager(nil, []Program{{ID: "claude", Name: "Claude Code", Bin: "claude"}})
+	t.Cleanup(m.Close)
+	t.Setenv("ACTIVE_STACK_CLAUDE_VERIFY_PERMISSIONS", "")
+	m.ConfigureClaudeChat()
+	if caps := m.listChatDrivers()["claude"]; !caps.Chat || !caps.Approvals || !caps.Diff {
+		t.Fatalf("default capabilities: %+v", caps)
+	}
+	t.Setenv("ACTIVE_STACK_CLAUDE_VERIFY_PERMISSIONS", "0")
+	m.ConfigureClaudeChat()
+	if caps := m.listChatDrivers()["claude"]; !caps.Chat || caps.Approvals || caps.Diff {
+		t.Fatalf("read-only capabilities: %+v", caps)
+	}
 }

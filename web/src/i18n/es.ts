@@ -1,7 +1,16 @@
 // Español: define las claves. El inglés (en.ts) tiene que tener exactamente las mismas.
 export const es = {
   "nav.principal": "Navegación principal",
+  "nav.todosProyectos": "Todos los proyectos",
+  "proyecto.migas": "Ruta del proyecto",
+  "proyecto.cargando": "Cargando proyecto",
+  "proyecto.ausente": "Este proyecto ya no está disponible.",
+  "proyecto.error": "No se pudo comprobar el proyecto.",
+  "proyecto.reintentar": "Reintentar",
+  "proyecto.elegir": "Elegí un proyecto registrado para continuar.",
+  "proyecto.verLista": "Ver proyectos",
   "nav.menu": "Menú",
+  "nav.panelLocal": "Panel local",
   "nav.local": "Solo en esta máquina",
   "nav.grupo.interfaz": "Interfaz",
   "nav.grupo.proyecto": "Proyecto",

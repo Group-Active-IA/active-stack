@@ -147,3 +147,8 @@ git push -u origin ui03-pantalla-agentes-UI
 ## Pendiente de acordar (TBD)
 
 - Quién configura CODEOWNERS.
+
+## 9. Fase de mejoras (desde 2026-12-02)
+
+Mientras se aplica el [informe unificado](gui/informe-unificado-ui-2026-12-02.md), el trabajo sigue [docs/gui/Estado.md](gui/Estado.md): una rama larga `ui-mejoras-UI`, un solo PR a `main-UI` que el agente no mergea, sin fichas y con las preguntas hechas todas al inicio. Es una excepción temporal a las secciones 1 y 2; el resto de las reglas (governance ALTO, CI, nunca PR de `main-UI` a `main` por un agente) sigue vigente.
+
