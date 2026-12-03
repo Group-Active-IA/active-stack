@@ -165,10 +165,7 @@ type modelChatStarter interface {
 	StartWithModel(context.Context, drivers.SessionSpec, string) (drivers.Session, error)
 }
 
-func (m *Manager) startChat(request context.Context, project, agent string, choice DirectoryChoice, allowShared bool, item *WorkItem, model string) (*chat, error) {
-	if !validSessionModel(agent, model) {
-		return nil, ErrInvalid
-	}
+func (m *Manager) startChat(request context.Context, project, agent string, choice DirectoryChoice, allowShared bool, item *WorkItem, selection drivers.ModelSelection) (*chat, error) {
 	workItem, err := item.validated()
 	if err != nil {
 		return nil, err
@@ -178,6 +175,9 @@ func (m *Manager) startChat(request context.Context, project, agent string, choi
 		return nil, chatStartFailure("project_unavailable")
 	}
 	defer root.Close()
+	if err := m.validateChatModel(request, agent, selection); err != nil {
+		return nil, err
+	}
 	var random [16]byte
 	if _, err := rand.Read(random[:]); err != nil {
 		return nil, ErrUnavailable
@@ -185,7 +185,7 @@ func (m *Manager) startChat(request context.Context, project, agent string, choi
 	id := hex.EncodeToString(random[:])
 	life, cancel := context.WithCancel(context.Background())
 	reservation := chatReservation{directory: root.Name(), cancel: cancel, done: make(chan struct{})}
-	driver, err := m.reserveChat(id, agent, choice, allowShared, model != "", &reservation)
+	driver, err := m.reserveChat(id, agent, choice, allowShared, selection.Model != "", &reservation)
 	if err != nil {
 		cancel()
 		return nil, err
@@ -204,10 +204,14 @@ func (m *Manager) startChat(request context.Context, project, agent string, choi
 	spec := drivers.SessionSpec{Directory: reservation.directory}
 	var session drivers.Session
 	configurable, supportsModel := driver.(modelChatStarter)
+	model := selection.Model
 	if model == "" {
 		model = m.preferences.Model(agent)
 	}
-	if model != "" && supportsModel {
+	catalog, supportsSelection := driver.(drivers.ModelCatalogDriver)
+	if selection.Model != "" && supportsSelection {
+		session, err = catalog.StartWithSelection(life, spec, selection)
+	} else if model != "" && supportsModel {
 		session, err = configurable.StartWithModel(life, spec, model)
 	} else {
 		session, err = driver.Start(life, spec)
@@ -259,8 +263,12 @@ func (m *Manager) reserveChat(id, agent string, choice DirectoryChoice, allowSha
 	if !driver.Capabilities().Chat {
 		return nil, chatStartFailure("agent_policy")
 	}
-	if _, supportsModel := driver.(modelChatStarter); wantsModel && !supportsModel {
-		return nil, ErrInvalid
+	if wantsModel {
+		_, supportsModel := driver.(modelChatStarter)
+		_, supportsSelection := driver.(drivers.ModelCatalogDriver)
+		if !supportsModel && !supportsSelection {
+			return nil, errInvalidModel
+		}
 	}
 	if m.closed || len(m.sessions)+len(m.chats)+len(m.startingChats) >= maxSessions {
 		return nil, ErrBusy

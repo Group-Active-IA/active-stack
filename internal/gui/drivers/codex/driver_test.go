@@ -5,10 +5,72 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"reflect"
 	"testing"
 
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
 )
+
+func TestModelCatalogUsesAppServerPaginationAndVisibleSlugs(t *testing.T) {
+	binary, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("ACTIVE_STACK_TEST_CODEX_APP_SERVER", "catalog")
+	models, err := New(binary).ListModels(t.Context())
+	want := []drivers.ModelOption{
+		{ID: "fixture-model", Name: "Fixture", IsDefault: true, DefaultEffort: "low",
+			Efforts: []drivers.EffortOption{{ID: "low", Description: "Fast"}, {ID: "high"}}},
+		{ID: "second-model", Name: "Second", Efforts: []drivers.EffortOption{}},
+	}
+	if err != nil || !reflect.DeepEqual(models, want) {
+		t.Fatalf("models = %+v, err = %v", models, err)
+	}
+}
+
+func TestModelCatalogStopsOnRepeatedCursor(t *testing.T) {
+	binary, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("ACTIVE_STACK_TEST_CODEX_APP_SERVER", "catalog-repeat")
+	models, err := New(binary).ListModels(t.Context())
+	if models != nil || !errors.Is(err, drivers.ErrProtocol) {
+		t.Fatalf("models = %v, err = %v", models, err)
+	}
+}
+
+func TestSelectedModelAndEffortUseThreadAndTurnOverrides(t *testing.T) {
+	binary, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		fixture string
+		model   string
+		effort  string
+	}{
+		{fixture: "selected", model: "canonical-model", effort: "high"},
+		{fixture: "unconfirmed-effort", model: "canonical-model"},
+	} {
+		t.Run(tc.fixture, func(t *testing.T) {
+			t.Setenv("ACTIVE_STACK_TEST_CODEX_APP_SERVER", tc.fixture)
+			session, err := New(binary).StartWithSelection(t.Context(), drivers.SessionSpec{Directory: t.TempDir()},
+				drivers.ModelSelection{Model: "fixture-model", Effort: "high"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer session.Close()
+			details := session.(drivers.DescribedSession).Details()
+			if details.Model != tc.model || details.Effort != tc.effort {
+				t.Fatalf("details = %+v", details)
+			}
+			if err := session.Send(t.Context(), drivers.Message{Text: "fixture"}); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
 
 func TestStartUsesAppServerProtocol(t *testing.T) {
 	binary, err := os.Executable()
@@ -27,6 +89,12 @@ func TestStartUsesAppServerProtocol(t *testing.T) {
 	conversation := session.(*conversation)
 	if conversation.thread != "fixture-thread" || conversation.modelName != "fixture-model" {
 		t.Fatalf("unexpected thread %q or model %q", conversation.thread, conversation.modelName)
+	}
+	if got := conversation.Details().Effort; got != "low" {
+		t.Fatalf("default effort = %q; expected app-server's confirmed default", got)
+	}
+	if err := session.Send(t.Context(), drivers.Message{Text: "fixture"}); err != nil {
+		t.Fatalf("turn with the agent's defaults: %v", err)
 	}
 }
 
@@ -98,10 +166,55 @@ func runAppServerFixture(fixture string) int {
 			} else {
 				result = map[string]any{"account": map[string]string{"type": "chatgpt"}}
 			}
+		case "model/list":
+			var params struct {
+				Cursor        string
+				IncludeHidden bool
+				Limit         int
+			}
+			if json.Unmarshal(request.Params, &params) != nil || params.IncludeHidden || params.Limit < 1 {
+				return 1
+			}
+			if params.Cursor == "" {
+				result = map[string]any{"nextCursor": "page-two", "data": []any{
+					map[string]any{"id": "metadata-id", "model": "fixture-model", "displayName": "Fixture", "isDefault": true,
+						"defaultReasoningEffort": "low", "supportedReasoningEfforts": []any{
+							map[string]string{"reasoningEffort": "low", "description": "Fast"},
+							map[string]string{"reasoningEffort": "high"},
+						}},
+					map[string]any{"model": "hidden", "hidden": true},
+				}}
+			} else if params.Cursor == "page-two" {
+				page := map[string]any{"data": []any{
+					map[string]string{"model": "fixture-model"},
+					map[string]string{"model": "second-model", "displayName": "Second", "defaultReasoningEffort": "unknown"},
+				}}
+				if fixture == "catalog-repeat" {
+					page["nextCursor"] = "page-two"
+				}
+				result = page
+			} else {
+				return 1
+			}
 		case "thread/start":
-			var params struct{ Cwd, ApprovalPolicy, Sandbox, ApprovalsReviewer string }
+			var params struct {
+				Cwd, ApprovalPolicy, Sandbox, ApprovalsReviewer, Model string
+				Config                                                 map[string]string
+			}
 			if json.Unmarshal(request.Params, &params) != nil || params.Cwd != cwd ||
 				params.ApprovalPolicy != "on-request" || params.Sandbox != "read-only" || params.ApprovalsReviewer != "user" {
+				return 1
+			}
+			model, effort := "fixture-model", "low"
+			if fixture == "selected" || fixture == "unconfirmed-effort" {
+				if params.Model != "fixture-model" || !reflect.DeepEqual(params.Config, map[string]string{"model_reasoning_effort": "high"}) {
+					return 1
+				}
+				model = "canonical-model"
+				if fixture == "selected" {
+					effort = "high"
+				}
+			} else if params.Model != "" || params.Config != nil {
 				return 1
 			}
 			sandbox := "readOnly"
@@ -109,10 +222,20 @@ func runAppServerFixture(fixture string) int {
 				sandbox = "dangerFullAccess"
 			}
 			result = map[string]any{
-				"cwd": cwd, "model": "fixture-model", "approvalPolicy": "on-request", "approvalsReviewer": "user",
+				"cwd": cwd, "model": model, "approvalPolicy": "on-request", "approvalsReviewer": "user",
 				"sandbox": map[string]any{"type": sandbox, "networkAccess": false},
-				"thread":  map[string]string{"id": "fixture-thread"},
+				"thread":  map[string]string{"id": "fixture-thread"}, "reasoningEffort": effort,
 			}
+		case "turn/start":
+			var params struct{ ThreadID, Effort string }
+			effort := ""
+			if fixture == "selected" || fixture == "unconfirmed-effort" {
+				effort = "high"
+			}
+			if json.Unmarshal(request.Params, &params) != nil || params.ThreadID != "fixture-thread" || params.Effort != effort {
+				return 1
+			}
+			result = map[string]any{"turn": map[string]string{"id": "fixture-turn"}}
 		default:
 			return 1
 		}

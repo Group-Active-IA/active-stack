@@ -36,7 +36,7 @@ it("informa de ajustes no soportados y conserva el enlace a modelos por fase", a
   render(<ProveedorIdioma inicial="es"><ConfiguracionGUI /></ProveedorIdioma>);
   const agent = await screen.findByLabelText("Agente predeterminado");
   fireEvent.change(agent, {target:{value:"codex"}});
-  expect(screen.getByText(/no permite ajustar el modelo inicial/)).toBeDefined();
+  expect(screen.getByText(/Elegí modelo y esfuerzo cuando abras un chat de Codex/)).toBeDefined();
   expect((screen.getByLabelText("Modelo inicial") as HTMLSelectElement).disabled).toBe(true);
   expect(screen.getByRole("link", {name:"Modelos por fase"}).getAttribute("href")).toBe("#/maquina/configuracion/modelos");
   fireEvent.click(screen.getByRole("button", {name:"Guardar preferencias"}));

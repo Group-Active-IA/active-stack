@@ -16,7 +16,15 @@ export interface SesionChat {
   workItem?: UnidadTrabajo;
 }
 export interface EventoChat extends DecisionCambio {sequence: number; type: string; text?: string}
-export interface DetallesChat {provider?: string; model?: string; protocol?: string}
+export interface DetallesChat {provider?: string; model?: string; effort?: string; protocol?: string}
+export interface ModeloCodex {
+  id: string;
+  name: string;
+  description?: string;
+  isDefault?: boolean;
+  efforts: {id: string; description?: string}[];
+  defaultEffort?: string;
+}
 interface Frame {
   id: string;
   events: EventoChat[];
@@ -53,8 +61,13 @@ function enviar<T>(route: string, body: object) {
 }
 
 export const chatAPI = {
-  iniciar: (projectId: string, agent: string, directoryChoice: DirectorioSesion, allowShared: boolean, workItem?: UnidadTrabajo, model?: string) =>
-    enviar<Frame>("/start", {projectId, agent, directoryChoice, allowShared, workItem, model}),
+  modelosCodex: async (projectId: string, signal: AbortSignal) => {
+    const respuesta = await pedir<{models: ModeloCodex[]}>(`/drivers?${new URLSearchParams({projectId, catalog:"codex"})}`, {signal});
+    if (!Array.isArray(respuesta?.models)) throw new Error("Codex model catalog unavailable");
+    return respuesta.models;
+  },
+  iniciar: (projectId: string, agent: string, directoryChoice: DirectorioSesion, allowShared: boolean, workItem?: UnidadTrabajo, model?: string, effort?: string) =>
+    enviar<Frame>("/start", {projectId, agent, directoryChoice, allowShared, workItem, model, effort}),
   eventos: (projectId: string, id: string, after: number, signal: AbortSignal) =>
     pedir<Frame>(`/events?${new URLSearchParams({projectId, id, after: String(after)})}`, {signal}),
   enviar: (projectId: string, id: string, text: string) => enviar<void>("/send", {projectId, id, text}),

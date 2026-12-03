@@ -44,6 +44,38 @@
   margin-bottom: var(--as-space-2);
 }
 
+.ventanas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  gap: var(--as-space-3);
+  margin-block: var(--as-space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.ventanas li {
+  display: grid;
+  align-content: start;
+  gap: var(--as-space-1);
+  padding-block: var(--as-space-2);
+  border-block-start: 1px solid var(--as-color-line);
+}
+
+.porcentaje {
+  color: var(--as-color-text);
+  font-size: var(--as-text-xl);
+  font-variant-numeric: tabular-nums;
+}
+
+.cupoVacio,
+.ventanas small {
+  color: var(--as-color-text-muted);
+}
+
+.ventanas small { font-size: var(--as-text-md); }
+
+.cupoVacio { margin: 0; }
+
 .preview {
   margin-top: var(--as-space-4);
   border-top: 1px solid var(--as-color-line);

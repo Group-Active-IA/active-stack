@@ -8,7 +8,9 @@ const texto = {
   es: {
     valores: "Sesiones nuevas", agente: "Agente predeterminado", modelo: "Modelo inicial",
     nativo: "Predeterminado del agente", cualquiera: "Primer agente disponible", sinInstalar: "no detectado",
-    sinModelo: "Esta interfaz no permite ajustar el modelo inicial de este agente.",
+    sinModelo: "Elegí el modelo predeterminado desde la configuración del agente.",
+    codex: "Elegí modelo y esfuerzo cuando abras un chat de Codex en Sesiones. Los valores predeterminados se administran desde Codex.",
+    faseClaude: "Aplica al orquestador de Claude Code.",
     idioma: "Idioma de respuestas", sinIdioma: "El idioma de respuestas se configura en el agente.",
     fase: "Configuración por fase", porFase: "Modelos por fase",
     guardar: "Guardar preferencias", exito: "Se guardaron las preferencias para las próximas sesiones.",
@@ -17,7 +19,9 @@ const texto = {
   en: {
     valores: "New sessions", agente: "Default agent", modelo: "Initial model",
     nativo: "Agent default", cualquiera: "First available agent", sinInstalar: "not detected",
-    sinModelo: "This interface cannot set the initial model for this agent.",
+    sinModelo: "Set the default model in the agent configuration.",
+    codex: "Choose a model and reasoning effort when opening a Codex chat in Sessions. Manage the defaults in Codex.",
+    faseClaude: "Applies to the Claude Code orchestrator.",
     idioma: "Response language", sinIdioma: "Response language is set in the agent.",
     fase: "Phase configuration", porFase: "Models per phase",
     guardar: "Save preferences", exito: "Preferences were saved for new sessions.",
@@ -81,7 +85,7 @@ export function ConfiguracionGUI() {
           <option value="">{t.nativo}</option>
           {modelos.map((modelo) => <option key={modelo}>{modelo}</option>)}
         </Campo>
-        {values.agent && !modelos.length && <p>{t.sinModelo}</p>}
+        {values.agent && !modelos.length && <p>{values.agent === "codex" ? t.codex : t.sinModelo}</p>}
         <Boton type="submit" variante="primario" enCurso={ocupado}
           disabled={datos.values.agent === values.agent && datos.values.model === values.model}>{t.guardar}</Boton>
       </form>}
@@ -90,6 +94,7 @@ export function ConfiguracionGUI() {
     <section className={styles.panel}>
       <h2>{t.fase}</h2>
       <a href="#/maquina/configuracion/modelos">{t.porFase}</a>
+      <p>{t.faseClaude}</p>
       <h3>{t.idioma}</h3>
       <p>{t.sinIdioma}</p>
     </section>

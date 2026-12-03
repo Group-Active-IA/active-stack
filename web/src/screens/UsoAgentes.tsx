@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { fetchAPI } from "../generic/api";
 import { useIdioma } from "../i18n/idioma";
 import { Aviso, Boton, Campo, EstadoCarga } from "../ui";
@@ -46,7 +46,9 @@ const copy = {
     proyectosCargando: "Cargando proyectos", proyectosError: "No se pudieron cargar los proyectos.",
     proyectosVacio: "Todavía no hay proyectos registrados.",
     error: "No se pudo validar la evidencia. Verificá el borrador, el PR fusionado y la disponibilidad de GitHub CLI y Python.",
-    fallo: "No se pudo cargar el uso.", minutos: "min", reinicio: "Se restablece",
+    fallo: "No se pudo cargar el uso.", reinicio: "Se restablece",
+    consultandoCupo: "Consultando cupo", sinConsultar: "Consultá el cupo para ver los límites actuales.",
+    proveedorCupo: "Agente para consultar cupo", principal: "Ventana principal", secundaria: "Ventana secundaria", sinVentana: "Sin datos",
     cupoError: {
       quota_unsupported: "El agente seleccionado no admite la consulta de cupo.",
       quota_closed: "El panel se está cerrando. Volvé a abrirlo para consultar el cupo.",
@@ -67,7 +69,9 @@ const copy = {
     proyectosCargando: "Loading projects", proyectosError: "Projects could not be loaded.",
     proyectosVacio: "No projects have been registered yet.",
     error: "Could not validate evidence. Check the draft, merged PR, and availability of GitHub CLI and Python.",
-    fallo: "Could not load usage.", minutos: "min", reinicio: "Resets",
+    fallo: "Could not load usage.", reinicio: "Resets",
+    consultandoCupo: "Checking quota", sinConsultar: "Check quota to see the current limits.",
+    proveedorCupo: "Agent for quota check", principal: "Primary window", secundaria: "Secondary window", sinVentana: "No data",
     cupoError: {
       quota_unsupported: "The selected agent does not support quota checks.",
       quota_closed: "The panel is shutting down. Reopen it to check the quota.",
@@ -79,6 +83,12 @@ const copy = {
 } as const;
 
 type RazonCupo = keyof typeof copy.es.cupoError;
+
+function duracionVentana(idioma: string, minutos: number) {
+  const divisor = minutos % 1440 === 0 ? 1440 : minutos % 60 === 0 ? 60 : 1;
+  const unit = divisor === 1440 ? "day" : divisor === 60 ? "hour" : "minute";
+  return new Intl.NumberFormat(idioma, {style: "unit", unit}).format(minutos / divisor);
+}
 
 async function read<T>(path: string, init?: RequestInit) {
   const response = await fetchAPI("/api/v1/usage" + path, init);
@@ -96,6 +106,7 @@ export function UsoAgentes() {
   const [quota, setQuota] = useState<Quota>();
   const [razonCupo, setRazonCupo] = useState<RazonCupo>();
   const [checking, setChecking] = useState(false);
+  const consultaCupo = useRef<AbortController | null>(null);
   const [pullUrl, setPullUrl] = useState("");
   const [file, setFile] = useState<File>();
   const [working, setWorking] = useState(false);
@@ -119,16 +130,23 @@ export function UsoAgentes() {
       datos => { if (!control.signal.aborted) setProyectos(datos); },
       () => { if (!control.signal.aborted) setProyectos(null); },
     );
-    return () => control.abort();
+    return () => {
+      control.abort();
+      consultaCupo.current?.abort();
+    };
   }, []);
 
   async function checkQuota() {
+    if (!agent || consultaCupo.current) return;
+    const control = new AbortController();
+    consultaCupo.current = control;
     setQuota(undefined);
     setRazonCupo(undefined);
     setChecking(true);
     try {
-      const result = await read<Quota>("/quota?" + new URLSearchParams({agent}));
-      if (result.available === false) {
+      const result = await read<Quota>("/quota?" + new URLSearchParams({agent}), {signal: control.signal});
+      if (control.signal.aborted) return;
+      if (result.available === false || (!result.primary && !result.secondary)) {
         const {reason} = result;
         setRazonCupo(typeof reason === "string" && Object.hasOwn(copy.es.cupoError, reason)
           ? reason as RazonCupo
@@ -137,9 +155,10 @@ export function UsoAgentes() {
         setQuota(result);
       }
     } catch {
-      setRazonCupo("quota_failed");
+      if (!control.signal.aborted) setRazonCupo("quota_failed");
     } finally {
-      setChecking(false);
+      consultaCupo.current = null;
+      if (!control.signal.aborted) setChecking(false);
     }
   }
 
@@ -179,7 +198,7 @@ export function UsoAgentes() {
   const number = new Intl.NumberFormat(idioma);
   const time = new Intl.DateTimeFormat(idioma, {dateStyle: "short", timeStyle: "short"});
   const selected = overview?.sessions.find(session => session.id === sessionID);
-  const windows = [quota?.primary, quota?.secondary].filter((window): window is Window => Boolean(window));
+  const ventanas = [{etiqueta:t.principal, dato:quota?.primary}, {etiqueta:t.secundaria, dato:quota?.secondary}];
   return <div className={styles.columns}>
     <section className={styles.panel}>
       <h2>{t.consumo}</h2>
@@ -199,20 +218,32 @@ export function UsoAgentes() {
         <dt>{t.cupo}</dt>
         <dd>
           {Boolean(overview?.quotaProviders.length) && <div className={styles.actions}>
-            <Campo como="select" className={styles.proveedor} aria-label={t.cupo} disabled={checking} value={agent} onChange={event => {
+            <Campo como="select" className={styles.proveedor} aria-label={t.proveedorCupo} disabled={checking} value={agent} onChange={event => {
               setAgent(event.target.value);
               setQuota(undefined);
               setRazonCupo(undefined);
             }}>{overview?.quotaProviders.map(provider => <option key={provider.id} value={provider.id}>{provider.name}</option>)}</Campo>
             <Boton enCurso={checking} onClick={() => void checkQuota()}>{t.consulta}</Boton>
           </div>}
-          {razonCupo && <Aviso tono="error">{t.cupoError[razonCupo]}</Aviso>}
-          {!razonCupo && windows.length === 0 && t.no}
-          {windows.length > 0 && <ul>{windows.map((window, index) => <li key={index}>
-            {number.format(window.remainingPercent)}%
-            {window.windowDurationMins != null && ` · ${number.format(window.windowDurationMins)} ${t.minutos}`}
-            {window.resetsAt != null && ` · ${t.reinicio} ${time.format(window.resetsAt * 1000)}`}
-          </li>)}</ul>}
+          {checking && <EstadoCarga etiqueta={t.consultandoCupo} />}
+          {razonCupo && <Aviso tono={razonCupo === "quota_unavailable" ? "info" : "error"}>{t.cupoError[razonCupo]}</Aviso>}
+          {overview && !checking && !razonCupo && !quota && <p className={styles.cupoVacio}>
+            {overview.quotaProviders.length > 0 ? t.sinConsultar : t.cupoError.quota_unsupported}
+          </p>}
+          {quota && <div aria-live="polite"><ul className={styles.ventanas}>{ventanas.map(({etiqueta, dato}) => {
+            const reinicio = dato?.resetsAt ? new Date(dato.resetsAt * 1000) : undefined;
+            const duracion = dato?.windowDurationMins;
+            return <li key={etiqueta} aria-label={etiqueta}>
+              <span>{etiqueta}</span>
+              {dato ? <>
+                <strong className={styles.porcentaje}>{number.format(dato.remainingPercent)}%</strong>
+                {duracion != null && duracion > 0 && <small>{duracionVentana(idioma, duracion)}</small>}
+                {reinicio && Number.isFinite(reinicio.getTime()) && <small>
+                  {t.reinicio} <time dateTime={reinicio.toISOString()}>{time.format(reinicio)}</time>
+                </small>}
+              </> : <span className={styles.cupoVacio}>{t.sinVentana}</span>}
+            </li>;
+          })}</ul></div>}
         </dd>
         <dt>{t.costo}</dt>
         <dd>{selected?.equivalent ? <>

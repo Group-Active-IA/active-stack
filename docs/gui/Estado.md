@@ -1,6 +1,6 @@
 # Estado: fase de mejoras de la interfaz
 
-Rama de trabajo de G8: `ui06-acciones-agentes-backups-UI`, derivada de G7 (`ui06-barra-lateral-esta-maquina-UI`). La fase 1 se trabajó en `ui-mejoras-UI`. Este archivo es la fuente de verdad para retomar ambas fases.
+Rama de trabajo de G10: `ui08-codex-modelos-UI`, derivada de `main-UI` con G9 integrado. La fase 1 se trabajó en `ui-mejoras-UI`. Este archivo es la fuente de verdad para retomar ambas fases.
 
 ## Objetivo
 
@@ -269,7 +269,7 @@ Mensaje 2
 
 - **Base:** `1df609d`, merge de G8 ([PR #147](https://github.com/Group-Active-IA/active-stack/pull/147)). Rama `ui07-modo-trabajo-sesiones-UI`.
 - **Goal:** implementar el [contrato de G9](contrato-g9-modo-sesiones.md), con evidencia de Trabajo → Sesiones, pestañas, ruta y rama, autorizaciones y detalles basados en datos reales. Verificar a 390×844 y 1440×900 en la app compilada. Publicar el PR a `main-UI` con revisión solicitada y merge automático.
-- **Entrega:** [PR #148](https://github.com/Group-Active-IA/active-stack/pull/148) abierto a `main-UI` con merge automático, pendiente de CI y de la revisión obligatoria.
+- **Entrega:** [PR #148](https://github.com/Group-Active-IA/active-stack/pull/148) integrado en `main-UI` (`9f05159`) con los seis checks verdes. Tras la excepción autorizada para ese PR, se restauró el requisito de una aprobación.
 - **Pruebas:** regresiones en rojo y verde para arranque genérico, modo ODD de la ficha, enlace sin asignación, catálogo Claude y autorización en el panel. Go verde en `./internal/gui/... ./internal/app/... ./web/...` con `ACTIVE_STACK_REQUIRE_WEB=1` y `go vet ./...`. Web pasó 176 pruebas en 29 archivos, chequeo de tipos y build. Vite mantiene su aviso de tamaño del bundle (598,41 kB).
 - **App compilada (Windows y Chrome):** proyecto Git descartable, Active Delivery consultado con Python 3.12, OpenCode ACP sintético sin tráfico a proveedor. Se verificó terminal desde R-01 (ODD), chat desde R-02 (SDD), borrador editable sin envío automático, detalles con carpeta y rama, rechazo del permiso sobre `work.md` y conservación del contenido. A 390×844 y 1440×900 no hubo desborde, errores de consola ni solicitudes fallidas. Impeccable señaló Inter (tipografía aprobada), el aviso dentro del panel de permisos y el salto del nombre de la carpeta de prueba en móvil.
 
@@ -278,6 +278,21 @@ Mensaje 2
 | Traspaso desde Trabajo | [Móvil](evidencia/g9/390-traspaso.png) | [Escritorio](evidencia/g9/1440-traspaso.png) |
 | Terminal y detalles | [Móvil](evidencia/g9/390-terminal-detalles.png) | [Escritorio](evidencia/g9/1440-terminal-detalles.png) |
 | Chat y permiso pendiente | [Móvil](evidencia/g9/390-chat-permiso.png) | [Escritorio](evidencia/g9/1440-chat-permiso.png) |
+
+## G10 · Codex y modelos (paso 8)
+
+- **Base:** `9f05159`, merge de G9 ([PR #148](https://github.com/Group-Active-IA/active-stack/pull/148)). Rama `ui08-codex-modelos-UI`.
+- **Goal:** implementar el [contrato de G10](contrato-g10-codex-modelos.md), con evidencia del catálogo, el modelo y esfuerzo por chat y la consulta de cupo. Verificar en 390×844 y 1440×900 y publicar PR a `main-UI` con merge automático.
+- **Entrega:** [PR #149](https://github.com/Group-Active-IA/active-stack/pull/149) abierto a `main-UI` con merge automático, pendiente de CI y de la revisión obligatoria.
+- **Pruebas:** regresiones en rojo y verde para catálogo paginado, filtrado, par modelo/esfuerzo inválido, consultas concurrentes, preservación de los valores del agente, recuperación tras cambio de catálogo y cupo ausente frente a cero. Windows pasó `go test -p 4 ./internal/gui/... ./internal/app/... ./web/...` con `ACTIVE_STACK_REQUIRE_WEB=1`, `go vet ./...`, 183 pruebas web en 29 archivos, chequeo de tipos y build. Vite informó el aviso de tamaño del bundle (604,00 kB).
+- **App compilada (Windows y Chrome):** se comprobó a 390×844 y 1440×900 con un proyecto Git y `app-server` sintético local basado en los esquemas generados por Codex CLI `0.171.0-alpha.13.2`. El catálogo de dos páginas ocultó un modelo, mostró esfuerzos por modelo y limpió el esfuerzo al cambiar de modelo. Se abrió el chat con opciones explícitas y Detalles reflejó el modelo y esfuerzo confirmados por el doble. Uso distinguió dos ventanas, una ausente, 0 % observado y respuesta sin ventanas. La validación no usó una cuenta de suscripción.
+- **Revisión visual:** cero desbordes, errores de consola y solicitudes fallidas. Se agrandó el texto de restablecimiento tras la primera pasada. Impeccable solo conservó los avisos de Inter (tipografía aprobada) y las tarjetas existentes de selección de carpeta dentro del alta. Las capturas de Sesiones se centran en los controles y los detalles; se ocultó la ruta temporal.
+
+| Pantalla | 390×844 | 1440×900 |
+|---|---|---|
+| Modelos y esfuerzo | [Móvil](evidencia/g10/390-modelos.png) | [Escritorio](evidencia/g10/1440-modelos.png) |
+| Modelo y esfuerzo efectivos | [Móvil](evidencia/g10/390-modelo-efectivo.png) | [Escritorio](evidencia/g10/1440-modelo-efectivo.png) |
+| Ventanas de cupo | [Móvil](evidencia/g10/390-cupo.png) | [Escritorio](evidencia/g10/1440-cupo.png) |
 
 ## Punto de reanudación de la fase 1 (histórico)
 
