@@ -57,7 +57,7 @@ it("returns to the selected terminal when chat cannot start", async () => {
   expect(fetcher.mock.calls.some(([route]) => route === "/api/v1/sessions")).toBe(false);
   fireEvent.click(screen.getByRole("button",{name:"Abrir en terminal"}));
   await waitFor(() => expect(fetcher).toHaveBeenCalledWith("/api/v1/sessions", expect.objectContaining({
-    method: "POST", body: JSON.stringify({projectId:"project", agent:"opencode", mode:"SDD",
+    method: "POST", body: JSON.stringify({projectId:"project", agent:"opencode",
       directoryChoice:"current", allowShared:false, columns:74, rows:29}),
   })));
   expect(screen.queryByLabelText("Agente detectado")).toBeNull();

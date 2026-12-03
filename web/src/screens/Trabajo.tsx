@@ -15,7 +15,7 @@ interface Ficha {
   dependencies?: string[];
 }
 
-interface TrabajoDatos {
+export interface TrabajoDatos {
   python: "available" | "unavailable" | "missing";
   github: "available" | "unavailable" | "missing" | "noRemote" | "linkedMetadata";
   linkedGitMetadata?: boolean;
@@ -73,10 +73,12 @@ const texto = {
   },
 };
 
+export const claveIdentidadTrabajo = (projectId: string) => `active-stack.work.identity.${projectId}`;
+
 export function Trabajo({ projectId }: { projectId: string }) {
   const { idioma } = useIdioma();
   const t = texto[idioma];
-  const storageKey = `active-stack.work.identity.${projectId}`;
+  const storageKey = claveIdentidadTrabajo(projectId);
   const [confirmed, confirm] = useState(() => sessionStorage.getItem(storageKey));
   const [data, setData] = useState<TrabajoDatos>();
   const [error, setError] = useState(false);

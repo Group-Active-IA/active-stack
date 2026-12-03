@@ -37,6 +37,27 @@
   border-end-start-radius: 0;
 }
 
+.pestana > button[aria-pressed="true"] {
+  background: var(--as-color-surface-sunken);
+  color: var(--as-color-text);
+}
+
+.estadoSesion {
+  display: block;
+  color: var(--as-color-text-muted);
+  font-size: var(--as-text-sm);
+  font-weight: 400;
+  text-align: start;
+}
+
+.rutaSesion {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--as-color-text-muted);
+}
+
+.rutaSesion strong { color: var(--as-color-text); }
+
 .pestana > button:focus-visible { z-index: 1; }
 .pestana svg { width: 1rem; height: 1rem; }
 

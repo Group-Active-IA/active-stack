@@ -1,6 +1,6 @@
 import { fetchAPI } from "../generic/api";
 import type { DecisionCambio, SolicitudCambio } from "../generic/chat/PermisoPendiente";
-import type { DirectorioSesion } from "../screens/terminalApi";
+import type { DirectorioSesion, UnidadTrabajo } from "../screens/terminalApi";
 
 export interface PerfilChat {chat: boolean; approvals: boolean; diff: boolean; broadPermissions?: boolean; authProvider?: string}
 export interface SesionChat {
@@ -13,6 +13,7 @@ export interface SesionChat {
   running: boolean;
   branch?: string;
   isolated?: boolean;
+  workItem?: UnidadTrabajo;
 }
 export interface EventoChat extends DecisionCambio {sequence: number; type: string; text?: string}
 export interface DetallesChat {provider?: string; model?: string; protocol?: string}
@@ -52,8 +53,8 @@ function enviar<T>(route: string, body: object) {
 }
 
 export const chatAPI = {
-  iniciar: (projectId: string, agent: string, directoryChoice: DirectorioSesion, allowShared: boolean) =>
-    enviar<Frame>("/start", {projectId, agent, directoryChoice, allowShared}),
+  iniciar: (projectId: string, agent: string, directoryChoice: DirectorioSesion, allowShared: boolean, workItem?: UnidadTrabajo, model?: string) =>
+    enviar<Frame>("/start", {projectId, agent, directoryChoice, allowShared, workItem, model}),
   eventos: (projectId: string, id: string, after: number, signal: AbortSignal) =>
     pedir<Frame>(`/events?${new URLSearchParams({projectId, id, after: String(after)})}`, {signal}),
   enviar: (projectId: string, id: string, text: string) => enviar<void>("/send", {projectId, id, text}),

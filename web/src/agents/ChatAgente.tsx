@@ -3,6 +3,7 @@ import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { EstadoDecision, PermisoPendiente, PermisosAmplios, type DecisionCambio, type SolicitudCambio } from "../generic/chat/PermisoPendiente";
 import { useIdioma } from "../i18n/idioma";
+import { PanelSesion, type ControlPanelSesion } from "../screens/PanelSesion";
 import { Aviso, Boton, Campo, EstadoCarga } from "../ui";
 import { chatAPI, type DetallesChat, type EventoChat, type PerfilChat, type SesionChat } from "./chatApi";
 import styles from "./ChatAgente.module.css";
@@ -10,7 +11,7 @@ import styles from "./ChatAgente.module.css";
 const textos = {
   es: {
     cuenta: (name: string) => `Sesión de ${name}`,
-    conversacion: "Conversación", sesion: "Detalles de la sesión", carga: "Recuperando conversación",
+    conversacion: "Conversación", carga: "Recuperando conversación", sinPermiso: "No hay permisos pendientes.",
     proveedor: "Proveedor", modelo: "Modelo actual", protocolo: "Protocolo",
     error: "El agente no pudo completar la respuesta.", errorEnvio: "No se pudo enviar el mensaje. Probá otra vez.",
     errorInterrupcion: "No se pudo interrumpir la respuesta.",
@@ -23,7 +24,7 @@ const textos = {
   },
   en: {
     cuenta: (name: string) => `${name} session`,
-    conversacion: "Conversation", sesion: "Session details", carga: "Restoring conversation",
+    conversacion: "Conversation", carga: "Restoring conversation", sinPermiso: "There are no pending permissions.",
     proveedor: "Provider", modelo: "Current model", protocolo: "Protocol",
     error: "The agent could not complete its response.", errorEnvio: "The message could not be sent. Try again.",
     errorInterrupcion: "The response could not be interrupted.",
@@ -54,11 +55,11 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
 }) {
   const {idioma} = useIdioma();
   const t = textos[idioma];
-  const {projectId, id, agentName, directory, branch} = sesion;
+  const {projectId, id, agentName} = sesion;
   const logId = useId();
   const ayudaId = useId();
   const log = useRef<HTMLDivElement>(null);
-  const permiso = useRef<HTMLHeadingElement>(null);
+  const panel = useRef<ControlPanelSesion>(null);
   const cursor = useRef(0);
   const seguir = useRef(true);
   const completa = useRef(false);
@@ -149,9 +150,6 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
         <h2>{t.conversacion}</h2>
         <Boton variante="fantasma" tamano="sm" aria-expanded={ampliada} aria-controls={logId}
           onClick={() => setAmpliada(!ampliada)}>{ampliada ? t.reducir : t.ampliar}</Boton>
-        {(sesion.isolated || branch) && <p className={styles.directory}>
-          {sesion.isolated && directory}{sesion.isolated && branch && " · "}{branch}
-        </p>}
       </header>
       {!loaded && !desconectado && <EstadoCarga etiqueta={t.carga} />}
       {desconectado && <div className={styles.actions}>
@@ -192,23 +190,22 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
             disabled={desconectado || !message.trim()}>{t.envio}</Boton>}
         <p className={styles.meta} id={ayudaId}>{t.teclado}</p>
         {revisarPermiso ? <div className={styles.pending}>
-          <Boton variante="enlace" tamano="sm" onClick={() => permiso.current?.focus()}>{t.permiso}</Boton>
+          <Boton variante="enlace" tamano="sm" onClick={() => panel.current?.enfocarAccion()}>{t.permiso}</Boton>
         </div> : busy && <p role="status" className={styles.meta}>{t.esperando}</p>}
       </form>}
     </section>
-    <section className={styles.panel}>
-      <h2 ref={permiso} tabIndex={-1}>{t.sesion}</h2>
+    <PanelSesion sesion={sesion} ref={panel} detalles={[
+      {etiqueta: t.proveedor, valor: details?.provider},
+      {etiqueta: t.modelo, valor: sesion.running ? undefined : details?.model},
+      {etiqueta: t.protocolo, valor: details?.protocol},
+    ]} acciones={<>
+      {perfil?.broadPermissions && <PermisosAmplios />}
       {revisarPermiso && <PermisoPendiente key={approval.id} solicitud={approval}
         decidir={(requestId, decision) => chatAPI.decidir(projectId, id, requestId, decision)} />}
       {resultado && <EstadoDecision resultado={resultado} />}
-      {details && <dl className={styles.details}>
-        {details.provider && <><dt>{t.proveedor}</dt><dd>{details.provider}</dd></>}
-        {details.model && !sesion.running && <><dt>{t.modelo}</dt><dd>{details.model}</dd></>}
-        {details.protocol && <><dt>{t.protocolo}</dt><dd>{details.protocol}</dd></>}
-      </dl>}
-      {perfil?.authProvider && <p className={styles.meta}>{t.cuenta(perfil.authProvider)}</p>}
-      {!canEdit && <p className={styles.meta}>{t.lectura}</p>}
-      {perfil?.broadPermissions && <PermisosAmplios />}
-    </section>
+      {loaded && !desconectado && canEdit && !approval && !resultado && <p>{t.sinPermiso}</p>}
+      {perfil?.authProvider && <p>{t.cuenta(perfil.authProvider)}</p>}
+      {!canEdit && <p>{t.lectura}</p>}
+    </>} />
   </div>;
 }

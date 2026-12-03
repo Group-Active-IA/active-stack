@@ -20,21 +20,66 @@ const sesion: SesionTerminal = {
 };
 const vista = {sessions:[sesion], supported:true, programs:[{id:"codex",name:"Codex"}]};
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); sessionStorage.clear(); vi.unstubAllGlobals(); });
 
-it("opens ODD without showing OpenSpec", async () => {
+it("opens a generic terminal without assigning a delivery mode", async () => {
   const fetcher = vi.fn().mockResolvedValueOnce(Response.json({...vista,sessions:[]}))
-    .mockResolvedValueOnce(Response.json(sesion));
+    .mockResolvedValueOnce(Response.json({...sesion, mode:undefined}));
   vi.stubGlobal("fetch", fetcher);
   render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
   fireEvent.click(await screen.findByRole("button", {name:"Nueva sesión"}));
-  fireEvent.change(screen.getByLabelText("Modo de trabajo"), {target:{value:"ODD"}});
+  expect(screen.queryByLabelText("Modo de trabajo")).toBeNull();
   fireEvent.click(screen.getByRole("button", {name:"Abrir terminal"}));
-  expect(await screen.findByText("Criterios de entrega")).toBeDefined();
-  expect(screen.queryByText("OpenSpec")).toBeNull();
-  expect(fetcher).toHaveBeenCalledWith("/api/v1/sessions", expect.objectContaining({
-    method:"POST", body:JSON.stringify({projectId:"project",agent:"codex",mode:"ODD",columns:74,rows:29}),
-  }));
+  await waitFor(() => expect(fetcher).toHaveBeenCalledWith("/api/v1/sessions", expect.objectContaining({
+    method:"POST", body:JSON.stringify({projectId:"project",agent:"codex",columns:74,rows:29}),
+  })));
+});
+
+it("resolves the assigned item and uses the mode supplied by Trabajo", async () => {
+  const workItem = {id:"R-01",title:"Revisar sesiones",mode:"ODD"};
+  sessionStorage.setItem("active-stack.work.identity.project", "member-1");
+  const fetcher = vi.fn(async (route: string, init?: RequestInit) => {
+    if (route.startsWith("/api/v1/projects/work?")) {
+      return Response.json({identity:{ok:true,team_mode:true,me:"member-1",fichas:[workItem]}});
+    }
+    if (init?.method === "POST") return Response.json({...sesion, mode:undefined, workItem});
+    return Response.json({...vista,sessions:[]});
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" fichaId="R-01" /></ProveedorIdioma>);
+  fireEvent.click(await screen.findByRole("button", {name:"Preparar sesión · Codex"}));
+  fireEvent.click(screen.getByRole("button", {name:"Abrir terminal"}));
+  await waitFor(() => expect(fetcher).toHaveBeenCalledWith("/api/v1/sessions", expect.objectContaining({
+    method:"POST", body:JSON.stringify({projectId:"project",agent:"codex",workItem,columns:74,rows:29}),
+  })));
+  expect(fetcher).toHaveBeenCalledWith("/api/v1/projects/work?id=project&confirmed=member-1", expect.anything());
+});
+
+it("leaves generic creation available when the requested item is unassigned", async () => {
+  vi.stubGlobal("fetch", vi.fn(async (route: string) => Response.json(route.startsWith("/api/v1/projects/work?")
+    ? {identity:{ok:true,team_mode:true,me:"member-1",fichas:[]}}
+    : {...vista,sessions:[]})));
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" fichaId="R-99" /></ProveedorIdioma>);
+  expect(await screen.findByText("No se pudo vincular la ficha R-99. Revisá la asignación en Trabajo.")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", {name:"Nueva sesión"}));
+  expect(screen.getByRole("button", {name:"Abrir terminal"})).toBeDefined();
+});
+
+it("uses the model selected for an agent only for the new session", async () => {
+  const fetcher = vi.fn(async (_route: string, init?: RequestInit) => init?.method === "POST"
+    ? Response.json({...sesion, agent:"claude", agentName:"Claude Code", mode:undefined, model:"opus"})
+    : Response.json({...vista,sessions:[], programs:[{id:"claude",name:"Claude Code"},...vista.programs],
+        models:{claude:["sonnet","opus"]},defaultAgent:"claude",defaultModel:"sonnet"}));
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  fireEvent.click(await screen.findByRole("button", {name:"Nueva sesión"}));
+  expect(screen.getByRole("option", {name:"Predeterminado · sonnet"})).toBeDefined();
+  fireEvent.change(screen.getByLabelText("Modelo"), {target:{value:"opus"}});
+  fireEvent.click(screen.getByRole("button", {name:"Abrir terminal"}));
+  await waitFor(() => expect(fetcher).toHaveBeenCalledWith("/api/v1/sessions", expect.objectContaining({
+    method:"POST", body:JSON.stringify({projectId:"project",agent:"claude",model:"opus",columns:74,rows:29}),
+  })));
+  expect(await screen.findByText("opus")).toBeDefined();
 });
 
 it("closes four sessions, confirms only the live session, and selects the nearest active tab", async () => {
@@ -47,7 +92,6 @@ it("closes four sessions, confirms only the live session, and selects the neares
   vi.stubGlobal("fetch", fetcher);
   render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
   fireEvent.click(await screen.findByRole("button", {name:"Middle · 2"}));
-  expect(await screen.findByText("OpenSpec")).toBeDefined();
   const instancia = screen.getByTestId("pty-terminal");
   fireEvent.click(screen.getByRole("button", {name:"Past · 1"}));
   fireEvent.click(screen.getByRole("button", {name:"Middle · 2"}));
@@ -115,7 +159,7 @@ it("warns about a shared folder and confirms an isolated worktree without changi
   expect(await screen.findByText(/\/worktrees\/fixture · active-stack\/gui-fixture/)).toBeDefined();
   expect(fetcher).toHaveBeenCalledWith("/api/v1/sessions", expect.objectContaining({
     method:"POST", body:JSON.stringify({
-      projectId:"project", agent:"codex", mode:"SDD", directoryChoice:"isolated", allowShared:false, columns:74, rows:29,
+      projectId:"project", agent:"codex", directoryChoice:"isolated", allowShared:false, columns:74, rows:29,
     }),
   }));
 });
