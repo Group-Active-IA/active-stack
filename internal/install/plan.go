@@ -186,11 +186,17 @@ func BuildPlan(cat Catalog, intent Intent, opts Options) (Plan, error) {
 		applySteps = append(applySteps, &verifyStep{fn: opts.VerifyHook})
 	}
 
+	targets := slices.Clone(writePaths.Paths)
+	for _, step := range applySteps {
+		if s, ok := step.(*commandStep); ok && s.h.ID == command.GUICommand {
+			targets = append(targets, command.ManagedTargets(s.homeDir, toCommandAdapters(s.adapters))...)
+		}
+	}
 	return Plan{
 		StagePlan: pipeline.StagePlan{
 			Prepare: prepareSteps,
 			Apply:   applySteps,
-			Targets: writePaths.Paths,
+			Targets: targets,
 		},
 		OnProgress: opts.OnProgress,
 	}, nil
@@ -351,12 +357,11 @@ func collectWritePaths(adapters []AgentAdapter, effectiveBase string, target mod
 		case model.HarnessCommand:
 			for _, a := range adapters {
 				dir := resolvedCommandsDir(a, effectiveBase, target)
-				if h.ID == command.GUICommand {
-					if rel := command.RelPathForHarness(h.ID, a.VariantKey()); dir != "" && rel != "" && h.SupportsAgent(a.Agent()) {
-						addFile(filepath.Join(dir, rel))
-					}
-				} else {
-					addDir(dir)
+				// ui-command handles backup and rollback at the actual write.
+				// Record only the legacy command leaf, since both harnesses
+				// share a directory that must survive a sibling's rollback.
+				if rel := command.RelPathForHarness(h.ID, a.VariantKey()); h.ID != command.GUICommand && dir != "" && rel != "" && h.SupportsAgent(a.Agent()) {
+					addFile(filepath.Join(dir, rel))
 				}
 			}
 		}
@@ -588,10 +593,11 @@ func buildHarnessStep(h model.Harness, adapters []AgentAdapter, opts Options, ef
 
 	case model.HarnessCommand:
 		return &commandStep{
-			h:         h,
-			adapters:  stepAdapters,
-			homeDir:   effectiveBase,
-			backupDir: filepath.Join(effectiveBase, ".active-stack", "backups", "commands", h.ID),
+			h:          h,
+			adapters:   stepAdapters,
+			homeDir:    effectiveBase,
+			backupDir:  filepath.Join(effectiveBase, ".active-stack", "backups", "commands", h.ID),
+			backupHome: resolveSnapshotHomeDir(opts),
 		}, nil
 
 	default:

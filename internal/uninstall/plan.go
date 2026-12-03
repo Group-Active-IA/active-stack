@@ -126,11 +126,17 @@ func BuildPlan(cat Catalog, intent Intent, opts Options) (Plan, error) {
 		}
 	}
 
+	targets := slices.Clone(snapshotPaths)
+	for _, step := range applySteps {
+		if s, ok := step.(*commandRemovalStep); ok && s.h.ID == command.GUICommand {
+			targets = append(targets, command.ManagedTargets(s.homeDir, s.managedAdapters())...)
+		}
+	}
 	return Plan{
 		StagePlan: pipeline.StagePlan{
 			Prepare: prepareSteps,
 			Apply:   applySteps,
-			Targets: snapshotPaths,
+			Targets: targets,
 		},
 		OnProgress: opts.OnProgress,
 	}, nil
@@ -245,6 +251,9 @@ func collectUninstallPaths(adapters []AgentAdapter, homeDir string, harnesses []
 				}
 			}
 		case model.HarnessCommand:
+			if h.ID == command.GUICommand {
+				continue // the command step backs up only the file it removes
+			}
 			// Command harnesses write a single file per adapter under CommandsDir.
 			// Skip adapters with empty CommandsDir or unknown VariantKey.
 			for _, a := range adapters {

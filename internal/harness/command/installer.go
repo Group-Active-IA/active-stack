@@ -55,11 +55,24 @@ const GUICommand = "ui-command"
 func (ins *Installer) InstallForHarness(
 	harnessID string, adapters []AgentAdapter, homeDir, backupDir string,
 ) ([]Result, error) {
+	results, _, err := ins.installWithRollback(harnessID, adapters, homeDir, backupDir, backupDir)
+	return results, err
+}
+
+// InstallManagedWithRollback materializes the GUI commands and returns a guarded inverse.
+func (ins *Installer) InstallManagedWithRollback(adapters []AgentAdapter, base, backupHome string) (func() error, error) {
+	_, undo, err := ins.installWithRollback(GUICommand, adapters, base, backupHome, ManagedBackupDir(backupHome))
+	return undo, err
+}
+
+func (ins *Installer) installWithRollback(
+	harnessID string, adapters []AgentAdapter, homeDir, backupBase, backupDir string,
+) ([]Result, func() error, error) {
 	if ins.commandsFS == nil {
-		return nil, fmt.Errorf("command installer: commandsFS is nil")
+		return nil, nil, fmt.Errorf("command installer: commandsFS is nil")
 	}
 	if harnessID != starterCommand && harnessID != GUICommand {
-		return nil, fmt.Errorf("command installer: unknown harness %q", harnessID)
+		return nil, nil, fmt.Errorf("command installer: unknown harness %q", harnessID)
 	}
 
 	var results []Result
@@ -71,9 +84,9 @@ func (ins *Installer) InstallForHarness(
 			continue
 		}
 
-		result, undo, err := ins.installForAdapter(harnessID, adapter, commandsDir, backupDir)
+		result, undo, err := ins.installForAdapter(harnessID, adapter, homeDir, commandsDir, backupBase, backupDir)
 		if err != nil {
-			return nil, rollbackChanges(fmt.Errorf("agent %q: %w", adapter.Agent(), err), changes)
+			return nil, nil, rollbackChanges(fmt.Errorf("agent %q: %w", adapter.Agent(), err), changes)
 		}
 		if undo != nil {
 			changes = append(changes, undo)
@@ -82,7 +95,7 @@ func (ins *Installer) InstallForHarness(
 			results = append(results, result)
 		}
 	}
-	return results, nil
+	return results, func() error { return rollbackChanges(nil, changes) }, nil
 }
 
 // installForAdapter reads the embedded asset for the adapter's variant and
@@ -90,7 +103,7 @@ func (ins *Installer) InstallForHarness(
 func (ins *Installer) installForAdapter(
 	harnessID string,
 	adapter AgentAdapter,
-	commandsDir, backupDir string,
+	base, commandsDir, backupBase, backupDir string,
 ) (Result, func() error, error) {
 	variantKey := adapter.VariantKey()
 	relPath := RelPathForHarness(harnessID, variantKey)
@@ -107,7 +120,7 @@ func (ins *Installer) installForAdapter(
 
 	destFile := filepath.Join(commandsDir, relPath)
 	if harnessID == GUICommand {
-		return installManaged(harnessID, variantKey, commandsDir, relPath, backupDir, content)
+		return installManaged(harnessID, base, commandsDir, relPath, backupBase, backupDir, content)
 	}
 
 	// Idempotence check: skip if content is byte-identical.

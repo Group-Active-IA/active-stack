@@ -313,6 +313,7 @@ type commandRemovalStep struct {
 	adapters []AgentAdapter
 	homeDir  string
 	manifest *backup.Manifest
+	undo     func() error
 }
 
 func (s *commandRemovalStep) ID() string                     { return "command-removal:" + s.h.ID }
@@ -320,13 +321,9 @@ func (s *commandRemovalStep) setManifest(m *backup.Manifest) { s.manifest = m }
 
 func (s *commandRemovalStep) Run() error {
 	if s.h.ID == command.GUICommand {
-		var adapters []command.AgentAdapter
-		for _, a := range s.adapters {
-			if s.h.SupportsAgent(a.Agent()) {
-				adapters = append(adapters, a)
-			}
-		}
-		return command.RemoveManagedForAdapters(s.h.ID, s.homeDir, adapters)
+		var err error
+		s.undo, err = command.RemoveManagedWithRollback(s.homeDir, s.managedAdapters())
+		return err
 	}
 	for _, a := range s.adapters {
 		commandsDir := a.CommandsDir(s.homeDir)
@@ -345,7 +342,23 @@ func (s *commandRemovalStep) Run() error {
 	return nil
 }
 
+func (s *commandRemovalStep) managedAdapters() []command.AgentAdapter {
+	var adapters []command.AgentAdapter
+	for _, a := range s.adapters {
+		if s.h.SupportsAgent(a.Agent()) {
+			adapters = append(adapters, a)
+		}
+	}
+	return adapters
+}
+
 func (s *commandRemovalStep) Rollback() error {
+	if s.h.ID == command.GUICommand {
+		if s.undo == nil {
+			return nil
+		}
+		return s.undo()
+	}
 	if s.manifest == nil {
 		return nil
 	}

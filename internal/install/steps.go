@@ -520,21 +520,35 @@ var commandInstallFn = func(
 var embeddedCommandsFS fs.FS
 
 type commandStep struct {
-	h         model.Harness
-	adapters  []AgentAdapter
-	homeDir   string
-	backupDir string
-	manifest  *backup.Manifest
+	h          model.Harness
+	adapters   []AgentAdapter
+	homeDir    string
+	backupDir  string
+	backupHome string
+	manifest   *backup.Manifest
+	undo       func() error
 }
 
 func (s *commandStep) ID() string                     { return "command:" + s.h.ID }
 func (s *commandStep) setManifest(m *backup.Manifest) { s.manifest = m }
 
 func (s *commandStep) Run() error {
+	if s.h.ID == cmdinstaller.GUICommand {
+		ins := cmdinstaller.NewInstaller(embeddedCommandsFS)
+		var err error
+		s.undo, err = ins.InstallManagedWithRollback(toCommandAdapters(s.adapters), s.homeDir, s.backupHome)
+		return err
+	}
 	return commandInstallFn(s.h.ID, s.adapters, s.homeDir, s.backupDir)
 }
 
 func (s *commandStep) Rollback() error {
+	if s.h.ID == cmdinstaller.GUICommand {
+		if s.undo == nil {
+			return nil
+		}
+		return s.undo()
+	}
 	if s.manifest == nil {
 		return nil
 	}

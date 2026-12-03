@@ -7,6 +7,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/Group-Active-IA/active-stack/internal/backup"
 	"github.com/Group-Active-IA/active-stack/internal/harness/command"
 	"github.com/Group-Active-IA/active-stack/internal/model"
 )
@@ -78,8 +79,12 @@ func TestUICommandKeepsUnmanagedCollision(t *testing.T) {
 }
 
 func TestUICommandInstallRollsBackIfAnotherAdapterConflicts(t *testing.T) {
-	claudeDir := t.TempDir()
-	opencodeDir := t.TempDir()
+	home := t.TempDir()
+	claudeDir := filepath.Join(home, "claude")
+	opencodeDir := filepath.Join(home, "opencode")
+	if err := os.Mkdir(opencodeDir, 0700); err != nil {
+		t.Fatal(err)
+	}
 	conflict := filepath.Join(opencodeDir, "active-ui.md")
 	if err := os.WriteFile(conflict, []byte("personal command"), 0644); err != nil {
 		t.Fatal(err)
@@ -92,7 +97,7 @@ func TestUICommandInstallRollsBackIfAnotherAdapterConflicts(t *testing.T) {
 		fakeAdapter{agent: model.AgentClaude, commandsDir: claudeDir, variantKey: "claude"},
 		fakeAdapter{agent: model.AgentOpenCode, commandsDir: opencodeDir, variantKey: "opencode"},
 	}
-	if _, err := command.NewInstaller(fs).InstallForHarness("ui-command", adapters, t.TempDir(), t.TempDir()); err == nil {
+	if _, err := command.NewInstaller(fs).InstallForHarness("ui-command", adapters, home, t.TempDir()); err == nil {
 		t.Fatal("expected collision")
 	}
 	if _, err := os.Stat(filepath.Join(claudeDir, "active", "ui.md")); !os.IsNotExist(err) {
@@ -100,5 +105,106 @@ func TestUICommandInstallRollsBackIfAnotherAdapterConflicts(t *testing.T) {
 	}
 	if data, err := os.ReadFile(conflict); err != nil || string(data) != "personal command" {
 		t.Fatalf("collision changed: %q, %v", data, err)
+	}
+}
+
+func TestUICommandBackupIsVisibleAndRestorable(t *testing.T) {
+	home := t.TempDir()
+	dir := filepath.Join(home, "commands")
+	path := filepath.Join(dir, "active-ui.md")
+	adapters := []command.AgentAdapter{fakeAdapter{agent: model.AgentOpenCode, commandsDir: dir, variantKey: "opencode"}}
+	for _, version := range []string{"first command", "second command"} {
+		ins := command.NewInstaller(fstest.MapFS{"commands/opencode/active-ui.md": {Data: []byte(version)}})
+		if _, err := ins.InstallManagedWithRollback(adapters, home, home); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ops := backup.NewOperations(home)
+	manifests, err := ops.List()
+	if err != nil || len(manifests) != 2 || manifests[0].FileCount != 1 {
+		t.Fatalf("restore points = %v, %v", manifests, err)
+	}
+	if _, err := ops.Restore(manifests[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if content, err := os.ReadFile(path); err != nil || !strings.HasPrefix(string(content), "first command") {
+		t.Fatalf("restored command = %q, %v", content, err)
+	}
+}
+
+func TestUICommandDoesNotReadLinksInCommandPath(t *testing.T) {
+	for _, linkedPart := range []string{"ui.md", "active", "commands"} {
+		t.Run(linkedPart, func(t *testing.T) {
+			home := t.TempDir()
+			outside := t.TempDir()
+			dir := filepath.Join(home, "commands")
+			parent := filepath.Join(dir, "active")
+			dest := filepath.Join(parent, "ui.md")
+			var link, target, externalFile string
+			switch linkedPart {
+			case "ui.md":
+				link, target = dest, filepath.Join(outside, "external")
+				externalFile = target
+			case "active":
+				link, target = parent, outside
+				externalFile = filepath.Join(target, "ui.md")
+			case "commands":
+				link, target = dir, outside
+				externalFile = filepath.Join(target, "active", "ui.md")
+			}
+			if err := os.MkdirAll(filepath.Dir(link), 0700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.MkdirAll(filepath.Dir(externalFile), 0700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(externalFile, []byte("external file"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(target, link); err != nil {
+				t.Skipf("symlink unavailable: %v", err)
+			}
+			adapters := []command.AgentAdapter{fakeAdapter{agent: model.AgentClaude, commandsDir: dir, variantKey: "claude"}}
+			backupDir := t.TempDir()
+			ins := command.NewInstaller(fstest.MapFS{"commands/claude/active/ui.md": {Data: []byte("bundled command")}})
+			if _, err := ins.InstallForHarness(command.GUICommand, adapters, home, backupDir); err == nil {
+				t.Fatal("install accepted a link in command path")
+			}
+			if _, err := command.RemoveManagedWithRollback(home, adapters); err != nil {
+				t.Fatal(err)
+			}
+			if snapshots, err := os.ReadDir(backupDir); err != nil || len(snapshots) != 0 {
+				t.Fatalf("unexpected snapshots for a linked command: %v, %v", snapshots, err)
+			}
+			if snapshots, err := backup.NewOperations(home).List(); err != nil || len(snapshots) != 0 {
+				t.Fatalf("unexpected uninstall snapshots for a linked command: %v, %v", snapshots, err)
+			}
+			if content, err := os.ReadFile(externalFile); err != nil || string(content) != "external file" {
+				t.Fatalf("linked destination changed: %q, %v", content, err)
+			}
+		})
+	}
+}
+
+func TestUICommandDoesNotWriteThroughLinkedBackupDirectory(t *testing.T) {
+	home := t.TempDir()
+	outside := t.TempDir()
+	dir := filepath.Join(home, "commands")
+	if err := os.MkdirAll(filepath.Join(home, ".active-stack"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(home, ".active-stack", "backups")); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	adapters := []command.AgentAdapter{fakeAdapter{agent: model.AgentOpenCode, commandsDir: dir, variantKey: "opencode"}}
+	ins := command.NewInstaller(fstest.MapFS{"commands/opencode/active-ui.md": {Data: []byte("bundled command")}})
+	if _, err := ins.InstallManagedWithRollback(adapters, home, home); err == nil {
+		t.Fatal("managed install accepted linked backup directory")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "active-ui.md")); !os.IsNotExist(err) {
+		t.Fatalf("command installed without backup: %v", err)
+	}
+	if files, err := os.ReadDir(outside); err != nil || len(files) != 0 {
+		t.Fatalf("backup escaped trusted root: %v, %v", files, err)
 	}
 }

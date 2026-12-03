@@ -67,8 +67,11 @@ func TestUICommandUninstallKeepsStarterAndEditedCommand(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if !slices.Contains(snapshot, uiPath) || slices.Contains(snapshot, starter) {
-				t.Fatalf("snapshot paths = %v, want UI command only", snapshot)
+			if slices.Contains(snapshot, uiPath) || slices.Contains(snapshot, starter) {
+				t.Fatalf("shared snapshot includes command file: %v", snapshot)
+			}
+			if !slices.Contains(plan.Targets, uiPath) {
+				t.Fatalf("review targets omit UI command: %v", plan.Targets)
 			}
 			if contents, err := os.ReadFile(starter); err != nil || string(contents) != "starter" {
 				t.Fatalf("starter changed: %q, %v", contents, err)
@@ -80,6 +83,23 @@ func TestUICommandUninstallKeepsStarterAndEditedCommand(t *testing.T) {
 				}
 			} else if !os.IsNotExist(err) {
 				t.Fatalf("managed command remains: %q, %v", after, err)
+			}
+
+			if err := os.WriteFile(uiPath, []byte("created after removal"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			for _, step := range plan.Apply {
+				rollback, ok := step.(interface{ Rollback() error })
+				if !ok {
+					t.Fatal("command removal cannot roll back")
+				}
+				if err := rollback.Rollback(); (err != nil) == edited {
+					t.Fatalf("changed command rollback error = %v (edited before uninstall: %v)", err, edited)
+				}
+			}
+			after, err = os.ReadFile(uiPath)
+			if err != nil || string(after) != "created after removal" {
+				t.Fatalf("rollback changed recreated command: %q, %v", after, err)
 			}
 		})
 	}
