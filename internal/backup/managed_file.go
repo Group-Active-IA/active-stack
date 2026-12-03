@@ -23,6 +23,11 @@ type ManagedFileSnapshot struct {
 	Mode    fs.FileMode
 }
 
+// ManagedSnapshotDir returns the store used by the GUI backup and restore flow.
+func ManagedSnapshotDir(base string) string {
+	return filepath.Join(base, ".active-stack", "backups", "gui", "snapshots")
+}
+
 // SnapshotManagedFile creates a restore point from bytes already read by the
 // caller. The original path is used only as a restore target.
 func SnapshotManagedFile(base, snapshotDir string, file ManagedFileSnapshot) error {

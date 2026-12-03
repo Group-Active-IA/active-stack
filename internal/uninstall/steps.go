@@ -285,8 +285,7 @@ func (s *skillRemovalStep) Run() error {
 		for _, a := range s.adapters {
 			adapters = append(adapters, a)
 		}
-		dir := filepath.Join(s.homeDir, ".active-stack", "backups", "uninstall", s.h.ID)
-		undo, err := skill.RemoveActiveUI(s.h, adapters, s.homeDir, dir)
+		undo, err := skill.RemoveActiveUI(s.h, adapters, s.homeDir)
 		s.managedUndo = undo
 		return err
 	}

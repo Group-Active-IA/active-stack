@@ -44,7 +44,7 @@ func (ins *Installer) Install(
 	homeDir, backupDir string,
 ) ([]Result, error) {
 	if h.ID == ActiveUI {
-		results, _, err := ins.InstallActiveUI(h, adapters, homeDir, backupDir)
+		results, _, err := ins.InstallActiveUI(h, adapters, homeDir)
 		return results, err
 	}
 	if h.Source == nil {

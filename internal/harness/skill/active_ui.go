@@ -26,7 +26,7 @@ var errForeignSkill = errors.New("active-ui skill is unowned or has been edited"
 
 // InstallActiveUI installs the single managed skill document and returns a
 // guarded undo for callers that run multiple harnesses in one transaction.
-func (ins *Installer) InstallActiveUI(h model.Harness, adapters []AgentAdapter, base, backupDir string) ([]Result, func() error, error) {
+func (ins *Installer) InstallActiveUI(h model.Harness, adapters []AgentAdapter, base string) ([]Result, func() error, error) {
 	if h.ID != ActiveUI || ins.embeddedFS == nil || h.Source == nil || h.Source.Method != "embed" {
 		return nil, nil, errors.New("active-ui requires its embedded skill")
 	}
@@ -42,7 +42,7 @@ func (ins *Installer) InstallActiveUI(h model.Harness, adapters []AgentAdapter, 
 	undo, err := applyActiveUI(h, adapters, base, func(skillsDir string) (func() error, error) {
 		path := filepath.Join(skillsDir, ActiveUI)
 		result := Result{SkillPath: path}
-		change, err := changeActiveUI(base, path, backupDir, wanted, &result)
+		change, err := changeActiveUI(base, path, wanted, &result)
 		if err == nil {
 			results = append(results, result)
 		}
@@ -55,12 +55,12 @@ func (ins *Installer) InstallActiveUI(h model.Harness, adapters []AgentAdapter, 
 }
 
 // RemoveActiveUI removes only intact owned documents and leaves extra files in place.
-func RemoveActiveUI(h model.Harness, adapters []AgentAdapter, base, backupDir string) (func() error, error) {
+func RemoveActiveUI(h model.Harness, adapters []AgentAdapter, base string) (func() error, error) {
 	if h.ID != ActiveUI {
 		return nil, errors.New("skill does not belong to active-ui")
 	}
 	return applyActiveUI(h, adapters, base, func(skillsDir string) (func() error, error) {
-		return changeActiveUI(base, filepath.Join(skillsDir, ActiveUI), backupDir, nil, nil)
+		return changeActiveUI(base, filepath.Join(skillsDir, ActiveUI), nil, nil)
 	})
 }
 
@@ -188,7 +188,7 @@ func readActiveUI(root *os.Root) ([]byte, fs.FileMode, error) {
 	return content, actual.Mode().Perm(), err
 }
 
-func changeActiveUI(base, path, backupDir string, wanted []byte, result *Result) (func() error, error) {
+func changeActiveUI(base, path string, wanted []byte, result *Result) (func() error, error) {
 	remove := wanted == nil
 	root, err := openActiveUI(base, path, !remove)
 	if remove && (errors.Is(err, fs.ErrNotExist) || errors.Is(err, errForeignSkill)) {
@@ -222,11 +222,13 @@ func changeActiveUI(base, path, backupDir string, wanted []byte, result *Result)
 		result.AlreadyInstalled = true
 		return nil, nil
 	default:
-		if backupDir == "" {
-			return nil, fmt.Errorf("refusing to change %q without a backup directory", path)
-		}
-		snapshot := filepath.Join(backupDir, ActiveUI+"-"+rand.Text())
-		if _, err := backup.NewSnapshotter().Create(snapshot, []string{filepath.Join(path, activeUIDoc)}); err != nil {
+		if err := backup.SnapshotManagedFile(base, backup.ManagedSnapshotDir(base), backup.ManagedFileSnapshot{
+			Harness: ActiveUI,
+			Path:    filepath.Join(path, activeUIDoc),
+			Before:  current,
+			After:   wanted,
+			Mode:    mode,
+		}); err != nil {
 			return nil, err
 		}
 	}

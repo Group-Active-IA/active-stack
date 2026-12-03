@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/Group-Active-IA/active-stack/assets"
 	"github.com/Group-Active-IA/active-stack/internal/agents/claude"
 	"github.com/Group-Active-IA/active-stack/internal/backup"
 	cmdinstaller "github.com/Group-Active-IA/active-stack/internal/harness/command"
@@ -141,8 +142,12 @@ func (s *skillStep) setManifest(m *backup.Manifest) { s.manifest = m }
 func (s *skillStep) Run() error {
 	skill := toSkillAdapters(s.adapters)
 	if s.h.ID == skillinstaller.ActiveUI {
-		installer := skillinstaller.NewInstaller(s.runner, s.embeddedFS)
-		_, undo, err := installer.InstallActiveUI(s.h, skill, s.homeDir, s.backupDir)
+		bundle := s.embeddedFS
+		if bundle == nil {
+			bundle = assets.SkillsFS
+		}
+		installer := skillinstaller.NewInstaller(s.runner, bundle)
+		_, undo, err := installer.InstallActiveUI(s.h, skill, s.homeDir)
 		s.managedUndo = undo
 		return err
 	}

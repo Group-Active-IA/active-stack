@@ -84,7 +84,7 @@ func TestActiveUIDoesNotFollowLinkedSkillDirectory(t *testing.T) {
 	if _, err := ins.Install(context.Background(), h, adapters, home, filepath.Join(home, "backup")); err == nil {
 		t.Fatal("install accepted a linked skill directory")
 	}
-	if _, err := skill.RemoveActiveUI(h, adapters, home, filepath.Join(home, "backup")); err != nil {
+	if _, err := skill.RemoveActiveUI(h, adapters, home); err != nil {
 		t.Fatal(err)
 	}
 	assertSkillContent(t, foreign, "# foreign")
@@ -96,7 +96,7 @@ func TestActiveUIRollbackPreservesAReplacedDirectory(t *testing.T) {
 	h := makeHarness("active-ui", "embed", "", false)
 	adapters := []skill.AgentAdapter{fakeAdapter{agent: model.AgentCodex, skillsDir: skills}}
 	ins := skill.NewInstaller(nil, fstest.MapFS{"skills/active-ui/SKILL.md": {Data: []byte("# bundled")}})
-	results, undo, err := ins.InstallActiveUI(h, adapters, home, filepath.Join(home, "backup"))
+	results, undo, err := ins.InstallActiveUI(h, adapters, home)
 	if err != nil {
 		t.Fatal(err)
 	}
