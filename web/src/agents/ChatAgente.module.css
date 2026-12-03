@@ -19,7 +19,7 @@
   overflow-wrap: anywhere;
 }
 
-.panel h2, .panel > p, .heading p { margin: 0; }
+.panel h2, .panel > p { margin: 0; }
 .heading {
   display: flex;
   flex-wrap: wrap;
@@ -28,8 +28,7 @@
   gap: var(--as-space-1) var(--as-space-2);
 }
 
-.directory, .meta { color: var(--as-color-text-muted); font-size: var(--as-text-sm); }
-.directory { flex-basis: 100%; }
+.meta { color: var(--as-color-text-muted); font-size: var(--as-text-sm); }
 
 .messages {
   display: flex;
@@ -93,15 +92,6 @@
 .identity { display: flex; flex-wrap: wrap; gap: var(--as-space-1) var(--as-space-2); font-size: var(--as-text-sm); }
 .identity span { color: var(--as-color-text-muted); }
 
-.details {
-  display: grid;
-  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
-  gap: var(--as-space-2) var(--as-space-3);
-  margin: 0;
-  font-size: var(--as-text-md);
-}
-.details dt { color: var(--as-color-text-muted); }
-.details dd { margin: 0; }
 .actions { display: flex; flex-wrap: wrap; gap: var(--as-space-2); }
 
 @media (max-width: 48rem) {

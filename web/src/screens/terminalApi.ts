@@ -2,6 +2,11 @@ import type { PerfilChat, SesionChat } from "../agents/chatApi";
 import { fetchAPI } from "../generic/api";
 
 export type ModoTrabajo = "SDD" | "ODD";
+export interface UnidadTrabajo {
+  id: string;
+  title: string;
+  mode?: ModoTrabajo;
+}
 export type DirectorioSesion = "current" | "isolated";
 export interface TamanoTerminal {columns: number; rows: number}
 export interface CarpetaTrabajo {
@@ -19,7 +24,9 @@ export interface SesionTerminal {
   directory: string;
   agent: string;
   agentName: string;
-  mode: ModoTrabajo | "foundation";
+  mode?: ModoTrabajo | "foundation";
+  workItem?: UnidadTrabajo;
+  model?: string;
   running: boolean;
   branch?: string;
   isolated?: boolean;
@@ -28,6 +35,8 @@ export interface SesionTerminal {
 interface VistaTerminal {
   supported: boolean;
   defaultAgent?: string;
+  defaultModel?: string;
+  models?: Record<string, string[]>;
   captureEnabled: boolean;
   programs: {id: string; name: string}[];
   sessions: SesionTerminal[];
@@ -60,8 +69,8 @@ function enviar<T>(ruta: string, cuerpo: object, signal?: AbortSignal) {
 export const terminalAPI = {
   listar: (projectId: string, signal: AbortSignal) =>
     pedir<VistaTerminal>(`?${new URLSearchParams({projectId})}`, {signal}),
-  abrir: (projectId: string, agent: string, mode: ModoTrabajo, size: TamanoTerminal, directoryChoice?: DirectorioSesion, allowShared?: boolean) =>
-    enviar<SesionTerminal>("", {projectId, agent, mode, directoryChoice, allowShared, ...size}),
+  abrir: (projectId: string, agent: string, workItem: UnidadTrabajo | undefined, size: TamanoTerminal, directoryChoice?: DirectorioSesion, allowShared?: boolean, model?: string) =>
+    enviar<SesionTerminal>("", {projectId, agent, workItem, model, directoryChoice, allowShared, ...size}),
   salida: (projectId: string, id: string, offset: number, signal: AbortSignal) =>
     pedir<Salida>(`/output?${new URLSearchParams({projectId,id,offset:String(offset)})}`, {signal}),
   escribir: (id: string, data: string, signal: AbortSignal) => enviar<void>("/input", {id,data}, signal),

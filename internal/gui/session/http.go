@@ -8,12 +8,15 @@ import (
 	"strconv"
 
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
+	"github.com/Group-Active-IA/active-stack/internal/gui/preferences"
 )
 
 type input struct {
 	ProjectID       string          `json:"projectId"`
 	Agent           string          `json:"agent"`
 	Mode            string          `json:"mode"`
+	WorkItem        *WorkItem       `json:"workItem"`
+	Model           string          `json:"model"`
 	DirectoryChoice DirectoryChoice `json:"directoryChoice"`
 	AllowShared     bool            `json:"allowShared"`
 	ID              string          `json:"id"`
@@ -44,21 +47,36 @@ func (m *Manager) ServeTerminals(w http.ResponseWriter, r *http.Request) {
 		}
 		workspace := m.describeWorkspace(root.Name())
 		root.Close()
+		programs := m.Programs()
+		models := make(map[string][]string)
+		for _, program := range programs {
+			if options := preferences.Models(program.ID); len(options) != 0 {
+				models[program.ID] = options
+			}
+		}
+		defaults := m.launchDefaults()
 		writeReply(w, struct {
 			Programs       []Program                       `json:"programs"`
+			Models         map[string][]string             `json:"models,omitempty"`
+			DefaultAgent   string                          `json:"defaultAgent,omitempty"`
+			DefaultModel   string                          `json:"defaultModel,omitempty"`
 			Sessions       []Session                       `json:"sessions"`
 			ChatSessions   []chatSession                   `json:"chatSessions"`
 			Supported      bool                            `json:"supported"`
 			CaptureEnabled bool                            `json:"captureEnabled"`
 			Workspace      Workspace                       `json:"workspace"`
 			ChatDrivers    map[string]drivers.Capabilities `json:"chatDrivers"`
-		}{m.Programs(), m.List(id), m.listChats(id), terminalSupported(), m.store != nil && m.store.Enabled(id), workspace, m.listChatDrivers()}, nil)
+		}{
+			Programs: programs, Models: models, DefaultAgent: defaults.Agent, DefaultModel: defaults.Model,
+			Sessions: m.List(id), ChatSessions: m.listChats(id), Supported: terminalSupported(),
+			CaptureEnabled: m.store != nil && m.store.Enabled(id), Workspace: workspace, ChatDrivers: m.listChatDrivers(),
+		}, nil)
 	case "POST /api/v1/sessions":
 		choice := request.DirectoryChoice
 		if choice == "" {
 			choice = DirectoryCurrent
 		}
-		session, err := m.start(request.ProjectID, request.Agent, request.Mode, nil, choice, request.AllowShared, request.Size)
+		session, err := m.start(request.ProjectID, request.Agent, request.Mode, nil, choice, request.AllowShared, request.Size, request.WorkItem, request.Model)
 		writeReply(w, session, err)
 	case "GET /api/v1/sessions/output":
 		offset, err := strconv.ParseUint(r.URL.Query().Get("offset"), 10, 64)

@@ -15,6 +15,8 @@ type chatInput struct {
 	Agent       string           `json:"agent"`
 	Directory   DirectoryChoice  `json:"directoryChoice"`
 	AllowShared bool             `json:"allowShared"`
+	WorkItem    *WorkItem        `json:"workItem"`
+	Model       string           `json:"model"`
 	ID          string           `json:"id"`
 	Text        string           `json:"text"`
 	RequestID   string           `json:"requestId"`
@@ -36,7 +38,7 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 	case "/api/v1/chat/drivers":
 		writeReply(w, m.listChatDrivers(), nil)
 	case "/api/v1/chat/start":
-		c, err := m.startChat(r.Context(), input.Project, input.Agent, input.Directory, input.AllowShared)
+		c, err := m.startChat(r.Context(), input.Project, input.Agent, input.Directory, input.AllowShared, input.WorkItem, input.Model)
 		if err != nil {
 			var failure chatStartFailure
 			if errors.As(err, &failure) {

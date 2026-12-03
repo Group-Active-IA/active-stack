@@ -201,8 +201,8 @@ Alcance acotado al shell, a la navegación de proyecto validado y de máquina, y
 - **Shell, `2550676`:** se integraron el control de plegado, el enlace global de máquina, las secciones por URL y el resaltado de destinos desde el historial. TDD: 15 fallos esperados en rojo, 41 pruebas verdes en las 3 suites del área; typecheck verde.
 - **G7 cerrado y verificado en Windows, evidencia en `8cea12a`:** `go test ./...`, `go vet ./...` y verificación del frontend embebido verdes. Web pasó 168 pruebas en 28 archivos, typecheck y build. Vite mantiene el aviso de chunks mayores a 500 kB (bundle principal de 576,59 kB).
 - **Entrega:** [PR #146](https://github.com/Group-Active-IA/active-stack/pull/146) abierto a `main-UI`, con revisión solicitada a Gianfranco05. GitHub reportó los seis checks exitosos en `8cea12a`.
-- **Próximo paso:** revisar los commits `[revisar]` en el [PR #147 de G8](https://github.com/Group-Active-IA/active-stack/pull/147).
-- **Validaciones pendientes:** revisión del PR #147 y pruebas con teléfono físico y macOS.
+- **Próximo paso:** continuar con G9, Modo de trabajo y Sesiones.
+- **Validaciones pendientes:** pruebas con teléfono físico y macOS.
 - **Bloqueos resueltos:** la primera corrida de `go test ./...` coincidió con la escritura de capturas y detectó que el árbol cambió. El validador de consumo resolvía el alias de Python de Microsoft Store. La segunda corrida usó el árbol limpio y el Python de Codex con un ajuste de PATH limitado al proceso.
 
 ### Verificación de G7 en la app compilada
@@ -246,7 +246,7 @@ Mensaje 2
 - **Revisión del contrato contra el motor:** precisados la vigencia del plan, la ejecución tras desconexión y los archivos que integran la fuente de restauración. Los criterios distinguen vistas previas con cero escrituras de confirmaciones aceptadas una sola vez.
 - **Motor implementado [revisar]:** renombrado atómico para copias manuales, verificación del plan bajo el bloqueo de backups, ID de copia y resultado de recuperación, y consulta autenticada de resultados recientes por ID de plan. El retiro gestionado reconstruye los arneses del recibo mediante el mismo catálogo que la instalación, incluidos los permisos obligatorios cuando Custom quedó sin adicionales. La estrategia de retiro conserva los ajustes de permisos compartidos. Pruebas focalizadas verdes en `internal/gui/providers`, `internal/gui/server`, `internal/backup` e `internal/pipeline`.
 - **Interfaz implementada [revisar]:** Agentes y Backups abren el formulario con la entidad seleccionada. Operaciones conserva su URL y comparte la confirmación. La vista previa anuncia alcance, archivos, vencimiento y copia previa cuando corresponde. La interfaz recupera el resultado por ID si se pierde la respuesta y actualiza las listas, con foco visible y vuelta al control de origen al cancelar. Web pasó 172 pruebas en 28 archivos y el chequeo de tipos.
-- **Entrega de G8 (2026-12-03):** [PR #147](https://github.com/Group-Active-IA/active-stack/pull/147) abierto a `main-UI`, pendiente de revisión. Se incorporó `351f69b`, merge del [PR #146 de G7](https://github.com/Group-Active-IA/active-stack/pull/146), conservando `8289ce8` y `2ab47fc` como commits `[revisar]`. La protección de `main-UI` vuelve a exigir una aprobación tras la excepción autorizada solo para #146.
+- **Entrega de G8 (2026-12-03):** [PR #147](https://github.com/Group-Active-IA/active-stack/pull/147) integrado en `main-UI` (`1df609d`), con la CI de Windows en verde y el requisito de una aprobación restaurado tras la excepción autorizada. Se incorporó `351f69b`, merge del [PR #146 de G7](https://github.com/Group-Active-IA/active-stack/pull/146), conservando `8289ce8` y `2ab47fc` como commits `[revisar]`. La protección de `main-UI` vuelve a exigir una aprobación tras la excepción autorizada solo para #146.
 - **Verificación sobre la base actualizada:** en Windows pasaron las pruebas de GUI, backup, pipeline y frontend embebido (`ACTIVE_STACK_REQUIRE_WEB=1`), `go vet ./...`, 172 pruebas web, chequeo de tipos y build. El código y las capturas de G8 quedaron iguales al incorporar G7. El PR de G8 queda sujeto a la aprobación obligatoria para el merge automático.
 
 #### Verificación de G8 en la app compilada
@@ -264,6 +264,20 @@ Mensaje 2
 | Crear backup | [Móvil](evidencia/g8/390-crear-backup.png) | [Escritorio](evidencia/g8/1440-crear-backup.png) |
 | Renombrar backup | [Móvil](evidencia/g8/390-renombrar-backup.png) | [Escritorio](evidencia/g8/1440-renombrar-backup.png) |
 | Restaurar backup | [Móvil](evidencia/g8/390-restaurar-backup.png) | [Escritorio](evidencia/g8/1440-restaurar-backup.png) |
+
+## G9 · Modo de trabajo y Sesiones (paso 7)
+
+- **Base:** `1df609d`, merge de G8 ([PR #147](https://github.com/Group-Active-IA/active-stack/pull/147)). Rama `ui07-modo-trabajo-sesiones-UI`.
+- **Goal:** implementar el [contrato de G9](contrato-g9-modo-sesiones.md), con evidencia de Trabajo → Sesiones, pestañas, ruta y rama, autorizaciones y detalles basados en datos reales. Verificar a 390×844 y 1440×900 en la app compilada. Publicar el PR a `main-UI` con revisión solicitada y merge automático.
+- **Entrega:** [PR #148](https://github.com/Group-Active-IA/active-stack/pull/148) abierto a `main-UI` con merge automático, pendiente de CI y de la revisión obligatoria.
+- **Pruebas:** regresiones en rojo y verde para arranque genérico, modo ODD de la ficha, enlace sin asignación, catálogo Claude y autorización en el panel. Go verde en `./internal/gui/... ./internal/app/... ./web/...` con `ACTIVE_STACK_REQUIRE_WEB=1` y `go vet ./...`. Web pasó 176 pruebas en 29 archivos, chequeo de tipos y build. Vite mantiene su aviso de tamaño del bundle (598,41 kB).
+- **App compilada (Windows y Chrome):** proyecto Git descartable, Active Delivery consultado con Python 3.12, OpenCode ACP sintético sin tráfico a proveedor. Se verificó terminal desde R-01 (ODD), chat desde R-02 (SDD), borrador editable sin envío automático, detalles con carpeta y rama, rechazo del permiso sobre `work.md` y conservación del contenido. A 390×844 y 1440×900 no hubo desborde, errores de consola ni solicitudes fallidas. Impeccable señaló Inter (tipografía aprobada), el aviso dentro del panel de permisos y el salto del nombre de la carpeta de prueba en móvil.
+
+| Pantalla | 390×844 | 1440×900 |
+|---|---|---|
+| Traspaso desde Trabajo | [Móvil](evidencia/g9/390-traspaso.png) | [Escritorio](evidencia/g9/1440-traspaso.png) |
+| Terminal y detalles | [Móvil](evidencia/g9/390-terminal-detalles.png) | [Escritorio](evidencia/g9/1440-terminal-detalles.png) |
+| Chat y permiso pendiente | [Móvil](evidencia/g9/390-chat-permiso.png) | [Escritorio](evidencia/g9/1440-chat-permiso.png) |
 
 ## Punto de reanudación de la fase 1 (histórico)
 

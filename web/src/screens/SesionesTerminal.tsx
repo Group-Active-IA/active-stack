@@ -1,14 +1,17 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { fetchAPI } from "../generic/api";
+import { claveIdentidadTrabajo, type TrabajoDatos } from "./Trabajo";
 import { ObjetivoSesion } from "./ObjetivoSesion";
 import { borrarObjetivo, leerObjetivo } from "./preferenciasGUI";
 import { ChatAgente } from "../agents/ChatAgente";
 import { chatAPI, ErrorInicioChat, type PerfilChat, type SesionChat } from "../agents/chatApi";
+import { PanelSesion } from "./PanelSesion";
 import { GuardarSesion } from "./GuardarSesion";
 import { useIdioma } from "../i18n/idioma";
 import { Aviso, Boton, Campo, EstadoCarga } from "../ui";
 import { Icono } from "../ui/Icono";
 import { ConfirmarCierreSesion } from "./ConfirmarCierreSesion";
-import { ErrorCarpetaCompartida, terminalAPI, type CarpetaTrabajo, type DirectorioSesion, type ModoTrabajo, type SesionTerminal } from "./terminalApi";
+import { ErrorCarpetaCompartida, terminalAPI, type CarpetaTrabajo, type DirectorioSesion, type UnidadTrabajo, type SesionTerminal } from "./terminalApi";
 import { SeleccionCarpeta } from "./SeleccionCarpeta";
 import { medirTerminal, TerminalMedicion, TerminalViewport } from "./TerminalViewport";
 import estilos from "./SesionesTerminal.module.css";
@@ -31,13 +34,16 @@ const textos = {
       shared_directory: "Otra sesión está usando esta carpeta. Revisá las opciones para compartirla o crear un worktree.",
       conflict: "El panel rechazó el arranque por un conflicto. Revisá las sesiones abiertas y volvé a intentarlo.",
     },
-    nueva:"Nueva sesión", clase:"Interfaz de sesión", chat:"Chat", elegirTerminal:"Terminal", ventana:"Este chat enviará los mensajes y el contenido de los archivos del proyecto que lea al proveedor configurado en el agente.", agente:"Agente detectado", modo:"Modo de trabajo", iniciar:"Abrir terminal",
+    nueva:"Nueva sesión", clase:"Interfaz de sesión", chat:"Chat", elegirTerminal:"Terminal", ventana:"Este chat enviará los mensajes y el contenido de los archivos del proyecto que lea al proveedor configurado en el agente.", agente:"Agente detectado", iniciar:"Abrir terminal",
     cerrar: (nombre: string) => `Cerrar sesión ${nombre}`,
     cancelar:"Cancelar", vacio:"Todavía no hay sesiones abiertas.", activos:"Sesiones del proyecto",
-    terminal:"Agente en terminal", carpeta:"Carpeta", accion:"Acción", finalizada:"La terminal terminó.",
+    terminal:"Agente en terminal", carpeta:"Carpeta", finalizada:"La terminal terminó.",
+    modelo:"Modelo", predeterminado:"Predeterminado", activa:"Activa", terminada:"Finalizada", archivada:"Historial",
+    buscandoFicha:"Consultando la ficha",
+    fichaNoDisponible:(id:string) => `No se pudo vincular la ficha ${id}. Revisá la asignación en Trabajo.`,
+    trabajo:(ficha:UnidadTrabajo) => `Trabajar en la ficha ${ficha.id} · ${ficha.title}`,
     error:"No se pudo completar la operación de terminal.", noInstalado:"No se detectó un agente con CLI interactiva.",
-    noSoportado:"La terminal integrada no está verificada para este entorno.", sdd:"Vinculá un change para consultar su progreso.",
-    oddTitulo:"Criterios de entrega", odd:"Revisá los criterios acordados para esta sesión.",
+    noSoportado:"La terminal integrada no está verificada para este entorno.",
     reconectar:"Reconectar", interrumpida:"Conexión interrumpida. Podés reconectar.",
     incompleta:"El búfer descartó parte de la salida anterior.", historial:"Sesión anterior", volverAbrir:"Nueva sesión",
   },
@@ -58,12 +64,16 @@ const textos = {
       shared_directory: "Another session is using this folder. Review the options to share it or create a worktree.",
       conflict: "A conflict prevented the panel from starting chat. Check open sessions and try again.",
     },
-    nueva:"New session", clase:"Session interface", chat:"Chat", elegirTerminal:"Terminal", ventana:"This chat sends messages and the contents of the project files it reads to the provider configured in the agent.", agente:"Detected agent", modo:"Work mode", iniciar:"Open terminal",
+    nueva:"New session", clase:"Session interface", chat:"Chat", elegirTerminal:"Terminal", ventana:"This chat sends messages and the contents of the project files it reads to the provider configured in the agent.", agente:"Detected agent", iniciar:"Open terminal",
     cerrar: (nombre: string) => `Close session ${nombre}`,
     cancelar:"Cancel", vacio:"No open sessions yet.", activos:"Project sessions",
-    terminal:"Agent terminal", carpeta:"Folder", accion:"Action", finalizada:"The terminal exited.",
+    terminal:"Agent terminal", carpeta:"Folder", finalizada:"The terminal exited.",
+    modelo:"Model", predeterminado:"Default", activa:"Active", terminada:"Ended", archivada:"History",
+    buscandoFicha:"Looking up the work item",
+    fichaNoDisponible:(id:string) => `Could not link ${id}. Check the assignment in Work.`,
+    trabajo:(ficha:UnidadTrabajo) => `Work on ${ficha.id} · ${ficha.title}`,
     error:"The terminal operation could not be completed.", noInstalado:"No interactive agent CLI was detected.",
-    noSoportado:"The integrated terminal is unverified for this environment.", sdd:"Link a change to see its task progress.",
+    noSoportado:"The integrated terminal is unverified for this environment.",
     oddTitulo:"Delivery criteria", odd:"Review the criteria agreed for this session.",
     reconectar:"Reconnect", interrumpida:"Connection interrupted. You can reconnect.",
     incompleta:"The buffer dropped some earlier output.", historial:"Past session", volverAbrir:"New session",
@@ -75,7 +85,8 @@ type RazonChat = keyof typeof textos.es.causasChat;
 interface SolicitudSesion {
   agente: string;
   nombre: string;
-  modo: ModoTrabajo;
+  workItem?: UnidadTrabajo;
+  model?: string;
   carpeta: DirectorioSesion;
   compartir: boolean;
   ruta: string;
@@ -106,7 +117,6 @@ function PanelTerminal({sesion, visible, suspendida, historial, alParar}: {
   const [reintento,setReintento] = useState(0);
   return <section className={estilos.panel} hidden={!visible}>
     <h2>{t.terminal}</h2>
-    <p className={estilos.carpeta}>{t.carpeta}: {sesion.directory}{sesion.branch ? " · " + sesion.branch : ""}</p>
     {desconectada && <><Aviso tono="atencion">{t.interrumpida}</Aviso>
       <Boton onClick={() => setReintento(n => n+1)}>{t.reconectar}</Boton></>}
     {incompleta && <Aviso tono="atencion">{t.incompleta}</Aviso>}
@@ -129,7 +139,10 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
   const [actual, setActual] = useState("");
   const [visitadas, setVisitadas] = useState(() => new Set<string>());
   const [agente, setAgente] = useState("");
-  const [modo, setModo] = useState<ModoTrabajo>("SDD");
+  const [modelos, setModelos] = useState<Record<string, string[]>>({});
+  const [preferenciaModelo, setPreferenciaModelo] = useState<{agente?: string; modelo?: string}>();
+  const [modelo, setModelo] = useState("");
+  const [fichaResuelta, setFichaResuelta] = useState<{projectId: string; id: string; ficha?: UnidadTrabajo}>();
   const [mostrando, setMostrando] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState(false);
@@ -173,6 +186,8 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
       if (datos.workspace?.createAllowed && datos.workspace.shared > 0) setCarpeta("isolated");
       setProgramas(datos.programs);
       setSoportado(datos.supported);
+      setModelos(datos.models ?? {});
+      setPreferenciaModelo({agente:datos.defaultAgent, modelo:datos.defaultModel});
       const preferido = datos.programs.find(p => p.id === (objetivo?.agente || datos.defaultAgent));
       setAgente(preferido?.id ?? datos.programs[0]?.id ?? "");
       const anterior = sessionStorage.getItem(clave);
@@ -185,19 +200,48 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
     return () => control.abort();
   }, [projectId, chatId]);
 
+  useEffect(() => {
+    if (!fichaId || fichaId === fichaOmitida) return;
+    const control = new AbortController();
+    const params = new URLSearchParams({id: projectId});
+    const confirmed = sessionStorage.getItem(claveIdentidadTrabajo(projectId));
+    if (confirmed) params.set("confirmed", confirmed);
+    const guardar = (ficha?: UnidadTrabajo) => {
+      if (!control.signal.aborted) setFichaResuelta({projectId, id: fichaId, ficha});
+    };
+    void fetchAPI(`/api/v1/projects/work?${params}`, {signal:control.signal})
+      .then(async response => {
+        if (!response.ok) throw new Error("work");
+        const {identity} = await response.json() as TrabajoDatos;
+        const ficha = identity?.ok && identity.team_mode === true && identity.me
+          ? identity.fichas?.find(item => item.id === fichaId)
+          : undefined;
+        if (!ficha?.title.trim()) return guardar();
+        const mode = ficha.mode?.trim().toUpperCase();
+        guardar({id:ficha.id, title:ficha.title.trim(), mode:mode === "SDD" || mode === "ODD" ? mode : undefined});
+      })
+      .catch(() => guardar());
+    return () => control.abort();
+  }, [projectId, fichaId, fichaOmitida]);
+
   if (!lista) return <EstadoCarga etiqueta={t.carga} />;
   const seleccionada = lista.find(s => s.id === actual);
   const sesion = seleccionada?.kind === "chat" ? undefined : seleccionada;
   const proyecto = projectId;
   const chatActivo = seleccionada?.kind === "chat";
   const fichaVisible = fichaId && fichaId !== fichaOmitida ? fichaId : undefined;
-  const objetivoFicha = fichaVisible
-    ? idioma === "es" ? `Trabajar en la ficha ${fichaVisible}` : `Work on ${fichaVisible}`
-    : undefined;
-  const problemaPendiente = objetivoFicha ?? objetivo?.problema;
+  const consultaFicha = fichaResuelta?.projectId === projectId && fichaResuelta.id === fichaVisible
+    ? fichaResuelta : undefined;
+  const ficha = consultaFicha?.ficha;
+  const sesionFicha = ficha && (seleccionada?.workItem?.id === ficha.id ? seleccionada :
+    lista.find(s => s.running && s.workItem?.id === ficha.id));
+  const enSesionFicha = Boolean(sesionFicha && sesionFicha.id === actual);
+  const problemaPendiente = fichaVisible ? ficha && t.trabajo(ficha) : objetivo?.problema;
   const puedeAbrirTerminal = soportado && falloChat &&
     !["agent_missing", "busy", "project_unavailable", "shared_directory", "workspace_unavailable"].includes(falloChat.razon);
-  const puedePreparar = Boolean(problemaPendiente && soportado && programas.length);
+  const puedePreparar = Boolean(problemaPendiente && !sesionFicha && soportado && programas.length);
+  const modelosDelAgente = modelos[agente] ?? [];
+  const modeloPredeterminado = preferenciaModelo?.agente === agente ? preferenciaModelo?.modelo : undefined;
   const agenteObjetivo = programas.find(p => p.id === objetivo?.agente) ?? programas.find(p => p.id === agente) ?? programas[0];
   function limpiarObjetivo() {
     borrarObjetivo(proyecto);
@@ -227,10 +271,10 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
   async function iniciarChat(solicitud: SolicitudSesion) {
     setOcupado(true); setArrancandoChat(true); setMostrando(false); setFalloChat(undefined); setError(false);
     try {
-      const {id, running, session} = await chatAPI.iniciar(proyecto, solicitud.agente, solicitud.carpeta, solicitud.compartir);
+      const {id, running, session} = await chatAPI.iniciar(proyecto, solicitud.agente, solicitud.carpeta, solicitud.compartir, solicitud.workItem, solicitud.model);
       if (solicitud.borrador) setBorradorObjetivo({id, ...solicitud.borrador});
       incorporar({kind:"chat", ...(session ?? {id, running, projectId:proyecto,
-        directory:solicitud.ruta, agent:solicitud.agente, agentName:solicitud.nombre, isolated:solicitud.carpeta === "isolated"})});
+        directory:solicitud.ruta, agent:solicitud.agente, agentName:solicitud.nombre, workItem:solicitud.workItem, isolated:solicitud.carpeta === "isolated"})});
     } catch (e) {
       const razon = e instanceof ErrorInicioChat && Object.hasOwn(t.causasChat, e.razon) ? e.razon as RazonChat : "agent_start";
       setFalloChat({solicitud, razon});
@@ -240,7 +284,7 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
   async function recuperarOpciones(solicitud: SolicitudSesion, chat: boolean) {
     setOcupado(true); setError(false);
     setAgente(solicitud.agente);
-    setModo(solicitud.modo);
+    setModelo(solicitud.model ?? "");
     setUsarChat(chat);
     setCarpeta(solicitud.carpeta);
     setFalloChat(undefined);
@@ -258,8 +302,8 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
     setOcupado(true); setError(false);
     try {
       const size = await medirTerminal(medida.current);
-      const nueva = await terminalAPI.abrir(proyecto, solicitud.agente, solicitud.modo, size,
-        workspace || recuperando ? solicitud.carpeta : undefined, workspace || recuperando ? solicitud.compartir : undefined);
+      const nueva = await terminalAPI.abrir(proyecto, solicitud.agente, solicitud.workItem, size,
+        workspace || recuperando ? solicitud.carpeta : undefined, workspace || recuperando ? solicitud.compartir : undefined, solicitud.model);
       incorporar(nueva);
     } catch (e) {
       if (e instanceof ErrorCarpetaCompartida) {
@@ -270,7 +314,8 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
 
   async function abrir() {
     if (ocupado || !agente) return;
-    const solicitud = {agente, modo, carpeta: workspace ? carpeta : "current" as const,
+    const solicitud = {agente, workItem: desdeObjetivo ? ficha : undefined,
+      model: modelosDelAgente.includes(modelo) ? modelo : undefined, carpeta: workspace ? carpeta : "current" as const,
       nombre: programas.find(p => p.id === agente)?.name ?? agente, ruta: workspace?.directory ?? "",
       compartir: Boolean(workspace && carpeta === "current" && workspace.shared > 0),
       borrador: desdeObjetivo && problemaPendiente ? {texto: problemaPendiente, ficha: fichaVisible} : undefined};
@@ -325,10 +370,13 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
   return <div className={estilos.pantalla}>
     <div ref={pestanas} role="group" aria-label={t.activos} className={estilos.sesiones}>
       {lista.map((s, i) => {
-        const nombre = `${s.agentName}${s.kind === "chat" ? ` · ${t.chat}` : ""} · ${i+1}`;
+        const nombre = [s.workItem?.id, s.agentName, s.kind === "chat" ? t.chat : undefined, i+1].filter(Boolean).join(" · ");
+        const estado = s.running ? t.activa : s.kind !== "chat" && s.archived ? t.archivada : t.terminada;
+        const idEstado = `estado-sesion-${s.id}`;
         return <div className={estilos.pestana} key={s.id}>
-          <Boton aria-pressed={s.id === actual} disabled={ocupado} onClick={() => seleccionar(s.id)}>
-            {nombre}
+          <Boton aria-pressed={s.id === actual} aria-label={nombre} aria-describedby={idEstado}
+            disabled={ocupado} onClick={() => seleccionar(s.id)}>
+            <span>{nombre}<span id={idEstado} className={estilos.estadoSesion}>{estado}</span></span>
           </Boton>
           <Boton variante="fantasma" icono={<Icono nombre="cerrar" />}
             aria-label={t.cerrar(nombre)} title={t.cerrar(nombre)} disabled={ocupado}
@@ -336,7 +384,7 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
         </div>;
       })}
       <Boton data-nueva disabled={ocupado || !soportado || !programas.length}
-        onClick={() => {setFalloChat(undefined); setDesdeObjetivo(false); setMostrando(!mostrando);}}>{t.nueva}</Boton>
+        onClick={() => {setFalloChat(undefined); setDesdeObjetivo(false); setModelo(""); setMostrando(!mostrando);}}>{t.nueva}</Boton>
     </div>
     {cierre && <ConfirmarCierreSesion titulo={t.cerrar(cierre.nombre)} cancelar={() => setCierre(undefined)} confirmar={() => {
       setCierre(undefined);
@@ -356,10 +404,15 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
         <Boton disabled={ocupado} onClick={() => setFalloChat(undefined)}>{t.cancelar}</Boton>
       </div>
     </section>}
-    {problemaPendiente && (!chatActivo || fichaVisible) && !mostrando && <ObjetivoSesion problema={problemaPendiente} agente={agenteObjetivo?.name}
-      traspaso={agenteObjetivo?.id === "claude"} preparar={puedePreparar ? () => {
+    {fichaVisible && !consultaFicha && <EstadoCarga etiqueta={t.buscandoFicha} />}
+    {fichaVisible && consultaFicha && !ficha && <Aviso tono="atencion">{t.fichaNoDisponible(fichaVisible)}</Aviso>}
+    {problemaPendiente && (!chatActivo || (ficha && !enSesionFicha)) && !mostrando &&
+      <ObjetivoSesion problema={problemaPendiente} agente={agenteObjetivo?.name} ficha={ficha}
+      vinculada={enSesionFicha} ir={sesionFicha && !enSesionFicha ? () => seleccionar(sesionFicha.id) : undefined}
+      traspaso={Boolean(agenteObjetivo && perfiles[agenteObjetivo.id]?.chat)} preparar={puedePreparar ? () => {
         setAgente(agenteObjetivo.id);
-        setUsarChat(agenteObjetivo.id === "claude");
+        setModelo("");
+        setUsarChat(Boolean(perfiles[agenteObjetivo.id]?.chat));
         setDesdeObjetivo(true);
         setMostrando(true);
       } : undefined} quitar={quitarObjetivoVisible} />}
@@ -368,12 +421,14 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
       : programas.length === 0 ? <Aviso tono="info">{t.noInstalado}</Aviso> : null)}
     {mostrando && <form className={estilos.panel} onSubmit={e => {e.preventDefault(); if (!workspace) void abrir();}}>
       <h2>{t.nueva}</h2>
-      <Campo como="select" etiqueta={t.agente} value={agente} onChange={e => {setAgente(e.target.value); setUsarChat(false);}}>
+      <Campo como="select" etiqueta={t.agente} value={agente} onChange={e => {setAgente(e.target.value); setModelo(""); setUsarChat(false);}}>
         {programas.map(programa => <option key={programa.id} value={programa.id}>{programa.name}</option>)}
       </Campo>
-      <Campo como="select" etiqueta={t.modo} value={modo} onChange={e => setModo(e.target.value === "ODD" ? "ODD" : "SDD")}>
-        <option>SDD</option><option>ODD</option>
-      </Campo>
+      {modelosDelAgente.length > 0 && <Campo como="select" etiqueta={t.modelo} value={modelo} onChange={e => setModelo(e.target.value)}>
+        <option value="">{t.predeterminado}{modeloPredeterminado && ` · ${modeloPredeterminado}`}</option>
+        {modelosDelAgente.map(opcion => <option key={opcion}>{opcion}</option>)}
+      </Campo>}
+      {desdeObjetivo && ficha && <p>{ficha.id} · {ficha.title}{ficha.mode && ` · ${ficha.mode}`}</p>}
       {perfiles[agente]?.chat && <Campo como="select" etiqueta={t.clase} value={usarChat ? "chat" : "terminal"} onChange={e => setUsarChat(e.target.value === "chat")}>
         <option value="terminal">{t.elegirTerminal}</option><option value="chat">{t.chat}</option>
       </Campo>}
@@ -384,6 +439,9 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
         <Boton onClick={() => {setDesdeObjetivo(false); setMostrando(false);}} disabled={ocupado}>{t.cancelar}</Boton>
       </div>
     </form>}
+    {seleccionada?.directory && <p className={estilos.rutaSesion}>
+      {t.carpeta} <strong>{seleccionada.directory}{seleccionada.branch ? ` · ${seleccionada.branch}` : ""}</strong>
+    </p>}
     {lista.map(s => s.kind === "chat" && visitadas.has(s.id) && <ChatAgente key={s.id} sesion={s} perfil={perfiles[s.agent]}
       visible={s.id === actual} suspendida={s.id === cerrandoId}
       initialMessage={borradorObjetivo?.id === s.id ? borradorObjetivo.texto : undefined} onSendInitial={() => {
@@ -401,19 +459,7 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
         visible={s.id === actual} suspendida={s.id === cerrandoId} alParar={() => {
           if (s.running) setLista(actuales => actuales?.map(item => item.id === s.id ? {...item,running:false} : item) ?? []);
         }} />)}
-      {sesion && <div className={estilos.contexto}>
-        {guardado}
-        <section className={estilos.panel}>
-          <h2>{t.accion}</h2>
-          {sesion.mode === "foundation"
-            ? <p>{idioma === "es" ? "Pedido de fundación" : "Foundation request"}</p>
-            : <>
-              <p>{t.modo}: <strong>{sesion.mode}</strong></p>
-              {sesion.mode === "SDD" ? <><h3>OpenSpec</h3><p>{t.sdd}</p></>
-                : <><h3>{t.oddTitulo}</h3><p>{t.odd}</p></>}
-            </>}
-        </section>
-      </div>}
+      {sesion && <div className={estilos.contexto}><PanelSesion key={sesion.id} sesion={sesion} detalles={[{etiqueta:t.modelo, valor:sesion.model}]} />{guardado}</div>}
     </div>
     {!seleccionada && !falloChat && !arrancandoChat && <>{!mostrando && <p>{t.vacio}</p>}{guardado}</>}
   </div>;
