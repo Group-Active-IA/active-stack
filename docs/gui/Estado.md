@@ -193,9 +193,10 @@ Alcance acotado al shell, a la navegación de proyecto validado y de máquina, y
 ### Punto de reanudación de la fase 2
 
 - **Rama y base:** `ui06-barra-lateral-esta-maquina-UI`, creada desde `755cfdb`. Después de `git fetch origin --prune`, `origin/main-UI` y el HEAD inicial resolvieron al merge `755cfdb` del [PR #145](https://github.com/Group-Active-IA/active-stack/pull/145). `git merge-base --is-ancestor 755cfdb origin/main-UI` devolvió 0.
-- **Estado:** G0–G6 cerrados. El goal activo de Codex coincide con G7. La primera revisión de U-13, U-14 y U-18 y el contrato están en este commit.
+- **Estado:** G0–G6 cerrados. El goal activo de Codex coincide con G7. Contrato y revisión de U-13, U-14 y U-18 en `19cf83f`.
+- **Línea base en Windows, `19cf83f`:** `go test ./internal/gui/... ./internal/app/...` y `go vet ./internal/gui/... ./internal/app/...` verdes. En `web/`, `npm test -- --run` (160 pruebas, 27 archivos), `npm run typecheck` y `npm run build` verdes. Vite informó el aviso preexistente del bundle de 573,28 kB.
 - **Próximo paso:** resolver la tanda inicial. Además del acceso a Operaciones y Actualizaciones, se propone que el relevo sea el diseño de las acciones restantes del paso 6, con revisión de governance ALTO previa a cualquier implementación. Tras registrar las respuestas, empezar TDD por navegación y verificar las pantallas en la app.
-- **Validaciones pendientes:** ejecución de pruebas Go y web, vet, typecheck, build y recorrido en navegador. Las acciones de escritura quedan pendientes de revisión del alcance y del contrato de operación.
+- **Validaciones pendientes:** repetir pruebas Go y web, vet, typecheck y build sobre el cambio. Correr la app compilada y verificar teclado, navegación, capturas y consola. Las acciones de escritura quedan pendientes de revisión del alcance y del contrato de operación.
 
 #### Mensaje para pegar si G7 se interrumpe
 
