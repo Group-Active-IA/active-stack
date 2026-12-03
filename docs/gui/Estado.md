@@ -298,7 +298,7 @@ Mensaje 2
 
 - **Base:** `36ba8ff`, merge de G10 ([PR #149](https://github.com/Group-Active-IA/active-stack/pull/149)). Rama `ui09-selector-cupo-claude-UI`.
 - **Goal:** completar el selector nativo y el cupo de Claude tras aprobación de la [revisión de seguridad previa U-3/U-6](revision-seguridad-g11-selector-cupo-claude.md). Verificar la app compilada, registrar evidencia y publicar PR a `main-UI` con merge automático.
-- **Estado:** revisión técnica escrita. Falta la aprobación humana previa requerida para implementar ambos flujos de governance ALTO.
+- **Estado:** el usuario aprobó ambos flujos de governance ALTO el 2026-12-03. Implementación y verificación en curso.
 
 ## Punto de reanudación de la fase 1 (histórico)
 

@@ -1,6 +1,6 @@
 # Revisión de seguridad de G11 · Selector nativo y cupo de Claude
 
-Paso 9 del [informe unificado](informe-unificado-ui-2026-12-02.md#63-orden-único-propuesto-con-dependencias). Base `36ba8ff` de `main-UI`, con G10 integrado. GOV ALTO en ambos flujos. **Resultado de la revisión técnica: viable con los controles de abajo. Aprobación humana: pendiente.** Especificación visual con el sistema revisión 3 aprobado, modo `system-only`.
+Paso 9 del [informe unificado](informe-unificado-ui-2026-12-02.md#63-orden-único-propuesto-con-dependencias). Base `36ba8ff` de `main-UI`, con G10 integrado. GOV ALTO en ambos flujos. **Resultado de la revisión técnica: viable con los controles de abajo. Aprobación humana: otorgada por el usuario el 2026-12-03 para ambos flujos y sus controles.** Especificación visual con el sistema revisión 3 aprobado, modo `system-only`.
 
 ## U-3 · Selector nativo de carpeta
 
