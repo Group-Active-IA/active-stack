@@ -104,6 +104,28 @@
   overflow: auto;
 }
 
+.dialogoAlta {
+  width: min(92vw, var(--as-dialog-lg));
+  max-height: 90dvh;
+}
+
+.dialogoAlta .panel {
+  border: 0;
+  padding: 0;
+}
+
+.dialogoAlta > h2 { font-size: var(--as-text-xl); }
+
+@media (--as-movil) {
+  .dialogoAlta { padding-block-end: 0; }
+  .dialogoAlta .panel > .acciones {
+    position: sticky;
+    inset-block-end: 0;
+    padding-block: var(--as-space-2) var(--as-space-4);
+    background: var(--as-color-surface);
+  }
+}
+
 .carpetas,
 .lista {
   display: grid;

@@ -55,7 +55,7 @@ it("guarda el objetivo sólo al confirmar una creación cuyo proyecto existe", a
   render(<ProveedorIdioma inicial="es"><IntencionGUI /></ProveedorIdioma>);
   expect(screen.queryByLabelText("Nombre del proyecto")).toBeNull();
   expect(screen.getByRole("link", {name:"Abrir una carpeta o clonar un repositorio"})).toBeDefined();
-  fireEvent.change(screen.getByLabelText("Elegir un ejemplo"), {target:{value:"0"}});
+  fireEvent.click(screen.getByRole("button", {name:"Revisar copias de seguridad"}));
   fireEvent.click(screen.getByRole("button", {name:"Empezar"}));
   expect(document.activeElement).toBe(screen.getByRole("heading", {name:"Agregar proyecto"}));
   await screen.findByRole("option", {name:"Claude Code"});
@@ -75,15 +75,22 @@ it("guarda el objetivo sólo al confirmar una creación cuyo proyecto existe", a
 it("recupera la consigna propia al salir de un ejemplo y conserva las ediciones al alternar", () => {
   render(<ProveedorIdioma inicial="es"><IntencionGUI /></ProveedorIdioma>);
   const consigna = screen.getByLabelText("Describí el problema") as HTMLTextAreaElement;
-  const ejemplo = screen.getByLabelText("Elegir un ejemplo");
+  const tarjetas = screen.getByRole("group", {name:"Elegir un ejemplo"});
+  const backups = screen.getByRole("button", {name:"Revisar copias de seguridad"});
+  const primeraVersion = screen.getByRole("button", {name:"Preparar una primera versión"});
+  const documentos = screen.getByRole("button", {name:"Ordenar la documentación"});
+  expect(tarjetas.contains(backups) && tarjetas.contains(primeraVersion) && tarjetas.contains(documentos)).toBe(true);
   fireEvent.change(consigna, {target:{value:"Mi borrador"}});
-  fireEvent.change(ejemplo, {target:{value:"0"}});
+  fireEvent.click(backups);
+  expect(backups.getAttribute("aria-pressed")).toBe("true");
   expect(consigna.value).toContain("copias de seguridad");
   fireEvent.change(consigna, {target:{value:"Ejemplo editado"}});
-  fireEvent.change(ejemplo, {target:{value:"1"}});
-  fireEvent.change(ejemplo, {target:{value:""}});
+  fireEvent.click(primeraVersion);
+  expect(backups.getAttribute("aria-pressed")).toBe("false");
+  fireEvent.click(screen.getByRole("button", {name:"Volver a mi consigna"}));
   expect(consigna.value).toBe("Mi borrador");
-  fireEvent.change(ejemplo, {target:{value:"0"}});
+  expect(document.activeElement).toBe(consigna);
+  fireEvent.click(backups);
   expect(consigna.value).toBe("Ejemplo editado");
 });
 

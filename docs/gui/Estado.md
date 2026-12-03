@@ -351,7 +351,8 @@ Mensaje 2
 
 - **Base y rama:** `ui11-alineacion-figma-UI` desde `origin/main-UI` en `3d359cd`, merge del [PR #151](https://github.com/Group-Active-IA/active-stack/pull/151).
 - **Acuerdo de alcance:** U-30, U-32 y ODD aprobados por el responsable el 3 de diciembre de 2026. Las cinco fichas, las capturas de base y el orden de las propuestas están en [Alineación G13](alineacion-g13.md).
-- **Punto de reanudación:** etapa de definición y contraste cerrada. La primera intervención acordada es tarjetas de ejemplo y alta modal. Al verificar la implementación, comparar cada pantalla con el nodo de Figma y solicitar revisión de otra persona.
+- **Primera intervención:** tarjetas de ejemplo y alta modal implementadas. [Contraste y capturas](alineacion-g13.md#primera-intervención--tarjetas-y-alta-modal) de la app compilada a 390×844 y 1440×900. En Windows pasaron Go para GUI, app y frontend embebido, `go vet`, typecheck, build y 213 pruebas web.
+- **Punto de reanudación:** revisión de otra persona de la primera intervención. La siguiente propuesta acordada es «Revisá antes de aplicar», sobre los permisos y las operaciones existentes.
 
 ## Punto de reanudación de la fase 1 (histórico)
 

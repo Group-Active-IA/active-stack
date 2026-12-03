@@ -653,7 +653,7 @@ export const en: Diccionario = {
   "intencion.opciones": "Advanced options",
   "intencion.agente": "Agent",
   "intencion.ejemplo": "Choose an example",
-  "intencion.sinEjemplo": "No example",
+  "intencion.sinEjemplo": "Return to my own prompt",
   "intencion.elegirAgente": "Default agent",
   "intencion.sinModelo": "This agent does not support per-phase models in the interface.",
   "intencion.sinAgentes": "No available agent was detected. You can prepare the folder and start a session later.",

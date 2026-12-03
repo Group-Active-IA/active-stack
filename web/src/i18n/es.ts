@@ -651,7 +651,7 @@ export const es = {
   "intencion.opciones": "Opciones avanzadas",
   "intencion.agente": "Agente",
   "intencion.ejemplo": "Elegir un ejemplo",
-  "intencion.sinEjemplo": "Sin ejemplo",
+  "intencion.sinEjemplo": "Volver a mi consigna",
   "intencion.elegirAgente": "Agente predeterminado",
   "intencion.sinModelo": "El ajuste de modelo por fase no está disponible para este agente.",
   "intencion.sinAgentes": "No se detectó un agente disponible. Podés preparar la carpeta y abrir una sesión más tarde.",

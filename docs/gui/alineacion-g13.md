@@ -45,3 +45,12 @@ La referencia de Orca incluida en Figma muestra varios proveedores en un resumen
 3. **Qué datos recibe el agente.** Mostrar antes de enviar el agente o proveedor, la carpeta y el alcance que la GUI conoce. Distinguir los datos enviados en ese momento del acceso que el agente puede ejercer durante la sesión.
 4. **Aviso de cupo de Claude.** Usar la observación vigente y consentida de G11. Mostrar la ventana afectada y el restablecimiento cuando esté disponible. Umbral y frecuencia quedan por especificar en el contrato del aviso.
 5. **Guía de primer uso.** Diferida a otra entrega, donde se definirá su relación con el flujo de entrada y los requisitos de inicio.
+
+## Primera intervención · Tarjetas y alta modal
+
+| Vista | Contraste | Capturas de la app |
+|---|---|---|
+| Tarjetas de ejemplo | La consigna y «Empezar» preceden a tres tarjetas, como en el [marco v2](https://www.figma.com/design/ZVXxBdfM2sW1raeVDIy9XC/Interfaz-Active-Stack?node-id=62-806). La app conserva los ejemplos de G12 y muestra selección y foco. En escritorio usa tres columnas y en móvil las apila. El acceso secundario abre el formulario de alta. | [390×844](evidencia/g13/implementacion/tarjetas-390.png) · [1440×900](evidencia/g13/implementacion/tarjetas-1440.png) |
+| Alta modal | Conserva los tres orígenes, la inspección de solo lectura y los controles del [marco de alta](https://www.figma.com/design/ZVXxBdfM2sW1raeVDIy9XC/Interfaz-Active-Stack?node-id=57-907). El formulario aparece sobre Proyectos, conserva el selector del sistema y muestra seis comprobaciones. En móvil, la inspección se puede desplazar con Cancelar y Agregar al panel visibles. | [390×844](evidencia/g13/implementacion/alta-modal-390.png) · [1440×900](evidencia/g13/implementacion/alta-modal-1440.png) |
+
+Para el contraste se usaron los marcos de escritorio de Figma. La adaptación móvil se verificó en la app compilada. En ambos tamaños se recorrieron selección por teclado, restauración de borradores, avance con la consigna, cierre y restitución del foco con Escape, conservación de la búsqueda, selector de carpeta anidado, seis comprobaciones, registro con salida a Resumen y URL directa. No se observaron errores de consola, pedidos fallidos ni desborde horizontal. Impeccable señaló Inter en el alta, fuente de la revisión 3 aprobada. La revisión por otra persona queda pendiente.

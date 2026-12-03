@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { rutaProyecto } from "../shell/rutas";
 import { useIdioma, type Traducir } from "../i18n/idioma";
 import type { ClaveTexto } from "../i18n/es";
@@ -34,9 +34,10 @@ function claveError(error: unknown): ClaveTexto {
   }
 }
 
-export function RegistroProyectos({ enviar, intencion }: {
+export function RegistroProyectos({ enviar, intencion, alCerrarModal }: {
   enviar?: typeof fetch;
   intencion?: { puedeCrear: boolean; alCrear: (proyecto: Proyecto) => void };
+  alCerrarModal?: () => void;
 }) {
   const { t: texto } = useIdioma();
   const api = useMemo(() => crearApiProyectos(enviar), [enviar]);
@@ -52,12 +53,22 @@ export function RegistroProyectos({ enviar, intencion }: {
   const [seleccionandoNativa, cambiarSeleccionandoNativa] = useState(false);
   const [ocupado, cambiarOcupado] = useState(false);
   const [peticion, cambiarPeticion] = useState<AltaProyecto | null>(null);
+  const modalAlta = useRef<HTMLDialogElement>(null);
+  const tituloAlta = useRef<HTMLHeadingElement>(null);
+  const idTituloAlta = useId();
   const selector = useRef<HTMLDialogElement>(null);
   const confirmacion = useRef<HTMLDialogElement>(null);
   const solicitudNativa = useRef<AbortController | null>(null);
   const permisoNativo = useRef<string | undefined>(undefined);
   const botonNativo = useRef<HTMLButtonElement>(null);
   const devolverFocoNativo = useRef(false);
+
+  useLayoutEffect(() => {
+    const modal = modalAlta.current;
+    if (!modal || modal.open) return;
+    modal.showModal();
+    tituloAlta.current?.focus();
+  }, []);
 
   useLayoutEffect(() => {
     if (seleccionandoNativa || !devolverFocoNativo.current) return;
@@ -178,7 +189,7 @@ export function RegistroProyectos({ enviar, intencion }: {
     confirmacion.current?.showModal();
   }
 
-  return (
+  const formulario = (
     <div className={estilos.registro}>
       {!intencion && <><p>{texto("registro.intro")}</p>
       <Segmentado etiqueta={texto("registro.origin")} valor={origen} disabled={ocupado} disposicion="tarjetas" className={estilos.origenes}
@@ -227,7 +238,9 @@ export function RegistroProyectos({ enviar, intencion }: {
         </>}
         {error && <Aviso tono="error">{texto(error)}</Aviso>}
         <div className={estilos.acciones}>
-          <EnlaceAccion variante="fantasma" href="#/proyectos">{texto("accion.cancelar")}</EnlaceAccion>
+          {alCerrarModal
+            ? <Boton variante="fantasma" disabled={ocupado} onClick={() => modalAlta.current?.close()}>{texto("accion.cancelar")}</Boton>
+            : <EnlaceAccion variante="fantasma" href="#/proyectos">{texto("accion.cancelar")}</EnlaceAccion>}
           <Boton variante="primario" type="submit" enCurso={ocupado} disabled={!seleccion || seleccionandoNativa || intencion?.puedeCrear === false}>
             {origen === "open" ? texto("registro.add") : texto("registro.next")}
           </Boton>
@@ -267,6 +280,19 @@ export function RegistroProyectos({ enviar, intencion }: {
       </dialog>
     </div>
   );
+
+  if (!alCerrarModal) return formulario;
+
+  return <dialog ref={modalAlta} className={`${estilos.dialogo} ${estilos.dialogoAlta}`} aria-labelledby={idTituloAlta}
+    onCancel={evento => {
+      if (evento.target === evento.currentTarget && ocupado) evento.preventDefault();
+    }}
+    onClose={evento => {
+      if (evento.target === evento.currentTarget) alCerrarModal();
+    }}>
+    <h2 id={idTituloAlta} ref={tituloAlta} tabIndex={-1}>{texto("registro.addAction")}</h2>
+    {formulario}
+  </dialog>;
 }
 
 function Rama({ git, texto }: { git: GitProyecto; texto: Traducir }) {
@@ -327,6 +353,8 @@ export function ListaProyectos({ enviar }: { enviar?: typeof fetch }) {
   const [filtro, cambiarFiltro] = useState<Filtro>("all");
   const [error, cambiarError] = useState(false);
   const [intento, cambiarIntento] = useState(0);
+  const [altaAbierta, cambiarAltaAbierta] = useState(false);
+  const enlaceAlta = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
     const controller = new AbortController();
     void api.tablero(controller.signal).then(
@@ -357,8 +385,17 @@ export function ListaProyectos({ enviar }: { enviar?: typeof fetch }) {
   return <div className={estilos.tablero}>
     <div className={estilos.accionesTablero}>
       <EnlaceAccion href="#/proyectos/intencion">{texto("registro.intentAction")}</EnlaceAccion>
-      <EnlaceAccion variante="primario" href="#/proyectos/nuevo">{texto("registro.addAction")}</EnlaceAccion>
+      <EnlaceAccion ref={enlaceAlta} variante="primario" href="#/proyectos/nuevo" aria-haspopup="dialog" onClick={evento => {
+        if (typeof HTMLDialogElement.prototype.showModal !== "function" ||
+          evento.button !== 0 || evento.ctrlKey || evento.metaKey || evento.shiftKey || evento.altKey) return;
+        evento.preventDefault();
+        cambiarAltaAbierta(true);
+      }}>{texto("registro.addAction")}</EnlaceAccion>
     </div>
+    {altaAbierta && <RegistroProyectos enviar={enviar} alCerrarModal={() => {
+      cambiarAltaAbierta(false);
+      enlaceAlta.current?.focus();
+    }} />}
     {error ? <>
       <Aviso tono="error">{texto("registro.registry")}</Aviso>
       <Boton className={estilos.reintentar} onClick={() => { cambiarError(false); cambiarIntento(n => n + 1); }}>{texto("registro.retry")}</Boton>
