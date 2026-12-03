@@ -1,5 +1,17 @@
 .descripcion {
+  margin-block-start: 0;
   color: var(--as-color-text-secondary);
+}
+
+.detalleEstado {
+  display: block;
+  margin-block-start: var(--as-space-1);
+  color: var(--as-color-text-secondary);
+}
+
+.secciones {
+  display: grid;
+  gap: var(--as-space-4);
 }
 
 .tarjeta {
@@ -7,6 +19,10 @@
   border: 1px solid var(--as-color-line);
   border-radius: var(--as-radius-lg);
   background: var(--as-color-surface);
+}
+
+.tarjeta h2 {
+  margin-block-start: 0;
 }
 
 .tabla {
@@ -41,33 +57,12 @@
   gap: var(--as-space-2);
 }
 
-.paneles [role="tablist"] {
+.datosBackup {
+  display: flex;
   flex-wrap: wrap;
-  border: 0;
-}
-
-.paneles [role="tab"] {
-  --boton-fondo: var(--as-color-surface);
-  --boton-borde: var(--as-color-control-border);
-  border: 1px solid var(--boton-borde);
-  border-radius: var(--as-radius-md);
-  color: var(--boton-texto);
-}
-
-.paneles [role="tab"][aria-selected="true"] {
-  --boton-fondo: var(--as-color-accent);
-  --boton-texto: var(--as-color-on-accent);
-  --boton-hover: var(--as-color-accent-deep);
-  --boton-activo: var(--as-color-accent-deep);
-  border-color: var(--as-color-accent);
-  color: var(--boton-texto);
-}
-
-@media (forced-colors: active) {
-  .paneles [role="tab"][aria-selected="true"] {
-    border-color: Highlight;
-    text-decoration: underline;
-  }
+  gap: var(--as-space-2) var(--as-space-4);
+  color: var(--as-color-text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 .etiquetaMovil {

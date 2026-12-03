@@ -52,6 +52,16 @@
   overflow: auto;
 }
 
+.descripcionVerificacion {
+  margin-block-start: 0;
+  color: var(--as-color-text-secondary);
+}
+
+.motivoVerificacion {
+  flex-basis: 100%;
+  color: var(--as-color-text-secondary);
+}
+
 @media (max-width: 850px) {
   .detalle {
     grid-template-columns: minmax(0, 1fr);

@@ -20,7 +20,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("renders three real projections and requests only the read endpoint", async () => {
+it("shows agents and dependencies on the same read-only page", async () => {
   const fetcher = vi.fn().mockResolvedValue(Response.json(datos));
   vi.stubGlobal("fetch", fetcher);
   render(<ProveedorIdioma inicial="es"><Maquina /></ProveedorIdioma>);
@@ -36,20 +36,39 @@ it("renders three real projections and requests only the read endpoint", async (
   const opencode = screen.getByRole("row", { name: /OpenCode/ });
   expect(within(opencode).getAllByText("No disponible")).toHaveLength(2);
 
-  fireEvent.click(screen.getByRole("tab", { name: "Dependencias" }));
-  expect(within(screen.getByRole("tabpanel")).getByText("git")).toBeDefined();
-  fireEvent.click(screen.getByRole("tab", { name: "Backups" }));
-  expect(within(screen.getByRole("tabpanel")).getByText("respaldo")).toBeDefined();
+  expect(screen.getByText("git")).toBeDefined();
+  expect(screen.getByText(/No se pudo determinar el estado de sesión/)).toBeDefined();
+  expect(screen.getByText(/No se pudo consultar el registro de instalación/)).toBeDefined();
+  expect(screen.queryByText("respaldo")).toBeNull();
+  expect(screen.queryByRole("tablist")).toBeNull();
   expect(fetcher).toHaveBeenCalledTimes(1);
   expect(fetcher).toHaveBeenCalledWith("/api/v1/machine", expect.objectContaining({ credentials: "same-origin" }));
   expect(fetcher.mock.calls[0][1].method).toBeUndefined();
 });
 
-it("starts on the requested backup panel and distinguishes an unreadable store", async () => {
+it("shows backup data without adding agents or a second navigation", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(datos)));
+  render(<ProveedorIdioma inicial="es"><Maquina mostrarBackups /></ProveedorIdioma>);
+  expect(await screen.findByText("respaldo")).toBeDefined();
+  expect(screen.getByText("3 archivos")).toBeDefined();
+  expect(screen.queryByText("git")).toBeNull();
+  expect(screen.queryByRole("table")).toBeNull();
+  expect(screen.queryByRole("tablist")).toBeNull();
+});
+
+it("distinguishes an unreadable backup store from an empty store", async () => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ...datos, backups: [], backupsAvailable: false })));
   render(<ProveedorIdioma inicial="en"><Maquina mostrarBackups /></ProveedorIdioma>);
   expect(await screen.findByText("Backups could not be checked.")).toBeDefined();
-  expect(screen.getByRole("tab", { name: "Backups" }).getAttribute("aria-selected")).toBe("true");
+  expect(screen.queryByRole("tablist")).toBeNull();
+  expect(screen.queryByText("No backups found.")).toBeNull();
+});
+
+it("shows an empty state when the backup store can be checked", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ...datos, backups: [] })));
+  render(<ProveedorIdioma inicial="es"><Maquina mostrarBackups /></ProveedorIdioma>);
+  expect(await screen.findByText("No hay respaldos.")).toBeDefined();
+  expect(screen.queryByText("No se pudieron consultar los respaldos.")).toBeNull();
 });
 
 it("rejects an invalid schema and allows a new read", async () => {
