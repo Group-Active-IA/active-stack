@@ -22,7 +22,7 @@ type PlannedStep struct {
 // shown to the caller. Keep it server-side, since the preview contains no code.
 type ReviewedPlan struct {
 	targets []string
-	guard   []targetState
+	guard   func() error
 	mu      sync.Mutex
 	plan    *StagePlan
 	preview []PlannedStep
@@ -41,14 +41,37 @@ func ReviewPlan(plan StagePlan) *ReviewedPlan {
 // preview. Steps that delegate to external installers can have other effects.
 func ReviewPlanWithTargetGuard(plan StagePlan) (*ReviewedPlan, error) {
 	reviewed := ReviewPlan(plan)
-	for _, path := range reviewed.targets {
+	guard, err := ReviewTargets(reviewed.targets)
+	if err != nil {
+		return nil, err
+	}
+	reviewed.guard = guard
+	return reviewed, nil
+}
+
+// ReviewTargets captures the same guard as a reviewed plan for callers that
+// must validate the targets under a separate operation lock.
+func ReviewTargets(paths []string) (func() error, error) {
+	states := make([]targetState, 0, len(paths))
+	for _, path := range paths {
 		state, err := observeTarget(path)
 		if err != nil {
 			return nil, fmt.Errorf("inspect planned target %q: %w", path, err)
 		}
-		reviewed.guard = append(reviewed.guard, state)
+		states = append(states, state)
 	}
-	return reviewed, nil
+	return func() error {
+		for _, before := range states {
+			now, err := observeTarget(before.path)
+			if err != nil {
+				return fmt.Errorf("%w: inspect planned target %q: %w", ErrPlanChanged, before.path, err)
+			}
+			if !before.matches(now) {
+				return fmt.Errorf("%w: %q", ErrPlanChanged, before.path)
+			}
+		}
+		return nil
+	}, nil
 }
 
 // Targets returns a detached list of local files and directories known to the
@@ -96,13 +119,9 @@ func (p *ReviewedPlan) Execute(o *Orchestrator) ExecutionResult {
 	if !slices.Equal(p.preview, describePlan(*plan)) {
 		return ExecutionResult{Err: ErrPlanChanged}
 	}
-	for _, before := range p.guard {
-		now, err := observeTarget(before.path)
-		if err != nil {
-			return ExecutionResult{Err: fmt.Errorf("%w: inspect planned target %q: %w", ErrPlanChanged, before.path, err)}
-		}
-		if !before.matches(now) {
-			return ExecutionResult{Err: fmt.Errorf("%w: %q", ErrPlanChanged, before.path)}
+	if p.guard != nil {
+		if err := p.guard(); err != nil {
+			return ExecutionResult{Err: err}
 		}
 	}
 	return o.Execute(*plan)

@@ -38,9 +38,11 @@ type MachineDependency struct {
 }
 
 type MachineBackup struct {
-	ID        string    `json:"id"`
-	CreatedAt time.Time `json:"createdAt"`
-	FileCount int       `json:"fileCount"`
+	ID              string    `json:"id"`
+	CreatedAt       time.Time `json:"createdAt"`
+	FileCount       int       `json:"fileCount"`
+	Description     string    `json:"description,omitempty"`
+	RenameAvailable bool      `json:"renameAvailable"`
 }
 
 // MachineJSON resolves binaries, delegates supported login status to the
@@ -122,11 +124,20 @@ func inspectMachine(c *catalog.Catalog, home string, hasProgram func(string) boo
 	if home == "" {
 		return out
 	}
-	backups, err := backup.NewOperations(home).List()
+	store := backup.NewOperations(home)
+	backups, err := store.List()
 	if err == nil {
 		out.BackupsAvailable = true
-		for _, backup := range backups {
-			out.Backups = append(out.Backups, MachineBackup{backup.ID, backup.CreatedAt, backup.FileCount})
+		for _, item := range backups {
+			renameAvailable := store.CanRename(item)
+			description := ""
+			if renameAvailable {
+				description = item.Description
+			}
+			out.Backups = append(out.Backups, MachineBackup{
+				ID: item.ID, CreatedAt: item.CreatedAt, FileCount: item.FileCount,
+				Description: description, RenameAvailable: renameAvailable,
+			})
 		}
 		slices.SortFunc(out.Backups, func(a, b MachineBackup) int { return b.CreatedAt.Compare(a.CreatedAt) })
 	}

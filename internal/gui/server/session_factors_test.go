@@ -73,6 +73,17 @@ func TestMachineMutationsUseBothFactorsBeforeDispatch(t *testing.T) {
 	if response := serve(s, req); response.Code != http.StatusNoContent || reached != 1 {
 		t.Fatalf("valid factors: %d, reached=%d", response.Code, reached)
 	}
+	resultPath := "/api/v1/machine/operations/result?id=fixture"
+	req = request(s, http.MethodGet, resultPath, "")
+	req.AddCookie(session.Cookie)
+	if response := serve(s, req); response.Code != http.StatusUnauthorized || reached != 1 {
+		t.Fatalf("cookie-only result dispatched: %d, reached=%d", response.Code, reached)
+	}
+	req = request(s, http.MethodGet, resultPath, "")
+	session.authorize(req)
+	if response := serve(s, req); response.Code != http.StatusNoContent || reached != 2 {
+		t.Fatalf("authorized result not dispatched: %d, reached=%d", response.Code, reached)
+	}
 }
 
 func TestChatRoutesRequireBothFactorsBeforeDispatch(t *testing.T) {

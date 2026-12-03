@@ -68,11 +68,11 @@ func TestMaintenanceRequiresReviewedVersionAndSchedulesOnce(t *testing.T) {
 		t.Fatalf("preview: %d %s, applied=%d", rec.Code, rec.Body, applied)
 	}
 	request := map[string]string{"id": preview.ID}
-	actions.running = true
+	actions.runningID = "running"
 	if rec := maintenanceRequest(m, http.MethodPost, "/apply", request); rec.Code != http.StatusConflict || applied != 0 {
 		t.Fatalf("maintenance overlapped an operation: %d, applied=%d", rec.Code, applied)
 	}
-	actions.running = false
+	actions.runningID = ""
 	if rec := maintenanceRequest(m, http.MethodPost, "/apply", request); rec.Code != http.StatusOK || restarted != 1 {
 		t.Fatalf("confirmation: %d, restarts=%d", rec.Code, restarted)
 	}
