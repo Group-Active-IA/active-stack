@@ -27,7 +27,7 @@ flowchart LR
 ## Criterios de aceptación
 
 - La ficha, su título y el modo, si está declarado, corresponden a la identidad y al proyecto actuales. Un enlace viejo, una ficha ausente o una consulta fallida mantiene disponible el alta genérica y explica por qué no se pudo vincular el trabajo.
-- El alta genérica permite seleccionar un agente detectado, la interfaz cuando el agente soporta chat y la carpeta según las reglas vigentes. El modelo efectivo del chat se muestra cuando lo publica el driver. El catálogo de modelos de Codex queda en el paso 8.
+- El alta genérica permite seleccionar un agente detectado, la interfaz cuando el agente soporta chat y la carpeta según las reglas vigentes. El modelo efectivo del chat se muestra cuando lo publica el driver. Para Claude se puede elegir un alias del catálogo existente por sesión. El esfuerzo permanece a cargo del agente mientras su driver no ofrezca el selector. El catálogo de modelos de Codex queda en el paso 8.
 - Terminal y chat aceptan el contexto opcional de ficha. Las sesiones genéricas y las sesiones guardadas con un modo histórico se pueden abrir y consultar. Abrir un chat desde una ficha prepara un borrador para que la persona lo revise y envíe.
 - Cada pestaña identifica agente, ficha si existe, tipo y estado. La sesión seleccionada indica la carpeta y la rama observadas. Cerrar una pestaña conserva el comportamiento de confirmación, selección y foco.
 - El panel muestra el pedido de autorización real, con revisión de diff y decisión por el flujo vigente. Detalles usa información devuelta por la sesión. Las operaciones de permisos, el aislamiento y la configuración mantienen sus controles actuales.
