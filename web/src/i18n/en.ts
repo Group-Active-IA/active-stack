@@ -201,6 +201,8 @@ export const en: Diccionario = {
   "chat.datosTitulo": "What data does the agent receive?",
   "chat.datosEnvio": "Each time you send, the GUI passes this message’s text to the agent.",
   "chat.datosAcceso": "During the session, the agent can read files according to its permissions and send their contents to its configured provider.",
+  "chat.datosCerrar": "Hide what data the agent receives",
+  "chat.datosMostrar": "What data does the agent receive?",
   "chat.proveedorSinInformar": "Not reported by the agent",
   "chat.modelo": "Current model",
   "chat.esfuerzo": "Current effort",

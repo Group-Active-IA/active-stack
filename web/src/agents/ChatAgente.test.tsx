@@ -39,6 +39,27 @@ it.each([
   expect(JSON.parse(String(request?.body))).toEqual({projectId: "project", id: "chat", text: "Texto elegido"});
 });
 
+it("closes and reopens the data disclosure without losing the composer", async () => {
+  const fetcher = vi.fn(async (route: string, _?: RequestInit) => {
+    if (route.endsWith("/send")) return new Response(null, {status: 204});
+    return Response.json({events: [], running: true, dropped: false, details: {provider: "Proveedor"}});
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+    perfil={{chat: true, approvals: true, diff: true}}
+    sesion={{kind: "chat", id: "chat", projectId: "project", agent: "fixture", agentName: "Agente de prueba",
+      directory: "/project/isolated", running: true}}
+    onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+
+  await screen.findByRole("region", {name: "Qué datos recibe el agente"});
+  fireEvent.click(screen.getByRole("button", {name: "Ocultar qué datos recibe el agente"}));
+  expect(screen.queryByRole("region", {name: "Qué datos recibe el agente"})).toBeNull();
+  expect(screen.getByRole("textbox", {name: "Mensaje"})).toBeDefined();
+
+  fireEvent.click(screen.getByRole("button", {name: "Qué datos recibe el agente"}));
+  expect(await screen.findByRole("region", {name: "Qué datos recibe el agente"})).toBeDefined();
+});
+
 it("opens the existing approval in Action from Details and sends only one decision", async () => {
   const fetcher = vi.fn(async (route: string, _?: RequestInit) => {
     if (route.endsWith("/decision")) return new Response(null, {status: 204});
