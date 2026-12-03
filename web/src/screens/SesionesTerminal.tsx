@@ -3,6 +3,7 @@ import { fetchAPI } from "../generic/api";
 import { claveIdentidadTrabajo, type TrabajoDatos } from "./Trabajo";
 import { ObjetivoSesion } from "./ObjetivoSesion";
 import { borrarObjetivo, leerObjetivo } from "./preferenciasGUI";
+import { OpcionesChatCodex, useCatalogoCodex } from "../agents/modelosCodex";
 import { ChatAgente } from "../agents/ChatAgente";
 import { chatAPI, ErrorInicioChat, type PerfilChat, type SesionChat } from "../agents/chatApi";
 import { PanelSesion } from "./PanelSesion";
@@ -27,6 +28,7 @@ const textos = {
       agent_protocol: "La CLI no respondió con un protocolo compatible. Actualizala o abrila en terminal.",
       agent_subscription: "No hay una sesión de suscripción activa. Iniciá sesión en la CLI y volvé a intentar el chat.",
       agent_policy: "La CLI no pudo verificar los permisos requeridos para el chat. Podés usar la terminal.",
+      invalid_model: "El modelo o el esfuerzo elegido ya no está disponible. Cambiá las opciones del chat.",
       agent_start: "La CLI no pudo iniciar el chat. Probá de nuevo o abrí la terminal para comprobar el agente.",
       project_unavailable: "La carpeta del proyecto no está disponible. Verificá que exista y sea accesible.",
       workspace_unavailable: "No se pudo crear el worktree. Revisá el repositorio o elegí la carpeta actual.",
@@ -57,6 +59,7 @@ const textos = {
       agent_protocol: "The CLI did not respond with a compatible protocol. Update it or open it in a terminal.",
       agent_subscription: "There is no active subscription session. Sign in from the CLI and retry chat.",
       agent_policy: "The CLI could not verify the permissions required for chat. You can use the terminal.",
+      invalid_model: "The selected model or effort is no longer available. Change the chat options.",
       agent_start: "The CLI could not start chat. Try again or open a terminal to check the agent.",
       project_unavailable: "The project folder is unavailable. Check that it exists and is accessible.",
       workspace_unavailable: "The worktree could not be created. Check the repository or choose the current folder.",
@@ -87,6 +90,7 @@ interface SolicitudSesion {
   nombre: string;
   workItem?: UnidadTrabajo;
   model?: string;
+  effort?: string;
   carpeta: DirectorioSesion;
   compartir: boolean;
   ruta: string;
@@ -142,6 +146,7 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
   const [modelos, setModelos] = useState<Record<string, string[]>>({});
   const [preferenciaModelo, setPreferenciaModelo] = useState<{agente?: string; modelo?: string}>();
   const [modelo, setModelo] = useState("");
+  const [esfuerzo, setEsfuerzo] = useState("");
   const [fichaResuelta, setFichaResuelta] = useState<{projectId: string; id: string; ficha?: UnidadTrabajo}>();
   const [mostrando, setMostrando] = useState(false);
   const [ocupado, setOcupado] = useState(false);
@@ -152,6 +157,8 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
   const [historial,setHistorial] = useState(0);
   const [perfiles, setPerfiles] = useState<Record<string, PerfilChat>>({});
   const [usarChat,setUsarChat] = useState(false);
+  const chatCodex = usarChat && agente === "codex" && perfiles.codex?.chat;
+  const catalogoCodex = useCatalogoCodex(mostrando && chatCodex ? projectId : undefined);
   const [arrancandoChat, setArrancandoChat] = useState(false);
   const [falloChat, setFalloChat] = useState<{solicitud: SolicitudSesion; razon: RazonChat}>();
   const [borradorObjetivo, setBorradorObjetivo] = useState<{id: string; texto: string; ficha?: string}>();
@@ -240,7 +247,10 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
   const puedeAbrirTerminal = soportado && falloChat &&
     !["agent_missing", "busy", "project_unavailable", "shared_directory", "workspace_unavailable"].includes(falloChat.razon);
   const puedePreparar = Boolean(problemaPendiente && !sesionFicha && soportado && programas.length);
-  const modelosDelAgente = modelos[agente] ?? [];
+  const modelosDelAgente = agente === "codex" ? [] : modelos[agente] ?? [];
+  const modeloCodex = catalogoCodex.resultado?.modelos?.find(item => item.id === modelo);
+  const esfuerzoCodex = modeloCodex?.efforts.find(item => item.id === esfuerzo);
+  const consultandoSeleccionCodex = Boolean(chatCodex && modelo && !catalogoCodex.resultado);
   const modeloPredeterminado = preferenciaModelo?.agente === agente ? preferenciaModelo?.modelo : undefined;
   const agenteObjetivo = programas.find(p => p.id === objetivo?.agente) ?? programas.find(p => p.id === agente) ?? programas[0];
   function limpiarObjetivo() {
@@ -271,7 +281,7 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
   async function iniciarChat(solicitud: SolicitudSesion) {
     setOcupado(true); setArrancandoChat(true); setMostrando(false); setFalloChat(undefined); setError(false);
     try {
-      const {id, running, session} = await chatAPI.iniciar(proyecto, solicitud.agente, solicitud.carpeta, solicitud.compartir, solicitud.workItem, solicitud.model);
+      const {id, running, session} = await chatAPI.iniciar(proyecto, solicitud.agente, solicitud.carpeta, solicitud.compartir, solicitud.workItem, solicitud.model, solicitud.effort);
       if (solicitud.borrador) setBorradorObjetivo({id, ...solicitud.borrador});
       incorporar({kind:"chat", ...(session ?? {id, running, projectId:proyecto,
         directory:solicitud.ruta, agent:solicitud.agente, agentName:solicitud.nombre, workItem:solicitud.workItem, isolated:solicitud.carpeta === "isolated"})});
@@ -284,7 +294,8 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
   async function recuperarOpciones(solicitud: SolicitudSesion, chat: boolean) {
     setOcupado(true); setError(false);
     setAgente(solicitud.agente);
-    setModelo(solicitud.model ?? "");
+    setModelo(chat || solicitud.agente !== "codex" ? solicitud.model ?? "" : "");
+    setEsfuerzo(chat ? solicitud.effort ?? "" : "");
     setUsarChat(chat);
     setCarpeta(solicitud.carpeta);
     setFalloChat(undefined);
@@ -303,7 +314,8 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
     try {
       const size = await medirTerminal(medida.current);
       const nueva = await terminalAPI.abrir(proyecto, solicitud.agente, solicitud.workItem, size,
-        workspace || recuperando ? solicitud.carpeta : undefined, workspace || recuperando ? solicitud.compartir : undefined, solicitud.model);
+        workspace || recuperando ? solicitud.carpeta : undefined, workspace || recuperando ? solicitud.compartir : undefined,
+        solicitud.agente === "codex" ? undefined : solicitud.model);
       incorporar(nueva);
     } catch (e) {
       if (e instanceof ErrorCarpetaCompartida) {
@@ -313,9 +325,11 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
   }
 
   async function abrir() {
-    if (ocupado || !agente) return;
+    if (ocupado || !agente || consultandoSeleccionCodex) return;
     const solicitud = {agente, workItem: desdeObjetivo ? ficha : undefined,
-      model: modelosDelAgente.includes(modelo) ? modelo : undefined, carpeta: workspace ? carpeta : "current" as const,
+      model: chatCodex ? modeloCodex?.id : modelosDelAgente.includes(modelo) ? modelo : undefined,
+      effort: chatCodex ? esfuerzoCodex?.id : undefined,
+      carpeta: workspace ? carpeta : "current" as const,
       nombre: programas.find(p => p.id === agente)?.name ?? agente, ruta: workspace?.directory ?? "",
       compartir: Boolean(workspace && carpeta === "current" && workspace.shared > 0),
       borrador: desdeObjetivo && problemaPendiente ? {texto: problemaPendiente, ficha: fichaVisible} : undefined};
@@ -384,7 +398,7 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
         </div>;
       })}
       <Boton data-nueva disabled={ocupado || !soportado || !programas.length}
-        onClick={() => {setFalloChat(undefined); setDesdeObjetivo(false); setModelo(""); setMostrando(!mostrando);}}>{t.nueva}</Boton>
+        onClick={() => {setFalloChat(undefined); setDesdeObjetivo(false); setModelo(""); setEsfuerzo(""); setMostrando(!mostrando);}}>{t.nueva}</Boton>
     </div>
     {cierre && <ConfirmarCierreSesion titulo={t.cerrar(cierre.nombre)} cancelar={() => setCierre(undefined)} confirmar={() => {
       setCierre(undefined);
@@ -397,7 +411,7 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
       <Aviso tono="error">{t.causasChat[falloChat.razon]}</Aviso>
       {falloChat.solicitud.ruta && <p className={estilos.carpeta}>{falloChat.solicitud.ruta}</p>}
       <div className={estilos.sesiones}>
-        {falloChat.razon !== "shared_directory" && <Boton disabled={ocupado} onClick={() => void iniciarChat(falloChat.solicitud)}>{t.reintentarChat}</Boton>}
+        {falloChat.razon !== "shared_directory" && falloChat.razon !== "invalid_model" && <Boton disabled={ocupado} onClick={() => void iniciarChat(falloChat.solicitud)}>{t.reintentarChat}</Boton>}
         {puedeAbrirTerminal && <Boton variante="primario" enCurso={ocupado}
           onClick={() => void abrirTerminal(falloChat.solicitud, true)}>{falloChat.solicitud.carpeta === "isolated" ? t.abrirWorktree : t.abrirTerminal}</Boton>}
         <Boton disabled={ocupado} onClick={() => void recuperarOpciones(falloChat.solicitud, true)}>{t.editarChat}</Boton>
@@ -412,6 +426,7 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
       traspaso={Boolean(agenteObjetivo && perfiles[agenteObjetivo.id]?.chat)} preparar={puedePreparar ? () => {
         setAgente(agenteObjetivo.id);
         setModelo("");
+        setEsfuerzo("");
         setUsarChat(Boolean(perfiles[agenteObjetivo.id]?.chat));
         setDesdeObjetivo(true);
         setMostrando(true);
@@ -421,7 +436,7 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
       : programas.length === 0 ? <Aviso tono="info">{t.noInstalado}</Aviso> : null)}
     {mostrando && <form className={estilos.panel} onSubmit={e => {e.preventDefault(); if (!workspace) void abrir();}}>
       <h2>{t.nueva}</h2>
-      <Campo como="select" etiqueta={t.agente} value={agente} onChange={e => {setAgente(e.target.value); setModelo(""); setUsarChat(false);}}>
+      <Campo como="select" etiqueta={t.agente} value={agente} onChange={e => {setAgente(e.target.value); setModelo(""); setEsfuerzo(""); setUsarChat(false);}}>
         {programas.map(programa => <option key={programa.id} value={programa.id}>{programa.name}</option>)}
       </Campo>
       {modelosDelAgente.length > 0 && <Campo como="select" etiqueta={t.modelo} value={modelo} onChange={e => setModelo(e.target.value)}>
@@ -432,10 +447,13 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
       {perfiles[agente]?.chat && <Campo como="select" etiqueta={t.clase} value={usarChat ? "chat" : "terminal"} onChange={e => setUsarChat(e.target.value === "chat")}>
         <option value="terminal">{t.elegirTerminal}</option><option value="chat">{t.chat}</option>
       </Campo>}
+      {chatCodex && <OpcionesChatCodex resultado={catalogoCodex.resultado} reintentar={catalogoCodex.reintentar}
+        opcionRetirada={Boolean(modelo && !modeloCodex || esfuerzo && !esfuerzoCodex)} modelo={modeloCodex} esfuerzo={esfuerzoCodex?.id ?? ""}
+        cambiarModelo={id => {setModelo(id); setEsfuerzo("");}} cambiarEsfuerzo={setEsfuerzo} />}
       {perfiles[agente]?.chat && usarChat && <Aviso tono="info">{t.ventana}</Aviso>}
-      {workspace && <SeleccionCarpeta estado={workspace} seleccion={carpeta} cambiar={setCarpeta} ocupado={ocupado} continuar={abrir} />}
+      {workspace && <SeleccionCarpeta estado={workspace} seleccion={carpeta} cambiar={setCarpeta} ocupado={ocupado || consultandoSeleccionCodex} continuar={abrir} />}
       <div className={estilos.sesiones}>
-        {!workspace && <Boton variante="primario" type="submit" enCurso={ocupado}>{usarChat ? t.iniciarChat : t.iniciar}</Boton>}
+        {!workspace && <Boton variante="primario" type="submit" enCurso={ocupado} disabled={consultandoSeleccionCodex}>{usarChat ? t.iniciarChat : t.iniciar}</Boton>}
         <Boton onClick={() => {setDesdeObjetivo(false); setMostrando(false);}} disabled={ocupado}>{t.cancelar}</Boton>
       </div>
     </form>}

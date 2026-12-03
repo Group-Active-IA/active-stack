@@ -72,6 +72,8 @@
   color: var(--as-color-text-muted);
 }
 
+.ventanas small { font-size: var(--as-text-md); }
+
 .cupoVacio { margin: 0; }
 
 .preview {

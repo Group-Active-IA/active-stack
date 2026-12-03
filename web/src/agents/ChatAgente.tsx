@@ -3,6 +3,7 @@ import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { EstadoDecision, PermisoPendiente, PermisosAmplios, type DecisionCambio, type SolicitudCambio } from "../generic/chat/PermisoPendiente";
 import { useIdioma } from "../i18n/idioma";
+import { etiquetaEsfuerzo } from "./modelosCodex";
 import { PanelSesion, type ControlPanelSesion } from "../screens/PanelSesion";
 import { Aviso, Boton, Campo, EstadoCarga } from "../ui";
 import { chatAPI, type DetallesChat, type EventoChat, type PerfilChat, type SesionChat } from "./chatApi";
@@ -12,7 +13,7 @@ const textos = {
   es: {
     cuenta: (name: string) => `Sesión de ${name}`,
     conversacion: "Conversación", carga: "Recuperando conversación", sinPermiso: "No hay permisos pendientes.",
-    proveedor: "Proveedor", modelo: "Modelo actual", protocolo: "Protocolo",
+    proveedor: "Proveedor", modelo: "Modelo actual", esfuerzo: "Esfuerzo actual", protocolo: "Protocolo",
     error: "El agente no pudo completar la respuesta.", errorEnvio: "No se pudo enviar el mensaje. Probá otra vez.",
     errorInterrupcion: "No se pudo interrumpir la respuesta.",
     desconectado: "Se interrumpió la conexión con el chat.", reconectar: "Reconectar",
@@ -25,7 +26,7 @@ const textos = {
   en: {
     cuenta: (name: string) => `${name} session`,
     conversacion: "Conversation", carga: "Restoring conversation", sinPermiso: "There are no pending permissions.",
-    proveedor: "Provider", modelo: "Current model", protocolo: "Protocol",
+    proveedor: "Provider", modelo: "Current model", esfuerzo: "Current effort", protocolo: "Protocol",
     error: "The agent could not complete its response.", errorEnvio: "The message could not be sent. Try again.",
     errorInterrupcion: "The response could not be interrupted.",
     desconectado: "The chat connection was interrupted.", reconectar: "Reconnect",
@@ -196,7 +197,8 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
     </section>
     <PanelSesion sesion={sesion} ref={panel} detalles={[
       {etiqueta: t.proveedor, valor: details?.provider},
-      {etiqueta: t.modelo, valor: sesion.running ? undefined : details?.model},
+      {etiqueta: t.modelo, valor: details?.model},
+      {etiqueta: t.esfuerzo, valor: details?.effort ? etiquetaEsfuerzo(idioma, details.effort) : undefined},
       {etiqueta: t.protocolo, valor: details?.protocol},
     ]} acciones={<>
       {perfil?.broadPermissions && <PermisosAmplios />}

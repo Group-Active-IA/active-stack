@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ProveedorIdioma } from "../i18n/idioma";
 import { SesionesTerminal } from "./SesionesTerminal";
@@ -34,7 +34,8 @@ it("shows driver-reported model details without keying chat on the name of the a
   vi.stubGlobal("fetch", fetcher);
   await selectChat();
   expect(await screen.findByText("fixture-provider")).toBeDefined();
-  expect(screen.getByText("fixture-model")).toBeDefined();
+  fireEvent.click(screen.getByRole("tab", {name:"Detalles"}));
+  expect(within(screen.getByRole("tabpanel", {name:"Detalles"})).getByText("fixture-model")).toBeDefined();
   expect(screen.getByText("ACP 1")).toBeDefined();
   expect(fetcher).toHaveBeenCalledWith("/api/v1/chat/start", expect.objectContaining({
     method:"POST", body:JSON.stringify({projectId:"project",agent:"unfamiliar",directoryChoice:"current",allowShared:false}),
@@ -131,4 +132,157 @@ it("asks before explicitly closing a live chat", async () => {
     if (close) Object.defineProperty(HTMLDialogElement.prototype, "close", close);
     else Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
   }
+});
+
+const catalogRoute = "/api/v1/chat/drivers?projectId=project&catalog=codex";
+const codexVista = {
+  supported:true, programs:[{id:"codex",name:"Codex"},{id:"claude",name:"Claude Code"}],
+  chatDrivers:{codex:perfil,claude:perfil}, sessions:[],
+};
+const codexCatalog = {models:[
+  {id:"catalog-a",name:"Modelo Alpha",isDefault:true,efforts:[{id:"low"},{id:"high"}],defaultEffort:"low"},
+  {id:"catalog-b",name:"Modelo Beta",efforts:[{id:"medium"},{id:"high"}]},
+]};
+const chatFrame = {id:"chat", running:true, events:[], dropped:false};
+
+async function openCodexOptions() {
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  fireEvent.click(await screen.findByRole("button", {name:"Nueva sesión"}));
+  fireEvent.change(screen.getByLabelText("Interfaz de sesión"), {target:{value:"chat"}});
+}
+
+it("queries the Codex catalog and applies a listed model and its effort only to chat", async () => {
+  const fetcher = vi.fn(async (route: string, _init?: RequestInit) => {
+    if (route.startsWith("/api/v1/sessions?")) return Response.json(codexVista);
+    if (route === catalogRoute) return Response.json(codexCatalog);
+    return Response.json({...chatFrame, details:{model:"effective-model", effort:"high"}});
+  });
+  vi.stubGlobal("fetch", fetcher);
+  await openCodexOptions();
+  const model = await screen.findByLabelText("Modelo") as HTMLSelectElement;
+  expect(model.value).toBe("");
+  expect(screen.queryByLabelText("Esfuerzo de razonamiento")).toBeNull();
+  fireEvent.change(model, {target:{value:"catalog-a"}});
+  const effort = screen.getByLabelText("Esfuerzo de razonamiento") as HTMLSelectElement;
+  fireEvent.change(effort, {target:{value:"low"}});
+  fireEvent.change(model, {target:{value:"catalog-b"}});
+  expect(effort.value).toBe("");
+  expect(within(effort).queryByRole("option", {name:"Bajo"})).toBeNull();
+  fireEvent.change(effort, {target:{value:"high"}});
+  fireEvent.click(screen.getByRole("button", {name:"Abrir chat"}));
+  await screen.findByLabelText("Mensaje");
+  fireEvent.click(screen.getByRole("tab", {name:"Detalles"}));
+  expect(screen.getByText("Esfuerzo actual")).toBeDefined();
+  const details = within(screen.getByRole("tabpanel", {name:"Detalles"}));
+  expect(details.getByText("Modelo actual")).toBeDefined();
+  expect(details.getByText("effective-model")).toBeDefined();
+  expect(screen.getByText("Alto")).toBeDefined();
+  expect(fetcher).toHaveBeenCalledWith("/api/v1/chat/start", expect.objectContaining({
+    method:"POST", body: JSON.stringify({
+      projectId:"project", agent:"codex", directoryChoice:"current", allowShared:false, model:"catalog-b", effort:"high",
+    }),
+  }));
+});
+
+it("can retry the catalog and leave both Codex settings at the agent defaults", async () => {
+  let lookups = 0;
+  const fetcher = vi.fn(async (route: string, _init?: RequestInit) => {
+    if (route.startsWith("/api/v1/sessions?")) return Response.json(codexVista);
+    if (route === catalogRoute) {
+      lookups++;
+      return lookups === 1 ? Response.json({message:"raw driver stderr"}, {status:503}) : Response.json(codexCatalog);
+    }
+    return Response.json(chatFrame);
+  });
+  vi.stubGlobal("fetch", fetcher);
+  await openCodexOptions();
+  expect((await screen.findByRole("alert")).textContent).toContain("No se pudieron consultar los modelos de Codex");
+  expect(screen.queryByText("raw driver stderr")).toBeNull();
+  expect(screen.getByRole("button", {name:"Abrir chat"}).hasAttribute("disabled")).toBe(false);
+  fireEvent.click(screen.getByRole("button", {name:"Volver a consultar modelos"}));
+  await screen.findByRole("option", {name:"Modelo Alpha"});
+  fireEvent.click(screen.getByRole("button", {name:"Abrir chat"}));
+  await screen.findByLabelText("Mensaje");
+  expect(fetcher).toHaveBeenCalledWith("/api/v1/chat/start", expect.objectContaining({
+    method:"POST", body: JSON.stringify({projectId:"project",agent:"codex",directoryChoice:"current",allowShared:false}),
+  }));
+  expect(lookups).toBe(2);
+});
+
+it("cancels a pending Codex catalog lookup when the agent changes", async () => {
+  let signal: AbortSignal | null | undefined;
+  let respond: ((value: Response) => void) | undefined;
+  const fetcher = vi.fn(async (route: string, init?: RequestInit) => {
+    if (route === catalogRoute) {
+      signal = init?.signal;
+      return new Promise<Response>(resolve => {respond=resolve;});
+    }
+    return Response.json(codexVista);
+  });
+  vi.stubGlobal("fetch", fetcher);
+  await openCodexOptions();
+  await screen.findByText("Cargando modelos de Codex");
+  expect(signal?.aborted).toBe(false);
+  fireEvent.change(screen.getByLabelText("Agente detectado"), {target:{value:"claude"}});
+  expect(signal?.aborted).toBe(true);
+  await act(async () => respond?.(Response.json(codexCatalog)));
+  expect(screen.queryByRole("option", {name:"Modelo Alpha"})).toBeNull();
+});
+
+it("preserves Codex selections when retrying a chat and drops them when opening its terminal", async () => {
+  const fetcher = vi.fn(async (route: string, _init?: RequestInit) => {
+    if (route.startsWith("/api/v1/sessions?")) return Response.json(codexVista);
+    if (route === catalogRoute) return Response.json(codexCatalog);
+    if (route === "/api/v1/chat/start") return Response.json({code:"unavailable",reason:"agent_protocol"},{status:503});
+    if (route === "/api/v1/sessions") return Response.json({id:"terminal", projectId:"project", directory:"/project",
+      agent:"codex", agentName:"Codex", running:true});
+    throw Error(route);
+  });
+  vi.stubGlobal("fetch", fetcher);
+  await openCodexOptions();
+  fireEvent.change(await screen.findByLabelText("Modelo"), {target:{value:"catalog-a"}});
+  fireEvent.change(screen.getByLabelText("Esfuerzo de razonamiento"), {target:{value:"high"}});
+  fireEvent.click(screen.getByRole("button", {name:"Abrir chat"}));
+  fireEvent.click(await screen.findByRole("button", {name:"Reintentar chat"}));
+  await screen.findByRole("alert");
+  const starts = fetcher.mock.calls.filter(([route]) => route === "/api/v1/chat/start").map(([,init])=>JSON.parse(String(init?.body)));
+  expect(starts).toHaveLength(2);
+  for (const start of starts) expect(start).toMatchObject({model:"catalog-a",effort:"high"});
+  fireEvent.click(screen.getByRole("button", {name:"Abrir en terminal"}));
+  await waitFor(() => expect(fetcher).toHaveBeenCalledWith("/api/v1/sessions", expect.objectContaining({
+    method:"POST", body:JSON.stringify({projectId:"project",agent:"codex",directoryChoice:"current",allowShared:false,columns:74,rows:29}),
+  })));
+});
+
+it("refreshes unavailable Codex options after a rejected start", async () => {
+  let lookups = 0;
+  let starts = 0;
+  const fetcher = vi.fn(async (route: string, _init?: RequestInit) => {
+    if (route.startsWith("/api/v1/sessions?")) return Response.json(codexVista);
+    if (route === catalogRoute) {
+      lookups++;
+      return Response.json(lookups === 1 ? codexCatalog : {models:[codexCatalog.models[1]]});
+    }
+    if (route === "/api/v1/chat/start" && ++starts === 1) return Response.json({code:"invalid_model"}, {status:400});
+    return Response.json(chatFrame);
+  });
+  vi.stubGlobal("fetch", fetcher);
+  await openCodexOptions();
+  fireEvent.change(await screen.findByLabelText("Modelo"), {target:{value:"catalog-a"}});
+  fireEvent.click(screen.getByRole("button", {name:"Abrir chat"}));
+
+  expect((await screen.findByRole("alert")).textContent).toContain("El modelo o el esfuerzo elegido ya no está disponible");
+  expect(screen.queryByRole("button", {name:"Reintentar chat"})).toBeNull();
+  fireEvent.click(screen.getByRole("button", {name:"Cambiar opciones"}));
+
+  await screen.findByText(/La opción que habías elegido ya no está disponible/);
+  const model = screen.getByLabelText("Modelo") as HTMLSelectElement;
+  expect(model.value).toBe("");
+  fireEvent.change(model, {target:{value:"catalog-b"}});
+  fireEvent.click(screen.getByRole("button", {name:"Abrir chat"}));
+
+  await screen.findByLabelText("Mensaje");
+  expect(lookups).toBe(2);
+  const bodies = fetcher.mock.calls.filter(([route]) => route === "/api/v1/chat/start").map(([, init]) => JSON.parse(String(init?.body)));
+  expect(bodies.map(body => body.model)).toEqual(["catalog-a","catalog-b"]);
 });
