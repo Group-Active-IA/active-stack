@@ -43,6 +43,21 @@ describe("estilos de la interfaz", () => {
     expect(revisarCss("fuentes.css", css)).toEqual([]);
   });
 
+  it("exige los nombres de breakpoints y permite consultas de preferencias", () => {
+    const css = `@media (max-width: 800px) { .a { min-height: 0; } }
+      @media (--as-inventado) { .a { min-width: 0; } }
+      @media (--as-movil) { .a { min-height: 0; } }
+      @media (prefers-reduced-motion: reduce) { .a { animation: none; } }`;
+    expect(revisarCss("respuestas.css", css).map(i => [i.propiedad, i.linea])).toEqual([["@media", 1], ["@media", 2]]);
+  });
+
+  it("marca dimensiones, cuerpos, espaciado entre letras y pesos sin nombre", () => {
+    const css = ".a { width: min(100%, 20rem); min-block-size: 44px; font-size: 1rem; letter-spacing: .06em; font-weight: 600; }";
+    expect(revisarCss("geometria.css", css).map(i => i.propiedad)).toEqual([
+      "width", "min-block-size", "font-size", "letter-spacing", "font-weight",
+    ]);
+  });
+
   it("respeta el movimiento reducido del sistema de diseño", () => {
     const tokens = readFileSync(resolve(process.cwd(), "..", "design-system", "tokens.css"), "utf8");
     expect(tokens).toContain("prefers-reduced-motion: reduce");

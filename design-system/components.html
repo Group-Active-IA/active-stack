@@ -5,20 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Componentes · Active Stack</title>
 <link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="layout.css">
+<link rel="stylesheet" href="states.css">
 <link rel="stylesheet" href="fields.css">
 <script src="brand.js" defer></script>
 <style>
   * { box-sizing: border-box; }
+  :root { color-scheme: light; }
   body { margin: 0; background: var(--as-color-bg); color: var(--as-color-text); font: var(--as-weight-regular) var(--as-text-md)/var(--as-leading-body) var(--as-font-sans); }
   .page { display: grid; grid-template-columns: var(--as-side-width) minmax(0, 1fr); min-height: 100vh; }
   .side { --as-focus-gap: var(--as-color-side-bg); background: var(--as-color-side-bg); color: var(--as-color-side-text); padding: var(--as-space-4); display: flex; flex-direction: column; gap: var(--as-space-4); }
   .brand { display: flex; align-items: center; gap: var(--as-space-2); color: var(--as-color-side-strong); font-weight: var(--as-weight-bold); }
   .brand img { height: 2rem; border-radius: var(--as-radius-md); }
   .brand-subtitle { display: block; margin-top: var(--as-space-1); color: var(--as-color-side-muted); font-size: var(--as-text-sm); font-weight: var(--as-weight-regular); }
-  .nav-title { font-size: var(--as-text-xs); text-transform: uppercase; letter-spacing: .06em; color: var(--as-color-side-muted); margin: var(--as-space-2) 0 var(--as-space-1); }
+  .nav-title { font-size: var(--as-text-xs); text-transform: uppercase; letter-spacing: var(--as-tracking-caps); color: var(--as-color-side-muted); margin: var(--as-space-2) 0 var(--as-space-1); }
   .nav a { display: block; padding: var(--as-space-2) var(--as-space-3); border-radius: var(--as-radius-md); color: var(--as-color-side-text); text-decoration: none; transition: background var(--as-motion-fast) var(--as-motion-ease); }
   .nav a:hover { background: var(--as-color-side-raised); }
-  .nav a[aria-current="page"] { background: var(--as-color-side-selected); color: var(--as-color-side-strong); font-weight: var(--as-weight-medium); }
+  .nav a[aria-current="page"] { background: var(--as-color-side-selected); color: var(--as-color-side-strong); font-weight: var(--as-weight-medium); text-decoration: underline; text-underline-offset: .15em; }
   .local { margin-top: auto; font-size: var(--as-text-sm); color: var(--as-color-side-muted); display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--as-space-2); overflow-wrap: anywhere; }
   .local-host { grid-column: 2; font-size: var(--as-text-xs); font-family: var(--as-font-mono); }
   .dot { width: .5rem; height: .5rem; border-radius: var(--as-radius-pill); background: var(--as-color-ok-dot); display: inline-block; }
@@ -31,8 +34,8 @@
   .row { display: flex; flex-wrap: wrap; gap: var(--as-space-3); align-items: center; }
   .field-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: var(--as-space-4); }
   .field-help { margin-block: var(--as-space-1) 0; color: var(--as-color-danger); }
-  .btn { --hover: var(--as-color-surface-subtle); display: inline-flex; align-items: center; gap: var(--as-space-2); min-height: 2.75rem; font: inherit; font-weight: var(--as-weight-medium); border-radius: var(--as-radius-md); padding: var(--as-space-2) var(--as-space-4); border: 1px solid var(--as-color-control-border); background: var(--as-color-surface); color: var(--as-color-text); cursor: pointer; transition: background-color var(--as-motion-fast) var(--as-motion-ease); }
-  .btn-sm { min-height: 2.25rem; padding: var(--as-space-1) var(--as-space-3); }
+  .btn { --hover: var(--as-color-surface-subtle); display: inline-flex; align-items: center; gap: var(--as-space-2); min-height: var(--as-size-touch); font: inherit; font-weight: var(--as-weight-medium); border-radius: var(--as-radius-md); padding: var(--as-space-2) var(--as-space-4); border: 1px solid var(--as-color-control-border); background: var(--as-color-surface); color: var(--as-color-text); cursor: pointer; transition: background-color var(--as-motion-fast) var(--as-motion-ease); }
+  .btn-sm { min-height: var(--as-size-control-compact); padding: var(--as-space-1) var(--as-space-3); }
   .btn:not(:disabled, [aria-disabled="true"]):hover { background-color: var(--hover); }
   .btn:not(:disabled, [aria-disabled="true"]):active { border-color: currentColor; }
   .btn-primary { --hover: var(--as-color-accent-deep); background: var(--as-color-accent); border-color: var(--as-color-accent); color: var(--as-color-on-accent); }
@@ -42,26 +45,32 @@
   .btn[disabled] { background: var(--as-color-surface-sunken); color: var(--as-color-text-faint); border-color: transparent; cursor: not-allowed; }
   .btn.is-focus { outline: 2px solid var(--as-color-accent-bright); outline-offset: 2px; box-shadow: var(--as-focus-ring); }
   .btn[aria-busy="true"] { cursor: progress; }
-  .btn[aria-busy="true"] .spin { width: 1rem; height: 1rem; border-color: currentColor; border-inline-end-color: transparent; }
   .menu-btn { --hover: var(--as-color-side-raised); display: none; background: var(--as-color-side-bg); color: var(--as-color-side-strong); }
-  .badge { display: inline-flex; align-items: center; gap: var(--as-space-1); padding: 0 var(--as-space-2); border-radius: var(--as-radius-pill); font-size: var(--as-text-xs); font-weight: var(--as-weight-medium); }
+  .badge { display: inline-flex; align-items: center; gap: var(--as-space-1); min-block-size: var(--as-size-badge); padding: 1px var(--as-space-2); border-radius: var(--as-radius-pill); font-size: var(--as-text-xs); font-weight: var(--as-weight-medium); }
   .b-ok { background: var(--as-color-ok-bg); color: var(--as-color-ok); }
   .b-warn { background: var(--as-color-warn-bg-strong); color: var(--as-color-warn); }
   .b-danger { background: var(--as-color-danger-bg-strong); color: var(--as-color-danger); }
   .b-info { background: var(--as-color-info-bg); color: var(--as-color-info); }
+  .b-neutral, .n-neutral { background: var(--as-color-surface-sunken); color: var(--as-color-text-secondary); }
   [role="tablist"] { display: flex; gap: var(--as-space-1); border-bottom: 1px solid var(--as-color-line); }
-  [role="tab"] { font: inherit; background: none; border: 0; border-bottom: 2px solid transparent; padding: var(--as-space-2) var(--as-space-3); color: var(--as-color-text-muted); cursor: pointer; }
+  [role="tab"] { font: inherit; background: none; border: 0; border-bottom: 2px solid transparent; min-height: var(--as-size-touch); padding: var(--as-space-2) var(--as-space-3); color: var(--as-color-text-muted); cursor: pointer; }
   [role="tab"][aria-selected="true"] { color: var(--as-color-accent); border-bottom-color: var(--as-color-accent); font-weight: var(--as-weight-medium); }
-  .notice { display: flex; gap: var(--as-space-3); padding: var(--as-space-3); border-radius: var(--as-radius-md); margin-bottom: var(--as-space-2); }
+  .notice { display: flex; align-items: baseline; gap: var(--as-space-2); padding: var(--as-space-3); border: 1px solid currentColor; border-radius: var(--as-radius-md); margin-bottom: var(--as-space-2); }
+  .notice svg { display: block; flex: none; width: var(--as-size-icon); height: var(--as-size-icon); }
+  .notice-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--as-space-1) var(--as-space-2); }
   .n-warn { background: var(--as-color-warn-bg); color: var(--as-color-warn); }
   .n-danger { background: var(--as-color-danger-bg); color: var(--as-color-danger); }
   .n-info { background: var(--as-color-info-bg); color: var(--as-color-info); }
   .empty { text-align: center; padding: var(--as-space-6) var(--as-space-4); color: var(--as-color-text-muted); border: 1px dashed var(--as-color-line-strong); border-radius: var(--as-radius-lg); }
   .empty strong { display: block; color: var(--as-color-text); margin-bottom: var(--as-space-1); }
-  .spin { width: 1.25rem; height: 1.25rem; border: 2px solid var(--as-color-line-strong); border-top-color: var(--as-color-accent); border-radius: var(--as-radius-pill); animation: spin 0.9s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  .lang { display: inline-flex; gap: var(--as-space-1); padding: var(--as-space-1); border: 1px solid var(--as-color-control-border); border-radius: var(--as-radius-lg); }
-  .lang button[aria-pressed="true"] { --hover: var(--as-color-accent-line); background: var(--as-color-accent-soft); border-color: var(--as-color-accent); color: var(--as-color-accent-deep); }
+  .empty .as-loading-mark { color: var(--as-color-accent); }
+  .segments { --as-focus-gap: var(--as-color-surface); display: inline-flex; align-self: start; gap: var(--as-space-1); padding: var(--as-space-1); border: 1px solid var(--as-color-control-border); border-radius: var(--as-radius-lg); background: var(--as-color-surface); }
+  .segments button[aria-pressed="true"] { --hover: var(--as-color-accent-line); background: var(--as-color-accent-soft); border-color: var(--as-color-accent); color: var(--as-color-accent-deep); }
+  table { inline-size: 100%; border-collapse: collapse; text-align: start; }
+  th, td { padding: var(--as-space-2); border-block-end: 1px solid var(--as-color-line); text-align: start; }
+  thead { color: var(--as-color-text-secondary); background: var(--as-color-surface-sunken); }
+  dialog { inline-size: var(--as-dialog-sm); }
+  .dialog-actions { display: flex; flex-wrap: wrap; gap: var(--as-space-2); justify-content: end; }
   code { font-family: var(--as-font-mono); font-size: var(--as-text-sm); background: var(--as-color-surface-sunken); padding: 0 var(--as-space-1); border-radius: var(--as-radius-sm); }
   .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: var(--as-space-2); }
   .sw { border: 1px solid var(--as-color-line); border-radius: var(--as-radius-md); overflow: hidden; font-size: var(--as-text-xs); }
@@ -71,11 +80,14 @@
     .page { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
     .side { flex-direction: row; flex-wrap: wrap; align-items: center; padding: var(--as-space-3); }
     .menu-btn { display: inline-block; margin-left: auto; }
+    .language button, .nav a { min-height: var(--as-size-touch); }
     .side .nav-group { display: none; flex-basis: 100%; order: 3; }
     .side .nav-group.is-open { display: block; }
-    .local { margin-top: 0; order: 2; flex-basis: 100%; }
+    .local { display: none; margin-top: 0; order: 4; flex-basis: 100%; }
+    .nav-group.is-open + .local { display: grid; }
     main { padding: var(--as-space-4); }
   }
+  @media (pointer: coarse) { .btn-sm { min-height: var(--as-size-touch); } }
 </style>
 </head>
 <body>
@@ -83,6 +95,7 @@
   <aside class="side">
     <div class="brand"><img src="assets/logo.svg" alt=""><div><span data-brand-name>Active Stack</span><span class="brand-subtitle">Panel local</span></div></div>
     <button class="btn menu-btn" type="button" aria-expanded="false" aria-controls="nav-principal">Menú</button>
+    <div class="segments language" role="group" aria-label="Idioma"><button class="btn btn-ghost btn-sm" aria-pressed="true">ES</button><button class="btn btn-ghost btn-sm" aria-pressed="false">EN</button></div>
     <nav class="nav nav-group" id="nav-principal" aria-label="Navegación principal">
       <div class="nav-title">Proyecto</div>
       <a href="#" aria-current="page">Sesiones</a>
@@ -106,7 +119,7 @@
         <button class="btn btn-link">Ver destino</button>
         <button class="btn" disabled>Deshabilitado</button>
         <button class="btn btn-primary is-focus">Foco visible</button>
-        <button class="btn" aria-busy="true" aria-disabled="true"><span class="spin" aria-hidden="true"></span>En curso</button>
+        <button class="btn" aria-busy="true" aria-disabled="true"><span class="as-loading-mark" aria-hidden="true"></span>En curso</button>
       </div>
     </section>
 
@@ -130,6 +143,7 @@
         <span class="badge b-warn">Atención</span>
         <span class="badge b-danger">Error</span>
         <span class="badge b-info">Información</span>
+        <span class="badge b-neutral">No disponible</span>
         <span class="badge b-info">SDD</span>
         <span class="badge b-info">ODD</span>
       </div>
@@ -143,21 +157,29 @@
     </section>
 
     <section aria-labelledby="c-notice"><h2 id="c-notice">Aviso</h2>
-      <div class="notice n-info" role="status"><span class="badge b-info">Información</span> Datos de ejemplo.</div>
-      <div class="notice n-warn" role="status"><span class="badge b-warn">Atención</span> El cupo de uso está por agotarse.</div>
-      <div class="notice n-danger" role="alert"><span class="badge b-danger">Error</span> No se pudo leer la configuración.</div>
+      <div class="notice n-info" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM12 11v5m0-8h.01"/></svg><div class="notice-text"><span class="badge b-info">Información</span><span>Datos de ejemplo.</span></div></div>
+      <div class="notice n-warn" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 17H2zM12 9v4m0 3h.01"/></svg><div class="notice-text"><span class="badge b-warn">Atención</span><span>El cupo de uso está por agotarse.</span></div></div>
+      <div class="notice n-danger" role="alert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 3h8l5 5v8l-5 5H8l-5-5V8zM12 8v5m0 3h.01"/></svg><div class="notice-text"><span class="badge b-danger">Error</span><span>No se pudo leer la configuración.</span></div></div>
+      <div class="notice n-neutral" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM8 12h8"/></svg><div class="notice-text"><span>No hay agentes instalados.</span></div></div>
     </section>
 
     <section aria-labelledby="c-empty"><h2 id="c-empty">Estado vacío y de carga</h2>
       <div class="row" style="align-items:stretch">
         <div class="empty" style="flex:1 1 14rem"><strong>Todavía no hay sesiones</strong>Cuando inicies una, aparece acá.</div>
-        <div class="empty" style="flex:1 1 14rem"><div class="row" style="justify-content:center"><div class="spin" role="status" aria-label="Cargando"></div></div><strong>Cargando</strong></div>
+        <div class="empty" style="flex:1 1 14rem" role="status" aria-label="Cargando"><div class="row" style="justify-content:center"><div class="as-loading-mark" aria-hidden="true"></div></div><strong>Cargando</strong></div>
       </div>
     </section>
 
-    <section aria-labelledby="c-lang"><h2 id="c-lang">Selector de idioma</h2>
-      <div class="lang" role="group" aria-label="Idioma"><button class="btn btn-ghost btn-sm" aria-pressed="true">ES</button><button class="btn btn-ghost btn-sm" aria-pressed="false">EN</button></div>
-      <p>Ruta de ejemplo: <code>C:\proyectos\active-stack</code></p>
+    <section aria-labelledby="c-segments"><h2 id="c-segments">Segmentado</h2>
+      <div class="segments" role="group" aria-label="Filtro de proyectos"><button class="btn btn-ghost btn-sm" aria-pressed="true">Todos</button><button class="btn btn-ghost btn-sm" aria-pressed="false">Equipo</button></div>
+    </section>
+
+    <section aria-labelledby="c-table"><h2 id="c-table">Tabla de agentes</h2>
+      <table><thead><tr><th scope="col">Agente</th><th scope="col">Programa</th></tr></thead><tbody><tr><th scope="row">Codex</th><td><span class="badge b-ok">Instalado</span></td></tr><tr><th scope="row">Claude Code</th><td><span class="badge b-neutral">No instalado</span></td></tr></tbody></table>
+    </section>
+
+    <section aria-labelledby="c-dialog"><h2 id="c-dialog">Diálogo</h2>
+      <button class="btn" type="button" id="open-dialog">Ver confirmación</button>
     </section>
 
     <section aria-labelledby="c-color"><h2 id="c-color">Colores</h2>
@@ -173,6 +195,14 @@
       </div>
     </section>
   </main>
+  <dialog id="example-dialog" aria-labelledby="dialog-title">
+    <h2 id="dialog-title">¿Agregar el proyecto?</h2>
+    <p>Carpeta: <code>C:\proyectos\active-stack</code></p>
+    <form method="dialog" class="dialog-actions">
+      <button class="btn">Cancelar</button>
+      <button class="btn btn-primary">Agregar</button>
+    </form>
+  </dialog>
 </div>
 <script>
   (function () {
@@ -180,6 +210,16 @@
     btn.addEventListener("click", function () {
       var open = nav.classList.toggle("is-open");
       btn.setAttribute("aria-expanded", String(open));
+    });
+    btn.closest("aside").addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && nav.classList.contains("is-open")) {
+        nav.classList.remove("is-open");
+        btn.setAttribute("aria-expanded", "false");
+        btn.focus();
+      }
+    });
+    document.querySelector("#open-dialog").addEventListener("click", function () {
+      document.querySelector("#example-dialog").showModal();
     });
     document.addEventListener("click", function (e) {
       var b = e.target.closest('[aria-disabled="true"]');

@@ -15,6 +15,7 @@
 }
 
 .tarjeta {
+  box-shadow: var(--as-shadow-card);
   padding: var(--as-space-4);
   border: 1px solid var(--as-color-line);
   border-radius: var(--as-radius-lg);
@@ -99,7 +100,7 @@
   display: none;
 }
 
-@media (max-width: 600px) {
+@media (--as-movil) {
   .tabla tbody,
   .tabla tbody tr,
   .tabla tbody th,

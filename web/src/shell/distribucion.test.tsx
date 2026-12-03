@@ -44,6 +44,23 @@ describe("distribución", () => {
     expect(menu.getAttribute("aria-expanded")).toBe("false");
   });
 
+  it("Escape cierra el menú móvil y devuelve el foco desde un enlace", () => {
+    render(<App />);
+    const menu = screen.getByRole("button", { name: "Menú" });
+    fireEvent.click(menu);
+    const enlace = screen.getByRole("link", { name: "Proyectos" });
+    enlace.focus();
+    fireEvent.keyDown(enlace, { key: "Escape" });
+    expect(menu.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(menu);
+  });
+
+  it.each(["nuevo", "intencion"])("marca Proyectos al abrir /proyectos/%s", subruta => {
+    window.location.hash = "#/proyectos/" + subruta;
+    render(<App />);
+    expect(screen.getByRole("link", { name: "Proyectos", current: "location" })).toBeDefined();
+  });
+
   it("cada enlace conserva su nombre accesible aunque el texto se oculte visualmente", () => {
     render(<App />);
     const nav = within(screen.getByRole("navigation", { name: "Navegación principal" }));

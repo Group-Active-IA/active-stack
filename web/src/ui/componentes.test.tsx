@@ -69,9 +69,10 @@ describe("Insignia", () => {
         <Insignia tono="error">Error</Insignia>
         <Insignia tono="info">SDD</Insignia>
         <Insignia tono="info">ODD</Insignia>
+        <Insignia tono="neutro">No disponible</Insignia>
       </div>,
     );
-    for (const texto of ["Listo", "Atención", "Error", "SDD", "ODD"]) expect(screen.getByText(texto)).toBeDefined();
+    for (const texto of ["Listo", "Atención", "Error", "SDD", "ODD", "No disponible"]) expect(screen.getByText(texto)).toBeDefined();
     expect(await violaciones(container)).toEqual([]);
   });
 });
@@ -89,10 +90,11 @@ describe("Aviso", () => {
         <Aviso tono="error" titulo="Error">
           No se pudo leer.
         </Aviso>
+        <Aviso tono="neutro">Sin sesiones.</Aviso>
       </div>,
     );
-    expect(screen.getAllByRole("status")).toHaveLength(2);
-    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(screen.getAllByRole("status")).toHaveLength(3);
+    expect(screen.getByRole("alert").querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
     expect(await violaciones(container)).toEqual([]);
   });
 });

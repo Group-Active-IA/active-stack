@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProveedorIdioma } from "../i18n/idioma";
+import { SelectorIdioma } from "../shell/SelectorIdioma";
 import { ListaProyectos, RegistroProyectos } from "./RegistroProyectos";
 
 const showModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "showModal");
@@ -55,7 +56,7 @@ describe("registro de proyectos", () => {
     const enviar = vi.fn()
       .mockResolvedValueOnce(Response.json({ path: "", display: "/home", children: [] }))
       .mockResolvedValueOnce(Response.json({ error: "exists" }, { status: 409 }));
-    render(<ProveedorIdioma inicial="es"><RegistroProyectos enviar={enviar} /></ProveedorIdioma>);
+    render(<ProveedorIdioma inicial="es"><SelectorIdioma /><RegistroProyectos enviar={enviar} /></ProveedorIdioma>);
     fireEvent.click(screen.getByRole("button", { name: /Crear carpeta nueva/ }));
     fireEvent.change(screen.getByLabelText("Nombre del proyecto"), { target: { value: "demo" } });
     fireEvent.click(screen.getByRole("button", { name: "Elegir carpeta" }));
@@ -66,6 +67,9 @@ describe("registro de proyectos", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
     expect((await screen.findByRole("alert")).textContent).toContain("La carpeta de destino ya existe.");
     expect(JSON.parse(enviar.mock.calls[1]?.[1]?.body)).toEqual({ action: "create", path: "", name: "demo", confirmed: true });
+    fireEvent.click(screen.getByRole("button", { name: "EN" }));
+    expect(screen.getByRole("alert").textContent).toContain("The destination folder already exists.");
+    expect(enviar).toHaveBeenCalledTimes(2);
   });
 
   it("inspecciona y registra una carpeta nativa con el identificador y nunca con la ruta mostrada", async () => {

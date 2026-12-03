@@ -19,7 +19,7 @@
 .nav a {
   display: flex;
   align-items: center;
-  min-height: 2.75rem;
+  min-height: var(--as-size-touch);
   padding-inline: var(--as-space-2);
   border-block-end: 2px solid transparent;
   color: var(--as-color-text-secondary);
@@ -44,7 +44,7 @@
   color: var(--as-color-accent);
 }
 
-@media (max-width: 32rem) {
+@media (--as-movil) {
   .secciones {
     flex: 1 1 100%;
     display: grid;

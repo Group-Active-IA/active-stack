@@ -26,7 +26,7 @@ export function Navegacion({ actual, proyecto, id, abierta, compacta, alSeleccio
             href={"#/" + destino}
             title={t(r.texto)}
             className={estilos.enlace}
-            aria-current={r.ruta === actual?.ruta ? "page" : undefined}
+            aria-current={r.ruta === actual?.ruta ? "page" : actual?.ruta.startsWith(r.ruta + "/") ? "location" : undefined}
             onClick={() => alSeleccionar(destino)}
           >
             <Icono nombre={r.icono} clase={estilos.icono} />
@@ -48,8 +48,8 @@ export function Navegacion({ actual, proyecto, id, abierta, compacta, alSeleccio
           <Icono nombre="carpeta" clase={estilos.icono} />
           <span className={estilos.etiqueta}>{t("nav.todosProyectos")}</span>
         </a>
-        <h2 className={estilos.contexto}>{proyecto.name}</h2>
-        <ul className={estilos.lista}>{enlaces(RUTAS.filter(r => r.grupo === "proyecto"))}</ul>
+        <p className={estilos.contexto}>{proyecto.name}</p>
+        <ul className={estilos.listaProyecto} aria-label={proyecto.name}>{enlaces(RUTAS.filter(r => r.grupo === "proyecto"))}</ul>
       </> : (
         <ul className={estilos.lista}>
           {enlaces(RUTAS.filter(r => r.grupo === "interfaz"))}

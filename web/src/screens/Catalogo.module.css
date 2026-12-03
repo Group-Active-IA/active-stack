@@ -18,11 +18,11 @@
   gap: var(--as-space-5) var(--as-space-6);
 }
 
-@media (max-width: 65.625rem) {
+@media (--as-contenido-estrecho) {
   .arneses { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-@media (max-width: 43.75rem) {
+@media (--as-movil) {
   .arneses {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--as-space-3);

@@ -30,7 +30,14 @@ export function Distribucion({ actual, ruta, proyecto, children }: { actual: str
 
   return (
     <div className={compacta ? estilos.app + " " + estilos.compacta : estilos.app}>
-      <aside className={estilos.lateral}>
+      <aside className={abierto ? estilos.lateral + " " + estilos.abierta : estilos.lateral} onKeyDown={evento => {
+        if (evento.key === "Escape" && abierto && !evento.defaultPrevented &&
+            menu.current && getComputedStyle(menu.current).display !== "none") {
+          evento.preventDefault();
+          setAbierto(false);
+          menu.current.focus();
+        }
+      }}>
         <div className={estilos.cabeceraLateral}>
           <div className={estilos.marca}>
             <img src={logo} alt="" className={estilos.logo} />
@@ -60,6 +67,9 @@ export function Distribucion({ actual, ruta, proyecto, children }: { actual: str
         >
           {t("nav.menu")}
         </Boton>
+        <div className={estilos.idioma}>
+          <SelectorIdioma />
+        </div>
         <Navegacion actual={ruta} proyecto={proyecto} id={idNav} abierta={abierto} compacta={compacta} alSeleccionar={seleccionarRuta} />
         <div className={estilos.local} title={t("nav.local")}>
           <span className={estilos.punto} aria-hidden="true" />
@@ -67,12 +77,7 @@ export function Distribucion({ actual, ruta, proyecto, children }: { actual: str
           <span className={estilos.direccion}>{window.location.host}</span>
         </div>
       </aside>
-      <div className={estilos.contenido}>
-        <header className={estilos.barra}>
-          <SelectorIdioma />
-        </header>
-        <main className={estilos.principal}>{children}</main>
-      </div>
+      <main className={estilos.principal}>{children}</main>
     </div>
   );
 }

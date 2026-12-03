@@ -4,29 +4,6 @@ import { Aviso, Boton } from "../ui";
 import type { CarpetaTrabajo, DirectorioSesion } from "./terminalApi";
 import estilos from "./SeleccionCarpeta.module.css";
 
-const textos = {
-  es: {
-    donde: "Elegí dónde trabajar", carpeta: "Carpeta de esta sesión", actual: "Usar la carpeta actual",
-    separada: "Crear un worktree separado", revisar: "Revisar y continuar",
-    compartida: "La carpeta actual ya tiene una sesión abierta.", detalles: "Carpeta actual",
-    rama: "Rama", sesiones: "Sesiones abiertas", cambios: "Cambios",
-    seConservan: "Se conservan al cerrar", noDisponible: "No disponible",
-    confirmar: "Confirmar carpeta de trabajo", abrir: "Abrir sesión", volver: "Volver",
-    cuidado: "El worktree y la rama se conservan al cerrar la sesión.",
-    avisar: "La sesión compartirá archivos con otra terminal activa.",
-  },
-  en: {
-    donde: "Choose where to work", carpeta: "Folder for this session", actual: "Use the current folder",
-    separada: "Create a separate worktree", revisar: "Review and continue",
-    compartida: "The current folder already has an open session.", detalles: "Current folder",
-    rama: "Branch", sesiones: "Open sessions", cambios: "Changes",
-    seConservan: "Kept on close", noDisponible: "Unavailable",
-    confirmar: "Confirm working folder", abrir: "Open session", volver: "Back",
-    cuidado: "The worktree and branch are kept when the session closes.",
-    avisar: "This session will share files with another active terminal.",
-  },
-} as const;
-
 export function SeleccionCarpeta({ estado, seleccion, cambiar, ocupado, continuar }: {
   estado: CarpetaTrabajo;
   seleccion: DirectorioSesion;
@@ -34,36 +11,35 @@ export function SeleccionCarpeta({ estado, seleccion, cambiar, ocupado, continua
   ocupado: boolean;
   continuar: () => Promise<void>;
 }) {
-  const { idioma } = useIdioma();
-  const t = textos[idioma];
+  const { t } = useIdioma();
   const id = useId();
   const dialogo = useRef<HTMLDialogElement>(null);
 
   return <>
     <div className={estilos.columnas}>
       <section className={estilos.tarjeta}>
-        <h3>{t.donde}</h3>
-        {estado.shared > 0 && <Aviso tono="atencion">{t.compartida}</Aviso>}
+        <h3>{t("carpetaTrabajo.donde")}</h3>
+        {estado.shared > 0 && <Aviso tono="atencion">{t("carpetaTrabajo.compartida")}</Aviso>}
         <fieldset>
-          <legend>{t.carpeta}</legend>
+          <legend>{t("carpetaTrabajo.carpeta")}</legend>
           <label>
             <input type="radio" name={id} value="current" checked={seleccion === "current"} onChange={() => cambiar("current")} />
-            {t.actual}
+            {t("carpetaTrabajo.actual")}
           </label>
           <label>
             <input type="radio" name={id} value="isolated" checked={seleccion === "isolated"}
               disabled={!estado.createAllowed} onChange={() => cambiar("isolated")} />
-            {t.separada}
+            {t("carpetaTrabajo.separada")}
           </label>
         </fieldset>
-        <Boton variante="primario" disabled={ocupado} onClick={() => dialogo.current?.showModal()}>{t.revisar}</Boton>
+        <Boton variante="primario" disabled={ocupado} onClick={() => dialogo.current?.showModal()}>{t("carpetaTrabajo.revisar")}</Boton>
       </section>
       <section className={estilos.tarjeta}>
-        <h3>{t.detalles}</h3>
+        <h3>{t("carpetaTrabajo.detalles")}</h3>
         <dl>
-          <div><dt>{t.rama}</dt><dd>{estado.branch || t.noDisponible}</dd></div>
-          <div><dt>{t.sesiones}</dt><dd>{estado.shared}</dd></div>
-          <div><dt>{t.cambios}</dt><dd>{t.seConservan}</dd></div>
+          <div><dt>{t("carpetaTrabajo.rama")}</dt><dd>{estado.branch || t("carpetaTrabajo.noDisponible")}</dd></div>
+          <div><dt>{t("carpetaTrabajo.sesiones")}</dt><dd>{estado.shared}</dd></div>
+          <div><dt>{t("carpetaTrabajo.cambios")}</dt><dd>{t("carpetaTrabajo.seConservan")}</dd></div>
         </dl>
         <p className={estilos.ruta}>{estado.directory}</p>
       </section>
@@ -71,15 +47,15 @@ export function SeleccionCarpeta({ estado, seleccion, cambiar, ocupado, continua
     <dialog ref={dialogo} className={estilos.dialogo} aria-labelledby={id + "-title"} onCancel={evento => {
       if (ocupado) evento.preventDefault();
     }}>
-      <h3 id={id + "-title"}>{t.confirmar}</h3>
-      <p>{seleccion === "isolated" ? t.separada : t.actual}</p>
-      {seleccion === "current" && estado.shared > 0 && <Aviso tono="atencion">{t.avisar}</Aviso>}
-      <p>{t.cuidado}</p>
+      <h3 id={id + "-title"}>{t("carpetaTrabajo.confirmar")}</h3>
+      <p>{seleccion === "isolated" ? t("carpetaTrabajo.separada") : t("carpetaTrabajo.actual")}</p>
+      {seleccion === "current" && estado.shared > 0 && <Aviso tono="atencion">{t("carpetaTrabajo.avisar")}</Aviso>}
+      <p>{t(seleccion === "isolated" ? "carpetaTrabajo.cuidado" : "carpetaTrabajo.cuidadoActual")}</p>
       <div className={estilos.botones}>
-        <Boton disabled={ocupado} onClick={() => dialogo.current?.close()}>{t.volver}</Boton>
+        <Boton disabled={ocupado} onClick={() => dialogo.current?.close()}>{t("carpetaTrabajo.volver")}</Boton>
         <Boton variante="primario" enCurso={ocupado} onClick={() => {
           void continuar().finally(() => dialogo.current?.close());
-        }}>{t.abrir}</Boton>
+        }}>{t("carpetaTrabajo.abrir")}</Boton>
       </div>
     </dialog>
   </>;

@@ -1,31 +1,12 @@
 import { isValidElement, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { useIdioma } from "../i18n/idioma";
+import { useIdioma, type Traducir } from "../i18n/idioma";
 import { Aviso, Boton, EstadoCarga } from "../ui";
 import { renderizarDiagrama } from "./diagramaProyecto";
 import { crearApiDocumentos, type DocumentoProyecto } from "./documentosApi";
 import { destinoMarkdown, progresoMarkdown, type DestinoDocumento } from "./markdownProyecto";
 import estilos from "./DocumentosProyecto.module.css";
-
-const textos = {
-  es: {
-    files: "Archivos", opening: "Cargando documentos", unavailable: "No se pudieron leer los documentos del proyecto.",
-    empty: "No se encontraron documentos Markdown.", truncated: "Se muestra una parte de los documentos.",
-    destination: "Destino del enlace", close: "Volver", open: "Abrir enlace", retry: "Reintentar",
-    diagram: "Diagrama Mermaid", source: "Ver fuente Mermaid", diagramUnavailable: "Vista gráfica no disponible para este diagrama.",
-    progress: (done: number, total: number) => `${done} de ${total} tareas completas`,
-  },
-  en: {
-    files: "Files", opening: "Loading documents", unavailable: "Could not read this project's documents.",
-    empty: "No Markdown documents were found.", truncated: "Only some of the documents are shown.",
-    destination: "Link destination", close: "Back", open: "Open link", retry: "Try again",
-    diagram: "Mermaid diagram", source: "View Mermaid source", diagramUnavailable: "A graphical preview is unavailable for this diagram.",
-    progress: (done: number, total: number) => `${done} of ${total} tasks complete`,
-  },
-} as const;
-
-type Textos = (typeof textos)[keyof typeof textos];
 
 interface Rama {
   carpetas: Map<string, Rama>;
@@ -64,7 +45,7 @@ function ArbolDocumentos({ rama, actual, abrir }: { rama: Rama; actual: string; 
   </ul>;
 }
 
-function Diagrama({ fuente, texto }: { fuente: string; texto: Textos }) {
+function Diagrama({ fuente, texto }: { fuente: string; texto: Traducir }) {
   const lugar = useRef<HTMLDivElement>(null);
   const id = useId().replace(/[^a-z0-9_-]/gi, "");
   const [fallo, cambiarFallo] = useState(false);
@@ -80,10 +61,10 @@ function Diagrama({ fuente, texto }: { fuente: string; texto: Textos }) {
     };
   }, [fuente, id]);
   return <figure className={estilos.diagrama}>
-    {fallo && <p>{texto.diagramUnavailable}</p>}
-    <div ref={lugar} role="img" aria-label={texto.diagram} hidden={fallo} />
+    {fallo && <p>{texto("documentos.diagramUnavailable")}</p>}
+    <div ref={lugar} role="img" aria-label={texto("documentos.diagram")} hidden={fallo} />
     <details open={fallo || undefined}>
-      <summary>{texto.source}</summary>
+      <summary>{texto("documentos.source")}</summary>
       <pre><code>{fuente}</code></pre>
     </details>
   </figure>;
@@ -94,7 +75,7 @@ function LectorMarkdown({
 }: {
   documento: DocumentoProyecto;
   archivos: ReadonlySet<string>;
-  texto: Textos;
+  texto: Traducir;
   previsualizar: (destino: DestinoDocumento) => void;
 }) {
   const progreso = useMemo(() => progresoMarkdown(documento.markdown), [documento.markdown]);
@@ -120,7 +101,7 @@ function LectorMarkdown({
   return <article className={estilos.markdown}>
     <p className={estilos.ruta}>{documento.path}</p>
     {progreso.total > 0 && <div className={estilos.progreso}>
-      <label htmlFor={progresoId}>{texto.progress(progreso.completos, progreso.total)}</label>
+      <label htmlFor={progresoId}>{texto("documentos.progress", progreso.completos, progreso.total)}</label>
       <progress id={progresoId} max={progreso.total} value={progreso.completos} />
     </div>}
     <Markdown skipHtml remarkPlugins={[remarkGfm]} components={componentes}>
@@ -130,8 +111,7 @@ function LectorMarkdown({
 }
 
 export function DocumentosProyecto({ project, enviar = fetch }: { project: string; enviar?: typeof fetch }) {
-  const { idioma } = useIdioma();
-  const texto = textos[idioma];
+  const { t: texto } = useIdioma();
   const api = useMemo(() => crearApiDocumentos(project, enviar), [project, enviar]);
   const [archivos, cambiarArchivos] = useState<string[] | null>(null);
   const [truncado, cambiarTruncado] = useState(false);
@@ -178,43 +158,42 @@ export function DocumentosProyecto({ project, enviar = fetch }: { project: strin
     cambiarRuta(rutaNueva);
   }
 
-
   return <div className={estilos.lector}>
-    <section className={estilos.panel} aria-label={texto.files}>
-      <h2>{texto.files}</h2>
+    <section className={estilos.panel} aria-label={texto("documentos.files")}>
+      <h2>{texto("documentos.files")}</h2>
       {arbol && <ArbolDocumentos rama={arbol} actual={ruta} abrir={abrir} />}
-      {archivos?.length === 0 && <p>{texto.empty}</p>}
-      {truncado && <p>{texto.truncated}</p>}
+      {archivos?.length === 0 && <p>{texto("documentos.empty")}</p>}
+      {truncado && <p>{texto("documentos.truncated")}</p>}
     </section>
     <section className={estilos.panel}>
       {error ? <>
-        <Aviso tono="error">{texto.unavailable}</Aviso>
+        <Aviso tono="error">{texto("documentos.unavailable")}</Aviso>
         <Boton onClick={() => {
           cambiarError(null);
           cambiarDocumento(null);
           reintentar(intento + 1);
-        }}>{texto.retry}</Boton>
+        }}>{texto("proyecto.reintentar")}</Boton>
       </> : documento ? (
         <LectorMarkdown documento={documento} archivos={conjunto} texto={texto} previsualizar={link => {
           cambiarDestino(link);
           dialogo.current?.showModal();
         }} />
-      ) : archivos?.length !== 0 && <EstadoCarga etiqueta={texto.opening} />}
+      ) : archivos?.length !== 0 && <EstadoCarga etiqueta={texto("documentos.opening")} />}
     </section>
     <dialog ref={dialogo} aria-labelledby={destinoId} className={estilos.dialogo}>
-      <h2 id={destinoId}>{texto.destination}</h2>
+      <h2 id={destinoId}>{texto("documentos.destination")}</h2>
       <p>{destino?.tipo === "web" ? destino.url : destino?.ruta}</p>
       <div className={estilos.acciones}>
-        <Boton onClick={() => dialogo.current?.close()}>{texto.close}</Boton>
+        <Boton onClick={() => dialogo.current?.close()}>{texto("accion.volver")}</Boton>
         {destino?.tipo === "web" && (
           <a href={destino.url} target="_blank" rel="noopener noreferrer" onClick={() => dialogo.current?.close()}>
-            {texto.open}
+            {texto("documentos.open")}
           </a>
         )}
         {destino?.tipo === "documento" && <Boton variante="primario" onClick={() => {
           abrir(destino.ruta);
           dialogo.current?.close();
-        }}>{texto.open}</Boton>}
+        }}>{texto("documentos.open")}</Boton>}
       </div>
     </dialog>
   </div>;

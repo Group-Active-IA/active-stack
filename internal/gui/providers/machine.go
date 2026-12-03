@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"runtime"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/Group-Active-IA/active-stack/internal/backup"
@@ -48,13 +49,64 @@ type MachineBackup struct {
 // MachineJSON resolves binaries, delegates supported login status to the
 // agent CLI, and reads the Active Stack installation receipt.
 func MachineJSON(c *catalog.Catalog) func() ([]byte, error) {
-	return func() ([]byte, error) {
+	return newMachineJSON(c, func() string {
 		home, _ := os.UserHomeDir()
-		return json.Marshal(inspectMachine(c, home, func(program string) bool {
-			_, err := exec.LookPath(program)
-			return err == nil
-		}, func(id model.Agent) MachineSession { return probeSession(home, id) }))
+		return home
+	}, func(program string) string {
+		path, err := exec.LookPath(program)
+		if err != nil {
+			return ""
+		}
+		return path
+	}, probeSession, time.Now)
+}
+
+const machineSessionTTL = 15 * time.Second
+
+// Cache only session badges. The receipt, backups and presence of binaries
+// are read afresh so a completed operation is visible on the next request.
+func newMachineJSON(c *catalog.Catalog, homeDir func() string, lookPath func(string) string, probe func(string, model.Agent) MachineSession, now func() time.Time) func() ([]byte, error) {
+	sessions := map[model.Agent]*machineSessionCache{
+		model.AgentClaude: {},
+		model.AgentCodex:  {},
 	}
+	return func() ([]byte, error) {
+		home := homeDir()
+		return json.Marshal(inspectMachine(c, home, func(program string) bool {
+			return lookPath(program) != ""
+		}, func(id model.Agent) MachineSession {
+			cache := sessions[id]
+			if cache == nil {
+				return probe(home, id)
+			}
+			path := lookPath(agentPrograms[id].executable)
+			return cache.read(home, path, now, func() MachineSession { return probe(home, id) })
+		}))
+	}
+}
+
+type machineSessionCache struct {
+	mu          sync.Mutex
+	home        string
+	executable  string
+	status      MachineSession
+	refreshedAt time.Time
+}
+
+func (c *machineSessionCache) read(home, executable string, now func() time.Time, probe func() MachineSession) MachineSession {
+	if executable == "" {
+		return SessionUnknown
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.home == home && c.executable == executable && now().Sub(c.refreshedAt) < machineSessionTTL {
+		return c.status
+	}
+	c.status = probe()
+	c.home = home
+	c.executable = executable
+	c.refreshedAt = now()
+	return c.status
 }
 
 type machineProgram struct{ name, executable string }
@@ -86,10 +138,6 @@ func inspectMachine(c *catalog.Catalog, home string, hasProgram func(string) boo
 	for id := range catalogAgentIDs(c) {
 		if program, known := agentPrograms[id]; known {
 			installed := hasProgram(program.executable)
-			status := SessionNotApplicable
-			if installed {
-				status = session(id)
-			}
 			configuration := ConfigurationUnknown
 			if configurados != nil {
 				configuration = ConfigurationUnmanaged
@@ -99,7 +147,7 @@ func inspectMachine(c *catalog.Catalog, home string, hasProgram func(string) boo
 			}
 			out.Agents = append(out.Agents, MachineAgent{
 				ID: id, Name: program.name, Installed: installed,
-				Session: status, Configuration: configuration,
+				Session: SessionNotApplicable, Configuration: configuration,
 			})
 		}
 	}
@@ -112,6 +160,14 @@ func inspectMachine(c *catalog.Catalog, home string, hasProgram func(string) boo
 		}
 		return 0
 	})
+	var sessions sync.WaitGroup
+	defer sessions.Wait()
+	for i := range out.Agents {
+		agent := &out.Agents[i]
+		if agent.Installed {
+			sessions.Go(func() { agent.Session = session(agent.ID) })
+		}
+	}
 	for _, name := range system.DependencyPrograms(system.PlatformProfile{OS: runtime.GOOS}) {
 		out.Dependencies = append(out.Dependencies, MachineDependency{name, hasProgram(name)})
 	}

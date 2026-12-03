@@ -6,6 +6,7 @@
 }
 
 .panel {
+  box-shadow: var(--as-shadow-card);
   border: 1px solid var(--as-color-line);
   border-radius: var(--as-radius-lg);
   padding: var(--as-space-4);
@@ -86,7 +87,7 @@
   border-top: 1px solid var(--as-color-line);
 }
 
-@media (max-width: 48rem) {
+@media (--as-movil) {
   .columns { grid-template-columns: minmax(0, 1fr); }
 }
 

@@ -12,29 +12,6 @@ type Estado =
   | { tipo: "inicial" | "carga" | "ocupado" | "noDisponible" | "error" }
   | { tipo: "listo"; informe: Informe };
 
-const textos = {
-  es: {
-    descripcion: "Comprobá el catálogo y la configuración registrada en esta máquina.",
-    carga: "Verificando la instalación",
-    ocupado: "Hay una operación en curso. Volvé a intentar cuando termine.",
-    noDisponible: "Los datos de instalación no están disponibles para esta verificación.",
-    sinChequeos: "El informe no devolvió comprobaciones.",
-    sinRegistro: "No hay agentes en el registro de instalación de Active Stack.",
-    seleccion: "La selección registrada no se puede verificar para este agente.",
-    omitido: "La comprobación no se pudo ejecutar con la información local.",
-  },
-  en: {
-    descripcion: "Check the catalog and the configuration recorded on this machine.",
-    carga: "Verifying the installation",
-    ocupado: "An operation is in progress. Try again once it finishes.",
-    noDisponible: "Installation data is unavailable for this verification.",
-    sinChequeos: "The report returned no checks.",
-    sinRegistro: "No agents are listed in the Active Stack installation record.",
-    seleccion: "The recorded selection cannot be verified for this agent.",
-    omitido: "The check could not run with the available local data.",
-  },
-};
-
 function esChequeo(valor: unknown): valor is Chequeo {
   return valor !== null && typeof valor === "object"
     && "id" in valor && typeof valor.id === "string"
@@ -48,8 +25,7 @@ function esInforme(valor: unknown): valor is Informe {
 }
 
 export function VerificacionMaquina() {
-  const { t, idioma } = useIdioma();
-  const texto = textos[idioma];
+  const { t } = useIdioma();
   const [estado, setEstado] = useState<Estado>({ tipo: "inicial" });
   const solicitud = useRef<AbortController | null>(null);
 
@@ -83,22 +59,22 @@ export function VerificacionMaquina() {
   }
 
   function motivo(id: string) {
-    if (id === "configuration") return texto.sinRegistro;
-    if (id.startsWith("selection:")) return texto.seleccion;
-    return texto.omitido;
+    if (id === "configuration") return t("verificacion.sinRegistro");
+    if (id.startsWith("selection:")) return t("verificacion.seleccion");
+    return t("verificacion.omitido");
   }
 
   return <div className={estilos.tarjeta}>
-    <p className={estilos.descripcionVerificacion}>{texto.descripcion}</p>
+    <p className={estilos.descripcionVerificacion}>{t("verificacion.descripcion")}</p>
     <Boton variante="primario" enCurso={estado.tipo === "carga"} onClick={() => void verificar()}>
       {t("actualizacion.verificar")}
     </Boton>
-    {estado.tipo === "carga" && <EstadoCarga etiqueta={texto.carga} />}
+    {estado.tipo === "carga" && <EstadoCarga etiqueta={t("verificacion.carga")} />}
     {estado.tipo === "error" && <Aviso tono="error">{t("actualizacion.verificacionError")}</Aviso>}
-    {estado.tipo === "ocupado" && <Aviso tono="atencion">{texto.ocupado}</Aviso>}
-    {estado.tipo === "noDisponible" && <Aviso tono="atencion">{texto.noDisponible}</Aviso>}
+    {estado.tipo === "ocupado" && <Aviso tono="atencion">{t("verificacion.ocupado")}</Aviso>}
+    {estado.tipo === "noDisponible" && <Aviso tono="atencion">{t("verificacion.noDisponible")}</Aviso>}
     {estado.tipo === "listo" && <>
-      {estado.informe.checks.length === 0 ? <EstadoVacio titulo={texto.sinChequeos} />
+      {estado.informe.checks.length === 0 ? <EstadoVacio titulo={t("verificacion.sinChequeos")} />
         : <ul className={estilos.lista}>{estado.informe.checks.map(check => (
           <li key={check.id}>
             <strong>{check.id === "catalog" ? t("ruta.catalogo") : check.id === "configuration" ? t("ruta.configuracion") : check.id}</strong>

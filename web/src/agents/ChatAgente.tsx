@@ -9,35 +9,6 @@ import { Aviso, Boton, Campo, EstadoCarga } from "../ui";
 import { chatAPI, type DetallesChat, type EventoChat, type PerfilChat, type SesionChat } from "./chatApi";
 import styles from "./ChatAgente.module.css";
 
-const textos = {
-  es: {
-    cuenta: (name: string) => `Sesión de ${name}`,
-    conversacion: "Conversación", carga: "Recuperando conversación", sinPermiso: "No hay permisos pendientes.",
-    proveedor: "Proveedor", modelo: "Modelo actual", esfuerzo: "Esfuerzo actual", protocolo: "Protocolo",
-    error: "El agente no pudo completar la respuesta.", errorEnvio: "No se pudo enviar el mensaje. Probá otra vez.",
-    errorInterrupcion: "No se pudo interrumpir la respuesta.",
-    desconectado: "Se interrumpió la conexión con el chat.", reconectar: "Reconectar",
-    terminado: "El chat terminó. Podés consultar la conversación.", esperando: "El agente está respondiendo…",
-    lectura: "Chat sin herramientas de escritura", envio: "Enviar", mensaje: "Mensaje", usuario: "Vos",
-    detener: "Interrumpir", perdidos: "Parte del historial anterior ya no está disponible.", permiso: "Revisar permiso pendiente",
-    ampliar: "Ampliar conversación", reducir: "Reducir conversación", vacio: "Todavía no hay mensajes.",
-    placeholder: "Pedile algo al agente…", teclado: "Enter para enviar · Mayús + Enter para una nueva línea",
-  },
-  en: {
-    cuenta: (name: string) => `${name} session`,
-    conversacion: "Conversation", carga: "Restoring conversation", sinPermiso: "There are no pending permissions.",
-    proveedor: "Provider", modelo: "Current model", esfuerzo: "Current effort", protocolo: "Protocol",
-    error: "The agent could not complete its response.", errorEnvio: "The message could not be sent. Try again.",
-    errorInterrupcion: "The response could not be interrupted.",
-    desconectado: "The chat connection was interrupted.", reconectar: "Reconnect",
-    terminado: "Chat ended. You can read the conversation.", esperando: "The agent is responding…",
-    lectura: "Chat with write tools disabled", envio: "Send", mensaje: "Message", usuario: "You",
-    detener: "Interrupt", perdidos: "Part of the earlier conversation is no longer available.", permiso: "Review pending permission",
-    ampliar: "Expand conversation", reducir: "Reduce conversation", vacio: "There are no messages yet.",
-    placeholder: "Ask the agent…", teclado: "Enter to send · Shift + Enter for a new line",
-  },
-} as const;
-
 const componentesMarkdown: Components = {
   img: ({alt}) => <span>{alt}</span>,
   a: ({href, children}) => href && /^https?:\/\//i.test(href)
@@ -54,8 +25,7 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
   onSendInitial: () => void;
   onStop: () => void;
 }) {
-  const {idioma} = useIdioma();
-  const t = textos[idioma];
+  const { t, idioma } = useIdioma();
   const {projectId, id, agentName} = sesion;
   const logId = useId();
   const ayudaId = useId();
@@ -148,36 +118,36 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
   return <div className={`${styles.columns} ${ampliada ? styles.expanded : ""}`} hidden={!visible}>
     <section className={styles.panel}>
       <header className={styles.heading}>
-        <h2>{t.conversacion}</h2>
+        <h2>{t("chat.conversacion")}</h2>
         <Boton variante="fantasma" tamano="sm" aria-expanded={ampliada} aria-controls={logId}
-          onClick={() => setAmpliada(!ampliada)}>{ampliada ? t.reducir : t.ampliar}</Boton>
+          onClick={() => setAmpliada(!ampliada)}>{ampliada ? t("chat.reducir") : t("chat.ampliar")}</Boton>
       </header>
-      {!loaded && !desconectado && <EstadoCarga etiqueta={t.carga} />}
+      {!loaded && !desconectado && <EstadoCarga etiqueta={t("chat.carga")} />}
       {desconectado && <div className={styles.actions}>
-        <Aviso tono="error">{t.desconectado}</Aviso>
-        <Boton onClick={() => setReintento(n => n + 1)}>{t.reconectar}</Boton>
+        <Aviso tono="error">{t("chat.desconectado")}</Aviso>
+        <Boton onClick={() => setReintento(n => n + 1)}>{t("chat.reconectar")}</Boton>
       </div>}
-      {error && <Aviso tono="error">{t[error]}</Aviso>}
-      {dropped && <Aviso tono="atencion">{t.perdidos}</Aviso>}
-      <div id={logId} ref={log} className={styles.messages} role="log" aria-label={t.conversacion} tabIndex={0}
+      {error && <Aviso tono="error">{t(`chat.${error}`)}</Aviso>}
+      {dropped && <Aviso tono="atencion">{t("chat.perdidos")}</Aviso>}
+      <div id={logId} ref={log} className={styles.messages} role="log" aria-label={t("chat.conversacion")} tabIndex={0}
         onScroll={e => {
           const area = e.currentTarget;
           seguir.current = area.scrollHeight - area.scrollTop - area.clientHeight < 32;
         }}>
-        {loaded && events.length === 0 && <p className={styles.empty}>{t.vacio}</p>}
+        {loaded && events.length === 0 && <p className={styles.empty}>{t("chat.vacio")}</p>}
         {events.map(event => {
           const user = event.type === "user.message";
           return <div key={event.sequence} className={`${styles.message} ${user ? styles.user : ""}`}>
-            <strong className={styles.author}>{user ? t.usuario : agentName}</strong>
+            <strong className={styles.author}>{user ? t("chat.usuario") : agentName}</strong>
             {user ? <p className={styles.literal}>{event.text}</p>
               : <Markdown skipHtml remarkPlugins={[remarkGfm]} components={componentesMarkdown}>{event.text}</Markdown>}
           </div>;
         })}
       </div>
-      {loaded && !sesion.running && <p className={styles.meta} role="status">{t.terminado}</p>}
+      {loaded && !sesion.running && <p className={styles.meta} role="status">{t("chat.terminado")}</p>}
       {loaded && sesion.running && <form className={styles.composer} onSubmit={event => {event.preventDefault(); void send();}}>
         <p className={styles.identity}><strong>{agentName}</strong>{details?.model && <span>{details.model}</span>}</p>
-        <Campo como="textarea" aria-label={t.mensaje} aria-describedby={ayudaId} placeholder={t.placeholder}
+        <Campo como="textarea" aria-label={t("chat.mensaje")} aria-describedby={ayudaId} placeholder={t("chat.placeholder")}
           className={styles.input} value={message} onChange={event => setMessage(event.target.value)} rows={1} maxLength={4096}
           onKeyDown={event => {
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -186,28 +156,28 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
             }
           }} />
         {busy ? <Boton className={styles.send} disabled={desconectado}
-          onClick={() => void chatAPI.interrumpir(projectId, id).catch(() => setError("errorInterrupcion"))}>{t.detener}</Boton>
+          onClick={() => void chatAPI.interrumpir(projectId, id).catch(() => setError("errorInterrupcion"))}>{t("chat.detener")}</Boton>
           : <Boton className={styles.send} type="submit" variante="primario" enCurso={sending}
-            disabled={desconectado || !message.trim()}>{t.envio}</Boton>}
-        <p className={styles.meta} id={ayudaId}>{t.teclado}</p>
+            disabled={desconectado || !message.trim()}>{t("chat.envio")}</Boton>}
+        <p className={styles.meta} id={ayudaId}>{t("chat.teclado")}</p>
         {revisarPermiso ? <div className={styles.pending}>
-          <Boton variante="enlace" tamano="sm" onClick={() => panel.current?.enfocarAccion()}>{t.permiso}</Boton>
-        </div> : busy && <p role="status" className={styles.meta}>{t.esperando}</p>}
+          <Boton variante="enlace" tamano="sm" onClick={() => panel.current?.enfocarAccion()}>{t("chat.permiso")}</Boton>
+        </div> : busy && <p role="status" className={styles.meta}>{t("chat.esperando")}</p>}
       </form>}
     </section>
     <PanelSesion sesion={sesion} ref={panel} detalles={[
-      {etiqueta: t.proveedor, valor: details?.provider},
-      {etiqueta: t.modelo, valor: details?.model},
-      {etiqueta: t.esfuerzo, valor: details?.effort ? etiquetaEsfuerzo(idioma, details.effort) : undefined},
-      {etiqueta: t.protocolo, valor: details?.protocol},
+      {etiqueta: t("chat.proveedor"), valor: details?.provider},
+      {etiqueta: t("chat.modelo"), valor: details?.model},
+      {etiqueta: t("chat.esfuerzo"), valor: details?.effort ? etiquetaEsfuerzo(idioma, details.effort) : undefined},
+      {etiqueta: t("chat.protocolo"), valor: details?.protocol},
     ]} acciones={<>
       {perfil?.broadPermissions && <PermisosAmplios />}
       {revisarPermiso && <PermisoPendiente key={approval.id} solicitud={approval}
         decidir={(requestId, decision) => chatAPI.decidir(projectId, id, requestId, decision)} />}
       {resultado && <EstadoDecision resultado={resultado} />}
-      {loaded && !desconectado && canEdit && !approval && !resultado && <p>{t.sinPermiso}</p>}
-      {perfil?.authProvider && <p>{t.cuenta(perfil.authProvider)}</p>}
-      {!canEdit && <p>{t.lectura}</p>}
+      {loaded && !desconectado && canEdit && !approval && !resultado && <p>{t("chat.sinPermiso")}</p>}
+      {perfil?.authProvider && <p>{t("chat.cuenta", perfil.authProvider)}</p>}
+      {!canEdit && <p>{t("chat.lectura")}</p>}
     </>} />
   </div>;
 }

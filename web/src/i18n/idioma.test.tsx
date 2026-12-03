@@ -1,17 +1,17 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DICCIONARIOS, idiomaInicial, ProveedorIdioma, useIdioma } from "./idioma";
+import { DICCIONARIOS, esClaveTexto, idiomaInicial, ProveedorIdioma, useIdioma } from "./idioma";
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
 });
 
-function faltantes(a: Record<string, string>, b: Record<string, string>): string[] {
-  return Object.keys(a).filter((k) => !(k in b));
+function faltantes(a: Record<string, unknown>, b: Record<string, unknown>): string[] {
+  return Object.keys(a).filter((k) => !Object.hasOwn(b, k));
 }
-function vacios(d: Record<string, string>): string[] {
-  return Object.entries(d).filter(([, v]) => v.trim() === "").map(([k]) => k);
+function vacios(d: Record<string, unknown>): string[] {
+  return Object.entries(d).filter(([, v]) => typeof v === "string" && v.trim() === "").map(([k]) => k);
 }
 
 describe("diccionarios", () => {
@@ -29,6 +29,13 @@ describe("diccionarios", () => {
     expect(faltantes({ a: "x", b: "y" }, { a: "x" })).toEqual(["b"]);
     expect(vacios({ a: "x", b: "  " })).toEqual(["b"]);
   });
+
+  it("solo reconoce textos estáticos propios al comprobar una clave dinámica", () => {
+    expect(esClaveTexto("fundacion.phases.kb")).toBe(true);
+    expect(esClaveTexto("fundacion.phases.inexistente")).toBe(false);
+    expect(esClaveTexto("documentos.progress")).toBe(false);
+    expect(esClaveTexto("toString")).toBe(false);
+  });
 });
 
 describe("idioma inicial", () => {
@@ -45,6 +52,7 @@ function Muestra() {
   return (
     <div>
       <p data-testid="texto">{t("ruta.sesiones")}</p>
+      <p data-testid="progreso">{t("documentos.progress", 2, 3)}</p>
       <p data-testid="idioma">{idioma}</p>
       <button onClick={() => cambiar("en")}>en</button>
       <button onClick={() => cambiar("es")}>es</button>
@@ -60,8 +68,10 @@ describe("cambio de idioma", () => {
       </ProveedorIdioma>,
     );
     expect(screen.getByTestId("texto").textContent).toBe("Sesiones");
+    expect(screen.getByTestId("progreso").textContent).toBe("2 de 3 tareas completas");
     fireEvent.click(screen.getByRole("button", { name: "en" }));
     expect(screen.getByTestId("texto").textContent).toBe("Sessions");
+    expect(screen.getByTestId("progreso").textContent).toBe("2 of 3 tasks complete");
     expect(document.documentElement.lang).toBe("en");
     fireEvent.click(screen.getByRole("button", { name: "es" }));
     expect(screen.getByTestId("texto").textContent).toBe("Sesiones");

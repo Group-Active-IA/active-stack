@@ -10,6 +10,7 @@ Las skills de diseño (Impeccable, emil-design-eng) proponen; este sistema decid
 
 ## Historial
 
+- Pulido de G12 (2026-12-03): el catálogo muestra tonos neutros, avisos con ícono, tabla, diálogo y la navegación móvil actual. Los controles comparten las medidas con nombre de `layout.css`. El estado en curso usa puntos cuando se pide reducir el movimiento. Los colores y escalas aprobados de `tokens.css` siguen en la revisión 3.
 - Revisión 3 (2026-12-02, G4): monograma «AS» sin chip, barra móvil con alto definido por su contenido, jerarquía 26/15/13 px, borde de control con contraste de al menos 3:1, foco de 2 px, variantes y estados de botón y campos comunes. La revisión 2 fue la base aprobada. Se renovaron las cinco capturas del catálogo y se volvieron a renderizar a ambos tamaños las 22 referencias HTML archivadas que consumen tokens o logo. Los originales archivados se conservan por Q10–Q11.
 - Política (2026-12-02): el modo pasa de `system-and-mockups` a `system-only` por pedido explícito de Juan Cruz. No cambia ningún valor visual, así que `Revision:` y `Approval:` se mantienen. Los mockups ya aprobados quedan como referencia de tono y estructura, no como especificación píxel a píxel. Motivo: definir un mockup por pestaña antes de implementar limita lo que aparece durante el desarrollo. Detalle en `docs/gui/auditoria-ui-2026-12-02.md`, sección 6.
 - Revisión 2 (2026-12-01): cambios pedidos por Juan Cruz. Botón «en curso»; menú plegable a 390 px; capturas a tamaño real; `text-faint` oscurecido a 4,66:1 o más; foco con contorno transparente para el alto contraste de Windows. Insignias SDD y ODD con el estilo de información, como en Figma (se distinguen por el texto). Aprobación vuelve a pendiente.
@@ -26,11 +27,26 @@ Las skills de diseño (Impeccable, emil-design-eng) proponen; este sistema decid
 | Archivo | Para qué |
 |---|---|
 | `tokens.css` | Variables `--as-*` de color, tipografía, espaciado, radios, sombras, foco y movimiento. |
+| `layout.css` | Dimensiones de íconos, blancos táctiles, diálogos y contenido. |
+| `states.css` | Estado de carga con y sin movimiento, y estilo base de diálogos. |
 | `brand.js` | Constante del nombre y enlace con `[data-brand-name]`. |
 | `assets/logo.svg` | Monograma violeta «AS». El favicon embebido usa el mismo SVG. |
 | `fields.css` | Estilos de campo compartidos entre la interfaz y el catálogo portable. |
 | `components.html` | Componentes base y sus estados, con el menú de móvil. |
 | `previews/` | Capturas a 1440x900 y 390x844 (también con el menú abierto) y de la página completa. |
+
+## Puntos de corte
+
+La interfaz usa consultas con nombre. Vite sustituye los nombres por consultas CSS estándar y el test de estilos rechaza los anchos y altos de viewport sin nombre.
+
+| Consulta | Intervalo | Uso |
+|---|---|---|
+| `(--as-movil)` | Hasta 48 rem | Menú plegable, controles y contenido en una columna. |
+| `(--as-escritorio)` | Más de 48 rem | Barra lateral. |
+| `(--as-contenido-estrecho)` | Hasta 64 rem | Reorganizar grillas anchas y paneles con poco espacio para su contenido. |
+| `(--as-escritorio-amplio)` | A partir de 80 rem | Reservada para grillas que requieren escritorio ancho. |
+
+El catálogo HTML portable usa la consulta CSS estándar de 48 rem. Los anchos intrínsecos y proporcionales se escriben en el componente. Si una dimensión fija se comparte entre componentes, se declara en `layout.css`. Las dimensiones fijas particulares se declaran cerca de su selector con un nombre que describa su uso.
 
 ## Decisiones abiertas (TBD)
 

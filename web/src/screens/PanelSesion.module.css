@@ -30,6 +30,6 @@
   gap: var(--as-space-1);
 }
 
-@media (max-width: 48rem) {
+@media (--as-movil) {
   .panel { padding-inline: var(--as-space-3); }
 }

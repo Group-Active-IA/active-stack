@@ -1,9 +1,10 @@
 .marco { position: relative; min-width: 0; }
 
 .fundacion {
+  --fundacion-max: 56rem;
   display: grid;
   gap: var(--as-space-4);
-  max-width: 56rem;
+  max-width: var(--fundacion-max);
 }
 
 .encabezado, .fila, .insignias {
@@ -14,7 +15,10 @@
 }
 .encabezado, .fila { justify-content: space-between; }
 .encabezado h2, .fila h3 { margin: 0; }
-.encabezado label { width: min(100%, 17rem); }
+.encabezado label {
+  --selector-width: 17rem;
+  width: min(100%, var(--selector-width));
+}
 .insignias { gap: var(--as-space-2); }
 .insignias span { font-size: var(--as-text-sm); }
 
@@ -27,7 +31,7 @@
   padding: var(--as-space-4);
 }
 
-.fases { border-radius: var(--as-radius-lg); }
+.fases { border-radius: var(--as-radius-lg); box-shadow: var(--as-shadow-card); }
 .panel:first-child { border-start-start-radius: inherit; border-start-end-radius: inherit; }
 .panel:last-child { border-end-start-radius: inherit; border-end-end-radius: inherit; }
 .panel + .panel { border-block-start: 0; }
@@ -36,7 +40,7 @@
 .detalles { margin-block: var(--as-space-2) var(--as-space-3); }
 .detalles summary {
   width: fit-content;
-  min-height: 2.75rem;
+  min-height: var(--as-size-touch);
   padding-block: var(--as-space-3);
   cursor: pointer;
 }
@@ -58,13 +62,17 @@
   background: var(--as-color-surface-sunken);
 }
 .comando code { font-family: var(--as-font-mono); }
-.dialogo { width: min(90vw, 31rem); border-radius: var(--as-radius-lg); }
+.dialogo {
+  --pedido-width: 31rem;
+  width: min(90vw, var(--pedido-width));
+  border-radius: var(--as-radius-lg);
+}
 .acciones {
   display: flex;
   flex-wrap: wrap;
   justify-content: end;
   gap: var(--as-space-3);
 }
-@media (max-width: 36rem) {
+@media (--as-movil) {
   .datos div { grid-template-columns: minmax(0, 1fr); }
 }

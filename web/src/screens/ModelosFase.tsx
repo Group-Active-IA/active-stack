@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { fetchAPI } from "../generic/api";
-import { useIdioma } from "../i18n/idioma";
+import { esClaveTexto, useIdioma } from "../i18n/idioma";
 import { Aviso, Boton, Campo, EstadoCarga } from "../ui";
 import estilos from "./ModelosFase.module.css";
 
@@ -17,38 +17,8 @@ interface Preferencias {
 }
 type Override = Preferencias["overrides"];
 
-const idiomaModelo = {
-  es: {
-    selection: "Selección de modelos", keep: "La elección se conserva al reinstalar.",
-    application: "Se aplica a la tabla de delegación de Claude Code al instalar o reinstalar con el enrutamiento de modelos habilitado.",
-    other: "El ajuste por fase no está disponible para los demás agentes.",
-    changed: "Las preferencias cambiaron en otro panel. Volvé a cargarlas antes de guardar.",
-    automatic: "Automático", preview: "Revisar y guardar", review: "Revisar configuración",
-    save: "Guardar selección", back: "Volver", loading: "Cargando modelos", retry: "Reintentar",
-    error: "No se pudo acceder a la preferencia de modelos.", saved: "Selección guardada.",
-    names: {
-      orchestrator: "Orquestar", explore: "Explorar", propose: "Proponer",
-      apply: "Aplicar", verify: "Verificar", archive: "Archivar", default: "Predeterminado",
-    },
-  },
-  en: {
-    selection: "Model selection", keep: "Your choice is preserved when you reinstall.",
-    application: "Applies to the Claude Code delegation table on installation or reinstallation with model routing enabled.",
-    other: "Per-phase model selection is unavailable for other agents.",
-    changed: "Preferences changed in another panel. Reload them before saving.",
-    automatic: "Automatic", preview: "Review and save", review: "Review configuration",
-    save: "Save selection", back: "Back", loading: "Loading models", retry: "Try again",
-    error: "Could not access the model preferences.", saved: "Selection saved.",
-    names: {
-      orchestrator: "Orchestrate", explore: "Explore", propose: "Propose",
-      apply: "Apply", verify: "Verify", archive: "Archive", default: "Default",
-    },
-  },
-} as const;
-
 export function ModelosFase({ enviar = fetch }: { enviar?: typeof fetch }) {
-  const { idioma } = useIdioma();
-  const texto = idiomaModelo[idioma];
+  const { t: texto } = useIdioma();
   const [preferencias, cambiarPreferencias] = useState<Preferencias | null>(null);
   const [borrador, cambiarBorrador] = useState<Override>({});
   const [intento, reintentar] = useState(0);
@@ -76,11 +46,14 @@ export function ModelosFase({ enviar = fetch }: { enviar?: typeof fetch }) {
 
   const fases = preferencias?.phases ?? [];
   const cambios = fases.filter(fase => (preferencias?.overrides[fase.phase] ?? "") !== (borrador[fase.phase] ?? ""));
-  const nombre = (fase: Fase) => (texto.names as Record<string, string>)[fase.phase] ?? fase.phase;
+  function nombre(fase: Fase) {
+    const clave = `modelosFase.names.${fase.phase}`;
+    return esClaveTexto(clave) ? texto(clave) : fase.phase;
+  }
   const automatico = (fase: Fase) => {
     const defaultChoice = borrador.default ?? fases.find(item => item.phase === "default")?.defaultModel;
     const agentDefault = fase.phase === "verify" ? defaultChoice ?? fase.defaultModel : fase.defaultModel;
-    return `${texto.automatic} (${agentDefault})`;
+    return `${texto("modelosFase.automatic")} (${agentDefault})`;
   };
 
   async function guardar() {
@@ -109,16 +82,16 @@ export function ModelosFase({ enviar = fetch }: { enviar?: typeof fetch }) {
   }
 
   if (!preferencias) {
-    return error ? <><Aviso tono="error">{texto.error}</Aviso><Boton onClick={() => {
+    return error ? <><Aviso tono="error">{texto("modelosFase.error")}</Aviso><Boton onClick={() => {
       cambiarError(false);
       reintentar(intento + 1);
-    }}>{texto.retry}</Boton></> : <EstadoCarga etiqueta={texto.loading} />;
+    }}>{texto("proyecto.reintentar")}</Boton></> : <EstadoCarga etiqueta={texto("modelosFase.loading")} />;
   }
 
   return <section className={estilos.panel}>
-    <h2>{texto.selection}</h2>
-    <p>{texto.keep}</p>
-    <p className={estilos.ayuda}>{texto.application} {texto.other}</p>
+    <h2>{texto("modelosFase.selection")}</h2>
+    <p>{texto("modelosFase.keep")}</p>
+    <p className={estilos.ayuda}>{texto("modelosFase.application")} {texto("modelosFase.other")}</p>
     <div className={estilos.fases}>
       {fases.map(fase => <label key={fase.phase} className={estilos.fase}>
         <span>{nombre(fase)}</span>
@@ -138,22 +111,22 @@ export function ModelosFase({ enviar = fetch }: { enviar?: typeof fetch }) {
         </Campo>
       </label>)}
     </div>
-    {guardado && <Aviso tono="info">{texto.saved}</Aviso>}
-    {error && <Aviso tono="error">{texto.error}</Aviso>}
-    {desactualizado && <><Aviso tono="error">{texto.changed}</Aviso><Boton onClick={() => reintentar(intento + 1)}>{texto.retry}</Boton></>}
-    <Boton variante="primario" disabled={!cambios.length || guardando || desactualizado} onClick={() => modal.current?.showModal()}>{texto.preview}</Boton>
+    {guardado && <Aviso tono="info">{texto("modelosFase.saved")}</Aviso>}
+    {error && <Aviso tono="error">{texto("modelosFase.error")}</Aviso>}
+    {desactualizado && <><Aviso tono="error">{texto("modelosFase.changed")}</Aviso><Boton onClick={() => reintentar(intento + 1)}>{texto("proyecto.reintentar")}</Boton></>}
+    <Boton variante="primario" disabled={!cambios.length || guardando || desactualizado} onClick={() => modal.current?.showModal()}>{texto("modelosFase.preview")}</Boton>
     <dialog ref={modal} className={estilos.dialogo} aria-labelledby="modelos-por-fase-confirmar" onCancel={evento => {
       if (guardando) evento.preventDefault();
     }}>
-      <h2 id="modelos-por-fase-confirmar">{texto.review}</h2>
+      <h2 id="modelos-por-fase-confirmar">{texto("modelosFase.review")}</h2>
       <ul>
         {cambios.map(fase => <li key={fase.phase}>
           {nombre(fase)} · {borrador[fase.phase] ?? automatico(fase)}
         </li>)}
       </ul>
       <div className={estilos.acciones}>
-        <Boton disabled={guardando} onClick={() => modal.current?.close()}>{texto.back}</Boton>
-        <Boton variante="primario" enCurso={guardando} onClick={() => void guardar()}>{texto.save}</Boton>
+        <Boton disabled={guardando} onClick={() => modal.current?.close()}>{texto("accion.volver")}</Boton>
+        <Boton variante="primario" enCurso={guardando} onClick={() => void guardar()}>{texto("modelosFase.save")}</Boton>
       </div>
     </dialog>
   </section>;

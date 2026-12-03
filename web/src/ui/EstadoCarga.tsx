@@ -4,7 +4,7 @@ import estilos from "./EstadoCarga.module.css";
 export function EstadoCarga({ etiqueta }: { etiqueta: string }) {
   return (
     <div role="status" aria-label={etiqueta} className={estilos.carga}>
-      <span className={estilos.giro} aria-hidden="true" />
+      <span className="as-loading-mark" aria-hidden="true" />
       <strong>{etiqueta}</strong>
     </div>
   );

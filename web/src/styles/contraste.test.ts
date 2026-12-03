@@ -15,7 +15,7 @@ function color(nombre: string): string {
 function luminancia(hex: string): number {
   const canal = (i: number) => {
     const c = parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   };
   return 0.2126 * canal(0) + 0.7152 * canal(1) + 0.0722 * canal(2);
 }
@@ -27,10 +27,13 @@ function contraste(a: string, b: string): number {
 
 const PARES: readonly [texto: string, fondo: string][] = [
   ["text", "surface"], ["text", "bg"],
-  ["text-secondary", "surface"], ["text-muted", "surface"], ["text-muted", "bg"], ["text-muted", "surface-sunken"],
+  ["text-secondary", "surface"], ["text-secondary", "surface-sunken"],
+  ["text-muted", "surface"], ["text-muted", "bg"], ["text-muted", "surface-sunken"],
   ["text-faint", "surface"], ["text-faint", "bg"], ["text-faint", "surface-sunken"],
-  ["accent", "surface"], ["accent", "accent-soft"], ["on-accent", "accent"], ["on-accent", "accent-deep"],
-  ["side-text", "side-bg"], ["side-muted", "side-bg"], ["side-text", "side-selected"], ["side-strong", "side-selected"], ["side-text", "side-raised"],
+  ["accent", "surface"], ["accent", "accent-soft"], ["accent-deep", "accent-soft"],
+  ["accent-deep", "accent-line"], ["on-accent", "accent"], ["on-accent", "accent-deep"],
+  ["side-text", "side-bg"], ["side-muted", "side-bg"], ["side-text", "side-selected"], ["side-text", "side-raised"],
+  ["side-strong", "side-bg"], ["side-strong", "side-selected"], ["side-strong", "side-raised"],
   ["ok", "ok-bg"], ["ok", "ok-bg-soft"], ["warn", "warn-bg"], ["warn", "warn-bg-strong"],
   ["danger", "danger-bg"], ["danger", "danger-bg-strong"], ["info", "info-bg"],
 ];
@@ -42,13 +45,19 @@ describe("contraste de los tokens (texto normal, mínimo 4,5:1)", () => {
     });
   }
 
-  it("el foco (accent-bright) se distingue de la superficie: mínimo 3:1 para componentes", () => {
-    expect(contraste(color("accent-bright"), color("surface"))).toBeGreaterThanOrEqual(3);
-    expect(contraste(color("accent-bright"), color("bg"))).toBeGreaterThanOrEqual(3);
-    expect(contraste(color("accent-bright"), color("side-bg"))).toBeGreaterThanOrEqual(3);
+  it.each(["surface", "bg", "surface-sunken", "side-bg"])("el anillo de foco contrasta al menos 3:1 sobre %s", fondo => {
+    expect(contraste(color("accent-bright"), color(fondo))).toBeGreaterThanOrEqual(3);
   });
 
-  it.each(["surface", "bg", "surface-sunken", "side-bg"])("el borde de control contrasta al menos 3:1 sobre %s", fondo => {
+  it.each(["surface", "bg", "surface-sunken", "surface-subtle", "side-bg"])("el borde de control contrasta al menos 3:1 sobre %s", fondo => {
     expect(contraste(color("control-border"), color(fondo))).toBeGreaterThanOrEqual(3);
+  });
+
+  it.each([
+    ["side-strong", "side-selected"],
+    ["accent", "surface"],
+    ["accent", "surface-sunken"],
+  ])("el indicador de selección %s contrasta al menos 3:1 sobre %s", (indicador, fondo) => {
+    expect(contraste(color(indicador), color(fondo))).toBeGreaterThanOrEqual(3);
   });
 });

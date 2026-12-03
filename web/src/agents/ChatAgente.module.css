@@ -35,14 +35,16 @@
   flex-direction: column;
   align-items: start;
   gap: var(--as-space-3);
-  min-height: clamp(8rem, 24dvh, 14rem);
-  max-height: clamp(12rem, 43dvh, 32rem);
+  --messages-min: clamp(8rem, 24dvh, 14rem);
+  --messages-max: clamp(12rem, 43dvh, 32rem);
+  min-height: var(--messages-min);
+  max-height: var(--messages-max);
   overflow: auto;
   scrollbar-gutter: stable;
   padding: var(--as-space-2);
 }
 
-.expanded .messages { max-height: clamp(16rem, 65dvh, 44rem); }
+.expanded .messages { --messages-max: clamp(16rem, 65dvh, 44rem); }
 .empty { margin: auto; padding: var(--as-space-3); color: var(--as-color-text-muted); }
 
 .message {
@@ -67,7 +69,8 @@
 .message p, .message ul, .message ol, .message pre { margin-block: var(--as-space-1) var(--as-space-2); }
 .literal { white-space: pre-wrap; }
 .message pre {
-  max-height: 18rem;
+  --code-max: 18rem;
+  max-height: var(--code-max);
   padding: var(--as-space-2);
   overflow: auto;
   white-space: pre-wrap;
@@ -86,20 +89,17 @@
   gap: var(--as-space-2);
   align-items: center;
 }
-.composer .input { block-size: 2.75rem; resize: none; line-height: 1.5; }
-.composer .send { min-height: 2.75rem; }
+.composer .input { block-size: var(--as-size-touch); resize: none; line-height: 1.5; }
+.composer .send { min-height: var(--as-size-touch); }
 .composer p, .pending { grid-column: 1 / -1; margin: 0; }
 .identity { display: flex; flex-wrap: wrap; gap: var(--as-space-1) var(--as-space-2); font-size: var(--as-text-sm); }
 .identity span { color: var(--as-color-text-muted); }
 
 .actions { display: flex; flex-wrap: wrap; gap: var(--as-space-2); }
 
-@media (max-width: 48rem) {
+@media (--as-movil) {
   .columns { grid-template-columns: minmax(0, 1fr); }
   .panel { padding: var(--as-space-3); }
-  .messages { max-height: clamp(10rem, 29dvh, 20rem); }
-}
-
-@media (max-width: 26rem) {
-  .composer .input { font-size: 1rem; }
+  .messages { --messages-max: clamp(10rem, 29dvh, 20rem); }
+  .composer .input { font-size: var(--as-text-input-mobile); }
 }

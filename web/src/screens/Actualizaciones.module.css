@@ -6,6 +6,8 @@
   border-radius: var(--as-radius-lg);
 }
 
+.tarjeta { box-shadow: var(--as-shadow-card); }
+
 .tarjeta h2, .dialogo h2 {
   margin-block-start: 0;
 }
@@ -45,7 +47,7 @@
 }
 
 .dialogo {
-  width: min(92%, 42rem);
+  width: min(92%, var(--as-dialog-lg));
 }
 
 .json {
@@ -62,7 +64,7 @@
   color: var(--as-color-text-secondary);
 }
 
-@media (max-width: 850px) {
+@media (--as-contenido-estrecho) {
   .detalle {
     grid-template-columns: minmax(0, 1fr);
   }

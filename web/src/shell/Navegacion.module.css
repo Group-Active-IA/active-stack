@@ -9,7 +9,8 @@
   overflow-wrap: anywhere;
 }
 
-.lista {
+.lista,
+.listaProyecto {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -24,7 +25,7 @@
   color: var(--as-color-side-text);
   text-decoration: none;
   transition: background var(--as-motion-fast) var(--as-motion-ease);
-  min-height: 2.75rem;
+  min-height: var(--as-size-touch);
 }
 
 .enlace:hover {
@@ -35,6 +36,8 @@
   background: var(--as-color-side-selected);
   color: var(--as-color-side-strong);
   font-weight: var(--as-weight-medium);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .icono {
@@ -44,7 +47,7 @@
 }
 
 /* En el riel compacto, el texto sigue disponible para lectores de pantalla. */
-@media (width > 48rem) {
+@media (--as-escritorio) {
   .compacta .contexto,
   .compacta .etiqueta {
     position: absolute;
@@ -59,10 +62,22 @@
     justify-content: center;
     padding: var(--as-space-2);
   }
+
+  .compacta .listaProyecto {
+    margin-block-start: var(--as-space-2);
+    padding-block-start: var(--as-space-2);
+    border-block-start: 1px solid var(--as-color-side-line);
+  }
+
+  .compacta .enlace[aria-current] .icono {
+    outline: 1px solid currentColor;
+    outline-offset: var(--as-space-1);
+    border-radius: var(--as-radius-sm);
+  }
 }
 
 /* Móvil: plegada hasta que se abre con el botón de menú. */
-@media (max-width: 48rem) {
+@media (--as-movil) {
   .nav {
     display: none;
     flex-basis: 100%;

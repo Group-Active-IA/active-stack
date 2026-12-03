@@ -1,0 +1,42 @@
+.as-loading-mark {
+  display: block;
+  flex: none;
+  width: var(--as-size-icon);
+  height: var(--as-size-icon);
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: var(--as-radius-pill);
+  animation: as-loading-spin 0.9s linear infinite;
+}
+
+@keyframes as-loading-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .as-loading-mark {
+    width: auto;
+    height: auto;
+    border: 0;
+    animation: none;
+  }
+
+  .as-loading-mark::before {
+    content: "…";
+    font-weight: var(--as-weight-bold);
+  }
+}
+
+:where(dialog) {
+  max-inline-size: calc(100% - var(--as-space-6));
+  padding: var(--as-space-4);
+  border: 1px solid var(--as-color-line-strong);
+  border-radius: var(--as-radius-lg);
+  background: var(--as-color-surface);
+  color: var(--as-color-text);
+  box-shadow: var(--as-shadow-pop);
+}
+
+dialog::backdrop {
+  background: color-mix(in srgb, var(--as-color-text) 40%, transparent);
+}
