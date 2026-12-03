@@ -29,6 +29,15 @@ func TestProjectRoutesUseProtectedSessionAndKeepOpenedFolderIntact(t *testing.T)
 		{http.MethodGet, "/api/v1/projects/directories"},
 		{http.MethodGet, "/api/v1/projects/inspect?path=demo"},
 		{http.MethodPost, "/api/v1/projects"},
+		{http.MethodPost, "/api/v1/projects/inspect"},
+		{http.MethodPost, "/api/v1/projects/native-directory"},
+		{http.MethodPost, "/api/v1/projects/native-directory/revoke"},
+	}
+	requestWithForeignOrigin := request(s, http.MethodPost, "/api/v1/projects/native-directory", `{"action":"open"}`)
+	session.authorize(requestWithForeignOrigin)
+	requestWithForeignOrigin.Header.Set("Origin", "http://127.0.0.1:1234")
+	if result := serve(s, requestWithForeignOrigin); result.Code != http.StatusForbidden {
+		t.Fatalf("foreign origin reached native picker: %d %s", result.Code, result.Body)
 	}
 	for _, route := range routes {
 		req := request(s, route.method, route.path, "")

@@ -12,15 +12,16 @@ import (
 )
 
 type input struct {
-	ProjectID       string          `json:"projectId"`
-	Agent           string          `json:"agent"`
-	Mode            string          `json:"mode"`
-	WorkItem        *WorkItem       `json:"workItem"`
-	Model           string          `json:"model"`
-	DirectoryChoice DirectoryChoice `json:"directoryChoice"`
-	AllowShared     bool            `json:"allowShared"`
-	ID              string          `json:"id"`
-	Data            []byte          `json:"data"`
+	ProjectID        string          `json:"projectId"`
+	Agent            string          `json:"agent"`
+	Mode             string          `json:"mode"`
+	WorkItem         *WorkItem       `json:"workItem"`
+	Model            string          `json:"model"`
+	DirectoryChoice  DirectoryChoice `json:"directoryChoice"`
+	AllowShared      bool            `json:"allowShared"`
+	ShareClaudeQuota bool            `json:"shareClaudeQuota"`
+	ID               string          `json:"id"`
+	Data             []byte          `json:"data"`
 	Size
 	Enabled bool `json:"enabled"`
 }
@@ -32,6 +33,10 @@ func (m *Manager) ServeTerminals(w http.ResponseWriter, r *http.Request) {
 		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10))
 		decoder.DisallowUnknownFields()
 		if decoder.Decode(&request) != nil || decoder.Decode(new(any)) != io.EOF {
+			writeReply(w, nil, ErrInvalid)
+			return
+		}
+		if request.ShareClaudeQuota && r.URL.Path != "/api/v1/sessions" {
 			writeReply(w, nil, ErrInvalid)
 			return
 		}
@@ -55,28 +60,31 @@ func (m *Manager) ServeTerminals(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		defaults := m.launchDefaults()
+		_, claudeQuotaCapture := m.claudeQuotaProgram()
 		writeReply(w, struct {
-			Programs       []Program                       `json:"programs"`
-			Models         map[string][]string             `json:"models,omitempty"`
-			DefaultAgent   string                          `json:"defaultAgent,omitempty"`
-			DefaultModel   string                          `json:"defaultModel,omitempty"`
-			Sessions       []Session                       `json:"sessions"`
-			ChatSessions   []chatSession                   `json:"chatSessions"`
-			Supported      bool                            `json:"supported"`
-			CaptureEnabled bool                            `json:"captureEnabled"`
-			Workspace      Workspace                       `json:"workspace"`
-			ChatDrivers    map[string]drivers.Capabilities `json:"chatDrivers"`
+			Programs           []Program                       `json:"programs"`
+			Models             map[string][]string             `json:"models,omitempty"`
+			DefaultAgent       string                          `json:"defaultAgent,omitempty"`
+			DefaultModel       string                          `json:"defaultModel,omitempty"`
+			Sessions           []Session                       `json:"sessions"`
+			ChatSessions       []chatSession                   `json:"chatSessions"`
+			Supported          bool                            `json:"supported"`
+			CaptureEnabled     bool                            `json:"captureEnabled"`
+			ClaudeQuotaCapture bool                            `json:"claudeQuotaCapture,omitempty"`
+			Workspace          Workspace                       `json:"workspace"`
+			ChatDrivers        map[string]drivers.Capabilities `json:"chatDrivers"`
 		}{
 			Programs: programs, Models: models, DefaultAgent: defaults.Agent, DefaultModel: defaults.Model,
 			Sessions: m.List(id), ChatSessions: m.listChats(id), Supported: terminalSupported(),
 			CaptureEnabled: m.store != nil && m.store.Enabled(id), Workspace: workspace, ChatDrivers: m.listChatDrivers(),
+			ClaudeQuotaCapture: claudeQuotaCapture,
 		}, nil)
 	case "POST /api/v1/sessions":
 		choice := request.DirectoryChoice
 		if choice == "" {
 			choice = DirectoryCurrent
 		}
-		session, err := m.start(request.ProjectID, request.Agent, request.Mode, nil, choice, request.AllowShared, request.Size, request.WorkItem, request.Model)
+		session, err := m.start(request.ProjectID, request.Agent, request.Mode, nil, choice, request.AllowShared, request.Size, request.WorkItem, request.Model, request.ShareClaudeQuota)
 		writeReply(w, session, err)
 	case "GET /api/v1/sessions/output":
 		offset, err := strconv.ParseUint(r.URL.Query().Get("offset"), 10, 64)

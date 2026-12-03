@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { fetchAPI } from "../generic/api";
 import { claveIdentidadTrabajo, type TrabajoDatos } from "./Trabajo";
 import { ObjetivoSesion } from "./ObjetivoSesion";
@@ -19,6 +19,8 @@ import estilos from "./SesionesTerminal.module.css";
 
 const textos = {
   es: {
+    compartirCupo:"Compartir cupo con el panel",
+    explicarCupo:"La línea de estado de esta terminal se usa para compartir el cupo de 5 horas y 7 días. Los datos quedan en este panel.",
     carga:"Cargando sesiones", iniciarChat:"Abrir chat", conectando:"Conectando con el agente",
     reintentarChat:"Reintentar chat", editarChat:"Cambiar opciones", abrirTerminal:"Abrir en terminal", abrirWorktree:"Abrir terminal en un worktree nuevo",
     falloChat: (name: string) => `No se pudo iniciar el chat de ${name}`,
@@ -50,6 +52,8 @@ const textos = {
     incompleta:"El búfer descartó parte de la salida anterior.", historial:"Sesión anterior", volverAbrir:"Nueva sesión",
   },
   en: {
+    compartirCupo:"Share quota with the panel",
+    explicarCupo:"The status line in this terminal shares the 5-hour and 7-day quota. The data stays in this panel.",
     carga:"Loading sessions", iniciarChat:"Open chat", conectando:"Connecting to the agent",
     reintentarChat:"Retry chat", editarChat:"Change options", abrirTerminal:"Open in terminal", abrirWorktree:"Open terminal in a new worktree",
     falloChat: (name: string) => `Could not start chat with ${name}`,
@@ -91,6 +95,7 @@ interface SolicitudSesion {
   workItem?: UnidadTrabajo;
   model?: string;
   effort?: string;
+  shareClaudeQuota?: true;
   carpeta: DirectorioSesion;
   compartir: boolean;
   ruta: string;
@@ -154,9 +159,13 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
   const [workspace, setWorkspace] = useState<CarpetaTrabajo>();
   const [carpeta, setCarpeta] = useState<DirectorioSesion>("current");
   const [captura,setCaptura] = useState(false);
+  const [cupoDisponible, setCupoDisponible] = useState(false);
+  const [compartirCupo, setCompartirCupo] = useState(false);
+  const ayudaCupo = useId();
   const [historial,setHistorial] = useState(0);
   const [perfiles, setPerfiles] = useState<Record<string, PerfilChat>>({});
   const [usarChat,setUsarChat] = useState(false);
+  const ofreceCupo = cupoDisponible && agente === "claude" && !usarChat;
   const chatCodex = usarChat && agente === "codex" && perfiles.codex?.chat;
   const catalogoCodex = useCatalogoCodex(mostrando && chatCodex ? projectId : undefined);
   const [arrancandoChat, setArrancandoChat] = useState(false);
@@ -201,6 +210,7 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
       const enlazada = sesiones.find(item => item.kind === "chat" && item.id === chatId);
       seleccionar(enlazada?.id ?? sesiones.find(item => item.id === anterior)?.id ?? sesiones[0]?.id ?? "");
       setCaptura(datos.captureEnabled === true);
+      setCupoDisponible(datos.claudeQuotaCapture === true);
     }, () => {
       if (!control.signal.aborted) { setLista([]); setError(true); }
     });
@@ -297,11 +307,13 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
     setModelo(chat || solicitud.agente !== "codex" ? solicitud.model ?? "" : "");
     setEsfuerzo(chat ? solicitud.effort ?? "" : "");
     setUsarChat(chat);
+    setCompartirCupo(!chat && solicitud.shareClaudeQuota === true);
     setCarpeta(solicitud.carpeta);
     setFalloChat(undefined);
     setMostrando(true);
     try {
       const datos = await terminalAPI.listar(proyecto, AbortSignal.timeout(3000));
+      setCupoDisponible(datos.claudeQuotaCapture === true);
       if (datos.workspace) {
         setWorkspace(datos.workspace);
         if (!datos.workspace.createAllowed) setCarpeta("current");
@@ -313,9 +325,12 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
     setOcupado(true); setError(false);
     try {
       const size = await medirTerminal(medida.current);
-      const nueva = await terminalAPI.abrir(proyecto, solicitud.agente, solicitud.workItem, size,
-        workspace || recuperando ? solicitud.carpeta : undefined, workspace || recuperando ? solicitud.compartir : undefined,
-        solicitud.agente === "codex" ? undefined : solicitud.model);
+      const nueva = await terminalAPI.abrir(proyecto, solicitud.agente, solicitud.workItem, size, {
+        directoryChoice: workspace || recuperando ? solicitud.carpeta : undefined,
+        allowShared: workspace || recuperando ? solicitud.compartir : undefined,
+        model: solicitud.agente === "codex" ? undefined : solicitud.model,
+        shareClaudeQuota: solicitud.shareClaudeQuota,
+      });
       incorporar(nueva);
     } catch (e) {
       if (e instanceof ErrorCarpetaCompartida) {
@@ -329,6 +344,7 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
     const solicitud = {agente, workItem: desdeObjetivo ? ficha : undefined,
       model: chatCodex ? modeloCodex?.id : modelosDelAgente.includes(modelo) ? modelo : undefined,
       effort: chatCodex ? esfuerzoCodex?.id : undefined,
+      shareClaudeQuota: ofreceCupo && compartirCupo ? true as const : undefined,
       carpeta: workspace ? carpeta : "current" as const,
       nombre: programas.find(p => p.id === agente)?.name ?? agente, ruta: workspace?.directory ?? "",
       compartir: Boolean(workspace && carpeta === "current" && workspace.shared > 0),
@@ -398,7 +414,7 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
         </div>;
       })}
       <Boton data-nueva disabled={ocupado || !soportado || !programas.length}
-        onClick={() => {setFalloChat(undefined); setDesdeObjetivo(false); setModelo(""); setEsfuerzo(""); setMostrando(!mostrando);}}>{t.nueva}</Boton>
+        onClick={() => {setFalloChat(undefined); setDesdeObjetivo(false); setModelo(""); setEsfuerzo(""); setCompartirCupo(false); setMostrando(!mostrando);}}>{t.nueva}</Boton>
     </div>
     {cierre && <ConfirmarCierreSesion titulo={t.cerrar(cierre.nombre)} cancelar={() => setCierre(undefined)} confirmar={() => {
       setCierre(undefined);
@@ -427,6 +443,7 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
         setAgente(agenteObjetivo.id);
         setModelo("");
         setEsfuerzo("");
+        setCompartirCupo(false);
         setUsarChat(Boolean(perfiles[agenteObjetivo.id]?.chat));
         setDesdeObjetivo(true);
         setMostrando(true);
@@ -436,7 +453,7 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
       : programas.length === 0 ? <Aviso tono="info">{t.noInstalado}</Aviso> : null)}
     {mostrando && <form className={estilos.panel} onSubmit={e => {e.preventDefault(); if (!workspace) void abrir();}}>
       <h2>{t.nueva}</h2>
-      <Campo como="select" etiqueta={t.agente} value={agente} onChange={e => {setAgente(e.target.value); setModelo(""); setEsfuerzo(""); setUsarChat(false);}}>
+      <Campo como="select" etiqueta={t.agente} value={agente} onChange={e => {setAgente(e.target.value); setModelo(""); setEsfuerzo(""); setCompartirCupo(false); setUsarChat(false);}}>
         {programas.map(programa => <option key={programa.id} value={programa.id}>{programa.name}</option>)}
       </Campo>
       {modelosDelAgente.length > 0 && <Campo como="select" etiqueta={t.modelo} value={modelo} onChange={e => setModelo(e.target.value)}>
@@ -444,13 +461,18 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
         {modelosDelAgente.map(opcion => <option key={opcion}>{opcion}</option>)}
       </Campo>}
       {desdeObjetivo && ficha && <p>{ficha.id} · {ficha.title}{ficha.mode && ` · ${ficha.mode}`}</p>}
-      {perfiles[agente]?.chat && <Campo como="select" etiqueta={t.clase} value={usarChat ? "chat" : "terminal"} onChange={e => setUsarChat(e.target.value === "chat")}>
+      {perfiles[agente]?.chat && <Campo como="select" etiqueta={t.clase} value={usarChat ? "chat" : "terminal"} onChange={e => {setCompartirCupo(false); setUsarChat(e.target.value === "chat");}}>
         <option value="terminal">{t.elegirTerminal}</option><option value="chat">{t.chat}</option>
       </Campo>}
       {chatCodex && <OpcionesChatCodex resultado={catalogoCodex.resultado} reintentar={catalogoCodex.reintentar}
         opcionRetirada={Boolean(modelo && !modeloCodex || esfuerzo && !esfuerzoCodex)} modelo={modeloCodex} esfuerzo={esfuerzoCodex?.id ?? ""}
         cambiarModelo={id => {setModelo(id); setEsfuerzo("");}} cambiarEsfuerzo={setEsfuerzo} />}
       {perfiles[agente]?.chat && usarChat && <Aviso tono="info">{t.ventana}</Aviso>}
+      {ofreceCupo && <div className={estilos.cupoConsentimiento}>
+        <label><input type="checkbox" checked={compartirCupo} onChange={e => setCompartirCupo(e.target.checked)}
+          aria-describedby={ayudaCupo} disabled={ocupado} />{t.compartirCupo}</label>
+        <p id={ayudaCupo}>{t.explicarCupo}</p>
+      </div>}
       {workspace && <SeleccionCarpeta estado={workspace} seleccion={carpeta} cambiar={setCarpeta} ocupado={ocupado || consultandoSeleccionCodex} continuar={abrir} />}
       <div className={estilos.sesiones}>
         {!workspace && <Boton variante="primario" type="submit" enCurso={ocupado} disabled={consultandoSeleccionCodex}>{usarChat ? t.iniciarChat : t.iniciar}</Boton>}

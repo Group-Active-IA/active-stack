@@ -27,7 +27,7 @@ interface Window {
   windowDurationMins: number | null;
   resetsAt: number | null;
 }
-interface Quota {primary?: Window | null; secondary?: Window | null; available?: boolean; reason?: unknown}
+interface Quota {primary?: Window | null; secondary?: Window | null; available?: boolean; reason?: unknown; observedAt?: number}
 interface Preview {
   evidence: object;
   result: {branch: string; active_seconds: string; total_tokens: number; subscription_api_equivalent_usd: string; pr: {url: string}};
@@ -49,7 +49,11 @@ const copy = {
     fallo: "No se pudo cargar el uso.", reinicio: "Se restablece",
     consultandoCupo: "Consultando cupo", sinConsultar: "Consultá el cupo para ver los límites actuales.",
     proveedorCupo: "Agente para consultar cupo", principal: "Ventana principal", secundaria: "Ventana secundaria", sinVentana: "Sin datos",
+    cincoHoras: "Ventana de 5 horas", sieteDias: "Ventana de 7 días", fuenteClaude: "Observado en una terminal de esta GUI",
+    ayudaClaude: "Abrí una terminal de Claude en Sesiones con «Compartir cupo con el panel» y esperá una respuesta.",
     cupoError: {
+      quota_unobserved: "Todavía no hay una observación de Claude.",
+      quota_stale: "La última observación de Claude venció.",
       quota_unsupported: "El agente seleccionado no admite la consulta de cupo.",
       quota_closed: "El panel se está cerrando. Volvé a abrirlo para consultar el cupo.",
       quota_subscription: "Iniciá sesión en la CLI del agente para consultar el cupo de tu suscripción.",
@@ -72,7 +76,11 @@ const copy = {
     fallo: "Could not load usage.", reinicio: "Resets",
     consultandoCupo: "Checking quota", sinConsultar: "Check quota to see the current limits.",
     proveedorCupo: "Agent for quota check", principal: "Primary window", secundaria: "Secondary window", sinVentana: "No data",
+    cincoHoras: "5-hour window", sieteDias: "7-day window", fuenteClaude: "Observed in a terminal opened from this panel",
+    ayudaClaude: "Open a Claude terminal in Sessions with “Share quota with the panel” enabled, then wait for a response.",
     cupoError: {
+      quota_unobserved: "Claude quota has not been observed yet.",
+      quota_stale: "The last Claude quota observation expired.",
       quota_unsupported: "The selected agent does not support quota checks.",
       quota_closed: "The panel is shutting down. Reopen it to check the quota.",
       quota_subscription: "Sign in from the agent CLI to check your subscription quota.",
@@ -104,7 +112,8 @@ export function UsoAgentes() {
   const [sessionID, setSessionID] = useState("");
   const [agent, setAgent] = useState("");
   const [quota, setQuota] = useState<Quota>();
-  const [razonCupo, setRazonCupo] = useState<RazonCupo>();
+  const [diagnostico, setDiagnostico] = useState<{razon: RazonCupo; observado?: number}>();
+  const razonCupo = diagnostico?.razon;
   const [checking, setChecking] = useState(false);
   const consultaCupo = useRef<AbortController | null>(null);
   const [pullUrl, setPullUrl] = useState("");
@@ -141,21 +150,22 @@ export function UsoAgentes() {
     const control = new AbortController();
     consultaCupo.current = control;
     setQuota(undefined);
-    setRazonCupo(undefined);
+    setDiagnostico(undefined);
     setChecking(true);
     try {
       const result = await read<Quota>("/quota?" + new URLSearchParams({agent}), {signal: control.signal});
       if (control.signal.aborted) return;
       if (result.available === false || (!result.primary && !result.secondary)) {
         const {reason} = result;
-        setRazonCupo(typeof reason === "string" && Object.hasOwn(copy.es.cupoError, reason)
+        const razon = typeof reason === "string" && Object.hasOwn(copy.es.cupoError, reason)
           ? reason as RazonCupo
-          : "quota_unavailable");
+          : "quota_unavailable";
+        setDiagnostico({razon, observado: result.observedAt});
       } else {
         setQuota(result);
       }
     } catch {
-      if (!control.signal.aborted) setRazonCupo("quota_failed");
+      if (!control.signal.aborted) setDiagnostico({razon:"quota_failed"});
     } finally {
       consultaCupo.current = null;
       if (!control.signal.aborted) setChecking(false);
@@ -198,7 +208,13 @@ export function UsoAgentes() {
   const number = new Intl.NumberFormat(idioma);
   const time = new Intl.DateTimeFormat(idioma, {dateStyle: "short", timeStyle: "short"});
   const selected = overview?.sessions.find(session => session.id === sessionID);
-  const ventanas = [{etiqueta:t.principal, dato:quota?.primary}, {etiqueta:t.secundaria, dato:quota?.secondary}];
+  const cupoClaude = agent === "claude";
+  const observado = cupoClaude ? quota?.observedAt ?? diagnostico?.observado : undefined;
+  const fechaObservada = observado && new Date(observado * 1000);
+  const ventanas = [
+    {etiqueta:cupoClaude ? t.cincoHoras : t.principal, dato:quota?.primary},
+    {etiqueta:cupoClaude ? t.sieteDias : t.secundaria, dato:quota?.secondary},
+  ];
   return <div className={styles.columns}>
     <section className={styles.panel}>
       <h2>{t.consumo}</h2>
@@ -221,12 +237,19 @@ export function UsoAgentes() {
             <Campo como="select" className={styles.proveedor} aria-label={t.proveedorCupo} disabled={checking} value={agent} onChange={event => {
               setAgent(event.target.value);
               setQuota(undefined);
-              setRazonCupo(undefined);
+              setDiagnostico(undefined);
             }}>{overview?.quotaProviders.map(provider => <option key={provider.id} value={provider.id}>{provider.name}</option>)}</Campo>
             <Boton enCurso={checking} onClick={() => void checkQuota()}>{t.consulta}</Boton>
           </div>}
           {checking && <EstadoCarga etiqueta={t.consultandoCupo} />}
-          {razonCupo && <Aviso tono={razonCupo === "quota_unavailable" ? "info" : "error"}>{t.cupoError[razonCupo]}</Aviso>}
+          {razonCupo && <Aviso tono={
+            ["quota_unavailable", "quota_unobserved", "quota_stale"].includes(razonCupo) ? "info" : "error"
+          }>
+            {t.cupoError[razonCupo]}{(razonCupo === "quota_unobserved" || razonCupo === "quota_stale") && " " + t.ayudaClaude}
+          </Aviso>}
+          {fechaObservada && Number.isFinite(fechaObservada.getTime()) && <p className={styles.fuenteCupo}>
+            <span>{t.fuenteClaude}</span>{" · "}<time dateTime={fechaObservada.toISOString()}>{time.format(fechaObservada)}</time>
+          </p>}
           {overview && !checking && !razonCupo && !quota && <p className={styles.cupoVacio}>
             {overview.quotaProviders.length > 0 ? t.sinConsultar : t.cupoError.quota_unsupported}
           </p>}
@@ -237,7 +260,7 @@ export function UsoAgentes() {
               <span>{etiqueta}</span>
               {dato ? <>
                 <strong className={styles.porcentaje}>{number.format(dato.remainingPercent)}%</strong>
-                {duracion != null && duracion > 0 && <small>{duracionVentana(idioma, duracion)}</small>}
+                {!cupoClaude && duracion != null && duracion > 0 && <small>{duracionVentana(idioma, duracion)}</small>}
                 {reinicio && Number.isFinite(reinicio.getTime()) && <small>
                   {t.reinicio} <time dateTime={reinicio.toISOString()}>{time.format(reinicio)}</time>
                 </small>}

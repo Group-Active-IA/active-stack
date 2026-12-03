@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -79,14 +80,15 @@ func (s Size) valid() bool {
 }
 
 type active struct {
-	mu    sync.Mutex
-	info  Session
-	store *ContentStore
-	proc  process
-	input chan []byte
-	done  chan struct{}
-	start uint64
-	data  []byte
+	mu           sync.Mutex
+	info         Session
+	store        *ContentStore
+	proc         process
+	input        chan []byte
+	done         chan struct{}
+	start        uint64
+	data         []byte
+	releaseQuota func()
 }
 
 type Manager struct {
@@ -102,6 +104,9 @@ type Manager struct {
 	drivers         map[string]drivers.AgentDriver
 	store           *ContentStore
 	preferences     *preferences.Store
+	claudeQuotaExe  string
+	claudeQuotaHome string
+	claudeQuota     *claudeQuotaStore
 	closed          bool
 	workspacePolicy workspacePolicy
 	startProcess    func(string, []string, string, uint16, uint16) (process, error)
@@ -127,6 +132,20 @@ func NewManager(resolver projectResolver, programs []Program, store ...*ContentS
 // ConfigurePreferences is called before serving requests.
 func (m *Manager) ConfigurePreferences(store *preferences.Store) {
 	m.preferences = store
+}
+
+// ConfigureClaudeQuota enables the capability before serving requests. The
+// observation store is created only when someone consents for a terminal.
+func (m *Manager) ConfigureClaudeQuota(home string) {
+	if !filepath.IsAbs(home) {
+		return
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return
+	}
+	m.claudeQuotaHome = home
+	m.claudeQuotaExe = usableClaudeQuotaExecutable(exe)
 }
 
 func (m *Manager) launchDefaults() preferences.Values {
@@ -217,14 +236,14 @@ func (m *Manager) Start(projectID, agent, mode string) (Session, error) {
 }
 
 func (m *Manager) StartIn(projectID, agent, mode string, choice DirectoryChoice, allowShared bool) (Session, error) {
-	return m.start(projectID, agent, mode, nil, choice, allowShared, Size{}, nil, "")
+	return m.start(projectID, agent, mode, nil, choice, allowShared, Size{}, nil, "", false)
 }
 
 func validSessionModel(agent, model string) bool {
 	return model == "" || slices.Contains(preferences.Models(agent), model)
 }
 
-func (m *Manager) start(projectID, agent, mode string, args []string, choice DirectoryChoice, allowShared bool, size Size, item *WorkItem, model string) (Session, error) {
+func (m *Manager) start(projectID, agent, mode string, args []string, choice DirectoryChoice, allowShared bool, size Size, item *WorkItem, model string, shareClaudeQuota bool) (Session, error) {
 	program, ok := m.programs[agent]
 	modeAllowed := mode == "" || mode == "SDD" || mode == "ODD" || (mode == ModeFoundation && len(args) != 0)
 	if size == (Size{}) {
@@ -232,6 +251,9 @@ func (m *Manager) start(projectID, agent, mode string, args []string, choice Dir
 	}
 	if !ok || !modeAllowed || !validSessionModel(agent, model) || !size.valid() ||
 		(choice != DirectoryCurrent && choice != DirectoryIsolated) {
+		return Session{}, ErrInvalid
+	}
+	if shareClaudeQuota && (agent != claudeAgentID || mode == ModeFoundation || len(args) != 0 || m.claudeQuotaExe == "") {
 		return Session{}, ErrInvalid
 	}
 	workItem, err := item.validated()
@@ -262,6 +284,20 @@ func (m *Manager) start(projectID, agent, mode string, args []string, choice Dir
 	if choice == DirectoryCurrent && !allowShared && m.countInDirectory(directory) != 0 {
 		return Session{}, ErrSharedDirectory
 	}
+	var quotaSettings string
+	var releaseQuota func()
+	started := false
+	if shareClaudeQuota {
+		quotaSettings, releaseQuota, err = m.startClaudeQuotaCapture()
+		if err != nil {
+			return Session{}, ErrUnavailable
+		}
+		defer func() {
+			if !started {
+				releaseQuota()
+			}
+		}()
+	}
 	var tree *ownedWorktree
 	var branch string
 	if choice == DirectoryIsolated {
@@ -281,10 +317,14 @@ func (m *Manager) start(projectID, agent, mode string, args []string, choice Dir
 			args = []string{"--model", model}
 		}
 	}
+	if shareClaudeQuota {
+		args = append(args, "--settings", quotaSettings)
+	}
 	terminal, err := m.startProcess(path, args, directory, size.Columns, size.Rows)
 	if err != nil {
 		return Session{}, ErrUnavailable
 	}
+	started = true
 	info := Session{
 		ID: id, ProjectID: projectID, Directory: directory, Agent: agent, AgentName: program.Name,
 		Mode: mode, Model: model, Running: true, Branch: branch, Isolated: tree != nil, WorkItem: workItem,
@@ -292,7 +332,7 @@ func (m *Manager) start(projectID, agent, mode string, args []string, choice Dir
 	if m.store != nil {
 		_ = m.store.Record(info)
 	}
-	s := &active{store: m.store, info: info, proc: terminal, input: make(chan []byte, 32), done: make(chan struct{})}
+	s := &active{store: m.store, info: info, proc: terminal, input: make(chan []byte, 32), done: make(chan struct{}), releaseQuota: releaseQuota}
 	m.sessions[id] = s
 	go s.run()
 	return info, nil
@@ -336,6 +376,9 @@ func (s *active) run() {
 		}
 	}()
 	_ = s.proc.Wait()
+	if s.releaseQuota != nil {
+		s.releaseQuota()
+	}
 	if terminal, ok := s.proc.(interface{ drainAfterExit(<-chan struct{}) }); ok {
 		terminal.drainAfterExit(readDone)
 	}
@@ -454,5 +497,8 @@ func (m *Manager) Close() {
 	}
 	m.mu.Lock()
 	m.sessions = nil
+	if m.claudeQuota != nil {
+		m.claudeQuota.close()
+	}
 	m.mu.Unlock()
 }

@@ -82,6 +82,27 @@ it("uses the model selected for an agent only for the new session", async () => 
   expect(await screen.findByText("opus")).toBeDefined();
 });
 
+it.each([false, true])("requires explicit Claude terminal quota consent (%s)", async (allow) => {
+  const fetcher = vi.fn(async (_route: string, init?: RequestInit) => init?.method === "POST"
+    ? Response.json({...sesion, agent:"claude", agentName:"Claude Code"})
+    : Response.json({...vista,sessions:[], programs:[{id:"claude",name:"Claude Code"}],
+        models:{claude:["sonnet","opus"]},defaultAgent:"claude",claudeQuotaCapture:true}));
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  fireEvent.click(await screen.findByRole("button", {name:"Nueva sesión"}));
+  const consentimiento = screen.getByRole("checkbox",{name:"Compartir cupo con el panel"}) as HTMLInputElement;
+  expect(consentimiento.checked).toBe(false);
+  if (allow) fireEvent.click(consentimiento);
+  fireEvent.change(screen.getByLabelText("Modelo"), {target:{value:"opus"}});
+  fireEvent.click(screen.getByRole("button", {name:"Abrir terminal"}));
+  await waitFor(() => {
+    const request = fetcher.mock.calls.find(([route, options]) => route === "/api/v1/sessions" && options?.method === "POST");
+    expect(JSON.parse(String(request?.[1]?.body))).toEqual({
+      projectId:"project",agent:"claude",model:"opus",columns:74,rows:29,...(allow ? {shareClaudeQuota:true} : {}),
+    });
+  });
+});
+
 it("closes four sessions, confirms only the live session, and selects the nearest active tab", async () => {
   const fetcher = vi.fn(async (route: string) => route.includes("?") ? Response.json({...vista,sessions:[
     {...sesion,id:"past",agentName:"Past",running:false,archived:true},

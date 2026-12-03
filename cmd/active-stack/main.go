@@ -25,6 +25,7 @@ import (
 	"github.com/Group-Active-IA/active-stack/cmd/active-stack/headless"
 	"github.com/Group-Active-IA/active-stack/internal/agents"
 	"github.com/Group-Active-IA/active-stack/internal/catalog"
+	"github.com/Group-Active-IA/active-stack/internal/gui/session"
 	"github.com/Group-Active-IA/active-stack/internal/install"
 	"github.com/Group-Active-IA/active-stack/internal/model"
 	"github.com/Group-Active-IA/active-stack/internal/system"
@@ -52,6 +53,13 @@ func main() {
 	// Wire the embedded filesystems into the install package globals FIRST,
 	// before any dispatch. See wireEmbeddedFS for details (C-32 fix).
 	wireEmbeddedFS()
+
+	if len(os.Args) > 1 && os.Args[1] == "gui-claude-quota" {
+		if err := session.CollectClaudeQuota(os.Args[2:], os.Stdin); err != nil {
+			os.Exit(1)
+		}
+		return
+	}
 
 	maybeNotifyUpdate(os.Args[1:], os.Stderr)
 

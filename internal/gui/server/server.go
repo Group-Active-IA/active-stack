@@ -208,6 +208,16 @@ func (s *Server) routes() []route {
 			route{http.MethodGet, "/api/v1/projects/inspect", false, s.projects.ServeProjectInspection},
 		)
 	}
+	if native, ok := s.projects.(interface {
+		ServeNativeDirectory(http.ResponseWriter, *http.Request)
+		ServeNativeDirectoryRevoke(http.ResponseWriter, *http.Request)
+	}); ok {
+		routes = append(routes,
+			route{http.MethodPost, "/api/v1/projects/inspect", false, s.projects.ServeProjectInspection},
+			route{http.MethodPost, "/api/v1/projects/native-directory", false, native.ServeNativeDirectory},
+			route{http.MethodPost, "/api/v1/projects/native-directory/revoke", false, native.ServeNativeDirectoryRevoke},
+		)
+	}
 	if work, ok := s.projects.(interface {
 		ServeProjectWork(http.ResponseWriter, *http.Request)
 	}); ok {
@@ -310,6 +320,7 @@ func (s *Server) httpServer() *http.Server {
 // Serve answers requests until ctx ends, then closes the listener. Ending
 // through ctx is not an error.
 func (s *Server) Serve(ctx context.Context) error {
+	defer s.clearNativeDirectoryGrants()
 	srv := s.httpServer()
 	failed := make(chan error, 1)
 	go func() { failed <- srv.Serve(s.listener) }()
@@ -318,6 +329,7 @@ func (s *Server) Serve(ctx context.Context) error {
 		return err
 	case <-ctx.Done():
 	}
+	s.clearNativeDirectoryGrants()
 	deadline, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
 	if err := srv.Shutdown(deadline); err != nil {
@@ -327,4 +339,10 @@ func (s *Server) Serve(ctx context.Context) error {
 		return err
 	}
 	return nil
+}
+
+func (s *Server) clearNativeDirectoryGrants() {
+	if native, ok := s.projects.(interface{ ClearNativeDirectoryGrants() }); ok {
+		native.ClearNativeDirectoryGrants()
+	}
 }

@@ -38,6 +38,7 @@ interface VistaTerminal {
   defaultModel?: string;
   models?: Record<string, string[]>;
   captureEnabled: boolean;
+  claudeQuotaCapture?: boolean;
   programs: {id: string; name: string}[];
   sessions: SesionTerminal[];
   chatSessions?: Omit<SesionChat, "kind">[];
@@ -69,8 +70,10 @@ function enviar<T>(ruta: string, cuerpo: object, signal?: AbortSignal) {
 export const terminalAPI = {
   listar: (projectId: string, signal: AbortSignal) =>
     pedir<VistaTerminal>(`?${new URLSearchParams({projectId})}`, {signal}),
-  abrir: (projectId: string, agent: string, workItem: UnidadTrabajo | undefined, size: TamanoTerminal, directoryChoice?: DirectorioSesion, allowShared?: boolean, model?: string) =>
-    enviar<SesionTerminal>("", {projectId, agent, workItem, model, directoryChoice, allowShared, ...size}),
+  abrir: (projectId: string, agent: string, workItem: UnidadTrabajo | undefined, size: TamanoTerminal,
+    {directoryChoice, allowShared, model, shareClaudeQuota}: {
+      directoryChoice?: DirectorioSesion; allowShared?: boolean; model?: string; shareClaudeQuota?: true;
+    }) => enviar<SesionTerminal>("", {projectId, agent, workItem, model, directoryChoice, allowShared, ...size, shareClaudeQuota}),
   salida: (projectId: string, id: string, offset: number, signal: AbortSignal) =>
     pedir<Salida>(`/output?${new URLSearchParams({projectId,id,offset:String(offset)})}`, {signal}),
   escribir: (id: string, data: string, signal: AbortSignal) => enviar<void>("/input", {id,data}, signal),

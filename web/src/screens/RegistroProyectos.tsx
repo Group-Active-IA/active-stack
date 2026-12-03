@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { rutaProyecto } from "../shell/rutas";
 import { useIdioma } from "../i18n/idioma";
 import { Aviso, Boton, Campo, EnlaceAccion, EstadoCarga, EstadoVacio, Insignia, Segmentado, type Tono } from "../ui";
@@ -17,6 +17,11 @@ const textos = {
     clone: ["Clonar repositorio", "Usar una URL de Git"],
     origin: "Origen del proyecto", directory: "Carpeta del proyecto", parent: "Carpeta superior", destination: "Carpeta de destino",
     choose: "Elegir carpeta", useFolder: "Usar esta carpeta", up: "Subir un nivel", noFolders: "No hay subcarpetas visibles.",
+    nativo: "Elegir carpeta del sistema", cancelarNativo: "Cancelar selección", esperandoNativo: "Elegí la carpeta en la ventana del sistema.",
+    nativoNoDisponible: "El selector del sistema no está disponible. Usá «Elegir carpeta» para buscar dentro de tu carpeta personal.",
+    nativoOcupado: "Ya hay una ventana del sistema abierta. Cerrala o elegí la carpeta allí.",
+    nativoSinEscritura: "En este entorno, elegí una carpeta dentro de tu carpeta personal para crear o clonar un proyecto.",
+    nativoVencido: "La selección venció o ya se usó. Volvé a elegir la carpeta del sistema.",
     findings: "Qué encontramos", empty: "Elegí una carpeta para inspeccionarla.",
     checkStatus: { present: "Detectado", missing: "Sin detectar", unreadable: "No se pudo leer" },
     checkLabels: { git: "Git", foundation: "Fundación", roadmap: "Roadmap", design: "Sistema de diseño", openSpec: "OpenSpec", agentRules: "Reglas de agente" },
@@ -46,6 +51,11 @@ const textos = {
     clone: ["Clone a repository", "Use a Git URL"],
     origin: "Project source", directory: "Project folder", parent: "Parent folder", destination: "Destination folder",
     choose: "Choose folder", useFolder: "Use this folder", up: "Go up one level", noFolders: "There are no visible subfolders.",
+    nativo: "Choose folder from system", cancelarNativo: "Cancel selection", esperandoNativo: "Choose a folder in the system dialog.",
+    nativoNoDisponible: "The system picker is unavailable. Use “Choose folder” to browse your home folder.",
+    nativoOcupado: "A system dialog is already open. Close it or choose a folder there.",
+    nativoSinEscritura: "In this environment, choose a location inside your home folder to create or clone a project.",
+    nativoVencido: "The selection expired or was already used. Choose the folder from the system again.",
     findings: "What we found", empty: "Choose a folder to inspect it.",
     checkStatus: { present: "Detected", missing: "Not detected", unreadable: "Could not read" },
     checkLabels: { git: "Git", foundation: "Foundation", roadmap: "Roadmap", design: "Design system", openSpec: "OpenSpec", agentRules: "Agent rules" },
@@ -74,6 +84,7 @@ const origenes = ["open", "create", "clone"] as const;
 const filtros = ["all", "attention", "team"] as const;
 type Filtro = typeof filtros[number];
 type Texto = typeof textos.es | typeof textos.en;
+type SeleccionDirectorio = {display: string} & ({path: string; selection?: never} | {selection: string; path?: never});
 
 const tonoComprobacion: Record<InspeccionProyecto["checks"][number]["status"], Tono> = {
   present: "ok", missing: "info", unreadable: "atencion",
@@ -81,6 +92,10 @@ const tonoComprobacion: Record<InspeccionProyecto["checks"][number]["status"], T
 
 function mensajeError(error: unknown, texto: Texto) {
   switch (error instanceof ProyectoError ? error.codigo : "") {
+    case "native_picker_unavailable": return texto.nativoNoDisponible;
+    case "native_picker_busy": return texto.nativoOcupado;
+    case "native_write_unavailable": return texto.nativoSinEscritura;
+    case "native_selection_expired": return texto.nativoVencido;
     case "invalid": return texto.invalid;
     case "unavailable": return texto.unavailable;
     case "exists": return texto.exists;
@@ -97,7 +112,7 @@ export function RegistroProyectos({ enviar, intencion }: {
   const texto = textos[idioma];
   const api = useMemo(() => crearApiProyectos(enviar), [enviar]);
   const [origen, cambiarOrigen] = useState<OrigenProyecto>(intencion ? "create" : "open");
-  const [seleccion, cambiarSeleccion] = useState<Directorio | null>(null);
+  const [seleccion, cambiarSeleccion] = useState<SeleccionDirectorio | null>(null);
   const [inspeccion, cambiarInspeccion] = useState<InspeccionProyecto | null>(null);
   const [carpeta, cambiarCarpeta] = useState<Directorio | null>(null);
   const [nombre, cambiarNombre] = useState("");
@@ -105,10 +120,65 @@ export function RegistroProyectos({ enviar, intencion }: {
   const [error, cambiarError] = useState("");
   const [errorCarpeta, cambiarErrorCarpeta] = useState("");
   const [explorando, cambiarExplorando] = useState(false);
+  const [seleccionandoNativa, cambiarSeleccionandoNativa] = useState(false);
   const [ocupado, cambiarOcupado] = useState(false);
   const [peticion, cambiarPeticion] = useState<AltaProyecto | null>(null);
   const selector = useRef<HTMLDialogElement>(null);
   const confirmacion = useRef<HTMLDialogElement>(null);
+  const solicitudNativa = useRef<AbortController | null>(null);
+  const permisoNativo = useRef<string | undefined>(undefined);
+  const botonNativo = useRef<HTMLButtonElement>(null);
+  const devolverFocoNativo = useRef(false);
+
+  useLayoutEffect(() => {
+    if (seleccionandoNativa || !devolverFocoNativo.current) return;
+    devolverFocoNativo.current = false;
+    botonNativo.current?.focus();
+  }, [seleccionandoNativa]);
+
+  useEffect(() => () => {
+    solicitudNativa.current?.abort();
+    if (permisoNativo.current) void api.revocarSeleccion(permisoNativo.current).catch(() => {});
+  }, [api]);
+
+  function cerrarSelectorNativo(devolverFoco = false) {
+    devolverFocoNativo.current = devolverFoco;
+    solicitudNativa.current?.abort();
+    solicitudNativa.current = null;
+    cambiarSeleccionandoNativa(false);
+  }
+
+  function aplicarSeleccion(nueva: SeleccionDirectorio | null, detalle: InspeccionProyecto | null) {
+    const anterior = permisoNativo.current;
+    permisoNativo.current = nueva?.selection;
+    if (anterior && anterior !== nueva?.selection) void api.revocarSeleccion(anterior).catch(() => {});
+    cambiarSeleccion(nueva);
+    cambiarInspeccion(detalle);
+  }
+
+  async function abrirSelectorNativo() {
+    if (solicitudNativa.current) return;
+    const control = new AbortController();
+    solicitudNativa.current = control;
+    cambiarSeleccionandoNativa(true);
+    cambiarError("");
+    let pendiente: string | undefined;
+    try {
+      const resultado = await api.elegirDirectorioNativo(origen, control.signal);
+      if ("cancelled" in resultado) return;
+      pendiente = resultado.selection;
+      if (control.signal.aborted) return;
+      const detalle = origen === "open" ? await api.inspeccionarSeleccion(pendiente, control.signal) : null;
+      if (control.signal.aborted) return;
+      aplicarSeleccion({display: resultado.path, selection: pendiente}, detalle);
+      pendiente = undefined;
+    } catch (e) {
+      if (!control.signal.aborted) cambiarError(e instanceof ProyectoError ? mensajeError(e, texto) : texto.nativoNoDisponible);
+    } finally {
+      if (pendiente) void api.revocarSeleccion(pendiente).catch(() => {});
+      if (solicitudNativa.current === control) cerrarSelectorNativo(true);
+    }
+  }
 
   async function navegar(path: string) {
     cambiarExplorando(true);
@@ -123,6 +193,8 @@ export function RegistroProyectos({ enviar, intencion }: {
   }
 
   function abrirSelector() {
+    cerrarSelectorNativo();
+    cambiarError("");
     selector.current?.showModal();
     void navegar(seleccion?.path ?? "");
   }
@@ -134,8 +206,7 @@ export function RegistroProyectos({ enviar, intencion }: {
     cambiarErrorCarpeta("");
     try {
       const detalle = origen === "open" ? await api.inspeccionar(carpeta.path) : null;
-      cambiarSeleccion(carpeta);
-      cambiarInspeccion(detalle);
+      aplicarSeleccion(carpeta, detalle);
       selector.current?.close();
     } catch (e) {
       cambiarErrorCarpeta(mensajeError(e, texto));
@@ -149,11 +220,13 @@ export function RegistroProyectos({ enviar, intencion }: {
     cambiarError("");
     try {
       const proyecto = await api.agregar(request);
+      if (request.selection) permisoNativo.current = undefined;
       confirmacion.current?.close();
       if (intencion) intencion.alCrear(proyecto);
       else window.location.hash = "#/" + rutaProyecto(proyecto.id, "resumen");
     } catch (e) {
       confirmacion.current?.close();
+      if (request.selection) aplicarSeleccion(null, null);
       cambiarError(mensajeError(e, texto));
     } finally {
       cambiarOcupado(false);
@@ -162,10 +235,12 @@ export function RegistroProyectos({ enviar, intencion }: {
 
   function enviarFormulario(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (ocupado || !seleccion || intencion?.puedeCrear === false) return;
-    const request: AltaProyecto = { action: origen, path: seleccion.path };
+    if (ocupado || seleccionandoNativa || !seleccion || intencion?.puedeCrear === false) return;
+    const request: AltaProyecto = seleccion.selection
+      ? {action:origen, selection:seleccion.selection}
+      : {action:origen, path:seleccion.path ?? ""};
     if (origen === "open") {
-      void guardar(request);
+      void guardar(request.selection ? {...request, confirmed:true} : request);
       return;
     }
     if (origen === "create") request.name = nombre;
@@ -184,8 +259,8 @@ export function RegistroProyectos({ enviar, intencion }: {
         }))}
         cambiar={item => {
           cambiarOrigen(item);
-          cambiarSeleccion(null);
-          cambiarInspeccion(null);
+          cerrarSelectorNativo();
+          aplicarSeleccion(null, null);
           cambiarError("");
         }} />
       </>}
@@ -199,8 +274,15 @@ export function RegistroProyectos({ enviar, intencion }: {
             title={seleccion?.display}
             readOnly
           />
-          <Boton onClick={abrirSelector} disabled={ocupado}>{texto.choose}</Boton>
+          <div className={estilos.elegirCarpeta}>
+            <Boton ref={botonNativo} onClick={() => void abrirSelectorNativo()} enCurso={seleccionandoNativa} disabled={ocupado}>{texto.nativo}</Boton>
+            <Boton onClick={abrirSelector} variante="fantasma" disabled={ocupado}>{texto.choose}</Boton>
+          </div>
         </div>
+        {seleccionandoNativa && <div className={estilos.esperaNativa}>
+          <EstadoCarga etiqueta={texto.esperandoNativo} />
+          <Boton variante="fantasma" onClick={() => cerrarSelectorNativo(true)}>{texto.cancelarNativo}</Boton>
+        </div>}
         {origen === "open" && <>
           <h2>{texto.findings}</h2>
           {inspeccion ? <dl className={estilos.comprobaciones}>
@@ -217,7 +299,7 @@ export function RegistroProyectos({ enviar, intencion }: {
         {error && <Aviso tono="error">{error}</Aviso>}
         <div className={estilos.acciones}>
           <EnlaceAccion variante="fantasma" href="#/proyectos">{texto.cancel}</EnlaceAccion>
-          <Boton variante="primario" type="submit" enCurso={ocupado} disabled={!seleccion || intencion?.puedeCrear === false}>
+          <Boton variante="primario" type="submit" enCurso={ocupado} disabled={!seleccion || seleccionandoNativa || intencion?.puedeCrear === false}>
             {origen === "open" ? texto.add : texto.next}
           </Boton>
         </div>

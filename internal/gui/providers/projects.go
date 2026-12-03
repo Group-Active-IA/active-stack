@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Group-Active-IA/active-stack/internal/filemerge"
@@ -35,6 +36,7 @@ type Project struct {
 type ProjectRequest struct {
 	Action    string `json:"action"`
 	Path      string `json:"path"`
+	Selection string `json:"selection,omitempty"`
 	URL       string `json:"url,omitempty"`
 	Name      string `json:"name,omitempty"`
 	Confirmed bool   `json:"confirmed,omitempty"`
@@ -58,10 +60,15 @@ type ProjectRegistry struct {
 	home              string
 	runGit            func(context.Context, string, ...string) error
 	dashboardSessions dashboardSessions
+	pickNative        func(context.Context) (string, error)
+	nativeMu          sync.Mutex
+	cancelNative      context.CancelFunc
+	nativeDisabled    bool
+	nativeGrants      map[string]*nativeDirectoryGrant
 }
 
 func NewProjectRegistry(home string) *ProjectRegistry {
-	return &ProjectRegistry{home: home, runGit: runProjectGit}
+	return &ProjectRegistry{home: home, runGit: runProjectGit, pickNative: pickNativeDirectory}
 }
 
 func (r *ProjectRegistry) store() (string, error) {
@@ -220,7 +227,7 @@ func (r *ProjectRegistry) ReadFile(id, name string, limit int64) ([]byte, error)
 }
 
 func (r *ProjectRegistry) Add(ctx context.Context, req ProjectRequest) (Project, error) {
-	if !filepath.IsAbs(req.Path) {
+	if req.Selection != "" || !filepath.IsAbs(req.Path) {
 		return Project{}, ErrProjectInput
 	}
 	folder, err := filepath.EvalSymlinks(req.Path)
@@ -251,6 +258,10 @@ func (r *ProjectRegistry) addInFolder(ctx context.Context, req ProjectRequest, f
 		}
 	default:
 		return Project{}, ErrProjectInput
+	}
+	anchorWrite, err := r.requiresNativeAnchor(folder, req)
+	if err != nil {
+		return Project{}, err
 	}
 
 	name := req.Name
@@ -292,18 +303,40 @@ func (r *ProjectRegistry) addInFolder(ctx context.Context, req ProjectRequest, f
 	if err != nil || canonical != dest || pathErr != nil || !os.SameFile(reserved, current) {
 		return cleanup(ErrProjectUnavailable)
 	}
-	if err := r.runGit(ctx, dest, args...); err != nil {
+	gitDir := dest
+	releaseAnchor := func() {}
+	if anchorWrite {
+		anchored, release, err := anchorNativeGit(parent, name, reserved)
+		if err != nil {
+			return cleanup(err)
+		}
+		releaseAnchor = sync.OnceFunc(release)
+		defer releaseAnchor()
+		gitDir = anchored
+	}
+	if err := r.runGit(ctx, gitDir, args...); err != nil {
+		releaseAnchor()
 		return cleanup(errors.Join(ErrProjectGit, err))
 	}
 	if err := ctx.Err(); err != nil {
+		releaseAnchor()
 		return cleanup(err)
 	}
 	current, pathErr = os.Lstat(dest)
 	if pathErr != nil || !os.SameFile(reserved, current) {
 		return cleanup(ErrProjectUnavailable)
 	}
+	if anchorWrite {
+		actual, err := filepath.EvalSymlinks(dest)
+		actualInfo, infoErr := reopenedDirectoryIdentity(dest)
+		if err != nil || actual != dest || infoErr != nil || !os.SameFile(reserved, actualInfo) {
+			releaseAnchor()
+			return cleanup(ErrProjectUnavailable)
+		}
+	}
 	p, err := r.register(dest)
 	if err != nil {
+		releaseAnchor()
 		return cleanup(err)
 	}
 	return p, nil
@@ -314,12 +347,7 @@ func (r *ProjectRegistry) register(folder string) (Project, error) {
 	if err != nil {
 		return Project{}, err
 	}
-	insideProject, err := filepath.Rel(folder, store)
-	if err != nil || filepath.IsLocal(insideProject) {
-		return Project{}, ErrProjectInput
-	}
-	insideStore, err := filepath.Rel(filepath.Dir(store), folder)
-	if err != nil || filepath.IsLocal(insideStore) {
+	if protectedProjectPath(folder, store) {
 		return Project{}, ErrProjectInput
 	}
 	p := Project{ID: projectID(folder), Name: filepath.Base(folder), Path: folder}
@@ -335,6 +363,21 @@ func (r *ProjectRegistry) register(folder string) (Project, error) {
 	}
 	_, err = filemerge.WriteFileAtomicPreservingParent(file, data, 0o600)
 	return p, err
+}
+
+// Distinct literal drive letters are not necessarily distinct volumes (SUBST).
+// Folder selections use canonical paths, and the Windows platform check does
+// not accept drive aliases. All other Rel errors are fail-closed.
+func projectPathContains(parent, child string) bool {
+	if distinctProjectVolumes(parent, child) {
+		return false
+	}
+	relative, err := filepath.Rel(parent, child)
+	return err != nil || filepath.IsLocal(relative)
+}
+
+func protectedProjectPath(folder, store string) bool {
+	return projectPathContains(folder, store) || projectPathContains(filepath.Dir(store), folder)
 }
 
 func validProjectName(name string) bool {

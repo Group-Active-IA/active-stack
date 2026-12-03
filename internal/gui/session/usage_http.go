@@ -15,8 +15,9 @@ import (
 
 type quotaResponse struct {
 	drivers.Quota
-	Available bool   `json:"available"`
-	Reason    string `json:"reason,omitempty"`
+	Available  bool   `json:"available"`
+	Reason     string `json:"reason,omitempty"`
+	ObservedAt int64  `json:"observedAt,omitempty"`
 }
 
 // ServeUsage protects usage and evidence with the normal local GUI auth router.
@@ -25,7 +26,11 @@ func (m *Manager) ServeUsage(w http.ResponseWriter, r *http.Request) {
 	case "GET /api/v1/usage":
 		m.mu.Lock()
 		providers := make([]Program, 0, len(m.drivers))
+		claude, hasClaude := m.claudeQuotaProgram()
 		for agent, driver := range m.drivers {
+			if hasClaude && agent == claudeAgentID {
+				continue
+			}
 			if _, ok := driver.(drivers.QuotaProvider); ok && driver.Capabilities().Quota {
 				if p, ok := m.programs[agent]; ok {
 					if _, err := exec.LookPath(p.Bin); err == nil {
@@ -33,6 +38,9 @@ func (m *Manager) ServeUsage(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 			}
+		}
+		if hasClaude {
+			providers = append(providers, claude)
 		}
 		m.mu.Unlock()
 		writeReply(w, struct {
@@ -44,10 +52,21 @@ func (m *Manager) ServeUsage(w http.ResponseWriter, r *http.Request) {
 		m.mu.Lock()
 		driver := m.drivers[agent]
 		closed := m.closed
+		claude := m.claudeQuota
 		m.mu.Unlock()
 		if closed {
 			writeReply(w, quotaResponse{Reason: "quota_closed"}, nil)
 			return
+		}
+		if agent == claudeAgentID {
+			if _, supported := m.claudeQuotaProgram(); supported {
+				if claude == nil {
+					writeReply(w, quotaResponse{Reason: "quota_unobserved"}, nil)
+				} else {
+					writeReply(w, claude.read(time.Now()), nil)
+				}
+				return
+			}
 		}
 		provider, ok := driver.(drivers.QuotaProvider)
 		if !ok || !driver.Capabilities().Quota {

@@ -1,6 +1,6 @@
 # Estado: fase de mejoras de la interfaz
 
-Rama de trabajo de G10: `ui08-codex-modelos-UI`, derivada de `main-UI` con G9 integrado. La fase 1 se trabajó en `ui-mejoras-UI`. Este archivo es la fuente de verdad para retomar ambas fases.
+Rama de trabajo de G11: `ui09-selector-cupo-claude-UI`, derivada de `main-UI` con G10 integrado. La fase 1 se trabajó en `ui-mejoras-UI`. Este archivo es la fuente de verdad para retomar ambas fases.
 
 ## Objetivo
 
@@ -283,7 +283,7 @@ Mensaje 2
 
 - **Base:** `9f05159`, merge de G9 ([PR #148](https://github.com/Group-Active-IA/active-stack/pull/148)). Rama `ui08-codex-modelos-UI`.
 - **Goal:** implementar el [contrato de G10](contrato-g10-codex-modelos.md), con evidencia del catálogo, el modelo y esfuerzo por chat y la consulta de cupo. Verificar en 390×844 y 1440×900 y publicar PR a `main-UI` con merge automático.
-- **Entrega:** [PR #149](https://github.com/Group-Active-IA/active-stack/pull/149) abierto a `main-UI` con merge automático, pendiente de CI y de la revisión obligatoria.
+- **Entrega:** [PR #149](https://github.com/Group-Active-IA/active-stack/pull/149) integrado en `main-UI` (`36ba8ff`) con los seis checks verdes. Se restauró la aprobación obligatoria tras la excepción autorizada.
 - **Pruebas:** regresiones en rojo y verde para catálogo paginado, filtrado, par modelo/esfuerzo inválido, consultas concurrentes, preservación de los valores del agente, recuperación tras cambio de catálogo y cupo ausente frente a cero. Windows pasó `go test -p 4 ./internal/gui/... ./internal/app/... ./web/...` con `ACTIVE_STACK_REQUIRE_WEB=1`, `go vet ./...`, 183 pruebas web en 29 archivos, chequeo de tipos y build. Vite informó el aviso de tamaño del bundle (604,00 kB).
 - **App compilada (Windows y Chrome):** se comprobó a 390×844 y 1440×900 con un proyecto Git y `app-server` sintético local basado en los esquemas generados por Codex CLI `0.171.0-alpha.13.2`. El catálogo de dos páginas ocultó un modelo, mostró esfuerzos por modelo y limpió el esfuerzo al cambiar de modelo. Se abrió el chat con opciones explícitas y Detalles reflejó el modelo y esfuerzo confirmados por el doble. Uso distinguió dos ventanas, una ausente, 0 % observado y respuesta sin ventanas. La validación no usó una cuenta de suscripción.
 - **Revisión visual:** cero desbordes, errores de consola y solicitudes fallidas. Se agrandó el texto de restablecimiento tras la primera pasada. Impeccable solo conservó los avisos de Inter (tipografía aprobada) y las tarjetas existentes de selección de carpeta dentro del alta. Las capturas de Sesiones se centran en los controles y los detalles; se ocultó la ruta temporal.
@@ -293,6 +293,23 @@ Mensaje 2
 | Modelos y esfuerzo | [Móvil](evidencia/g10/390-modelos.png) | [Escritorio](evidencia/g10/1440-modelos.png) |
 | Modelo y esfuerzo efectivos | [Móvil](evidencia/g10/390-modelo-efectivo.png) | [Escritorio](evidencia/g10/1440-modelo-efectivo.png) |
 | Ventanas de cupo | [Móvil](evidencia/g10/390-cupo.png) | [Escritorio](evidencia/g10/1440-cupo.png) |
+
+## G11 · Selector nativo de carpeta y cupo de Claude (paso 9)
+
+- **Base:** `36ba8ff`, merge de G10 ([PR #149](https://github.com/Group-Active-IA/active-stack/pull/149)). Rama `ui09-selector-cupo-claude-UI`.
+- **Goal:** completar el selector nativo y el cupo de Claude tras aprobación de la [revisión de seguridad previa U-3/U-6](revision-seguridad-g11-selector-cupo-claude.md). Verificar la app compilada, registrar evidencia y publicar PR a `main-UI` con merge automático.
+- **Aprobación ALTO:** ambos flujos aprobados por el usuario el 2026-12-03 (`6544e22`), con los controles de la revisión previa.
+- **Selector:** el diálogo real de Windows devolvió selecciones al panel; se inspeccionaron sin registrar esas carpetas. También se comprobó la expiración del diálogo y el acceso al explorador dentro de HOME. En una compilación de verificación con un selector de fixture se inspeccionó un repositorio descartable fuera de HOME, se comprobó que seguía sin registrar y se confirmó el alta sin modificar sus archivos. En Windows no había un segundo volumen local para verificar la selección visual.
+- **Escrituras fuera de HOME:** el selector permite abrir carpetas. Para crear o clonar, Linux requiere un cwd anclado a un descriptor de directorio en procfs. En Windows, el manejo por ruta no es suficiente en volúmenes que admiten puntos de reanálisis, incluido NTFS. Esos destinos, y macOS, mantienen el fallback para escrituras dentro de HOME. La UI informa cuando no puede usar un destino de escritura externo. [Indicadores del volumen en Windows](https://learn.microsoft.com/windows/win32/api/fileapi/nf-fileapi-getvolumeinformationbyhandlew)
+- **Cupo de Claude:** en la app compilada, Chrome/Windows a 390×844 y 1440×900, un doble local de la CLI invocó el colector desde Git Bash con un ejecutable en una ruta con espacios. Se comprobó consentimiento desactivado de inicio, 48 % restante para 5 h, 0 % para 7 d, fecha de observación y `settings.json` preexistente intacto. Falta repetir con una suscripción real, y probar los diálogos en macOS/Linux. Las capturas ocultan las rutas de prueba. Los recorridos positivos no mostraron errores de consola, fallos HTTP ni desborde; Impeccable conservó el aviso de Inter y las tarjetas existentes del selector de carpeta.
+- **Pruebas:** Windows pasó `go test -p 4 ./internal/gui/... ./internal/app/... ./web/...` con `ACTIVE_STACK_REQUIRE_WEB=1`, `go vet ./...`, 191 pruebas web, chequeo de tipos y build. Se compilaron las pruebas del backend para Linux amd64 y macOS arm64. La regresión de Git con sustitución de directorio en Linux se ejecuta en CI.
+- **Entrega:** [PR #150](https://github.com/Group-Active-IA/active-stack/pull/150) abierto a `main-UI` con merge automático, pendiente de CI y de la revisión obligatoria.
+
+| Pantalla | 390×844 | 1440×900 |
+|---|---|---|
+| Alta e inspección de carpeta externa | [Móvil](evidencia/g11/390-selector-nativo.png) | [Escritorio](evidencia/g11/1440-selector-nativo.png) |
+| Consentimiento por terminal | [Móvil](evidencia/g11/390-consentimiento.png) | [Escritorio](evidencia/g11/1440-consentimiento.png) |
+| Cupo observado de Claude | [Móvil](evidencia/g11/390-cupo-claude.png) | [Escritorio](evidencia/g11/1440-cupo-claude.png) |
 
 ## Punto de reanudación de la fase 1 (histórico)
 

@@ -54,7 +54,17 @@
 
 .campo input { text-overflow: ellipsis; }
 
-.campo button { flex: none; }
+.elegirCarpeta,
+.esperaNativa {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--as-space-2);
+}
+
+.esperaNativa { margin-block-end: var(--as-space-3); }
+
+.elegirCarpeta button { min-height: 44px; }
 
 .comprobaciones > div {
   display: grid;

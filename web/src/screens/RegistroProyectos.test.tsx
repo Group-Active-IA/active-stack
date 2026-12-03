@@ -68,6 +68,92 @@ describe("registro de proyectos", () => {
     expect(JSON.parse(enviar.mock.calls[1]?.[1]?.body)).toEqual({ action: "create", path: "", name: "demo", confirmed: true });
   });
 
+  it("inspecciona y registra una carpeta nativa con el identificador y nunca con la ruta mostrada", async () => {
+    const enviar = vi.fn()
+      .mockResolvedValueOnce(Response.json({path:"D:\\trabajo\\demo", selection:"permiso-de-prueba"}))
+      .mockResolvedValueOnce(Response.json({git:true, openSpec:false, foundation:false,
+        gitInfo:{available:true, branch:"nativa", detached:false, worktrees:1},
+        checks:[{id:"git", status:"present", source:".git"}],
+      }))
+      .mockResolvedValueOnce(Response.json({id:"native-id", name:"demo", path:"D:\\trabajo\\demo"}));
+    render(<ProveedorIdioma inicial="es"><RegistroProyectos enviar={enviar} /></ProveedorIdioma>);
+    fireEvent.click(screen.getByRole("button", {name:"Elegir carpeta del sistema"}));
+    expect(await screen.findByText("nativa")).toBeDefined();
+    expect(enviar.mock.calls.map(([route, options]) => [route, options.method, JSON.parse(options.body)])).toEqual([
+      ["/api/v1/projects/native-directory","POST",{action:"open"}],
+      ["/api/v1/projects/inspect","POST",{selection:"permiso-de-prueba"}],
+    ]);
+    fireEvent.click(screen.getByRole("button", {name:"Agregar al panel"}));
+    expect(JSON.parse(enviar.mock.calls[2]?.[1].body)).toEqual({action:"open", selection:"permiso-de-prueba", confirmed:true});
+    await vi.waitFor(() => expect(location.hash).toBe("#/proyectos/native-id/resumen"));
+  });
+
+  it("trata la cancelación nativa como neutra y explica cuándo usar el selector del panel", async () => {
+    const enviar = vi.fn()
+      .mockResolvedValueOnce(Response.json({cancelled:true}))
+      .mockResolvedValueOnce(Response.json({error:"native_picker_unavailable"}, {status:503}))
+      .mockResolvedValueOnce(Response.json({path:"", display:"/home", children:[]}));
+    render(<ProveedorIdioma inicial="es"><RegistroProyectos enviar={enviar} /></ProveedorIdioma>);
+    fireEvent.click(screen.getByRole("button", {name:"Elegir carpeta del sistema"}));
+    await vi.waitFor(() => expect(screen.queryByRole("button", {name:"Cancelar selección"})).toBeNull());
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(screen.getByRole("button", {name:"Elegir carpeta del sistema"}));
+    expect((await screen.findByRole("alert")).textContent).toContain("Usá «Elegir carpeta» para buscar dentro de tu carpeta personal.");
+    fireEvent.click(screen.getByRole("button", {name:"Elegir carpeta"}));
+    expect(await screen.findByText("/home")).toBeDefined();
+  });
+
+  it("revoca el permiso nativo al cambiar la operación antes de confirmar", async () => {
+    const enviar = vi.fn()
+      .mockResolvedValueOnce(Response.json({path:"/destino", selection:"permiso-de-clon"}))
+      .mockResolvedValueOnce(new Response(null,{status:204}));
+    render(<ProveedorIdioma inicial="es"><RegistroProyectos enviar={enviar} /></ProveedorIdioma>);
+    fireEvent.click(screen.getByRole("button", {name:/Clonar repositorio/}));
+    fireEvent.click(screen.getByRole("button", {name:"Elegir carpeta del sistema"}));
+    expect(await screen.findByDisplayValue("/destino")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", {name:/Crear carpeta nueva/}));
+    expect(enviar.mock.calls.map(([route, options]) => [route, options.method, JSON.parse(options.body)])).toEqual([
+      ["/api/v1/projects/native-directory","POST",{action:"clone"}],
+      ["/api/v1/projects/native-directory/revoke","POST",{selection:"permiso-de-clon"}],
+    ]);
+    expect(screen.queryByDisplayValue("/destino")).toBeNull();
+  });
+
+  it("cancela el selector del sistema y descarta un permiso recibido tarde", async () => {
+    let responder: (response: Response) => void = () => {};
+    const enviar = vi.fn()
+      .mockImplementationOnce(() => new Promise<Response>(resolve => { responder = resolve; }))
+      .mockResolvedValueOnce(new Response(null,{status:204}));
+    render(<ProveedorIdioma inicial="es"><RegistroProyectos enviar={enviar} /></ProveedorIdioma>);
+    fireEvent.click(screen.getByRole("button", {name:"Elegir carpeta del sistema"}));
+    fireEvent.click(await screen.findByRole("button",{name:"Cancelar selección"}));
+    expect(enviar.mock.calls[0]?.[1].signal.aborted).toBe(true);
+    responder(Response.json({path:"/externa", selection:"permiso-tardio"}));
+    await vi.waitFor(() => expect(enviar.mock.calls[1]?.[0]).toBe("/api/v1/projects/native-directory/revoke"));
+    expect(screen.queryByDisplayValue("/externa")).toBeNull();
+    expect(screen.getByRole("button", {name:"Elegir carpeta del sistema"})).toBe(document.activeElement);
+  });
+
+  it("mantiene la confirmación de clonación y conserva el selector personal si el destino externo no se puede anclar", async () => {
+    const enviar = vi.fn()
+      .mockResolvedValueOnce(Response.json({path:"/destino", selection:"permiso-de-clon"}))
+      .mockResolvedValueOnce(Response.json({error:"native_write_unavailable"}, {status:422}))
+      .mockResolvedValueOnce(new Response(null,{status:204}));
+    render(<ProveedorIdioma inicial="es"><RegistroProyectos enviar={enviar} /></ProveedorIdioma>);
+    fireEvent.click(screen.getByRole("button", {name:/Clonar repositorio/}));
+    fireEvent.change(screen.getByLabelText("URL del repositorio"),{target:{value:"https://example.test/local.git"}});
+    fireEvent.click(screen.getByRole("button", {name:"Elegir carpeta del sistema"}));
+    expect(await screen.findByDisplayValue("/destino")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", {name:"Continuar"}));
+    expect(enviar).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button",{name:"Confirmar"}));
+    expect(JSON.parse(enviar.mock.calls[1]?.[1].body)).toEqual({
+      action:"clone", selection:"permiso-de-clon", url:"https://example.test/local.git", confirmed:true,
+    });
+    expect((await screen.findByRole("alert")).textContent).toContain("dentro de tu carpeta personal para crear o clonar");
+    expect(screen.getByRole("button",{name:"Elegir carpeta"})).toBeDefined();
+  });
+
   it("expone un enlace compartible al resumen del proyecto", async () => {
     const enviar = vi.fn().mockResolvedValue(Response.json({ installedAgents: 0, projects: [
       { id: "id", name: "demo", path: "/home/demo", available: true, team: false,

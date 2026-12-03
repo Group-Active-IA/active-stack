@@ -126,6 +126,7 @@ func runGUI(args []string, env guiEnv) int {
 	programs := providers.TerminalPrograms(c)
 	guiPreferences, preferenceHandler := providers.GUIPreferences(env.home, programs)
 	terminals := session.NewManager(projects, programs, session.NewContentStore(env.home))
+	terminals.ConfigureClaudeQuota(env.home)
 	projects.UseDashboardSessions(terminals)
 	terminals.ConfigurePreferences(guiPreferences)
 	defer terminals.Close()
