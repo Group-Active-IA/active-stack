@@ -347,6 +347,12 @@ Mensaje 2
 /goal Ejecutá G13, paso 11 de docs/gui/Estado.md y de la sección 6.3 del informe unificado. Desde origin/main-UI actualizado, definí U-30 y U-32 con el responsable, contrastá el Figma con barra, Proyectos, Fundación, Sesiones y Uso, y acordá el alcance de las propuestas pendientes antes de aplicar cambios.
 ```
 
+## G13 · Alineación con Figma (paso 11)
+
+- **Base y rama:** `ui11-alineacion-figma-UI` desde `origin/main-UI` en `3d359cd`, merge del [PR #151](https://github.com/Group-Active-IA/active-stack/pull/151).
+- **Acuerdo de alcance:** U-30, U-32 y ODD aprobados por el responsable el 3 de diciembre de 2026. Las cinco fichas, las capturas de base y el orden de las propuestas están en [Alineación G13](alineacion-g13.md).
+- **Punto de reanudación:** etapa de definición y contraste cerrada. La primera intervención acordada es tarjetas de ejemplo y alta modal. Al verificar la implementación, comparar cada pantalla con el nodo de Figma y solicitar revisión de otra persona.
+
 ## Punto de reanudación de la fase 1 (histórico)
 
 - **Goals cerrados:** G0, G2, G3, G4, G5 y G6.
