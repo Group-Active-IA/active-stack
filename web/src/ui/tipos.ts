@@ -1,1 +1,1 @@
-export type Tono = "ok" | "atencion" | "error" | "info";
+export type Tono = "ok" | "atencion" | "error" | "info" | "neutro";

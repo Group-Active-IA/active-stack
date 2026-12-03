@@ -8,7 +8,11 @@
   padding: var(--as-space-4);
 }
 
-.panel { max-width: 60rem; }
+.panel {
+  --modelos-max: 60rem;
+  max-width: var(--modelos-max);
+  box-shadow: var(--as-shadow-card);
+}
 .ayuda { color: var(--as-color-text-muted); }
 
 .fases { margin-bottom: var(--as-space-4); }
@@ -22,7 +26,7 @@
 }
 
 .fase:last-child { border-bottom: none; }
-.dialogo { width: min(90vw, 29rem); }
+.dialogo { width: min(90vw, var(--as-dialog-sm)); }
 .acciones {
   display: flex;
   flex-wrap: wrap;
@@ -30,6 +34,6 @@
   gap: var(--as-space-3);
 }
 
-@media (max-width: 43.75rem) {
+@media (--as-movil) {
   .fase { grid-template-columns: minmax(0, 1fr); }
 }

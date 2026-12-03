@@ -30,10 +30,21 @@
   cursor: pointer;
 }
 
+.arbol summary:hover {
+  background: var(--as-color-surface-sunken);
+}
+
 .arbol button {
   width: 100%;
   justify-content: start;
   text-align: start;
+}
+
+@media (--as-movil) {
+  .arbol summary,
+  .arbol button {
+    min-height: var(--as-size-touch);
+  }
 }
 
 .markdown,
@@ -136,7 +147,7 @@
 .diagrama :global(.dg .dg-edge-label-box),
 .diagrama :global(.dg .dg-git-branch-box) { fill: var(--as-color-surface-sunken); }
 
-.dialogo { width: min(90vw, 29rem); }
+.dialogo { width: min(90vw, var(--as-dialog-sm)); }
 
 .acciones {
   display: flex;
@@ -146,6 +157,6 @@
   gap: var(--as-space-3);
 }
 
-@media (max-width: 43.75rem) {
+@media (--as-movil) {
   .lector { grid-template-columns: minmax(0, 1fr); }
 }

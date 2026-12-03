@@ -1,5 +1,7 @@
-// Comprobación de estilos: los CSS de la interfaz no definen colores, fuentes ni
-// medidas de espaciado o radio por su cuenta; todo sale de design-system/tokens.css.
+import { consultaBreakpoint } from "./breakpoints.ts";
+
+// Las dimensiones compartidas salen del sistema de diseño. Las particulares
+// de una pantalla se nombran como propiedades personalizadas cerca de su uso.
 
 export interface Infraccion {
   archivo: string;
@@ -9,6 +11,7 @@ export interface Infraccion {
 }
 
 const PROPIEDADES_DE_MEDIDA = /^(padding|margin|gap|row-gap|column-gap|border-radius|border-(top|bottom)-(left|right)-radius)(-[a-z]+)?$/;
+const PROPIEDADES_DE_TAMANO = /^(?:(?:min-|max-)?(?:width|height|inline-size|block-size)|font-size|letter-spacing)$/;
 const COLOR_HEX = /#[0-9a-fA-F]{3,8}\b/;
 const COLOR_FUNCION = /\b(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color)\(/;
 const MEDIDA_LITERAL = /(?<![\w.-])(\d*\.?\d+)(px|rem|em)\b/g;
@@ -27,8 +30,16 @@ function quitarFontFace(texto: string): string {
 export function revisarCss(archivo: string, texto: string): Infraccion[] {
   const limpio = quitarFontFace(quitarComentarios(texto));
   const infracciones: Infraccion[] = [];
+  const declaraciones = limpio.replace(/@media\s*([^{}]+)\{/g, (consulta, condicion: string, indice: number) => {
+    const valor = condicion.trim();
+    if (/(?:\b(?:width|height)\b|--as-)/.test(valor) && !consultaBreakpoint(valor)) {
+      const linea = limpio.slice(0, indice).split("\n").length;
+      infracciones.push({ archivo, linea, propiedad: "@media", motivo: "usar un breakpoint de styles/breakpoints.ts" });
+    }
+    return consulta.replace(/[^\n{]/g, " ");
+  });
   const declaracion = /([a-zA-Z-]+)\s*:\s*([^;{}]+)/g;
-  for (let m = declaracion.exec(limpio); m !== null; m = declaracion.exec(limpio)) {
+  for (let m = declaracion.exec(declaraciones); m !== null; m = declaracion.exec(declaraciones)) {
     const propiedad = (m[1] ?? "").toLowerCase();
     const valor = (m[2] ?? "").trim();
     const linea = limpio.slice(0, m.index).split("\n").length;
@@ -39,14 +50,15 @@ export function revisarCss(archivo: string, texto: string): Infraccion[] {
     if ((propiedad === "font-family" || propiedad === "font") && !heredada && !valor.includes("var(--as-font")) {
       marcar("fuente literal: usar var(--as-font-*)");
     }
-    if (PROPIEDADES_DE_MEDIDA.test(propiedad)) {
+    if (PROPIEDADES_DE_MEDIDA.test(propiedad) || PROPIEDADES_DE_TAMANO.test(propiedad)) {
       for (const medida of valor.matchAll(MEDIDA_LITERAL)) {
         const numero = Number(medida[1]);
         const unidad = medida[2];
         if (numero === 0 || (numero === 1 && unidad === "px")) continue;
-        marcar(`medida literal ${medida[0]}: usar var(--as-space-*) o var(--as-radius-*)`);
+        marcar(`medida literal ${medida[0]}: usar un token o una dimensión local con nombre`);
       }
     }
+    if (propiedad === "font-weight" && /^\d/.test(valor)) marcar("peso literal: usar var(--as-weight-*)");
   }
   return infracciones;
 }

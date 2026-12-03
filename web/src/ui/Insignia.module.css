@@ -2,7 +2,8 @@
   display: inline-flex;
   align-items: center;
   gap: var(--as-space-1);
-  padding: 0 var(--as-space-2);
+  min-block-size: var(--as-size-badge);
+  padding: 1px var(--as-space-2);
   border-radius: var(--as-radius-pill);
   font-size: var(--as-text-xs);
   font-weight: var(--as-weight-medium);
@@ -26,4 +27,9 @@
 .info {
   background: var(--as-color-info-bg);
   color: var(--as-color-info);
+}
+
+.neutro {
+  background: var(--as-color-surface-sunken);
+  color: var(--as-color-text-secondary);
 }

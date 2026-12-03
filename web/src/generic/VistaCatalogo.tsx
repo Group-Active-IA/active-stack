@@ -38,7 +38,7 @@ function VistaGenerica({ entrada, ranura }: PropsVista) {
   return (
     <article className={estilos[ranura]}>
       <header className={estilos.encabezado}>
-        <span className={estilos.iniciales} aria-hidden="true">{entrada.id.slice(0, 2).toUpperCase()}</span>
+        <span className={estilos.iniciales} data-tipo={entrada.type} aria-hidden="true">{entrada.id.slice(0, 2).toUpperCase()}</span>
         <div>
           <h2>{nombre}</h2>
           {agentes && <small className={estilos.agentes}>{agentes}</small>}

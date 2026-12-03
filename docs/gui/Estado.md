@@ -318,7 +318,34 @@ Mensaje 2
 - **Base y rama:** `3356fa4`, merge de G11, verificado contra GitHub y `origin/main-UI`. Rama `ui10-pulido-regresion-UI`.
 - **Contrato:** el shell móvil muestra marca, menú e idioma en la cabecera y mantiene el indicador local en el menú abierto. Escape cierra el menú y devuelve el foco. Proyectos y Configuración conservan la selección en sus rutas auxiliares. El alta por intención empieza por la consigna, conserva el borrador al alternar ejemplos y pide nombre y destino al avanzar. La confirmación de Sesiones describe el destino que se va a usar. Agentes y Operaciones conservan las lecturas del disco vigentes y reutilizan observaciones recientes de sesión. Se aplica el sistema de diseño `system-only`, revisión 3.
 - **E-m3:** Agentes y Operaciones comparten la lectura de máquina. Las consultas de estado de Claude y Codex se ejecutan a la vez y se reutilizan por 15 segundos para el mismo HOME y ejecutable, incluso tras un timeout. Catálogo de binarios, dependencias, registro de instalación y backups se siguen leyendo en cada pedido. Prueba HTTP autenticada de la app compilada con HOME descartable y CLIs locales de prueba de 1,2 s por consulta. Base: 2560/2500/2504 ms, tres consultas por CLI. G12: 1262/77/76 ms, una por CLI. Con ambos CLI agotando el plazo, G12 volvió con estado desconocido en 2047/76/73 ms. `go test` dirigido y `go vet` de GUI y app verdes. Windows local carece de compilador C para repetir con `-race`.
-- **En curso:** terminar pulido web, verificaciones de regresión, capturas y publicación del PR a `main-UI`.
+- **Ya resuelto en la base:** Configuración se marcaba como sección actual en Modelos por fase (NAV-12). La pantalla de ruta pendiente ya no se alcanzaba (NAV-19). G4 dejó el foco contextual de la barra (VIS-23) y G6 compartió el estado sin proyecto (VIS-27), incorporó la ruta, la recarga y el acceso a Sesiones en Resumen. El árbol de Documentos ya usaba el botón compartido para archivos.
+- **Navegación (NAV-12/19, VIS-14/15/22/24, M-16/22 y E-m1):** se distingue el destino activo incluso al pasar el cursor y se marca Proyectos en las rutas Nuevo e Intención. Escape cierra el menú móvil y devuelve el foco. La cabecera cerrada mide 78 px a 390 px de ancho (176,5 px hasta el contenido en la base). Menú e idioma conservan áreas de al menos 44×44 px. Se retiraron los textos de la ruta pendiente.
+- **Alta y Sesiones (M-01/21 y E-m5):** primero la consigna y «Empezar», con tres ejemplos y acceso a abrir carpeta o clonar. Los ejemplos editados y la consigna propia sobreviven al alternar durante el alta. Los datos de destino aparecen al avanzar y reciben foco. En Sesiones cada opción tiene su propia confirmación. Las tarjetas de ejemplo del Figma quedan para la alineación del paso 11.
+- **Sistema visual e i18n (NAV-17, VIS-09/10/16–18/20–22/25/26/28–31):** mensajes ES/EN en el diccionario común y parámetros tipados. Puntos de corte compartidos y linter de medidas, cobertura de contraste ampliada, iconos por acción, insignias neutras y estados de archivo legibles, título de Catálogo con ajuste de línea, detalles de Documentos con hover, estados de carga sin giro con movimiento reducido, y elevación de diálogos. Actualizado el [catálogo portable](../../design-system/components.html). Política `system-only` y revisión 3 aprobada.
+- **Pruebas en Windows:** `go test ./internal/gui/... ./internal/app/... ./web/...` con `ACTIVE_STACK_REQUIRE_WEB=1`, y `go vet` en esos paquetes, verdes. Web: 211 pruebas en 29 archivos, typecheck y build verdes. Vite avisó por el tamaño del bundle principal (629,49 kB minificado).
+- **App compilada:** Chrome con HOME descartable y puerto 17622. La prueba abrió el menú móvil, comprobó Escape y el foco, cambió ES/EN, alternó borradores y ejemplos, creó un proyecto de prueba desde la consigna, abrió un documento, y verificó las dos confirmaciones de carpeta. También recorrió Catálogo, Resumen, Agentes, Operaciones y Modelos por fase. Cero errores, advertencias de consola, fallos HTTP y desborde horizontal en las vistas capturadas a ambos tamaños. Las capturas ocultan las rutas locales de prueba.
+- **Validaciones pendientes:** teléfono físico y macOS. Impeccable reportó cero antipatrones y un aviso de color computado en la galería portable. Su petición sin sesión a la GUI compilada recibió HTTP 403. La comprobación visual del panel usó Chrome autenticado en un perfil descartable.
+- **Entrega:** PR de `ui10-pulido-regresion-UI` a `main-UI`. Para integrar se exige una aprobación de otra persona y la CI requerida.
+
+### Capturas de G12
+
+| Pantalla | 390×844 | 1440×900 |
+|---|---|---|
+| Proyectos y cabecera | [Móvil](evidencia/g12/390-proyectos.png) · [menú abierto](evidencia/g12/390-menu-movil.png) | [Escritorio](evidencia/g12/1440-proyectos.png) |
+| Alta por intención | [Consigna](evidencia/g12/390-intencion.png) · [destino](evidencia/g12/390-destino.png) | [Consigna](evidencia/g12/1440-intencion.png) · [destino](evidencia/g12/1440-destino.png) |
+| Confirmación de carpeta en Sesiones | [Móvil](evidencia/g12/390-confirmacion-carpeta.png) | [Escritorio](evidencia/g12/1440-confirmacion-carpeta.png) |
+| Resumen | [Móvil](evidencia/g12/390-resumen.png) | [Escritorio](evidencia/g12/1440-resumen.png) |
+| Documentos | [Móvil](evidencia/g12/390-documentos.png) | [Escritorio](evidencia/g12/1440-documentos.png) |
+| Catálogo | [Móvil](evidencia/g12/390-catalogo.png) | [Escritorio](evidencia/g12/1440-catalogo.png) |
+| Agentes | [Móvil](evidencia/g12/390-agentes.png) | [Escritorio](evidencia/g12/1440-agentes.png) |
+| Operaciones | [Móvil](evidencia/g12/390-operaciones.png) | [Escritorio](evidencia/g12/1440-operaciones.png) |
+| Modelos por fase | [Móvil](evidencia/g12/390-modelos.png) | [Escritorio](evidencia/g12/1440-modelos.png) |
+
+**Siguiente goal (paso 11, después del merge):**
+
+```text
+/goal Ejecutá G13, paso 11 de docs/gui/Estado.md y de la sección 6.3 del informe unificado. Desde origin/main-UI actualizado, definí U-30 y U-32 con el responsable, contrastá el Figma con barra, Proyectos, Fundación, Sesiones y Uso, y acordá el alcance de las propuestas pendientes antes de aplicar cambios.
+```
 
 ## Punto de reanudación de la fase 1 (histórico)
 

@@ -23,14 +23,14 @@
 }
 
 .md {
-  min-height: 2.75rem;
-  min-width: 2.75rem;
+  min-height: var(--as-size-touch);
+  min-width: var(--as-size-touch);
   padding: var(--as-space-2) var(--as-space-4);
 }
 
 .sm {
-  min-height: 2.25rem;
-  min-width: 2.25rem;
+  min-height: var(--as-size-control-compact);
+  min-width: var(--as-size-control-compact);
   padding: var(--as-space-1) var(--as-space-3);
 }
 
@@ -121,18 +121,11 @@
   flex: none;
 }
 
-.giro {
-  flex: none;
-  width: var(--as-space-4);
-  height: var(--as-space-4);
-  border: 2px solid currentColor;
-  border-inline-end-color: transparent;
-  border-radius: var(--as-radius-pill);
-  animation: girar 0.9s linear infinite;
-}
-
-@keyframes girar {
-  to { transform: rotate(360deg); }
+@media (pointer: coarse) {
+  .sm:not(.enlace) {
+    min-height: var(--as-size-touch);
+    min-width: var(--as-size-touch);
+  }
 }
 
 @media (forced-colors: active) {

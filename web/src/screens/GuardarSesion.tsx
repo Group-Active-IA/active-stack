@@ -4,22 +4,10 @@ import { Aviso, Boton } from "../ui";
 import { terminalAPI } from "./terminalApi";
 import estilos from "./SesionesTerminal.module.css";
 
-const textos = {
-  es:{titulo:"Guardado de la sesión", guardar:"Guardar copia del contenido en este proyecto",
-    nota:"Se conservan los metadatos. La copia guarda hasta 256 KiB de salida desde que se activa.",
-    borrar:"Borrar copia del contenido", confirmar:"Borrar la copia", aviso:"Se eliminará la copia del proyecto y se desactivará el guardado.",
-    cancelar:"Volver", error:"No se pudo actualizar el guardado.", listo:"Se borró la copia guardada."},
-  en:{titulo:"Session storage", guardar:"Save a copy of this project's terminal output",
-    nota:"Session metadata is retained. Up to 256 KiB of output is saved after you enable recording.",
-    borrar:"Delete saved content", confirmar:"Delete the copy", aviso:"The project copy will be deleted and recording will turn off.",
-    cancelar:"Back", error:"Session storage could not be updated.", listo:"The saved copy was deleted."},
-} as const;
-
 export function GuardarSesion({projectId, activo, alCambiar}: {
   projectId:string; activo:boolean; alCambiar:(activo:boolean, borrada?:boolean)=>void;
 }) {
-  const {idioma} = useIdioma();
-  const t = textos[idioma];
+  const { t } = useIdioma();
   const dialogo = useRef<HTMLDialogElement>(null);
   const [ocupado,setOcupado] = useState(false);
   const [error,setError] = useState(false);
@@ -41,19 +29,19 @@ export function GuardarSesion({projectId, activo, alCambiar}: {
   }
 
   return <section className={estilos.panel}>
-    <h2>{t.titulo}</h2>
+    <h2>{t("guardarSesion.titulo")}</h2>
     <label className={estilos.guardar}><input type="checkbox" checked={activo} disabled={ocupado}
-      onChange={e => void actualizar(e.target.checked)} />{t.guardar}</label>
-    <p>{t.nota}</p>
-    <Boton disabled={ocupado} onClick={() => dialogo.current?.showModal()}>{t.borrar}</Boton>
-    {error && <Aviso tono="error">{t.error}</Aviso>}
-    {borrada && <p role="status">{t.listo}</p>}
+      onChange={e => void actualizar(e.target.checked)} />{t("guardarSesion.guardar")}</label>
+    <p>{t("guardarSesion.nota")}</p>
+    <Boton disabled={ocupado} onClick={() => dialogo.current?.showModal()}>{t("guardarSesion.borrar")}</Boton>
+    {error && <Aviso tono="error">{t("guardarSesion.error")}</Aviso>}
+    {borrada && <p role="status">{t("guardarSesion.listo")}</p>}
     <dialog ref={dialogo} aria-labelledby="borrar-terminal-titulo">
-      <h2 id="borrar-terminal-titulo">{t.confirmar}</h2>
-      <p>{t.aviso}</p>
+      <h2 id="borrar-terminal-titulo">{t("guardarSesion.confirmar")}</h2>
+      <p>{t("guardarSesion.aviso")}</p>
       <div className={estilos.sesiones}>
-        <Boton disabled={ocupado} onClick={() => dialogo.current?.close()}>{t.cancelar}</Boton>
-        <Boton variante="peligro" enCurso={ocupado} onClick={() => void actualizar(false,true)}>{t.borrar}</Boton>
+        <Boton disabled={ocupado} onClick={() => dialogo.current?.close()}>{t("accion.volver")}</Boton>
+        <Boton variante="peligro" enCurso={ocupado} onClick={() => void actualizar(false,true)}>{t("guardarSesion.borrar")}</Boton>
       </div>
     </dialog>
   </section>;

@@ -175,6 +175,7 @@ it("warns about a shared folder and confirms an isolated worktree without changi
   expect((screen.getByRole("radio", {name:"Crear un worktree separado"}) as HTMLInputElement).checked).toBe(true);
   fireEvent.click(screen.getByRole("button", {name:"Revisar y continuar"}));
   expect(screen.getByRole("dialog")).toBeDefined();
+  expect(screen.getByText("El worktree y la rama se conservan al cerrar la sesión.")).toBeDefined();
   expect(fetcher).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole("button", {name:"Abrir sesión"}));
   expect(await screen.findByText(/\/worktrees\/fixture · active-stack\/gui-fixture/)).toBeDefined();
@@ -183,6 +184,18 @@ it("warns about a shared folder and confirms an isolated worktree without changi
       projectId:"project", agent:"codex", directoryChoice:"isolated", allowShared:false, columns:74, rows:29,
     }),
   }));
+});
+
+it("confirma la carpeta actual sin anunciar un worktree", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json({
+    ...vista, workspace:{directory:"/fixture", branch:"main", shared:0, createAllowed:true},
+  })));
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  fireEvent.click(await screen.findByRole("button", {name:"Nueva sesión"}));
+  fireEvent.click(screen.getByRole("radio", {name:"Usar la carpeta actual"}));
+  fireEvent.click(screen.getByRole("button", {name:"Revisar y continuar"}));
+  expect(screen.getByText("La sesión se abre en la carpeta del proyecto.")).toBeDefined();
+  expect(screen.queryByText("El worktree y la rama se conservan al cerrar la sesión.")).toBeNull();
 });
 
 it("preserves last selected terminal on a fresh mount and defaults recording to off", async () => {

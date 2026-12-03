@@ -1,0 +1,13 @@
+/* Dimensiones compartidas de la interfaz, expresadas sobre la revisión 3. */
+:root {
+  --as-size-icon: 1rem;
+  --as-size-touch: 2.75rem;
+  --as-size-control-compact: 2.25rem;
+  --as-size-badge: 1.25rem;
+  --as-text-input-mobile: 1rem;
+  --as-weight-semibold: 600;
+  --as-content-max: 68rem;
+  --as-dialog-sm: 29rem;
+  --as-dialog-lg: 42rem;
+  --as-tracking-caps: 0.06em;
+}

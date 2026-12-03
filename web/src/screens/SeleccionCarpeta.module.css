@@ -49,8 +49,17 @@
 }
 
 .dialogo {
-  width: min(92%, 38rem);
+  --selector-carpeta-width: 38rem;
+  width: min(92%, var(--selector-carpeta-width));
   overflow-wrap: anywhere;
+}
+
+.dialogo h3 {
+  font-size: var(--as-text-lg);
+}
+
+.dialogo > p {
+  margin-block: var(--as-space-2);
 }
 
 .botones {
@@ -58,10 +67,17 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--as-space-2);
+  margin-block-start: var(--as-space-3);
 }
 
-@media(max-width: 800px) {
+@media (--as-contenido-estrecho) {
   .columnas {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (--as-movil) {
+  .tarjeta fieldset label {
+    min-height: var(--as-size-touch);
   }
 }

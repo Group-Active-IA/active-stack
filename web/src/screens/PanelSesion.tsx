@@ -15,27 +15,13 @@ export interface ControlPanelSesion {
   enfocarAccion: () => void;
 }
 
-const textos = {
-  es: {
-    panel: "Información de la sesión", accion: "Acción", detalles: "Detalles",
-    agente: "Agente", carpeta: "Carpeta", rama: "Rama", ficha: "Unidad de trabajo",
-    modo: "Modo de trabajo", fundacion: "Pedido de fundación", sinAccion: "Gestioná los pedidos del agente en la terminal.",
-  },
-  en: {
-    panel: "Session information", accion: "Action", detalles: "Details",
-    agente: "Agent", carpeta: "Folder", rama: "Branch", ficha: "Work item",
-    modo: "Work mode", fundacion: "Foundation request", sinAccion: "Handle agent requests in the terminal.",
-  },
-} as const;
-
 export function PanelSesion({ sesion, acciones, detalles, ref }: {
   sesion: DatosSesion;
   acciones?: ReactNode;
   detalles?: readonly { etiqueta: string; valor?: string }[];
   ref?: Ref<ControlPanelSesion>;
 }) {
-  const { idioma } = useIdioma();
-  const t = textos[idioma];
+  const { t } = useIdioma();
   const contenedor = useRef<HTMLElement>(null);
   useImperativeHandle(ref, () => ({
     enfocarAccion() {
@@ -48,18 +34,18 @@ export function PanelSesion({ sesion, acciones, detalles, ref }: {
 
   const modo = sesion.workItem?.mode ?? sesion.mode;
   const campos = [
-    { etiqueta: t.agente, valor: sesion.agentName },
-    { etiqueta: t.carpeta, valor: sesion.directory },
-    { etiqueta: t.rama, valor: sesion.branch },
-    { etiqueta: t.ficha, valor: sesion.workItem ? `${sesion.workItem.id} · ${sesion.workItem.title}` : undefined },
-    { etiqueta: t.modo, valor: modo === "foundation" ? t.fundacion : modo === "SDD" || modo === "ODD" ? modo : undefined },
+    { etiqueta: t("panelSesion.agente"), valor: sesion.agentName },
+    { etiqueta: t("panelSesion.carpeta"), valor: sesion.directory },
+    { etiqueta: t("comun.rama"), valor: sesion.branch },
+    { etiqueta: t("panelSesion.ficha"), valor: sesion.workItem ? `${sesion.workItem.id} · ${sesion.workItem.title}` : undefined },
+    { etiqueta: t("panelSesion.modo"), valor: modo === "foundation" ? t("panelSesion.fundacion") : modo === "SDD" || modo === "ODD" ? modo : undefined },
     ...(detalles ?? []),
   ];
 
-  return <aside ref={contenedor} className={styles.panel} aria-label={t.panel}>
-    <Pestanas etiqueta={t.panel} inicial={acciones == null ? 1 : 0} pestanas={[
-      { id: "accion", etiqueta: t.accion, contenido: <div className={styles.acciones}>{acciones ?? <p>{t.sinAccion}</p>}</div> },
-      { id: "detalles", etiqueta: t.detalles, contenido: <dl className={styles.detalles}>
+  return <aside ref={contenedor} className={styles.panel} aria-label={t("panelSesion.panel")}>
+    <Pestanas etiqueta={t("panelSesion.panel")} inicial={acciones == null ? 1 : 0} pestanas={[
+      { id: "accion", etiqueta: t("panelSesion.accion"), contenido: <div className={styles.acciones}>{acciones ?? <p>{t("panelSesion.sinAccion")}</p>}</div> },
+      { id: "detalles", etiqueta: t("panelSesion.detalles"), contenido: <dl className={styles.detalles}>
         {campos.map(({etiqueta, valor}) => valor && <div key={etiqueta}>
           <dt>{etiqueta}</dt><dd>{valor}</dd>
         </div>)}

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { rutaProyecto } from "../shell/rutas";
-import { useIdioma } from "../i18n/idioma";
+import { useIdioma, type Traducir } from "../i18n/idioma";
+import type { ClaveTexto } from "../i18n/es";
 import { Aviso, Boton, Campo, EnlaceAccion, EstadoCarga, EstadoVacio, Insignia, Segmentado, type Tono } from "../ui";
 import {
   crearApiProyectos, ProyectoError,
@@ -9,98 +10,27 @@ import {
 } from "./proyectosApi";
 import estilos from "./RegistroProyectos.module.css";
 
-const textos = {
-  es: {
-    intro: "Agregá una carpeta local o cloná un repositorio.",
-    open: ["Abrir carpeta existente", "Inspeccionar y registrar"],
-    create: ["Crear carpeta nueva", "Elegir dónde empezar"],
-    clone: ["Clonar repositorio", "Usar una URL de Git"],
-    origin: "Origen del proyecto", directory: "Carpeta del proyecto", parent: "Carpeta superior", destination: "Carpeta de destino",
-    choose: "Elegir carpeta", useFolder: "Usar esta carpeta", up: "Subir un nivel", noFolders: "No hay subcarpetas visibles.",
-    nativo: "Elegir carpeta del sistema", cancelarNativo: "Cancelar selección", esperandoNativo: "Elegí la carpeta en la ventana del sistema.",
-    nativoNoDisponible: "El selector del sistema no está disponible. Usá «Elegir carpeta» para buscar dentro de tu carpeta personal.",
-    nativoOcupado: "Ya hay una ventana del sistema abierta. Cerrala o elegí la carpeta allí.",
-    nativoSinEscritura: "En este entorno, elegí una carpeta dentro de tu carpeta personal para crear o clonar un proyecto.",
-    nativoVencido: "La selección venció o ya se usó. Volvé a elegir la carpeta del sistema.",
-    findings: "Qué encontramos", empty: "Elegí una carpeta para inspeccionarla.",
-    checkStatus: { present: "Detectado", missing: "Sin detectar", unreadable: "No se pudo leer" },
-    checkLabels: { git: "Git", foundation: "Fundación", roadmap: "Roadmap", design: "Sistema de diseño", openSpec: "OpenSpec", agentRules: "Reglas de agente" },
-    inspect: "Registrar la carpeta no modifica sus archivos.", name: "Nombre del proyecto", url: "URL del repositorio",
-    cancel: "Cancelar", add: "Agregar al panel", next: "Continuar", confirm: "Confirmar", loading: "Cargando",
-    createTitle: "Crear carpeta", cloneTitle: "Clonar repositorio",
-    createText: "Se creará un repositorio Git en la carpeta indicada.",
-    cloneText: "Git clonará el repositorio en una carpeta nueva dentro del destino.",
-    invalid: "Revisá los datos y elegí una carpeta válida.", unavailable: "La carpeta ya no está disponible.",
-    exists: "La carpeta de destino ya existe.", git: "Git no pudo completar la operación. Revisá la URL y el acceso al repositorio.",
-    registry: "No se pudo acceder al registro de proyectos.", emptyList: "Todavía no hay proyectos registrados.",
-    addAction: "Agregar proyecto", intentAction: "Empezar por un problema", retry: "Reintentar",
-    metrics: ["Proyectos registrados", "Sesiones abiertas", "Revisiones pendientes", "Agentes instalados"],
-    search: "Buscar proyectos", filters: "Filtrar proyectos", registered: "Registrados",
-    filter: { all: "Todos", attention: "Te necesitan", team: "Equipo" },
-    noMatch: "Ningún proyecto coincide con la búsqueda y los filtros.", noReviews: "No hay revisiones pendientes.",
-    review: "Revisar diff", agents: "Ver agentes", openSessions: "Ver sesiones",
-    branch: "Rama", detached: "HEAD separado", linked: "Metadatos de Git enlazados", noBranch: "Rama no disponible",
-    noGit: "Sin repositorio Git", unreadableGit: "No se pudieron leer los metadatos de Git",
-    unavailableFolder: "Carpeta no disponible", pendingFoundation: "Fundación sin iniciar", completeFoundation: "Fundación completa",
-    ongoingFoundation: "Fundación en curso", unknownFoundation: "Sin datos de fundación", unsupportedFoundation: "Estado de fundación incompatible",
-  },
-  en: {
-    intro: "Open an existing folder, create a new one, or clone a repository.",
-    open: ["Open an existing folder", "Inspect and register"],
-    create: ["Create a new folder", "Choose where to start"],
-    clone: ["Clone a repository", "Use a Git URL"],
-    origin: "Project source", directory: "Project folder", parent: "Parent folder", destination: "Destination folder",
-    choose: "Choose folder", useFolder: "Use this folder", up: "Go up one level", noFolders: "There are no visible subfolders.",
-    nativo: "Choose folder from system", cancelarNativo: "Cancel selection", esperandoNativo: "Choose a folder in the system dialog.",
-    nativoNoDisponible: "The system picker is unavailable. Use “Choose folder” to browse your home folder.",
-    nativoOcupado: "A system dialog is already open. Close it or choose a folder there.",
-    nativoSinEscritura: "In this environment, choose a location inside your home folder to create or clone a project.",
-    nativoVencido: "The selection expired or was already used. Choose the folder from the system again.",
-    findings: "What we found", empty: "Choose a folder to inspect it.",
-    checkStatus: { present: "Detected", missing: "Not detected", unreadable: "Could not read" },
-    checkLabels: { git: "Git", foundation: "Foundation", roadmap: "Roadmap", design: "Design system", openSpec: "OpenSpec", agentRules: "Agent rules" },
-    inspect: "Registering this folder leaves its files intact.", name: "Project name", url: "Repository URL",
-    cancel: "Cancel", add: "Add to panel", next: "Continue", confirm: "Confirm", loading: "Loading",
-    createTitle: "Create folder", cloneTitle: "Clone repository",
-    createText: "A Git repository will be created in the selected folder.",
-    cloneText: "Git will clone the repository into a new folder within the destination.",
-    invalid: "Check the inputs and select a valid folder.", unavailable: "The folder is no longer available.",
-    exists: "The destination folder already exists.", git: "Git could not complete the operation. Check the URL and repository access.",
-    registry: "Could not access the project registry.", emptyList: "There are no registered projects yet.",
-    addAction: "Add project", intentAction: "Start with a problem", retry: "Retry",
-    metrics: ["Registered projects", "Open sessions", "Pending reviews", "Installed agents"],
-    search: "Search projects", filters: "Filter projects", registered: "Registered",
-    filter: { all: "All", attention: "Needs you", team: "Team" },
-    noMatch: "No projects match your search and filters.", noReviews: "There are no pending reviews.",
-    review: "Review diff", agents: "View agents", openSessions: "View sessions",
-    branch: "Branch", detached: "Detached HEAD", linked: "Linked Git metadata", noBranch: "Branch unavailable",
-    noGit: "No Git repository", unreadableGit: "Could not read Git metadata",
-    unavailableFolder: "Folder unavailable", pendingFoundation: "Foundation not started", completeFoundation: "Foundation complete",
-    ongoingFoundation: "Foundation in progress", unknownFoundation: "Foundation data unavailable", unsupportedFoundation: "Unsupported foundation state",
-  },
-} as const;
-
 const origenes = ["open", "create", "clone"] as const;
 const filtros = ["all", "attention", "team"] as const;
 type Filtro = typeof filtros[number];
-type Texto = typeof textos.es | typeof textos.en;
+const metricas = ["projects", "sessions", "reviews", "agents"] as const;
 type SeleccionDirectorio = {display: string} & ({path: string; selection?: never} | {selection: string; path?: never});
 
 const tonoComprobacion: Record<InspeccionProyecto["checks"][number]["status"], Tono> = {
   present: "ok", missing: "info", unreadable: "atencion",
 };
 
-function mensajeError(error: unknown, texto: Texto) {
+function claveError(error: unknown): ClaveTexto {
   switch (error instanceof ProyectoError ? error.codigo : "") {
-    case "native_picker_unavailable": return texto.nativoNoDisponible;
-    case "native_picker_busy": return texto.nativoOcupado;
-    case "native_write_unavailable": return texto.nativoSinEscritura;
-    case "native_selection_expired": return texto.nativoVencido;
-    case "invalid": return texto.invalid;
-    case "unavailable": return texto.unavailable;
-    case "exists": return texto.exists;
-    case "git": return texto.git;
-    default: return texto.registry;
+    case "native_picker_unavailable": return "registro.nativoNoDisponible";
+    case "native_picker_busy": return "registro.nativoOcupado";
+    case "native_write_unavailable": return "registro.nativoSinEscritura";
+    case "native_selection_expired": return "registro.nativoVencido";
+    case "invalid": return "registro.invalid";
+    case "unavailable": return "registro.unavailable";
+    case "exists": return "registro.exists";
+    case "git": return "registro.git";
+    default: return "registro.registry";
   }
 }
 
@@ -108,8 +38,7 @@ export function RegistroProyectos({ enviar, intencion }: {
   enviar?: typeof fetch;
   intencion?: { puedeCrear: boolean; alCrear: (proyecto: Proyecto) => void };
 }) {
-  const { idioma } = useIdioma();
-  const texto = textos[idioma];
+  const { t: texto } = useIdioma();
   const api = useMemo(() => crearApiProyectos(enviar), [enviar]);
   const [origen, cambiarOrigen] = useState<OrigenProyecto>(intencion ? "create" : "open");
   const [seleccion, cambiarSeleccion] = useState<SeleccionDirectorio | null>(null);
@@ -117,8 +46,8 @@ export function RegistroProyectos({ enviar, intencion }: {
   const [carpeta, cambiarCarpeta] = useState<Directorio | null>(null);
   const [nombre, cambiarNombre] = useState("");
   const [url, cambiarURL] = useState("");
-  const [error, cambiarError] = useState("");
-  const [errorCarpeta, cambiarErrorCarpeta] = useState("");
+  const [error, cambiarError] = useState<ClaveTexto | "">("");
+  const [errorCarpeta, cambiarErrorCarpeta] = useState<ClaveTexto | "">("");
   const [explorando, cambiarExplorando] = useState(false);
   const [seleccionandoNativa, cambiarSeleccionandoNativa] = useState(false);
   const [ocupado, cambiarOcupado] = useState(false);
@@ -173,7 +102,7 @@ export function RegistroProyectos({ enviar, intencion }: {
       aplicarSeleccion({display: resultado.path, selection: pendiente}, detalle);
       pendiente = undefined;
     } catch (e) {
-      if (!control.signal.aborted) cambiarError(e instanceof ProyectoError ? mensajeError(e, texto) : texto.nativoNoDisponible);
+      if (!control.signal.aborted) cambiarError(e instanceof ProyectoError ? claveError(e) : "registro.nativoNoDisponible");
     } finally {
       if (pendiente) void api.revocarSeleccion(pendiente).catch(() => {});
       if (solicitudNativa.current === control) cerrarSelectorNativo(true);
@@ -186,7 +115,7 @@ export function RegistroProyectos({ enviar, intencion }: {
     try {
       cambiarCarpeta(await api.directorio(path));
     } catch (e) {
-      cambiarErrorCarpeta(mensajeError(e, texto));
+      cambiarErrorCarpeta(claveError(e));
     } finally {
       cambiarExplorando(false);
     }
@@ -209,7 +138,7 @@ export function RegistroProyectos({ enviar, intencion }: {
       aplicarSeleccion(carpeta, detalle);
       selector.current?.close();
     } catch (e) {
-      cambiarErrorCarpeta(mensajeError(e, texto));
+      cambiarErrorCarpeta(claveError(e));
     } finally {
       cambiarExplorando(false);
     }
@@ -227,7 +156,7 @@ export function RegistroProyectos({ enviar, intencion }: {
     } catch (e) {
       confirmacion.current?.close();
       if (request.selection) aplicarSeleccion(null, null);
-      cambiarError(mensajeError(e, texto));
+      cambiarError(claveError(e));
     } finally {
       cambiarOcupado(false);
     }
@@ -251,11 +180,11 @@ export function RegistroProyectos({ enviar, intencion }: {
 
   return (
     <div className={estilos.registro}>
-      {!intencion && <><p>{texto.intro}</p>
-      <Segmentado etiqueta={texto.origin} valor={origen} disabled={ocupado} disposicion="tarjetas" className={estilos.origenes}
+      {!intencion && <><p>{texto("registro.intro")}</p>
+      <Segmentado etiqueta={texto("registro.origin")} valor={origen} disabled={ocupado} disposicion="tarjetas" className={estilos.origenes}
         opciones={origenes.map(item => ({
           valor: item,
-          contenido: <span><strong>{texto[item][0]}</strong><small>{texto[item][1]}</small></span>,
+          contenido: <span><strong>{texto(`registro.${item}.label`)}</strong><small>{texto(`registro.${item}.description`)}</small></span>,
         }))}
         cambiar={item => {
           cambiarOrigen(item);
@@ -265,104 +194,104 @@ export function RegistroProyectos({ enviar, intencion }: {
         }} />
       </>}
       <form className={intencion ? estilos.formularioIntencion : estilos.panel} onSubmit={enviarFormulario}>
-        {origen === "create" && <Campo etiqueta={texto.name} value={nombre} onChange={e => cambiarNombre(e.target.value)} required />}
-        {origen === "clone" && <Campo etiqueta={texto.url} type="url" value={url} onChange={e => cambiarURL(e.target.value)} required />}
+        {origen === "create" && <Campo etiqueta={texto("registro.name")} value={nombre} onChange={e => cambiarNombre(e.target.value)} required />}
+        {origen === "clone" && <Campo etiqueta={texto("registro.url")} type="url" value={url} onChange={e => cambiarURL(e.target.value)} required />}
         <div className={estilos.campo}>
           <Campo
-            etiqueta={origen === "open" ? texto.directory : origen === "create" ? texto.parent : texto.destination}
+            etiqueta={origen === "open" ? texto("registro.directory") : origen === "create" ? texto("registro.parent") : texto("registro.destination")}
             value={seleccion?.display ?? ""}
             title={seleccion?.display}
             readOnly
           />
           <div className={estilos.elegirCarpeta}>
-            <Boton ref={botonNativo} onClick={() => void abrirSelectorNativo()} enCurso={seleccionandoNativa} disabled={ocupado}>{texto.nativo}</Boton>
-            <Boton onClick={abrirSelector} variante="fantasma" disabled={ocupado}>{texto.choose}</Boton>
+            <Boton ref={botonNativo} onClick={() => void abrirSelectorNativo()} enCurso={seleccionandoNativa} disabled={ocupado}>{texto("registro.nativo")}</Boton>
+            <Boton onClick={abrirSelector} variante="fantasma" disabled={ocupado}>{texto("registro.choose")}</Boton>
           </div>
         </div>
         {seleccionandoNativa && <div className={estilos.esperaNativa}>
-          <EstadoCarga etiqueta={texto.esperandoNativo} />
-          <Boton variante="fantasma" onClick={() => cerrarSelectorNativo(true)}>{texto.cancelarNativo}</Boton>
+          <EstadoCarga etiqueta={texto("registro.esperandoNativo")} />
+          <Boton variante="fantasma" onClick={() => cerrarSelectorNativo(true)}>{texto("registro.cancelarNativo")}</Boton>
         </div>}
         {origen === "open" && <>
-          <h2>{texto.findings}</h2>
+          <h2>{texto("registro.findings")}</h2>
           {inspeccion ? <dl className={estilos.comprobaciones}>
             {inspeccion.checks.map(check => <div key={check.id}>
-              <dt>{texto.checkLabels[check.id]} <code>{check.source}</code></dt>
-              <dd><Insignia tono={tonoComprobacion[check.status]}>{texto.checkStatus[check.status]}</Insignia></dd>
+              <dt>{texto(`registro.checkLabels.${check.id}`)} <code>{check.source}</code></dt>
+              <dd><Insignia tono={tonoComprobacion[check.status]}>{texto(`registro.checkStatus.${check.status}`)}</Insignia></dd>
               {check.id === "git" && check.status === "present" && <dd className={estilos.ramaInspeccion}>
-                {texto.branch} <Rama git={inspeccion.gitInfo} texto={texto} />
+                {texto("comun.rama")} <Rama git={inspeccion.gitInfo} texto={texto} />
               </dd>}
             </div>)}
-          </dl> : <p>{texto.empty}</p>}
-          <p>{texto.inspect}</p>
+          </dl> : <p>{texto("registro.empty")}</p>}
+          <p>{texto("registro.inspect")}</p>
         </>}
-        {error && <Aviso tono="error">{error}</Aviso>}
+        {error && <Aviso tono="error">{texto(error)}</Aviso>}
         <div className={estilos.acciones}>
-          <EnlaceAccion variante="fantasma" href="#/proyectos">{texto.cancel}</EnlaceAccion>
+          <EnlaceAccion variante="fantasma" href="#/proyectos">{texto("accion.cancelar")}</EnlaceAccion>
           <Boton variante="primario" type="submit" enCurso={ocupado} disabled={!seleccion || seleccionandoNativa || intencion?.puedeCrear === false}>
-            {origen === "open" ? texto.add : texto.next}
+            {origen === "open" ? texto("registro.add") : texto("registro.next")}
           </Boton>
         </div>
       </form>
       <dialog ref={selector} aria-labelledby="selector-proyecto-titulo" className={estilos.dialogo}>
-        <h2 id="selector-proyecto-titulo">{texto.choose}</h2>
+        <h2 id="selector-proyecto-titulo">{texto("registro.choose")}</h2>
         {carpeta && <>
           <p className={estilos.ruta}>{carpeta.display}</p>
-          {carpeta.path && <Boton disabled={explorando} onClick={() => void navegar(carpeta.path.split("/").slice(0, -1).join("/"))}>{texto.up}</Boton>}
+          {carpeta.path && <Boton disabled={explorando} onClick={() => void navegar(carpeta.path.split("/").slice(0, -1).join("/"))}>{texto("registro.up")}</Boton>}
           {carpeta.children.length ? <ul className={estilos.carpetas}>
             {carpeta.children.map(hijo => <li key={hijo}>
               <Boton variante="fantasma" disabled={explorando} onClick={() => void navegar([carpeta.path, hijo].filter(Boolean).join("/"))}>{hijo}</Boton>
             </li>)}
-          </ul> : <p>{texto.noFolders}</p>}
+          </ul> : <p>{texto("registro.noFolders")}</p>}
         </>}
-        {explorando && <EstadoCarga etiqueta={texto.loading} />}
-        {errorCarpeta && <Aviso tono="error">{errorCarpeta}</Aviso>}
+        {explorando && <EstadoCarga etiqueta={texto("registro.loading")} />}
+        {errorCarpeta && <Aviso tono="error">{texto(errorCarpeta)}</Aviso>}
         <div className={estilos.acciones}>
-          <Boton onClick={() => selector.current?.close()} disabled={explorando}>{texto.cancel}</Boton>
-          <Boton variante="primario" disabled={!carpeta || explorando || Boolean(errorCarpeta)} onClick={() => void elegirCarpeta()}>{texto.useFolder}</Boton>
+          <Boton onClick={() => selector.current?.close()} disabled={explorando}>{texto("accion.cancelar")}</Boton>
+          <Boton variante="primario" disabled={!carpeta || explorando || Boolean(errorCarpeta)} onClick={() => void elegirCarpeta()}>{texto("registro.useFolder")}</Boton>
         </div>
       </dialog>
       <dialog ref={confirmacion} aria-labelledby="confirmar-proyecto-titulo" className={estilos.dialogo} onCancel={e => {
         if (ocupado) e.preventDefault();
       }}>
-        <h2 id="confirmar-proyecto-titulo">{peticion?.action === "create" ? texto.createTitle : texto.cloneTitle}</h2>
-        <p>{peticion?.action === "create" ? texto.createText : texto.cloneText}</p>
+        <h2 id="confirmar-proyecto-titulo">{peticion?.action === "create" ? texto("registro.createTitle") : texto("registro.cloneTitle")}</h2>
+        <p>{peticion?.action === "create" ? texto("registro.createText") : texto("registro.cloneText")}</p>
         <p className={estilos.ruta}>{seleccion?.display}{peticion?.name ? ` · ${peticion.name}` : ""}</p>
         {peticion?.url && <p className={estilos.ruta}>{peticion.url}</p>}
         <div className={estilos.acciones}>
-          <Boton disabled={ocupado} onClick={() => confirmacion.current?.close()}>{texto.cancel}</Boton>
+          <Boton disabled={ocupado} onClick={() => confirmacion.current?.close()}>{texto("accion.cancelar")}</Boton>
           <Boton variante="primario" enCurso={ocupado} onClick={() => {
             if (peticion) void guardar({ ...peticion, confirmed: true });
-          }}>{texto.confirm}</Boton>
+          }}>{texto("registro.confirm")}</Boton>
         </div>
       </dialog>
     </div>
   );
 }
 
-function Rama({ git, texto }: { git: GitProyecto; texto: Texto }) {
+function Rama({ git, texto }: { git: GitProyecto; texto: Traducir }) {
   if (git.branch) return <code>{git.branch}</code>;
-  if (git.detached) return <span>{texto.detached}</span>;
-  if (git.linkedMetadata) return <span>{texto.linked}</span>;
-  if (git.status === "missing") return <span>{texto.noGit}</span>;
-  if (git.status === "unreadable") return <span>{texto.unreadableGit}</span>;
-  return <span>{texto.noBranch}</span>;
+  if (git.detached) return <span>{texto("registro.detached")}</span>;
+  if (git.linkedMetadata) return <span>{texto("registro.linked")}</span>;
+  if (git.status === "missing") return <span>{texto("registro.noGit")}</span>;
+  if (git.status === "unreadable") return <span>{texto("registro.unreadableGit")}</span>;
+  return <span>{texto("registro.noBranch")}</span>;
 }
 
-function EstadoFundacion({ proyecto, texto }: { proyecto: ProyectoTablero; texto: Texto }) {
-  if (!proyecto.available) return <Insignia tono="atencion">{texto.unavailableFolder}</Insignia>;
+function EstadoFundacion({ proyecto, texto }: { proyecto: ProyectoTablero; texto: Traducir }) {
+  if (!proyecto.available) return <Insignia tono="atencion">{texto("registro.unavailableFolder")}</Insignia>;
   const { foundation } = proyecto;
   switch (foundation.status) {
     case "available": return foundation.complete
-      ? <Insignia tono="ok">{texto.completeFoundation}</Insignia>
-      : <Insignia tono="info">{texto.ongoingFoundation}</Insignia>;
-    case "missing": return <Insignia tono="info">{texto.pendingFoundation}</Insignia>;
-    case "unsupported": return <Insignia tono="atencion">{texto.unsupportedFoundation}</Insignia>;
-    case "unavailable": return <Insignia tono="atencion">{texto.unknownFoundation}</Insignia>;
+      ? <Insignia tono="ok">{texto("registro.completeFoundation")}</Insignia>
+      : <Insignia tono="info">{texto("registro.ongoingFoundation")}</Insignia>;
+    case "missing": return <Insignia tono="info">{texto("registro.pendingFoundation")}</Insignia>;
+    case "unsupported": return <Insignia tono="atencion">{texto("registro.unsupportedFoundation")}</Insignia>;
+    case "unavailable": return <Insignia tono="atencion">{texto("registro.unknownFoundation")}</Insignia>;
   }
 }
 
-function FichaProyecto({ proyecto, texto }: { proyecto: ProyectoTablero; texto: Texto }) {
+function FichaProyecto({ proyecto, texto }: { proyecto: ProyectoTablero; texto: Traducir }) {
   const agentes = new Map<string, { nombre: string; sesiones: number }>();
   for (const sesion of proyecto.sessions) {
     const existente = agentes.get(sesion.agent);
@@ -374,15 +303,15 @@ function FichaProyecto({ proyecto, texto }: { proyecto: ProyectoTablero; texto: 
     <div className={estilos.cabeceraFicha}>
       <h3><a href={"#/" + rutaProyecto(proyecto.id, "resumen")}>{proyecto.name}</a></h3>
       <div className={estilos.estadosFicha}>
-        {proyecto.team && <Insignia tono="info">{texto.filter.team}</Insignia>}
+        {proyecto.team && <Insignia tono="info">{texto("registro.filter.team")}</Insignia>}
         <EstadoFundacion proyecto={proyecto} texto={texto} />
       </div>
     </div>
     <p className={estilos.ruta}>{proyecto.path}</p>
     {proyecto.available && <dl className={estilos.metadatos}>
-      <div><dt>{texto.branch}</dt><dd><Rama git={proyecto.git} texto={texto} /></dd></div>
-      {agentes.size > 0 && <div><dt>{texto.metrics[1]}</dt><dd>
-        <a href={"#/" + rutaProyecto(proyecto.id, "sesiones")} aria-label={texto.openSessions}>
+      <div><dt>{texto("comun.rama")}</dt><dd><Rama git={proyecto.git} texto={texto} /></dd></div>
+      {agentes.size > 0 && <div><dt>{texto("registro.metrics.sessions")}</dt><dd>
+        <a href={"#/" + rutaProyecto(proyecto.id, "sesiones")} aria-label={texto("registro.openSessions")}>
           {[...agentes.values()].map(({ nombre, sesiones }) => `${nombre} (${sesiones})`).join(" · ")}
         </a>
       </dd></div>}
@@ -391,8 +320,7 @@ function FichaProyecto({ proyecto, texto }: { proyecto: ProyectoTablero; texto: 
 }
 
 export function ListaProyectos({ enviar }: { enviar?: typeof fetch }) {
-  const { idioma } = useIdioma();
-  const texto = textos[idioma];
+  const { t: texto, idioma } = useIdioma();
   const api = useMemo(() => crearApiProyectos(enviar), [enviar]);
   const [tablero, cambiarTablero] = useState<TableroProyectos | null>(null);
   const [busqueda, cambiarBusqueda] = useState("");
@@ -420,44 +348,49 @@ export function ListaProyectos({ enviar }: { enviar?: typeof fetch }) {
     return [proyecto.name, proyecto.path, proyecto.git.branch].some(valor => valor?.toLocaleLowerCase(idioma).includes(consulta));
   });
 
-  const conteos = [proyectos.length, totalSesiones, pendientes.length, tablero?.installedAgents];
+  const conteos = {
+    projects: proyectos.length,
+    sessions: totalSesiones,
+    reviews: pendientes.length,
+    agents: tablero?.installedAgents,
+  };
   return <div className={estilos.tablero}>
     <div className={estilos.accionesTablero}>
-      <EnlaceAccion href="#/proyectos/intencion">{texto.intentAction}</EnlaceAccion>
-      <EnlaceAccion variante="primario" href="#/proyectos/nuevo">{texto.addAction}</EnlaceAccion>
+      <EnlaceAccion href="#/proyectos/intencion">{texto("registro.intentAction")}</EnlaceAccion>
+      <EnlaceAccion variante="primario" href="#/proyectos/nuevo">{texto("registro.addAction")}</EnlaceAccion>
     </div>
     {error ? <>
-      <Aviso tono="error">{texto.registry}</Aviso>
-      <Boton className={estilos.reintentar} onClick={() => { cambiarError(false); cambiarIntento(n => n + 1); }}>{texto.retry}</Boton>
-    </> : !tablero ? <EstadoCarga etiqueta={texto.loading} /> : <>
+      <Aviso tono="error">{texto("registro.registry")}</Aviso>
+      <Boton className={estilos.reintentar} onClick={() => { cambiarError(false); cambiarIntento(n => n + 1); }}>{texto("registro.retry")}</Boton>
+    </> : !tablero ? <EstadoCarga etiqueta={texto("registro.loading")} /> : <>
       <dl className={estilos.contadores}>
-        {texto.metrics.map((etiqueta, indice) => <div key={etiqueta}>
-          <dt>{etiqueta}</dt><dd>{conteos[indice]}</dd>
-          {indice === 3 && <dd><a href="#/maquina/agentes">{texto.agents}</a></dd>}
+        {metricas.map(metrica => <div key={metrica}>
+          <dt>{texto(`registro.metrics.${metrica}`)}</dt><dd>{conteos[metrica]}</dd>
+          {metrica === "agents" && <dd><a href="#/maquina/agentes">{texto("registro.agents")}</a></dd>}
         </div>)}
       </dl>
       <div className={estilos.columnasTablero}>
         <section className={estilos.registrados}>
-          <h2>{texto.registered}</h2>
+          <h2>{texto("registro.registered")}</h2>
           <div className={estilos.herramientas}>
-            <Campo type="search" etiqueta={texto.search} value={busqueda} onChange={e => cambiarBusqueda(e.target.value)} />
-            <Segmentado etiqueta={texto.filters} valor={filtro} cambiar={cambiarFiltro}
-              opciones={filtros.map(valor => ({ valor, contenido: texto.filter[valor] }))} />
+            <Campo type="search" etiqueta={texto("registro.search")} value={busqueda} onChange={e => cambiarBusqueda(e.target.value)} />
+            <Segmentado etiqueta={texto("registro.filters")} valor={filtro} cambiar={cambiarFiltro}
+              opciones={filtros.map(valor => ({ valor, contenido: texto(`registro.filter.${valor}`) }))} />
           </div>
           {resultados.length > 0 ? <ul className={estilos.lista}>
             {resultados.map(proyecto => <FichaProyecto key={proyecto.id} proyecto={proyecto} texto={texto} />)}
-          </ul> : <EstadoVacio titulo={proyectos.length ? texto.noMatch : texto.emptyList} />}
+          </ul> : <EstadoVacio titulo={proyectos.length ? texto("registro.noMatch") : texto("registro.emptyList")} />}
         </section>
         <aside className={estilos.pendientes}>
-          <h2>{texto.filter.attention}</h2>
+          <h2>{texto("registro.filter.attention")}</h2>
           {pendientes.length > 0 ? <ul className={estilos.lista}>
             {pendientes.map(({ proyecto, sesion }) => <li key={sesion.id}>
               <div className={estilos.datosPendiente}><strong>{proyecto.name}</strong><span>{sesion.agentName}</span></div>
               <EnlaceAccion variante="secundario" href={"#/" + rutaProyecto(proyecto.id, "sesiones") + "?" + new URLSearchParams({ chat: sesion.id })}>
-                {texto.review}
+                {texto("registro.review")}
               </EnlaceAccion>
             </li>)}
-          </ul> : <p>{texto.noReviews}</p>}
+          </ul> : <p>{texto("registro.noReviews")}</p>}
         </aside>
       </div>
     </>}

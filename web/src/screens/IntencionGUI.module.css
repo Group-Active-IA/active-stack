@@ -19,4 +19,4 @@
 .panel form > button { justify-self: start; }
 .acciones { display: flex; flex-wrap: wrap; gap: var(--as-space-2); }
 .draft { white-space: pre-wrap; }
-@media (max-width: 48rem) { .grid { grid-template-columns: minmax(0, 1fr); } }
+@media (--as-movil) { .grid { grid-template-columns: minmax(0, 1fr); } }

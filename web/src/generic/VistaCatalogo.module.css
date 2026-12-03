@@ -43,6 +43,11 @@
   font-weight: var(--as-weight-bold);
 }
 
+.iniciales[data-tipo="skill"] { background: var(--as-color-accent); }
+.iniciales[data-tipo="config"] { background: var(--as-color-ok); }
+.iniciales[data-tipo="hooks"],
+.iniciales[data-tipo="command"] { background: var(--as-color-warn); }
+
 .agentes {
   color: var(--as-color-text-muted);
   font-family: var(--as-font-mono);
@@ -58,6 +63,7 @@
   background: var(--as-color-surface-sunken);
   padding: var(--as-space-1) var(--as-space-2);
   font-size: var(--as-text-sm);
+  font-weight: var(--as-weight-medium);
   overflow-wrap: anywhere;
 }
 
@@ -73,7 +79,7 @@
   margin-top: 0;
 }
 
-@media (max-width: 48rem) {
+@media (--as-movil) {
   .tarjeta { min-height: auto; }
   .fila { grid-template-columns: minmax(0, 1fr); }
 }

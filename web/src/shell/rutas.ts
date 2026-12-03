@@ -19,11 +19,11 @@ export const SECCIONES_MAQUINA: readonly Ruta[] = [
   { ruta: RUTA_MAQUINA, texto: "ruta.agentes", grupo: "maquina", icono: "robot" },
   { ruta: "maquina/backups", texto: "ruta.backups", grupo: "maquina", icono: "guardar" },
   { ruta: "maquina/configuracion", texto: "ruta.configuracion", grupo: "maquina", icono: "engranaje" },
-  { ruta: "maquina/verificacion", texto: "ruta.verificacion", grupo: "maquina", icono: "lista" },
+  { ruta: "maquina/verificacion", texto: "ruta.verificacion", grupo: "maquina", icono: "verificar" },
 ];
 
 export const ENLACES_MAQUINA: readonly Ruta[] = [
-  { ruta: "maquina/operaciones", texto: "operacion.titulo", grupo: "maquina", icono: "engranaje" },
+  { ruta: "maquina/operaciones", texto: "operacion.titulo", grupo: "maquina", icono: "herramienta" },
   { ruta: "maquina/actualizaciones", texto: "ruta.actualizaciones", grupo: "maquina", icono: "actualizar" },
   { ruta: "maquina/uso", texto: "ruta.uso", grupo: "maquina", icono: "medidor" },
 ];
@@ -41,7 +41,7 @@ export const RUTAS: readonly Ruta[] = [
   { ruta: "documentos", texto: "ruta.documentos", grupo: "proyecto", icono: "documento" },
   ...SECCIONES_MAQUINA,
   ...ENLACES_MAQUINA,
-  { ruta: "maquina/configuracion/modelos", texto: "ruta.modelosFase", grupo: "maquina", icono: "engranaje" },
+  { ruta: "maquina/configuracion/modelos", texto: "ruta.modelosFase", grupo: "maquina", icono: "selectores" },
 ];
 
 export function rutaProyecto(id: string, seccion: string) {

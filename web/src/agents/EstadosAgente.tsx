@@ -20,15 +20,15 @@ const configuraciones = new Map<Configuracion, ClaveTexto>([
 
 export function EstadoPrograma({ instalado }: { instalado: boolean }) {
   const { t } = useIdioma();
-  return <Insignia tono={instalado ? "ok" : "info"}>{t(instalado ? "maquina.instalado" : "agente.noInstalado")}</Insignia>;
+  return <Insignia tono={instalado ? "ok" : "neutro"}>{t(instalado ? "maquina.instalado" : "agente.noInstalado")}</Insignia>;
 }
 
 export function EstadoSesion({ estado }: { estado: Sesion }) {
   const { t } = useIdioma();
-  return <Insignia tono={estado === "started" ? "ok" : "info"}>{t(sesiones.get(estado) ?? "agente.noDisponible")}</Insignia>;
+  return <Insignia tono={estado === "started" ? "ok" : "neutro"}>{t(sesiones.get(estado) ?? "agente.noDisponible")}</Insignia>;
 }
 
 export function EstadoConfiguracion({ estado }: { estado: Configuracion }) {
   const { t } = useIdioma();
-  return <Insignia tono={estado === "managed" ? "ok" : "info"}>{t(configuraciones.get(estado) ?? "agente.noDisponible")}</Insignia>;
+  return <Insignia tono={estado === "managed" ? "ok" : "neutro"}>{t(configuraciones.get(estado) ?? "agente.noDisponible")}</Insignia>;
 }

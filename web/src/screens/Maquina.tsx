@@ -10,24 +10,8 @@ import estilos from "./Maquina.module.css";
 type Estado = { estado: "carga" | "error" } | { estado: "listo"; datos: LecturaMaquina };
 type Opciones = { estado: "carga" | "error" } | { estado: "listo"; agentes: AgenteOperacion[] };
 
-const textos = {
-  es: {
-    sesionNoDisponible: "No se pudo determinar el estado de sesión desde el agente.",
-    registroNoDisponible: "No se pudo consultar el registro de instalación de Active Stack.",
-    archivo: "archivo",
-    archivos: "archivos",
-  },
-  en: {
-    sesionNoDisponible: "The session status could not be determined from the agent.",
-    registroNoDisponible: "The Active Stack installation record could not be read.",
-    archivo: "file",
-    archivos: "files",
-  },
-};
-
 export function Maquina({ mostrarBackups = false }: { mostrarBackups?: boolean }) {
   const { t, idioma } = useIdioma();
-  const texto = textos[idioma];
   const [lectura, setLectura] = useState<Estado>({ estado: "carga" });
   const [intento, setIntento] = useState(0);
   const [opciones, setOpciones] = useState<Opciones>({ estado: "carga" });
@@ -135,7 +119,7 @@ export function Maquina({ mostrarBackups = false }: { mostrarBackups?: boolean }
                 {backup.description && <code className={estilos.idBackup}>{backup.id}</code>}
                 <span className={estilos.datosBackup}>
                   <time dateTime={backup.createdAt}>{fecha.format(new Date(backup.createdAt))}</time>
-                  <span>{cantidad.format(backup.fileCount)} {backup.fileCount === 1 ? texto.archivo : texto.archivos}</span>
+                  <span>{cantidad.format(backup.fileCount)} {backup.fileCount === 1 ? t("maquina.archivo") : t("maquina.archivos")}</span>
                 </span>
               </div>
               <div className={estilos.accionesFila}>
@@ -182,11 +166,11 @@ export function Maquina({ mostrarBackups = false }: { mostrarBackups?: boolean }
               <td role="cell"><span aria-hidden="true" className={estilos.etiquetaMovil}>{t("maquina.programa")}</span><EstadoPrograma instalado={agente.installed} /></td>
               <td role="cell">
                 <span aria-hidden="true" className={estilos.etiquetaMovil}>{t("agente.sesion")}</span><EstadoSesion estado={agente.session} />
-                {agente.session === "unknown" && <span className={estilos.detalleEstado}>{texto.sesionNoDisponible}</span>}
+                {agente.session === "unknown" && <span className={estilos.detalleEstado}>{t("maquina.sesionNoDisponible")}</span>}
               </td>
               <td role="cell">
                 <span aria-hidden="true" className={estilos.etiquetaMovil}>Active Stack</span><EstadoConfiguracion estado={agente.configuration} />
-                {agente.configuration === "unknown" && <span className={estilos.detalleEstado}>{texto.registroNoDisponible}</span>}
+                {agente.configuration === "unknown" && <span className={estilos.detalleEstado}>{t("maquina.registroNoDisponible")}</span>}
               </td>
               <td role="cell">
                 {opciones.estado === "listo" && (() => {

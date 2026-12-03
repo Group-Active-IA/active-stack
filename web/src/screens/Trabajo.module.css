@@ -2,10 +2,11 @@
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   gap: var(--as-space-4);
-  max-width: 68rem;
+  max-width: var(--as-content-max);
 }
 
 .panel {
+  box-shadow: var(--as-shadow-card);
   min-width: 0;
   padding: var(--as-space-5);
   border: 1px solid var(--as-color-line);
@@ -31,6 +32,6 @@
 .fuente { color: var(--as-color-text-muted); }
 .revisiones { grid-column: 1 / -1; }
 
-@media (max-width: 700px) {
+@media (--as-movil) {
   .grid { grid-template-columns: minmax(0, 1fr); }
 }

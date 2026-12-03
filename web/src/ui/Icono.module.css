@@ -1,0 +1,6 @@
+.icono {
+  display: block;
+  flex: none;
+  inline-size: var(--as-size-icon);
+  block-size: var(--as-size-icon);
+}

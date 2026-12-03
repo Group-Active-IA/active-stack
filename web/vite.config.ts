@@ -5,6 +5,7 @@ import { zipSync, type Zippable } from "fflate";
 import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
+import { consultaBreakpoint } from "./src/styles/breakpoints.ts";
 
 // Vite vacía dist antes de compilar. Se conserva el marcador versionado
 // del directorio de salida para que Git no vea cambios.
@@ -50,6 +51,19 @@ export default defineConfig({
   // Rutas relativas: el binario puede servir la interfaz desde cualquier prefijo.
   base: "./",
   plugins: [react(), paqueteEmbebido(), marcadorDist()],
+  css: {
+    postcss: {
+      plugins: [{
+        postcssPlugin: "active-stack-breakpoints",
+        AtRule: {
+          media(regla) {
+            const consulta = consultaBreakpoint(regla.params);
+            if (consulta) regla.params = consulta;
+          },
+        },
+      }],
+    },
+  },
   // El CSS global importa design-system/tokens.css, que está fuera de web/.
   server: { fs: { allow: [".."] } },
   build: {

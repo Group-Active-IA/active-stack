@@ -1,5 +1,6 @@
-// Íconos de la barra lateral. Provisorios: se dibujaron para el mockup aprobado;
-// los definitivos se exportan de Figma (TBD, ver design-system/README.md).
+import estilos from "./Icono.module.css";
+
+// Trazos compartidos por navegación, acciones y avisos.
 const TRAZOS = {
   carpeta: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
   cuadricula: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
@@ -18,6 +19,14 @@ const TRAZOS = {
   computadora: "M4 5h16v11H4zM12 16v4M8 20h8",
   contraerBarra: "M3 5h18v14H3zM9 5v14M16 9l-3 3 3 3",
   expandirBarra: "M3 5h18v14H3zM9 5v14M13 9l3 3-3 3",
+  herramienta: "M14 7l3 3 4-4a6 6 0 0 1-8 7.5L7 20a2.1 2.1 0 0 1-3-3l6.5-6A6 6 0 0 1 18 3z",
+  selectores: "M6 4v4m0 4v8m6-16v9m0 4v3m6-16v3m0 4v9M3 8h6v4H3zM9 13h6v4H9zM15 7h6v4h-6z",
+  verificar: "M8 4H5v16h14V4h-3M8 3h8v4H8zM8 14l2 2 5-5",
+  correcto: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM8 12l3 3 5-6",
+  atencion: "M12 3l10 17H2zM12 9v4m0 3h.01",
+  error: "M8 3h8l5 5v8l-5 5H8l-5-5V8zM12 8v5m0 3h.01",
+  informacion: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM12 11v5m0-8h.01",
+  ausente: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM8 12h8",
 } as const;
 
 export type NombreIcono = keyof typeof TRAZOS;
@@ -25,7 +34,7 @@ export type NombreIcono = keyof typeof TRAZOS;
 export function Icono({ nombre, clase }: { nombre: NombreIcono; clase?: string }) {
   return (
     <svg
-      className={clase}
+      className={[estilos.icono, clase].filter(Boolean).join(" ")}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"

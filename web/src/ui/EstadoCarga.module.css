@@ -8,17 +8,6 @@
   color: var(--as-color-text);
 }
 
-.giro {
-  width: var(--as-space-5);
-  height: var(--as-space-5);
-  border: 2px solid var(--as-color-line-strong);
-  border-top-color: var(--as-color-accent);
-  border-radius: var(--as-radius-pill);
-  animation: girar 0.9s linear infinite;
-}
-
-@keyframes girar {
-  to {
-    transform: rotate(360deg);
-  }
+.carga > :global(.as-loading-mark) {
+  color: var(--as-color-accent);
 }

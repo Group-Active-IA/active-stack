@@ -28,7 +28,7 @@ export function Boton({
         onClick?.(e);
       }}
     >
-      {enCurso ? <span className={estilos.giro} aria-hidden="true" /> : icono && <span className={estilos.icono} aria-hidden="true">{icono}</span>}
+      {enCurso ? <span className="as-loading-mark" aria-hidden="true" /> : icono && <span className={estilos.icono} aria-hidden="true">{icono}</span>}
       {children}
     </button>
   );

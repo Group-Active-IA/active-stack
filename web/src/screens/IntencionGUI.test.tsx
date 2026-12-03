@@ -53,8 +53,12 @@ it("guarda el objetivo sólo al confirmar una creación cuyo proyecto existe", a
   });
   vi.stubGlobal("fetch", request);
   render(<ProveedorIdioma inicial="es"><IntencionGUI /></ProveedorIdioma>);
-  await screen.findByRole("option", {name:"Claude Code"});
+  expect(screen.queryByLabelText("Nombre del proyecto")).toBeNull();
+  expect(screen.getByRole("link", {name:"Abrir una carpeta o clonar un repositorio"})).toBeDefined();
   fireEvent.change(screen.getByLabelText("Elegir un ejemplo"), {target:{value:"0"}});
+  fireEvent.click(screen.getByRole("button", {name:"Empezar"}));
+  expect(document.activeElement).toBe(screen.getByRole("heading", {name:"Agregar proyecto"}));
+  await screen.findByRole("option", {name:"Claude Code"});
   fireEvent.change(screen.getByLabelText("Nombre del proyecto"), {target:{value:"demo"}});
   fireEvent.click(screen.getByRole("button", {name:"Elegir carpeta"}));
   await screen.findByText("/home");
@@ -66,6 +70,21 @@ it("guarda el objetivo sólo al confirmar una creación cuyo proyecto existe", a
   await waitFor(() => expect(leerObjetivo("demo-id")?.agente).toBe("claude"));
   expect(leerObjetivo("demo-id")?.problema).toContain("copias de seguridad");
   expect(location.hash).toBe("#/proyectos/demo-id/sesiones");
+});
+
+it("recupera la consigna propia al salir de un ejemplo y conserva las ediciones al alternar", () => {
+  render(<ProveedorIdioma inicial="es"><IntencionGUI /></ProveedorIdioma>);
+  const consigna = screen.getByLabelText("Describí el problema") as HTMLTextAreaElement;
+  const ejemplo = screen.getByLabelText("Elegir un ejemplo");
+  fireEvent.change(consigna, {target:{value:"Mi borrador"}});
+  fireEvent.change(ejemplo, {target:{value:"0"}});
+  expect(consigna.value).toContain("copias de seguridad");
+  fireEvent.change(consigna, {target:{value:"Ejemplo editado"}});
+  fireEvent.change(ejemplo, {target:{value:"1"}});
+  fireEvent.change(ejemplo, {target:{value:""}});
+  expect(consigna.value).toBe("Mi borrador");
+  fireEvent.change(ejemplo, {target:{value:"0"}});
+  expect(consigna.value).toBe("Ejemplo editado");
 });
 
 it("conserva el objetivo y confirma que el proyecto existe si el navegador rechaza el borrador", async () => {
@@ -81,8 +100,9 @@ it("conserva el objetivo y confirma que el proyecto existe si el navegador recha
   });
   vi.stubGlobal("fetch", request);
   render(<ProveedorIdioma inicial="es"><IntencionGUI /></ProveedorIdioma>);
-  await screen.findByRole("option", {name:"Claude Code"});
   fireEvent.change(screen.getByLabelText("Describí el problema"), {target:{value:"Conservar objetivo"}});
+  fireEvent.click(screen.getByRole("button", {name:"Empezar"}));
+  await screen.findByRole("option", {name:"Claude Code"});
   fireEvent.change(screen.getByLabelText("Nombre del proyecto"), {target:{value:"demo"}});
   fireEvent.click(screen.getByRole("button", {name:"Elegir carpeta"}));
   await screen.findByText("/home");

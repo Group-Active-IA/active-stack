@@ -1,10 +1,20 @@
 .aviso {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--as-space-3);
-  align-items: center;
+  align-items: baseline;
+  gap: var(--as-space-2);
+  max-inline-size: var(--as-content-max);
   padding: var(--as-space-3);
+  border: 1px solid currentColor;
   border-radius: var(--as-radius-md);
+}
+
+.texto {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--as-space-1) var(--as-space-2);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 
 .ok {
@@ -25,4 +35,9 @@
 .info {
   background: var(--as-color-info-bg);
   color: var(--as-color-info);
+}
+
+.neutro {
+  background: var(--as-color-surface-sunken);
+  color: var(--as-color-text-secondary);
 }
