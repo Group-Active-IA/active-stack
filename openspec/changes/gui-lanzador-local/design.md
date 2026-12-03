@@ -69,3 +69,9 @@ Usar un perfil descartable y un binario con la GUI embebida. Registrar cliente, 
 | OpenCode | Probar `/active-ui` con el panel apagado y volver a invocarlo con el panel activo. |
 
 En cada cliente, comprobar que la primera apertura arranca el panel y la segunda conserva la instancia. Repetir la apertura con un binario anterior en el perfil de prueba para verificar el diagnóstico. Registrar solo el resultado operativo y omitir la URL de acceso y los datos de sesión.
+
+## Evidencia de los accesos por agente
+
+- La revisión independiente en Windows de `c812b2c` confirmó las suites de respaldo, comandos, skill, instalación, retiro y actualización. Recibo `3953d54047d175fb7295eeb45de9c374`. El ciclo con adaptadores reales comprobó los destinos de la vista previa, el respaldo de la primera instalación y la preservación de archivos locales. Recibo `118cd9f54b82ce9ddcabdb906af6b572`.
+- El binario compilado en Windows comprobó la instalación nueva y existente, la repetición, el retiro dirigido y las colisiones con una skill y un comando propios. Recibo `9098e47f8fdf66745c3ca27871482813`. `go vet ./...` pasó con recibo `cf0c6ef8eaada7f511ecab6e244d6b4a`.
+- El host Windows no permite crear enlaces simbólicos para esas pruebas. La ejecución interactiva en clientes autenticados queda pendiente en 3.3.

@@ -14,8 +14,8 @@
 
 ## 3. Accesos por agente
 
-- [ ] 3.1 Agregar skill `active-ui`, comandos de Claude y OpenCode y entradas bilingües del catálogo. Validar con `catalog.Load()` y pruebas de materialización Lite/Full, y verificar que los wrappers usan los flags del CLI sin procesar el código de acceso.
-- [ ] 3.2 Documentar y comprobar la incorporación explícita en instalaciones existentes. Probar instalación nueva y existente y repetición en perfiles descartables, permisos de propiedad, respaldo de conflicto y rutas resueltas por los adaptadores.
+- [x] 3.1 Agregar skill `active-ui`, comandos de Claude y OpenCode y entradas bilingües del catálogo. Validar con `catalog.Load()` y pruebas de materialización Lite/Full, y verificar que los wrappers usan los flags del CLI sin procesar el código de acceso.
+- [x] 3.2 Documentar y comprobar la incorporación explícita en instalaciones existentes. Probar instalación nueva y existente y repetición en perfiles descartables, permisos de propiedad, respaldo de conflicto y rutas resueltas por los adaptadores.
 - [ ] 3.3 Comprobar variantes de apertura ES/EN en Claude y Codex, comandos explícitos en Claude y OpenCode, consulta y apagado, y diagnóstico con binario sin flags. Integrar el PR de accesos en `main-UI` tras revisión y checks.
 
 ## Workflow follow-up
