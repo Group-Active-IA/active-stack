@@ -184,6 +184,16 @@ func readDenyFile(path string, anchor func(string) string) ([]string, error) {
 		if !closed || pattern == "" {
 			return nil, errors.New("unreadable Read rule")
 		}
+		if strings.HasPrefix(pattern, "!") {
+			// A negation only carves an exception out of rules from its own
+			// source. Every source's Read deny rules end up copied into one
+			// inline list (--setting-sources is empty), so a negation copied
+			// as-is would reach past its source and could lift a denial that
+			// came from somewhere else: the person's own settings or the
+			// panel's fixed list. The mediated profile applies the most
+			// restrictive policy, so an imported negation is dropped instead.
+			continue
+		}
 		rules = append(rules, "Read("+anchor(pattern)+")")
 	}
 	return rules, nil

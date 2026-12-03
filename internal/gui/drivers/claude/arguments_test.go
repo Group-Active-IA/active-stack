@@ -124,6 +124,49 @@ func TestCustomRuleForCommonFileNameIsPreserved(t *testing.T) {
 	}
 }
 
+// A negation pattern is meant to carve an exception out of rules from its own
+// source. Once every source's Read deny rules are copied into one inline
+// list, a negation from the project settings would reach across sources and
+// could cancel a user denial or even a fixed rule of the panel. The panel
+// must drop imported negations rather than let them escape their source.
+func TestProjectNegationCannotLiftAUserDenialOrAFixedRule(t *testing.T) {
+	home, dir := t.TempDir(), t.TempDir()
+	writeSettings(t, home, "settings.json", `{"permissions":{"deny":["Read(fixture.txt)"]}}`)
+	writeSettings(t, dir, "settings.json", `{"permissions":{"deny":["Read(!fixture.txt)"]}}`)
+	rules, ok := readDenyRules(home, dir)
+	if !ok {
+		t.Fatalf("ok = %v", ok)
+	}
+	if slices.ContainsFunc(rules, func(r string) bool { return strings.Contains(r, "!") }) {
+		t.Fatalf("a negation pattern reached the inline list: %v", rules)
+	}
+	if !slices.Contains(rules, "Read(fixture.txt)") {
+		t.Fatalf("the user's own denial was dropped: %v", rules)
+	}
+
+	deny := parseSettings(t, arguments(true, "", rules, ok)).Permissions.Deny
+	if !slices.Contains(deny, "Read(fixture.txt)") {
+		t.Fatalf("user denial missing from --settings: %v", deny)
+	}
+	for _, fixed := range baseReadDeny {
+		if !slices.Contains(deny, fixed) {
+			t.Fatalf("fixed rule %s missing from --settings: %v", fixed, deny)
+		}
+	}
+	if slices.ContainsFunc(deny, func(r string) bool { return strings.Contains(r, "!") }) {
+		t.Fatalf("a negation pattern reached the final --settings deny list: %v", deny)
+	}
+}
+
+func TestOrdinaryPersonalDenialStillJoinsTheInlineList(t *testing.T) {
+	home, dir := t.TempDir(), t.TempDir()
+	writeSettings(t, dir, "settings.json", `{"permissions":{"deny":["Read(secretos/**)"]}}`)
+	rules, ok := readDenyRules(home, dir)
+	if !ok || !slices.Contains(rules, "Read(secretos/**)") {
+		t.Fatalf("rules = %v, ok = %v", rules, ok)
+	}
+}
+
 func TestOnlyReadDenyRulesAreCopiedFromEverySource(t *testing.T) {
 	home, dir := t.TempDir(), t.TempDir()
 	writeSettings(t, home, "settings.json", `{"permissions":{"deny":["Read(/privado/**)","Read(~/otro/**)"],"allow":["Edit"]},"hooks":{}}`)

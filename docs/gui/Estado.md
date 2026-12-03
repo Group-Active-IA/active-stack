@@ -327,6 +327,15 @@ Commits `[revisar]` (governance ALTO) y cosas que solo puede validar una persona
 - **Commits `[revisar]` pendientes de aprobación de la persona responsable:** los tres listados arriba (CSP de xterm, perfil Claude mediado, y el agregado de `Read` con `deny` de secretos). Los tres ya fueron validados funcionalmente con Claude Code real (ver «Repetición con Claude Code real»); falta solo la aprobación formal de gobernanza antes de abrir el PR.
 - **Pendiente de usuario, no bloqueante para el PR:** aprobar el hook de Impeccable en `/hooks` de Codex (Q14); pruebas en macOS, teléfono y mando físico.
 - **Siguiente paso:** a pedido del usuario, abrir el PR de `ui-mejoras-UI` a `main-UI` con la plantilla `ui.md` (merge automático habilitado por Q1, tras checks y revisiones requeridos).
+- PR [#145](https://github.com/Group-Active-IA/active-stack/pull/145) abierto y actualizado a este estado.
+
+### Corrección de seguridad en el perfil mediado de Claude (2026-12-02, gobernanza ALTO)
+
+- **Hallazgo:** `readDenyFile` (`internal/gui/drivers/claude/deny.go`) copiaba patrones de negación (`Read(!patrón)`) sin filtrarlos. Como el perfil mediado junta las reglas `Read` de todas las fuentes (usuario, proyecto, local y política gestionada) en una sola lista `deny` inline (`--setting-sources` vacío), una negación del proyecto podía alcanzar reglas de otra fuente y levantar una denegación del usuario o un bloqueo fijo del panel (`baseReadDeny`), en vez de limitarse a su propia fuente como indica la documentación de Claude Code sobre negación.
+- **Arreglo mínimo:** `readDenyFile` descarta cualquier patrón `Read(!...)` importado; el perfil mediado aplica la política más restrictiva y nunca copia excepciones entre fuentes. Las denegaciones personalizadas ordinarias (sin `!`) siguen uniéndose a la lista fija.
+- **Regresión:** `TestProjectNegationCannotLiftAUserDenialOrAFixedRule` (falla antes del arreglo, verde después) prueba que una negación de proyecto no levanta ni la denegación del usuario ni ninguna regla de `baseReadDeny`. `TestOrdinaryPersonalDenialStillJoinsTheInlineList` confirma que una denegación personal común sigue llegando a la lista.
+- **Pruebas corridas:** `go test ./internal/gui/drivers/claude/...` (verde, incluye las dos nuevas), `go test ./internal/gui/...` (verde) y `go vet ./internal/gui/...` (sin salida).
+- **Pendiente de usuario:** comprobación con Claude Code real (archivo protegido por negación sigue bloqueado; archivo permitido se edita tras aprobar el diff) — no había una sesión de Claude Code real disponible en este paso.
 
 ### Validaciones para el usuario
 
