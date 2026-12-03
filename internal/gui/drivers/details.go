@@ -5,6 +5,7 @@ package drivers
 type SessionDetails struct {
 	Provider string `json:"provider,omitempty"`
 	Model    string `json:"model,omitempty"`
+	Effort   string `json:"effort,omitempty"`
 	Protocol string `json:"protocol,omitempty"`
 }
 

@@ -17,6 +17,7 @@ type chatInput struct {
 	AllowShared bool             `json:"allowShared"`
 	WorkItem    *WorkItem        `json:"workItem"`
 	Model       string           `json:"model"`
+	Effort      string           `json:"effort"`
 	ID          string           `json:"id"`
 	Text        string           `json:"text"`
 	RequestID   string           `json:"requestId"`
@@ -36,9 +37,18 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.URL.Path {
 	case "/api/v1/chat/drivers":
-		writeReply(w, m.listChatDrivers(), nil)
+		q := r.URL.Query()
+		if !q.Has("catalog") {
+			writeReply(w, m.listChatDrivers(), nil)
+			return
+		}
+		models, err := m.readChatModelCatalog(r.Context(), q.Get("projectId"), q.Get("catalog"))
+		writeReply(w, struct {
+			Models []drivers.ModelOption `json:"models"`
+		}{Models: models}, err)
 	case "/api/v1/chat/start":
-		c, err := m.startChat(r.Context(), input.Project, input.Agent, input.Directory, input.AllowShared, input.WorkItem, input.Model)
+		selection := drivers.ModelSelection{Model: input.Model, Effort: input.Effort}
+		c, err := m.startChat(r.Context(), input.Project, input.Agent, input.Directory, input.AllowShared, input.WorkItem, selection)
 		if err != nil {
 			var failure chatStartFailure
 			if errors.As(err, &failure) {
@@ -49,6 +59,10 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusConflict)
 				_ = json.NewEncoder(w).Encode(map[string]string{"code": "busy"})
+			} else if errors.Is(err, errInvalidModel) {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusBadRequest)
+				_ = json.NewEncoder(w).Encode(map[string]string{"code": "invalid_model"})
 			} else {
 				writeReply(w, nil, err)
 			}

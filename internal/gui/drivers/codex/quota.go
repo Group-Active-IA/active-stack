@@ -31,7 +31,7 @@ func quotaWindow(raw *nativeWindow) *drivers.QuotaWindow {
 func (d Driver) ReadQuota(ctx context.Context) (drivers.Quota, error) {
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	client, err := d.connect(ctx, os.TempDir(), false)
+	client, err := d.connect(ctx, os.TempDir(), nil)
 	if err != nil {
 		return drivers.Quota{}, err
 	}

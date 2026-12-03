@@ -40,6 +40,7 @@ func (c *conversation) Send(ctx context.Context, msg drivers.Message) error {
 	clear(c.changes)
 	clear(c.seen)
 	thread := c.thread
+	effort := c.override
 	c.emit(drivers.Event{Type: "user.message", Text: msg.Text})
 	c.emit(drivers.Event{Type: "turn.started"})
 	c.mu.Unlock()
@@ -47,6 +48,9 @@ func (c *conversation) Send(ctx context.Context, msg drivers.Message) error {
 	params := map[string]any{
 		"threadId": thread,
 		"input":    []any{map[string]any{"type": "text", "text": msg.Text, "text_elements": []string{}}},
+	}
+	if effort != "" {
+		params["effort"] = effort
 	}
 	var started struct{ Turn struct{ ID string } }
 	if err := c.request(ctx, "turn/start", params, &started); err != nil || started.Turn.ID == "" {

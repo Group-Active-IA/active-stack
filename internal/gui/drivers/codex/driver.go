@@ -24,18 +24,25 @@ func New(binary string) Driver { return Driver{binary} }
 func (Driver) Agent() model.Agent { return model.AgentCodex }
 
 func (Driver) Capabilities() drivers.Capabilities {
-	return drivers.Capabilities{Chat: true, Approvals: true, Diff: true, Usage: true, Quota: true, AuthProvider: "ChatGPT"}
+	return drivers.Capabilities{Chat: true, Approvals: true, Diff: true, Usage: true, Quota: true, Effort: true, AuthProvider: "ChatGPT"}
 }
 
 func (d Driver) Start(ctx context.Context, spec drivers.SessionSpec) (drivers.Session, error) {
-	session, err := d.connect(ctx, spec.Directory, true)
+	return d.StartWithSelection(ctx, spec, drivers.ModelSelection{})
+}
+
+func (d Driver) StartWithSelection(ctx context.Context, spec drivers.SessionSpec, selection drivers.ModelSelection) (drivers.Session, error) {
+	if !selection.Valid() {
+		return nil, drivers.ErrInvalid
+	}
+	session, err := d.connect(ctx, spec.Directory, &selection)
 	if err != nil {
 		return nil, err
 	}
 	return session, nil
 }
 
-func (d Driver) connect(ctx context.Context, directory string, thread bool) (*conversation, error) {
+func (d Driver) connect(ctx context.Context, directory string, selection *drivers.ModelSelection) (*conversation, error) {
 	path, err := exec.LookPath(d.binary)
 	if err != nil {
 		return nil, drivers.ErrExecutableNotFound
@@ -75,7 +82,7 @@ func (d Driver) connect(ctx context.Context, directory string, thread bool) (*co
 	}
 	go client.writeTo(stdin)
 	go client.readFrom(stdout)
-	if err := client.initialize(startup, thread); err != nil {
+	if err := client.initialize(startup, selection); err != nil {
 		_ = client.Close()
 		return nil, err
 	}
@@ -109,6 +116,9 @@ type conversation struct {
 	waiting   map[int64]chan rpcMessage
 	thread    string
 	modelName string
+	provider  string
+	effort    string
+	override  string
 	turn      string
 	active    bool
 	closing   bool
@@ -126,6 +136,12 @@ type rpcMessage struct {
 }
 
 func (c *conversation) Events() <-chan drivers.Event { return c.events }
+
+func (c *conversation) Details() drivers.SessionDetails {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return drivers.SessionDetails{Provider: c.provider, Model: c.modelName, Effort: c.effort}
+}
 
 func (c *conversation) Close() error {
 	c.stop()
@@ -201,7 +217,7 @@ func (c *conversation) request(ctx context.Context, method string, params, resul
 	}
 }
 
-func (c *conversation) initialize(ctx context.Context, thread bool) error {
+func (c *conversation) initialize(ctx context.Context, selection *drivers.ModelSelection) error {
 	params := map[string]any{"clientInfo": map[string]string{"name": "active_stack", "version": "1"}}
 	var initialized map[string]json.RawMessage
 	if err := c.request(ctx, "initialize", params, &initialized); err != nil || initialized == nil {
@@ -219,12 +235,14 @@ func (c *conversation) initialize(ctx context.Context, thread bool) error {
 	if account.Account.Type != "chatgpt" {
 		return drivers.ErrSubscription
 	}
-	if !thread {
+	if selection == nil {
 		return nil
 	}
 	var started struct {
 		Cwd               string
 		Model             string
+		ModelProvider     string
+		ReasoningEffort   string
 		ApprovalPolicy    string
 		ApprovalsReviewer string
 		Sandbox           struct {
@@ -236,6 +254,12 @@ func (c *conversation) initialize(ctx context.Context, thread bool) error {
 	threadOptions := map[string]any{
 		"cwd": c.dir, "ephemeral": true, "approvalPolicy": "on-request", "sandbox": "read-only", "approvalsReviewer": "user",
 	}
+	if selection.Model != "" {
+		threadOptions["model"] = selection.Model
+	}
+	if selection.Effort != "" {
+		threadOptions["config"] = map[string]string{"model_reasoning_effort": selection.Effort}
+	}
 	if err := c.request(ctx, "thread/start", threadOptions, &started); err != nil ||
 		started.Cwd != c.dir || started.ApprovalPolicy != "on-request" || started.ApprovalsReviewer != "user" || started.Sandbox.Type != "readOnly" ||
 		started.Sandbox.NetworkAccess || started.Thread.ID == "" {
@@ -243,7 +267,10 @@ func (c *conversation) initialize(ctx context.Context, thread bool) error {
 	}
 	c.mu.Lock()
 	c.thread = started.Thread.ID
-	c.modelName = started.Model
+	c.modelName, c.provider, c.override = started.Model, started.ModelProvider, selection.Effort
+	if selection.Effort == "" || selection.Effort == started.ReasoningEffort {
+		c.effort = started.ReasoningEffort
+	}
 	c.mu.Unlock()
 	return nil
 }
@@ -289,4 +316,6 @@ func (c *conversation) readFrom(input io.ReadCloser) {
 }
 
 var _ drivers.AgentDriver = Driver{}
+var _ drivers.ModelCatalogDriver = Driver{}
+var _ drivers.DescribedSession = (*conversation)(nil)
 var _ drivers.Session = (*conversation)(nil)
