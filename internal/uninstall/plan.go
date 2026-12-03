@@ -10,6 +10,7 @@ import (
 	"github.com/Group-Active-IA/active-stack/internal/harness/autosync"
 	"github.com/Group-Active-IA/active-stack/internal/harness/command"
 	"github.com/Group-Active-IA/active-stack/internal/harness/config"
+	"github.com/Group-Active-IA/active-stack/internal/harness/skill"
 	"github.com/Group-Active-IA/active-stack/internal/model"
 	"github.com/Group-Active-IA/active-stack/internal/pipeline"
 )
@@ -239,6 +240,10 @@ func collectUninstallPaths(adapters []AgentAdapter, homeDir string, harnesses []
 				}
 			}
 		case model.HarnessSkill:
+			if h.ID == skill.ActiveUI {
+				// The owned skill snapshots and compensates only its document.
+				continue
+			}
 			for _, a := range adapters {
 				add(filepath.Join(a.SkillsDir(homeDir), h.ID))
 			}

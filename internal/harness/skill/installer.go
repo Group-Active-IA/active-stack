@@ -43,6 +43,10 @@ func (ins *Installer) Install(
 	adapters []AgentAdapter,
 	homeDir, backupDir string,
 ) ([]Result, error) {
+	if h.ID == ActiveUI {
+		results, _, err := ins.InstallActiveUI(h, adapters, homeDir, backupDir)
+		return results, err
+	}
 	if h.Source == nil {
 		return nil, fmt.Errorf("harness %q has no Source", h.ID)
 	}

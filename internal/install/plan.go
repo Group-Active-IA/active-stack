@@ -12,6 +12,7 @@ import (
 	"github.com/Group-Active-IA/active-stack/internal/harness/command"
 	cfginstaller "github.com/Group-Active-IA/active-stack/internal/harness/config"
 	"github.com/Group-Active-IA/active-stack/internal/harness/external"
+	"github.com/Group-Active-IA/active-stack/internal/harness/skill"
 	"github.com/Group-Active-IA/active-stack/internal/model"
 	"github.com/Group-Active-IA/active-stack/internal/pipeline"
 	"github.com/Group-Active-IA/active-stack/internal/planner"
@@ -344,6 +345,10 @@ func collectWritePaths(adapters []AgentAdapter, effectiveBase string, target mod
 				}
 			}
 		case model.HarnessSkill:
+			if h.ID == skill.ActiveUI {
+				// The owned skill snapshots and compensates only its document.
+				continue
+			}
 			for _, a := range adapters {
 				// SkillsDir is a directory path — must be tracked as a dir hint.
 				addDir(resolvedSkillsDir(a, effectiveBase, target))

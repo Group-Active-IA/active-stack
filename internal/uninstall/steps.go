@@ -13,6 +13,7 @@ import (
 	"github.com/Group-Active-IA/active-stack/internal/filemerge"
 	"github.com/Group-Active-IA/active-stack/internal/harness/command"
 	"github.com/Group-Active-IA/active-stack/internal/harness/config"
+	"github.com/Group-Active-IA/active-stack/internal/harness/skill"
 	"github.com/Group-Active-IA/active-stack/internal/model"
 	"github.com/Group-Active-IA/active-stack/internal/pipeline"
 )
@@ -268,16 +269,27 @@ var skillRemovalFn = func(path string) error {
 }
 
 type skillRemovalStep struct {
-	h        model.Harness
-	adapters []AgentAdapter
-	homeDir  string
-	manifest *backup.Manifest
+	managedUndo func() error
+	h           model.Harness
+	adapters    []AgentAdapter
+	homeDir     string
+	manifest    *backup.Manifest
 }
 
 func (s *skillRemovalStep) ID() string                     { return "skill-removal:" + s.h.ID }
 func (s *skillRemovalStep) setManifest(m *backup.Manifest) { s.manifest = m }
 
 func (s *skillRemovalStep) Run() error {
+	if s.h.ID == skill.ActiveUI {
+		adapters := make([]skill.AgentAdapter, 0, len(s.adapters))
+		for _, a := range s.adapters {
+			adapters = append(adapters, a)
+		}
+		dir := filepath.Join(s.homeDir, ".active-stack", "backups", "uninstall", s.h.ID)
+		undo, err := skill.RemoveActiveUI(s.h, adapters, s.homeDir, dir)
+		s.managedUndo = undo
+		return err
+	}
 	for _, a := range s.adapters {
 		skillPath := filepath.Join(a.SkillsDir(s.homeDir), s.h.ID)
 		if err := skillRemovalFn(skillPath); err != nil {
@@ -288,6 +300,9 @@ func (s *skillRemovalStep) Run() error {
 }
 
 func (s *skillRemovalStep) Rollback() error {
+	if s.managedUndo != nil {
+		return s.managedUndo()
+	}
 	if s.manifest == nil {
 		return nil
 	}

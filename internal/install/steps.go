@@ -119,13 +119,14 @@ var skillInstallFn = func(
 }
 
 type skillStep struct {
-	h          model.Harness
-	adapters   []AgentAdapter
-	homeDir    string
-	backupDir  string
-	embeddedFS fs.FS
-	runner     skillRunner
-	manifest   *backup.Manifest
+	managedUndo func() error
+	h           model.Harness
+	adapters    []AgentAdapter
+	homeDir     string
+	backupDir   string
+	embeddedFS  fs.FS
+	runner      skillRunner
+	manifest    *backup.Manifest
 	// bestEffort mirrors h.BestEffort: when true a Run() failure is soft
 	// (warning emitted, nil returned) so the pipeline does not abort/rollback.
 	bestEffort bool
@@ -139,6 +140,12 @@ func (s *skillStep) setManifest(m *backup.Manifest) { s.manifest = m }
 
 func (s *skillStep) Run() error {
 	skill := toSkillAdapters(s.adapters)
+	if s.h.ID == skillinstaller.ActiveUI {
+		installer := skillinstaller.NewInstaller(s.runner, s.embeddedFS)
+		_, undo, err := installer.InstallActiveUI(s.h, skill, s.homeDir, s.backupDir)
+		s.managedUndo = undo
+		return err
+	}
 	_, err := skillInstallFn(s.runner, s.embeddedFS, context.Background(), s.h, skill, s.homeDir, s.backupDir)
 	if err == nil {
 		return nil
@@ -164,6 +171,9 @@ func (s *skillStep) Run() error {
 }
 
 func (s *skillStep) Rollback() error {
+	if s.managedUndo != nil {
+		return s.managedUndo()
+	}
 	if s.manifest == nil {
 		return nil
 	}

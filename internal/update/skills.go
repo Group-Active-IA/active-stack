@@ -43,11 +43,13 @@ func RefreshInstalledSkills(ctx context.Context, targets []SkillTarget, reg *age
 			outcomes = append(outcomes, SkillOutcome{Target: target, Err: fmt.Errorf("agent %s has no adapter", target.Agent)})
 			continue
 		}
+		base := home
 		var skillAdapter skill.AgentAdapter = adapter
 		if target.ProjectRoot != "" {
+			base = target.ProjectRoot
 			skillAdapter = projectSkillAdapter{agent: target.Agent, dir: adapter.PathsFor(target.ProjectRoot, model.Project).SkillsDir}
 		}
-		results, err := installer.Install(ctx, target.Harness, []skill.AgentAdapter{skillAdapter}, home, backupDir)
+		results, err := installer.Install(ctx, target.Harness, []skill.AgentAdapter{skillAdapter}, base, backupDir)
 		outcome := SkillOutcome{Target: target, Err: err}
 		if err == nil {
 			if len(results) != 1 {
@@ -98,6 +100,15 @@ func scanSkills(cat *catalog.Catalog, reg *agents.Registry, base string, project
 				continue
 			}
 			path := filepath.Join(dir, h.ID)
+			if h.ID == skill.ActiveUI {
+				owned, err := skill.OwnsActiveUI(base, dir)
+				if err != nil {
+					return nil, fmt.Errorf("inspect %s: %w", path, err)
+				}
+				if !owned {
+					continue
+				}
+			}
 			info, err := os.Lstat(path)
 			if os.IsNotExist(err) {
 				continue
