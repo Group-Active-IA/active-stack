@@ -14,14 +14,14 @@ import (
 // The picker used to open behind the browser, because the panel is not the
 // foreground process, and the request then waited until it timed out. The
 // dialog is now lifted by a helper compiled inside the script. This test
-// compiles that helper and runs it without opening any window.
+// compiles that helper and exercises its setup and cleanup without opening a window.
 func TestWindowsDirectoryDialogLiftsItsOwnDialog(t *testing.T) {
 	const marker = "$dialog = [System.Windows.Forms.FolderBrowserDialog]::new()"
 	setup, _, found := strings.Cut(windowsDirectoryDialog, marker)
 	if !found {
 		t.Fatal("dialog script changed shape: marker not found")
 	}
-	for _, need := range []string{"#32770", "SetWindowPos", "Add_Tick", "ShowDialog($owner)", "-1"} {
+	for _, need := range []string{"#32770", "SetWindowPos", "SWP_NOACTIVATE", "Add_Tick", "ShowDialog($owner)", "-1"} {
 		if !strings.Contains(windowsDirectoryDialog, need) {
 			t.Errorf("dialog script lacks %q: the picker would open behind the browser", need)
 		}
@@ -31,7 +31,7 @@ func TestWindowsDirectoryDialogLiftsItsOwnDialog(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmd := exec.Command(filepath.Join(dir, "WindowsPowerShell", "v1.0", "powershell.exe"),
-		"-NoLogo", "-NoProfile", "-NonInteractive", "-STA", "-Command", setup+"\n[AS.Native]::RaiseDialogs()")
+		"-NoLogo", "-NoProfile", "-NonInteractive", "-STA", "-Command", setup+"\n[AS.Native]::BeforeOpening([IntPtr]::Zero); try { [AS.Native]::RaiseDialogs() } finally { [AS.Native]::AfterOpening() }")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("the helper does not compile or run: %v\n%s", err, output)
