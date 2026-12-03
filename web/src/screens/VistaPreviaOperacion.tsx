@@ -43,6 +43,9 @@ export function VistaPreviaOperacion({ vista, ocupada, resolver, devolverFoco }:
   const cancelar = useRef<HTMLButtonElement>(null);
   const dialogo = useRef<HTMLDialogElement>(null);
   const idDialogo = useId();
+  const idAccion = useId();
+  const idPasos = useId();
+  const idDestinos = useId();
 
   useEffect(() => {
     const elemento = dialogo.current;
@@ -80,41 +83,53 @@ export function VistaPreviaOperacion({ vista, ocupada, resolver, devolverFoco }:
       evento.preventDefault();
       resolver(false);
     }}>
-      <h2 id={idDialogo}>{t("operacion.vista")}</h2>
+      <header className={estilos.encabezadoVista}>
+        <h2 id={idDialogo}>{t("operacion.vista")}</h2>
+        {vista && <h3 id={idAccion}>{t(`operacion.accion.${vista.accion}`)} · {vista.entidad}</h3>}
+      </header>
       {vista && plan && (
         <>
-          <h3>{t(`operacion.accion.${vista.accion}`)} · {vista.entidad}</h3>
-          {vista.idBackup && <p>{t("operacion.backupID")} <code>{vista.idBackup}</code></p>}
-          {vista.accion === "rename" && plan.name && <dl className={estilos.resumen}>
-            <dt>{t("operacion.nombreAnterior")}</dt><dd>{plan.previousName || vista.entidad}</dd>
-            <dt>{t("operacion.nombreNuevo")}</dt><dd>{plan.name}</dd>
-          </dl>}
-          {(plan.mode || plan.tier || !!plan.custom?.length) && <dl className={estilos.resumen}>
-            {plan.mode && <><dt>{t("operacion.modo")}</dt><dd>{plan.mode === "custom" ? t("operacion.personalizado") : plan.mode === "full" ? "Full" : "Lite"}</dd></>}
-            {plan.tier && <><dt>{t("operacion.permisos")}</dt><dd>{t(`operacion.tier.${plan.tier}`)}</dd></>}
-            {!!plan.custom?.length && <><dt>{t("operacion.componentes")}</dt><dd>{plan.custom.map(nombreComponente).join(", ")}</dd></>}
-          </dl>}
-          {plan.tier === "bypass" && <Aviso tono="atencion">{t("operacion.bypassAviso")}</Aviso>}
-          <ol>{plan.steps.map((paso, indice) => <li key={indice}>{detallePaso(paso)}</li>)}</ol>
-          {!!(plan.restoreTargets?.length || plan.targets?.length) && <>
-            <h3>{t("operacion.destinos")}</h3>
-            {plan.restoreTargets?.length ? <ul>{plan.restoreTargets.map(item => (
-              <li key={item.path}>{t(`operacion.destino.${item.action}`)} <code>{item.path}</code></li>
-            ))}</ul> : <ul>{plan.targets.map(path => <li key={path}><code>{path}</code></li>)}</ul>}
-          </>}
-          {vista.accion === "rename" && <p>{t("operacion.alcanceRenombrar")}</p>}
-          {vista.accion === "restore" && <Aviso tono="atencion">{t("operacion.avisoRestaurar")}</Aviso>}
-          {vista.accion === "uninstall" && <Aviso tono="atencion">{t("operacion.alcanceDesinstalar")}</Aviso>}
-          {vencimiento && <p>{t("operacion.vencimiento")} <time dateTime={plan.expiresAt}>{vencimiento}</time></p>}
-          {(vista.accion === "install" || vista.accion === "reinstall" || vista.accion === "uninstall" || vista.accion === "permissions")
-            && <p>{t("operacion.avisoCambios")}</p>}
-          {ocupada && <EstadoCarga etiqueta={t("operacion.aplicando")} />}
-          <div className={estilos.botones}>
-            <Boton ref={cancelar} disabled={ocupada} onClick={() => resolver(false)}>{t("operacion.cancelar")}</Boton>
-            <Boton variante={destructiva ? "peligro" : "primario"} enCurso={ocupada} onClick={() => resolver(true)}>
-              {t("operacion.aplicar")}
-            </Boton>
-          </div>
+          <section className={estilos.contenidoVista} aria-labelledby={idAccion} tabIndex={0}>
+            {vista.idBackup && <p>{t("operacion.backupID")} <code>{vista.idBackup}</code></p>}
+            {vista.accion === "rename" && plan.name && <dl className={estilos.resumen}>
+              <dt>{t("operacion.nombreAnterior")}</dt><dd>{plan.previousName || vista.entidad}</dd>
+              <dt>{t("operacion.nombreNuevo")}</dt><dd>{plan.name}</dd>
+            </dl>}
+            {(plan.mode || plan.tier || !!plan.custom?.length) && <dl className={estilos.resumen}>
+              {plan.mode && <><dt>{t("operacion.modo")}</dt><dd>{plan.mode === "custom" ? t("operacion.personalizado") : plan.mode === "full" ? "Full" : "Lite"}</dd></>}
+              {plan.tier && <><dt>{t("operacion.permisos")}</dt><dd>{t(`operacion.tier.${plan.tier}`)}</dd></>}
+              {!!plan.custom?.length && <><dt>{t("operacion.componentes")}</dt><dd>{plan.custom.map(nombreComponente).join(", ")}</dd></>}
+            </dl>}
+            {plan.tier === "bypass" && <Aviso tono="atencion">{t("operacion.bypassAviso")}</Aviso>}
+            {vista.accion === "restore" && <Aviso tono="atencion">{t("operacion.avisoRestaurar")}</Aviso>}
+            {vista.accion === "uninstall" && <Aviso tono="atencion">{t("operacion.alcanceDesinstalar")}</Aviso>}
+            {plan.steps.length > 0 && <section className={estilos.bloqueVista} aria-labelledby={idPasos}>
+              <h4 id={idPasos}>{t("operacion.pasosPlan")}</h4>
+              <ol>{plan.steps.map((paso, indice) => <li key={indice}>{detallePaso(paso)}</li>)}</ol>
+            </section>}
+            {!!(plan.restoreTargets?.length || plan.targets?.length) && <section className={estilos.bloqueVista} aria-labelledby={idDestinos}>
+              <h4 id={idDestinos}>{t("operacion.destinos")}</h4>
+              {plan.restoreTargets?.length ? <ul>{plan.restoreTargets.map(item => (
+                <li key={item.path} className={estilos.destinoRestauracion}>
+                  <span className={item.action === "remove" ? estilos.retirarDestino : estilos.reemplazarDestino}>{t(`operacion.destino.${item.action}`)}</span>
+                  <code>{item.path}</code>
+                </li>
+              ))}</ul> : <ul>{plan.targets.map(path => <li key={path}><code>{path}</code></li>)}</ul>}
+            </section>}
+            {vista.accion === "rename" && <p>{t("operacion.alcanceRenombrar")}</p>}
+            {(vista.accion === "install" || vista.accion === "reinstall" || vista.accion === "uninstall" || vista.accion === "permissions")
+              && <p>{t("operacion.avisoCambios")}</p>}
+          </section>
+          <footer className={estilos.pieVista}>
+            {vencimiento && <p>{t("operacion.vencimiento")} <time dateTime={plan.expiresAt}>{vencimiento}</time></p>}
+            {ocupada && <EstadoCarga etiqueta={t("operacion.aplicando")} />}
+            <div className={estilos.botones}>
+              <Boton ref={cancelar} disabled={ocupada} onClick={() => resolver(false)}>{t("operacion.cancelar")}</Boton>
+              <Boton variante={destructiva ? "peligro" : "primario"} enCurso={ocupada} onClick={() => resolver(true)}>
+                {t("operacion.aplicar")}
+              </Boton>
+            </div>
+          </footer>
         </>
       )}
     </dialog>

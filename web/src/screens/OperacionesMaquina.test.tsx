@@ -173,8 +173,15 @@ it("keeps a running restore under review, then reports the recovery backup", asy
   fireEvent.click(screen.getByRole("button", { name: "Revisar plan" }));
   const dialogo = within(await screen.findByRole("dialog"));
   expect(dialogo.getByText(/Copia revisada/)).toBeDefined();
-  expect(dialogo.getByText(/Reemplazar/)).toBeDefined();
-  expect(dialogo.getByText(/Retirar/)).toBeDefined();
+  const pasos = within(dialogo.getByRole("region", { name: "Pasos del plan" })).getAllByRole("listitem");
+  expect(pasos.map(paso => paso.textContent)).toEqual([
+    "Guardar una copia de seguridad", "Aplicar · permissions",
+  ]);
+  const destinos = within(dialogo.getByRole("region", { name: "Destinos locales conocidos" })).getAllByRole("listitem");
+  expect(destinos[0]?.textContent).toContain("Reemplazar");
+  expect(destinos[0]?.textContent).toContain("/fixture/settings.json");
+  expect(destinos[1]?.textContent).toContain("Retirar");
+  expect(destinos[1]?.textContent).toContain("/fixture/schema.json");
   expect(dialogo.queryByText("Nombre nuevo")).toBeNull();
   fireEvent.click(dialogo.getByRole("button", { name: "Aplicar plan" }));
   const consultar = await screen.findByRole("button", { name: "Consultar resultado" });

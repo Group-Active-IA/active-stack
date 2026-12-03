@@ -352,7 +352,9 @@ Mensaje 2
 - **Base y rama:** `ui11-alineacion-figma-UI` desde `origin/main-UI` en `3d359cd`, merge del [PR #151](https://github.com/Group-Active-IA/active-stack/pull/151).
 - **Acuerdo de alcance:** U-30, U-32 y ODD aprobados por el responsable el 3 de diciembre de 2026. Las cinco fichas, las capturas de base y el orden de las propuestas están en [Alineación G13](alineacion-g13.md).
 - **Primera intervención:** tarjetas de ejemplo y alta modal implementadas. [Contraste y capturas](alineacion-g13.md#primera-intervención--tarjetas-y-alta-modal) de la app compilada a 390×844 y 1440×900. En Windows pasaron Go para GUI, app y frontend embebido, `go vet`, typecheck, build y 213 pruebas web.
-- **Punto de reanudación:** revisión de otra persona de la primera intervención. La siguiente propuesta acordada es «Revisá antes de aplicar», sobre los permisos y las operaciones existentes.
+- **Integración:** el [PR #152](https://github.com/Group-Active-IA/active-stack/pull/152) tuvo aprobación independiente y seis checks verdes. El merge `d9c544f` está en `origin/main-UI`.
+- **Cierre preparado:** `ui11-cierre-g13-UI` desde `d9c544f`. Están implementados y verificados localmente la revisión antes de aplicar, los datos que recibe el agente y el aviso de cupo de Claude. Ver [contraste, capturas y diferencias](alineacion-g13.md#verificación-de-cierre). La guía de primer uso quedó diferida según U-32.
+- **Punto de reanudación:** completar CI y revisión independiente a `main-UI`. Confirmar la disposición de las diferencias de las cinco fichas y conservar en el cierre las validaciones manuales que correspondan.
 
 ## Punto de reanudación de la fase 1 (histórico)
 

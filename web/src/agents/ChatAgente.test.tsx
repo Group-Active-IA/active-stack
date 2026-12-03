@@ -8,6 +8,37 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it.each([
+  { provider: "Proveedor del modelo", etiqueta: "Proveedor del modelo" },
+  { provider: undefined, etiqueta: "No informado por el agente" },
+])("identifica el destino antes de enviar (proveedor: $etiqueta)", async ({provider, etiqueta}) => {
+  const fetcher = vi.fn(async (route: string, _?: RequestInit) => {
+    if (route.endsWith("/send")) return new Response(null, {status: 204});
+    return Response.json({events: [], running: true, dropped: false, details: {provider}});
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+    perfil={{chat: true, approvals: true, diff: true, authProvider: "Cuenta de autenticación"}}
+    sesion={{kind: "chat", id: "chat", projectId: "project", agent: "fixture", agentName: "Agente de prueba",
+      directory: "/project/isolated", running: true}}
+    onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+
+  const datos = await screen.findByRole("region", {name: "Qué datos recibe el agente"});
+  const composer = within(datos);
+  expect(composer.getByText("Agente de prueba")).toBeDefined();
+  expect(composer.getByText(etiqueta)).toBeDefined();
+  expect(composer.getByText("/project/isolated")).toBeDefined();
+  expect(composer.getByText(/pasa el texto de este mensaje/)).toBeDefined();
+  expect(composer.getByText(/puede leer archivos según sus permisos/)).toBeDefined();
+  expect(composer.queryByText(/Cuenta de autenticación/)).toBeNull();
+  expect(fetcher.mock.calls.filter(([route]) => route.endsWith("/send"))).toHaveLength(0);
+
+  fireEvent.change(screen.getByRole("textbox", {name: "Mensaje"}), {target: {value: "Texto elegido"}});
+  fireEvent.click(screen.getByRole("button", {name: "Enviar"}));
+  const [, request] = fetcher.mock.calls.find(([route]) => route.endsWith("/send"))!;
+  expect(JSON.parse(String(request?.body))).toEqual({projectId: "project", id: "chat", text: "Texto elegido"});
+});
+
 it("opens the existing approval in Action from Details and sends only one decision", async () => {
   const fetcher = vi.fn(async (route: string, _?: RequestInit) => {
     if (route.endsWith("/decision")) return new Response(null, {status: 204});

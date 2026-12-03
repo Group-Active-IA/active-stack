@@ -55,11 +55,13 @@
 }
 
 .ventanas li {
-  display: grid;
-  align-content: start;
-  gap: var(--as-space-1);
   padding-block: var(--as-space-2);
   border-block-start: 1px solid var(--as-color-line);
+}
+
+.contenidoVentana {
+  display: grid;
+  gap: var(--as-space-1);
 }
 
 .porcentaje {

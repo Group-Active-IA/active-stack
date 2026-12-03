@@ -36,6 +36,16 @@ interface Preview {
 
 type ClaveErrorCupo = Extract<ClaveTexto, `uso.cupoError.${string}`>;
 
+// G11 descarta la observación a los 15 minutos en claudeQuotaStore.read.
+const VIGENCIA_CLAUDE_MS = 15 * 60 * 1000;
+const CUPO_BAJO_CLAUDE = 10;
+
+function venceVentanaClaude(observado: number | undefined, ventana: Window | null | undefined) {
+  if (!observado || observado < 0 || !Number.isFinite(observado) || !ventana) return 0;
+  const venceObservacion = observado * 1000 + VIGENCIA_CLAUDE_MS;
+  return ventana.resetsAt == null ? venceObservacion : Math.min(venceObservacion, ventana.resetsAt * 1000);
+}
+
 function duracionVentana(idioma: string, minutos: number) {
   const divisor = minutos % 1440 === 0 ? 1440 : minutos % 60 === 0 ? 60 : 1;
   const unit = divisor === 1440 ? "day" : divisor === 60 ? "hour" : "minute";
@@ -55,8 +65,8 @@ export function UsoAgentes() {
   const [sessionID, setSessionID] = useState("");
   const [agent, setAgent] = useState("");
   const [quota, setQuota] = useState<Quota>();
+  const [ahoraCupo, setAhoraCupo] = useState(0);
   const [diagnostico, setDiagnostico] = useState<{razon: ClaveErrorCupo; observado?: number}>();
-  const razonCupo = diagnostico?.razon;
   const [checking, setChecking] = useState(false);
   const consultaCupo = useRef<AbortController | null>(null);
   const [pullUrl, setPullUrl] = useState("");
@@ -67,6 +77,17 @@ export function UsoAgentes() {
   const [proyectos, setProyectos] = useState<Proyecto[] | null>();
   const [projectId, setProjectId] = useState("");
   const proyectoSeleccionado = proyectos?.find(proyecto => proyecto.id === projectId);
+  const cupoClaude = agent === "claude";
+  const vencePrimaria = cupoClaude ? venceVentanaClaude(quota?.observedAt, quota?.primary) : 0;
+  const venceSecundaria = cupoClaude ? venceVentanaClaude(quota?.observedAt, quota?.secondary) : 0;
+
+  useEffect(() => {
+    const proximosVencimientos = [vencePrimaria, venceSecundaria].filter(vence => vence > ahoraCupo);
+    if (!proximosVencimientos.length) return;
+    const proximoVencimiento = Math.min(...proximosVencimientos);
+    const timer = window.setTimeout(() => setAhoraCupo(Date.now()), Math.max(0, proximoVencimiento - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [ahoraCupo, vencePrimaria, venceSecundaria]);
 
   useEffect(() => {
     const control = new AbortController();
@@ -105,6 +126,7 @@ export function UsoAgentes() {
           : "uso.cupoError.quota_unavailable";
         setDiagnostico({razon, observado: result.observedAt});
       } else {
+        setAhoraCupo(Date.now());
         setQuota(result);
       }
     } catch {
@@ -151,12 +173,15 @@ export function UsoAgentes() {
   const number = new Intl.NumberFormat(idioma);
   const time = new Intl.DateTimeFormat(idioma, {dateStyle: "short", timeStyle: "short"});
   const selected = overview?.sessions.find(session => session.id === sessionID);
-  const cupoClaude = agent === "claude";
   const observado = cupoClaude ? quota?.observedAt ?? diagnostico?.observado : undefined;
   const fechaObservada = observado && new Date(observado * 1000);
+  const primaria = !cupoClaude || vencePrimaria > ahoraCupo ? quota?.primary : undefined;
+  const secundaria = !cupoClaude || venceSecundaria > ahoraCupo ? quota?.secondary : undefined;
+  const hayCupo = Boolean(primaria || secundaria);
+  const razonCupo = diagnostico?.razon ?? (cupoClaude && quota && !hayCupo ? "uso.cupoError.quota_stale" : undefined);
   const ventanas = [
-    {etiqueta:cupoClaude ? t("uso.cincoHoras") : t("uso.principal"), dato:quota?.primary},
-    {etiqueta:cupoClaude ? t("uso.sieteDias") : t("uso.secundaria"), dato:quota?.secondary},
+    {etiqueta:cupoClaude ? t("uso.cincoHoras") : t("uso.principal"), dato:primaria},
+    {etiqueta:cupoClaude ? t("uso.sieteDias") : t("uso.secundaria"), dato:secundaria},
   ];
   return <div className={styles.columns}>
     <section className={styles.panel}>
@@ -196,10 +221,11 @@ export function UsoAgentes() {
           {overview && !checking && !razonCupo && !quota && <p className={styles.cupoVacio}>
             {overview.quotaProviders.length > 0 ? t("uso.sinConsultar") : t("uso.cupoError.quota_unsupported")}
           </p>}
-          {quota && <div aria-live="polite"><ul className={styles.ventanas}>{ventanas.map(({etiqueta, dato}) => {
+          {hayCupo && <ul className={styles.ventanas} aria-live="polite">{ventanas.map(({etiqueta, dato}) => {
             const reinicio = dato?.resetsAt ? new Date(dato.resetsAt * 1000) : undefined;
             const duracion = dato?.windowDurationMins;
-            return <li key={etiqueta} aria-label={etiqueta}>
+            const cupoBajo = cupoClaude && dato != null && dato.remainingPercent >= 0 && dato.remainingPercent <= CUPO_BAJO_CLAUDE;
+            const contenido = <span className={styles.contenidoVentana}>
               <span>{etiqueta}</span>
               {dato ? <>
                 <strong className={styles.porcentaje}>{number.format(dato.remainingPercent)}%</strong>
@@ -208,8 +234,11 @@ export function UsoAgentes() {
                   {t("uso.reinicio")} <time dateTime={reinicio.toISOString()}>{time.format(reinicio)}</time>
                 </small>}
               </> : <span className={styles.cupoVacio}>{t("uso.sinVentana")}</span>}
+            </span>;
+            return <li key={etiqueta} aria-label={etiqueta}>
+              {cupoBajo ? <Aviso tono="atencion" titulo={t("uso.avisoCupoClaude")}>{contenido}</Aviso> : contenido}
             </li>;
-          })}</ul></div>}
+          })}</ul>}
         </dd>
         <dt>{t("uso.costo")}</dt>
         <dd>{selected?.equivalent ? <>

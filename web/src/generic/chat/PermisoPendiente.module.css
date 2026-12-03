@@ -1,18 +1,34 @@
-.permiso { display: grid; gap: var(--as-space-3); }
+.permiso { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--as-space-3); }
 .permiso h3, .permiso p { margin: 0; }
+
+.destino,
+.cambio { overflow-wrap: anywhere; }
+
+.cambio { display: grid; gap: var(--as-space-2); margin: 0; }
+.cambio figcaption { font-weight: var(--as-weight-semibold); }
+.leyenda { display: flex; flex-wrap: wrap; gap: var(--as-space-2); }
+.leyenda > span {
+  padding: var(--as-space-1) var(--as-space-2);
+  border-radius: var(--as-radius-sm);
+  font-size: var(--as-text-sm);
+}
+
 .diff {
-  padding: var(--as-space-3);
   border: 1px solid var(--as-color-line);
   border-radius: var(--as-radius-md);
-  background: var(--as-color-surface-sunken);
+  background: var(--as-color-surface-subtle);
   margin: 0;
+  padding: var(--as-space-2) 0;
+  font-family: var(--as-font-mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   max-height: 36vh;
   overflow: auto;
 }
-.antes, .despues { display: block; }
-.antes { color: var(--as-color-danger); }
-.despues { color: var(--as-color-ok); }
+
+.diff > span { display: block; padding-inline: var(--as-space-2); }
+.diff .sinCambios { color: var(--as-color-text-muted); }
+.antes { color: var(--as-color-danger); background: var(--as-color-danger-bg); }
+.despues { color: var(--as-color-ok); background: var(--as-color-ok-bg-soft); }
 .hora { color: var(--as-color-text-muted); }
 .acciones { display: flex; gap: var(--as-space-2); flex-wrap: wrap; }

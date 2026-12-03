@@ -51,12 +51,66 @@
 .dialogo {
   width: min(92%, var(--as-dialog-lg));
   max-width: calc(100% - var(--as-space-4) * 2);
-  max-height: 90vh;
-  overflow: auto;
+  max-height: 90dvh;
+  overflow: hidden;
   overflow-wrap: anywhere;
 }
 
-.dialogo > :first-child { margin-block-start: 0; }
+.dialogo[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--as-space-3);
+}
+
+.encabezadoVista h2 {
+  margin: 0 0 var(--as-space-1);
+  font-size: var(--as-text-xl);
+}
+
+.encabezadoVista h3 { margin: 0; }
+
+.contenidoVista {
+  display: grid;
+  align-content: start;
+  gap: var(--as-space-3);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-inline-end: var(--as-space-1);
+}
+
+.contenidoVista > p,
+.contenidoVista > dl,
+.pieVista > p { margin: 0; }
+
+.bloqueVista {
+  padding: var(--as-space-3);
+  background: var(--as-color-surface-subtle);
+  border: 1px solid var(--as-color-line);
+  border-radius: var(--as-radius-md);
+}
+
+.bloqueVista h4 { margin: 0 0 var(--as-space-2); }
+
+.bloqueVista ol,
+.bloqueVista ul {
+  margin: 0;
+  padding-inline-start: var(--as-space-5);
+}
+
+.bloqueVista li + li { margin-block-start: var(--as-space-1); }
+
+.destinoRestauracion span { display: block; font-weight: var(--as-weight-medium); }
+.retirarDestino { color: var(--as-color-danger); }
+.reemplazarDestino { color: var(--as-color-text-secondary); }
+
+.pieVista {
+  display: grid;
+  gap: var(--as-space-2);
+  padding-block-start: var(--as-space-3);
+  border-block-start: 1px solid var(--as-color-line);
+}
+
+.pieVista > p { color: var(--as-color-text-muted); }
 
 .resumen {
   display: grid;
@@ -74,7 +128,7 @@
   gap: var(--as-space-2);
 }
 
-.tarjeta .botones, .dialogo .botones {
+.tarjeta .botones {
   margin-block-start: var(--as-space-4);
 }
 
