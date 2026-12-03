@@ -199,6 +199,8 @@ export const es = {
   "chat.datosTitulo": "Qué datos recibe el agente",
   "chat.datosEnvio": "En cada envío, la GUI pasa el texto de este mensaje al agente.",
   "chat.datosAcceso": "Durante la sesión, el agente puede leer archivos según sus permisos y enviar su contenido al proveedor que tenga configurado.",
+  "chat.datosCerrar": "Ocultar qué datos recibe el agente",
+  "chat.datosMostrar": "Qué datos recibe el agente",
   "chat.proveedorSinInformar": "No informado por el agente",
   "chat.modelo": "Modelo actual",
   "chat.esfuerzo": "Esfuerzo actual",

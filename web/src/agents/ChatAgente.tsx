@@ -5,7 +5,7 @@ import { EstadoDecision, PermisoPendiente, PermisosAmplios, type DecisionCambio,
 import { useIdioma } from "../i18n/idioma";
 import { etiquetaEsfuerzo } from "./modelosCodex";
 import { PanelSesion, type ControlPanelSesion } from "../screens/PanelSesion";
-import { Aviso, Boton, Campo, EstadoCarga } from "../ui";
+import { Aviso, Boton, Campo, EstadoCarga, Icono } from "../ui";
 import { chatAPI, type DetallesChat, type EventoChat, type PerfilChat, type SesionChat } from "./chatApi";
 import styles from "./ChatAgente.module.css";
 
@@ -49,6 +49,7 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
   const [dropped, setDropped] = useState(false);
   const [details, setDetails] = useState<DetallesChat>();
   const [ampliada, setAmpliada] = useState(false);
+  const [datosVisible, setDatosVisible] = useState(true);
   const canEdit = perfil?.approvals && perfil.diff;
   const revisarPermiso = canEdit && !desconectado && approval;
   const parar = useEffectEvent(onStop);
@@ -148,8 +149,13 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
       </div>
       {loaded && !sesion.running && <p className={styles.meta} role="status">{t("chat.terminado")}</p>}
       {loaded && sesion.running && <form className={styles.composer} onSubmit={event => {event.preventDefault(); void send();}}>
-        <section className={styles.datos} aria-labelledby={datosTituloId}>
-          <h3 id={datosTituloId}>{t("chat.datosTitulo")}</h3>
+        {datosVisible ? <section className={styles.datos} aria-labelledby={datosTituloId}>
+          <header className={styles.datosCabecera}>
+            <h3 id={datosTituloId}>{t("chat.datosTitulo")}</h3>
+            <Boton variante="fantasma" tamano="sm" icono={<Icono nombre="cerrar" />}
+              aria-label={t("chat.datosCerrar")} title={t("chat.datosCerrar")}
+              onClick={() => setDatosVisible(false)} />
+          </header>
           <dl>
             <div><dt>{t("panelSesion.agente")}</dt><dd>{agentName}</dd></div>
             <div><dt>{t("chat.proveedor")}</dt><dd>{details?.provider || t("chat.proveedorSinInformar")}</dd></div>
@@ -158,8 +164,9 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
           </dl>
           <p id={datosEnvioId}>{t("chat.datosEnvio")}</p>
           <p>{t("chat.datosAcceso")}</p>
-        </section>
-        <Campo como="textarea" aria-label={t("chat.mensaje")} aria-describedby={`${datosEnvioId} ${ayudaId}`} placeholder={t("chat.placeholder")}
+        </section> : <Boton className={styles.datosMostrar} variante="enlace" tamano="sm"
+          onClick={() => setDatosVisible(true)}>{t("chat.datosMostrar")}</Boton>}
+        <Campo como="textarea" aria-label={t("chat.mensaje")} aria-describedby={datosVisible ? `${datosEnvioId} ${ayudaId}` : ayudaId} placeholder={t("chat.placeholder")}
           className={styles.input} value={message} onChange={event => setMessage(event.target.value)} rows={1} maxLength={4096}
           onKeyDown={event => {
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
