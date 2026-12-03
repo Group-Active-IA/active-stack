@@ -25,3 +25,5 @@ En Claude Code y Codex, la skill también reconoce pedidos explícitos de consul
 Con un binario que incluya el lanzador y los accesos, elegí en `active-stack install` el agente y los componentes correspondientes. En la instalación personalizada, elegí `active-ui` y `ui-command` para Claude Code, solo `active-ui` para Codex o solo `ui-command` para OpenCode. Revisá el plan de instalación antes de confirmar y conservá el nivel de permisos que ya usa cada agente.
 
 Si usás la CLI no interactiva, los mismos componentes se seleccionan con `--mode custom`, `--agent` y `--custom`. Para incorporar solo los accesos, `--no-self-install` deja el ejecutable instalado donde está. `--dry-run` permite inspeccionar el plan. `update --skills-only` actualiza skills gestionadas que ya están instaladas.
+
+Si ya creaste un acceso con el mismo nombre, revisá la ruta que informa el instalador. Renombrá o mové tu acceso si querés que Active Stack instale el suyo y volvé a ejecutar el plan.
