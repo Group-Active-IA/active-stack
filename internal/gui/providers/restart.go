@@ -17,6 +17,9 @@ import (
 
 var errUnreapedPanel = errors.New("could not confirm that the replacement exited")
 
+// ErrPanelAlreadyRunning prevents replacing an executable while another managed panel owns the profile.
+var ErrPanelAlreadyRunning = errors.New("another managed panel is already running")
+
 // RestartPanel is called only after the old listener has shut down. It starts
 // the replacement on the original port, and waits until the replacement can
 // serve the embedded panel. An unhealthy candidate is killed and waited for
@@ -26,14 +29,21 @@ func RestartPanel(exe string, port int, lang string, noOpen bool, output, diagno
 	if noOpen {
 		args = append(args, "--no-open")
 	}
-	if err := startPanel(exe, args, port, output, diagnostic); err != nil {
-		if errors.Is(err, errUnreapedPanel) {
+	return RestartPanelUsing(exe, func(exe string) error {
+		return startPanel(exe, args, port, output, diagnostic)
+	})
+}
+
+// RestartPanelUsing reuses the existing executable rollback with a different panel launcher.
+func RestartPanelUsing(exe string, start func(string) error) (restored bool, err error) {
+	if err := start(exe); err != nil {
+		if errors.Is(err, errUnreapedPanel) || errors.Is(err, ErrPanelAlreadyRunning) {
 			return false, err
 		}
 		if restoreErr := selfupdate.RestorePrevious(exe); restoreErr != nil {
 			return false, errors.Join(err, restoreErr)
 		}
-		if restartErr := startPanel(exe, args, port, output, diagnostic); restartErr != nil {
+		if restartErr := start(exe); restartErr != nil {
 			return true, errors.Join(err, restartErr)
 		}
 		return true, nil

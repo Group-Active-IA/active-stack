@@ -2,6 +2,7 @@ package providers
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -16,6 +17,41 @@ import (
 )
 
 const restartFixture = "ACTIVE_STACK_TEST_RESTART_FIXTURE"
+
+func TestManagedRestartRollbackAndConcurrentOwner(t *testing.T) {
+	for _, busy := range []bool{false, true} {
+		t.Run(fmt.Sprint(busy), func(t *testing.T) {
+			exe := filepath.Join(t.TempDir(), "active-stack")
+			for path, data := range map[string]string{exe: "new", exe + ".old": "previous"} {
+				if err := os.WriteFile(path, []byte(data), 0700); err != nil {
+					t.Fatal(err)
+				}
+			}
+			attempts := 0
+			restored, err := RestartPanelUsing(exe, func(path string) error {
+				attempts++
+				data, err := os.ReadFile(path)
+				if err != nil {
+					return err
+				}
+				if busy {
+					return ErrPanelAlreadyRunning
+				}
+				if string(data) == "previous" {
+					return nil
+				}
+				return errors.New("fixture startup failure")
+			})
+			if busy {
+				if !errors.Is(err, ErrPanelAlreadyRunning) || restored || attempts != 1 {
+					t.Fatalf("busy restart restored=%t, err=%v, attempts=%d", restored, err, attempts)
+				}
+			} else if err != nil || !restored || attempts != 2 {
+				t.Fatalf("failed restart restored=%t, err=%v, attempts=%d", restored, err, attempts)
+			}
+		})
+	}
+}
 
 func TestMain(m *testing.M) {
 	if os.Getenv(restartFixture) == "1" && len(os.Args) >= 6 && os.Args[1] == "gui" {
