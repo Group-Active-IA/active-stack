@@ -92,8 +92,31 @@
 .composer .input { block-size: var(--as-size-touch); resize: none; line-height: 1.5; }
 .composer .send { min-height: var(--as-size-touch); }
 .composer p, .pending { grid-column: 1 / -1; margin: 0; }
-.identity { display: flex; flex-wrap: wrap; gap: var(--as-space-1) var(--as-space-2); font-size: var(--as-text-sm); }
-.identity span { color: var(--as-color-text-muted); }
+
+.datos {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: var(--as-space-1);
+  min-width: 0;
+  padding: var(--as-space-3);
+  border: 1px solid var(--as-color-line);
+  border-radius: var(--as-radius-md);
+  background: var(--as-color-surface-subtle);
+  font-size: var(--as-text-sm);
+}
+
+.datos h3, .datos dl, .datos dd { margin: 0; }
+.datos h3 { font-size: var(--as-text-md); }
+.datos dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--as-space-1) var(--as-space-3);
+  margin-block-end: var(--as-space-1);
+}
+.datos dl > div { min-width: 0; }
+.datos dt { color: var(--as-color-text-muted); }
+.datos dd { overflow-wrap: anywhere; }
+.datos .carpeta { flex-basis: 100%; }
 
 .actions { display: flex; flex-wrap: wrap; gap: var(--as-space-2); }
 

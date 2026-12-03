@@ -23,6 +23,7 @@ async function selectChat() {
 
 it("shows driver-reported model details without keying chat on the name of the agent", async () => {
   const first = {id:"chat", running:true, events:[], dropped:false,
+    session:{id:"chat", projectId:"project", directory:"/project/effective", agent:"unfamiliar", agentName:"Agent Fixture", running:true},
     details:{provider:"fixture-provider", model:"fixture-model", protocol:"ACP 1"}};
   const fetcher = vi.fn(async (route: string) => {
     if (route.startsWith("/api/v1/sessions?")) return Response.json({
@@ -33,7 +34,9 @@ it("shows driver-reported model details without keying chat on the name of the a
   });
   vi.stubGlobal("fetch", fetcher);
   await selectChat();
-  expect(await screen.findByText("fixture-provider")).toBeDefined();
+  const datos = within(await screen.findByRole("region", {name:"Qué datos recibe el agente"}));
+  expect(datos.getByText("fixture-provider")).toBeDefined();
+  expect(datos.getByText("/project/effective")).toBeDefined();
   fireEvent.click(screen.getByRole("tab", {name:"Detalles"}));
   expect(within(screen.getByRole("tabpanel", {name:"Detalles"})).getByText("fixture-model")).toBeDefined();
   expect(screen.getByText("ACP 1")).toBeDefined();

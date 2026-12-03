@@ -29,6 +29,8 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
   const {projectId, id, agentName} = sesion;
   const logId = useId();
   const ayudaId = useId();
+  const datosTituloId = useId();
+  const datosEnvioId = useId();
   const log = useRef<HTMLDivElement>(null);
   const panel = useRef<ControlPanelSesion>(null);
   const cursor = useRef(0);
@@ -146,8 +148,18 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
       </div>
       {loaded && !sesion.running && <p className={styles.meta} role="status">{t("chat.terminado")}</p>}
       {loaded && sesion.running && <form className={styles.composer} onSubmit={event => {event.preventDefault(); void send();}}>
-        <p className={styles.identity}><strong>{agentName}</strong>{details?.model && <span>{details.model}</span>}</p>
-        <Campo como="textarea" aria-label={t("chat.mensaje")} aria-describedby={ayudaId} placeholder={t("chat.placeholder")}
+        <section className={styles.datos} aria-labelledby={datosTituloId}>
+          <h3 id={datosTituloId}>{t("chat.datosTitulo")}</h3>
+          <dl>
+            <div><dt>{t("panelSesion.agente")}</dt><dd>{agentName}</dd></div>
+            <div><dt>{t("chat.proveedor")}</dt><dd>{details?.provider || t("chat.proveedorSinInformar")}</dd></div>
+            {details?.model && <div><dt>{t("chat.modelo")}</dt><dd>{details.model}</dd></div>}
+            <div className={styles.carpeta}><dt>{t("panelSesion.carpeta")}</dt><dd>{sesion.directory}</dd></div>
+          </dl>
+          <p id={datosEnvioId}>{t("chat.datosEnvio")}</p>
+          <p>{t("chat.datosAcceso")}</p>
+        </section>
+        <Campo como="textarea" aria-label={t("chat.mensaje")} aria-describedby={`${datosEnvioId} ${ayudaId}`} placeholder={t("chat.placeholder")}
           className={styles.input} value={message} onChange={event => setMessage(event.target.value)} rows={1} maxLength={4096}
           onKeyDown={event => {
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {

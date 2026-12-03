@@ -43,6 +43,7 @@ export function PermisoPendiente({solicitud, decidir}: {
 }) {
   const { t, idioma } = useIdioma();
   const titulo = useId();
+  const tituloDiff = useId();
   const consumido = useRef(false);
   const vence = Date.parse(solicitud.expiresAt);
   const [estado, setEstado] = useState<"pending" | "sending" | "expired" | "failed">(
@@ -72,12 +73,22 @@ export function PermisoPendiente({solicitud, decidir}: {
   const despues = solicitud.after ?? "";
   return <section className={styles.permiso} aria-labelledby={titulo}>
     <h3 id={titulo}>{t("permiso.pendiente")}</h3>
-    <p>{solicitud.operation === "create" ? t("permiso.crear") : t("permiso.editar")} <code>{solicitud.path}</code></p>
-    <pre className={styles.diff} aria-label={t("permiso.diff")}>
-      {antes && <span className={styles.antes}>{lineas(antes, "- ")}{"\n"}</span>}
-      {despues ? <span className={styles.despues}>{lineas(despues, "+ ")}</span>
-        : !antes && t("permiso.vacio")}
-    </pre>
+    <p className={styles.destino}>
+      <strong>{solicitud.operation === "create" ? t("permiso.crear") : t("permiso.editar")}</strong>{" "}
+      <code>{solicitud.path}</code>
+    </p>
+    <figure className={styles.cambio}>
+      <figcaption id={tituloDiff}>{t("permiso.diff")}</figcaption>
+      {(antes || despues) && <div className={styles.leyenda}>
+        {antes && <span className={styles.antes}><span aria-hidden="true">− </span>{t("permiso.textoRetirado")}</span>}
+        {despues && <span className={styles.despues}><span aria-hidden="true">+ </span>{t("permiso.textoAgregado")}</span>}
+      </div>}
+      <pre className={styles.diff} role="region" tabIndex={0} aria-labelledby={tituloDiff}>
+        {antes && <span className={styles.antes}>{lineas(antes, "- ")}{"\n"}</span>}
+        {despues ? <span className={styles.despues}>{lineas(despues, "+ ")}</span>
+          : !antes && <span className={styles.sinCambios}>{t("permiso.vacio")}</span>}
+      </pre>
+    </figure>
     {Number.isFinite(vence) && <p className={styles.hora}>{t("permiso.hora")} <time dateTime={solicitud.expiresAt}>
       {new Intl.DateTimeFormat(idioma, {hour:"2-digit", minute:"2-digit", second:"2-digit"}).format(vence)}
     </time></p>}
