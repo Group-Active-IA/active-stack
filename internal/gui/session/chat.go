@@ -28,6 +28,7 @@ type chat struct {
 	agentName     string
 	directory     string
 	branch        string
+	workItem      WorkItem
 	isolated      bool
 	running       bool
 	busy          bool
@@ -57,14 +58,15 @@ func chatTextSize(event drivers.Event) int {
 }
 
 type chatSession struct {
-	ID        string `json:"id"`
-	ProjectID string `json:"projectId"`
-	Directory string `json:"directory"`
-	Agent     string `json:"agent"`
-	AgentName string `json:"agentName"`
-	Branch    string `json:"branch,omitempty"`
-	Isolated  bool   `json:"isolated,omitempty"`
-	Running   bool   `json:"running"`
+	ID        string   `json:"id"`
+	ProjectID string   `json:"projectId"`
+	Directory string   `json:"directory"`
+	Agent     string   `json:"agent"`
+	AgentName string   `json:"agentName"`
+	Branch    string   `json:"branch,omitempty"`
+	Isolated  bool     `json:"isolated,omitempty"`
+	Running   bool     `json:"running"`
+	WorkItem  WorkItem `json:"workItem,omitzero"`
 }
 
 type chatOutput struct {
@@ -127,7 +129,7 @@ func (m *Manager) listChats(project string) []chatSession {
 // Only the supplied running snapshot can change after publication.
 func (c *chat) metadata(running bool) chatSession {
 	return chatSession{ID: c.id, ProjectID: c.project, Directory: c.directory,
-		Agent: c.agent, AgentName: c.agentName, Branch: c.branch, Isolated: c.isolated, Running: running}
+		Agent: c.agent, AgentName: c.agentName, Branch: c.branch, Isolated: c.isolated, Running: running, WorkItem: c.workItem}
 }
 
 type chatStartFailure string
@@ -159,7 +161,18 @@ type chatReservation struct {
 	done      chan struct{}
 }
 
-func (m *Manager) startChat(request context.Context, project, agent string, choice DirectoryChoice, allowShared bool) (*chat, error) {
+type modelChatStarter interface {
+	StartWithModel(context.Context, drivers.SessionSpec, string) (drivers.Session, error)
+}
+
+func (m *Manager) startChat(request context.Context, project, agent string, choice DirectoryChoice, allowShared bool, item *WorkItem, model string) (*chat, error) {
+	if !validSessionModel(agent, model) {
+		return nil, ErrInvalid
+	}
+	workItem, err := item.validated()
+	if err != nil {
+		return nil, err
+	}
 	root, err := m.resolver.OpenProject(project)
 	if err != nil {
 		return nil, chatStartFailure("project_unavailable")
@@ -172,7 +185,7 @@ func (m *Manager) startChat(request context.Context, project, agent string, choi
 	id := hex.EncodeToString(random[:])
 	life, cancel := context.WithCancel(context.Background())
 	reservation := chatReservation{directory: root.Name(), cancel: cancel, done: make(chan struct{})}
-	driver, err := m.reserveChat(id, agent, choice, allowShared, &reservation)
+	driver, err := m.reserveChat(id, agent, choice, allowShared, model != "", &reservation)
 	if err != nil {
 		cancel()
 		return nil, err
@@ -190,10 +203,11 @@ func (m *Manager) startChat(request context.Context, project, agent string, choi
 	}
 	spec := drivers.SessionSpec{Directory: reservation.directory}
 	var session drivers.Session
-	configurable, supportsModel := driver.(interface {
-		StartWithModel(context.Context, drivers.SessionSpec, string) (drivers.Session, error)
-	})
-	if model := m.preferences.Model(agent); model != "" && supportsModel {
+	configurable, supportsModel := driver.(modelChatStarter)
+	if model == "" {
+		model = m.preferences.Model(agent)
+	}
+	if model != "" && supportsModel {
 		session, err = configurable.StartWithModel(life, spec, model)
 	} else {
 		session, err = driver.Start(life, spec)
@@ -207,7 +221,7 @@ func (m *Manager) startChat(request context.Context, project, agent string, choi
 			name = agent
 		}
 		c := &chat{id: id, project: project, agent: agent, agentName: name, directory: reservation.directory,
-			branch: reservation.branch, isolated: choice == DirectoryIsolated, running: true, session: session, cancel: cancel,
+			branch: reservation.branch, workItem: workItem, isolated: choice == DirectoryIsolated, running: true, session: session, cancel: cancel,
 			capabilities: driver.Capabilities(), approvalTTL: approvalLifetime, approvalsSeen: make(map[string]struct{}), done: make(chan struct{})}
 		delete(m.startingChats, id)
 		m.chats[id] = c
@@ -232,7 +246,7 @@ func (m *Manager) startChat(request context.Context, project, agent string, choi
 	return nil, classifyChatStartFailure(err)
 }
 
-func (m *Manager) reserveChat(id, agent string, choice DirectoryChoice, allowShared bool, start *chatReservation) (drivers.AgentDriver, error) {
+func (m *Manager) reserveChat(id, agent string, choice DirectoryChoice, allowShared, wantsModel bool, start *chatReservation) (drivers.AgentDriver, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	driver := m.drivers[agent]
@@ -244,6 +258,9 @@ func (m *Manager) reserveChat(id, agent string, choice DirectoryChoice, allowSha
 	}
 	if !driver.Capabilities().Chat {
 		return nil, chatStartFailure("agent_policy")
+	}
+	if _, supportsModel := driver.(modelChatStarter); wantsModel && !supportsModel {
+		return nil, ErrInvalid
 	}
 	if m.closed || len(m.sessions)+len(m.chats)+len(m.startingChats) >= maxSessions {
 		return nil, ErrBusy

@@ -63,7 +63,7 @@ func TestPendingChatReservesDirectoryAndCapacityWithoutBlockingTerminals(t *test
 	defer cancel()
 	started := make(chan error, 1)
 	go func() {
-		_, err := m.startChat(request, "chat", "opencode", DirectoryCurrent, false)
+		_, err := m.startChat(request, "chat", "opencode", DirectoryCurrent, false, nil, "")
 		started <- err
 	}()
 	waitChatStart(t, entered)
@@ -110,7 +110,7 @@ func TestPublishedChatOutlivesRequestAndCloseCancelsPendingStart(t *testing.T) {
 	}))
 	request, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	c, err := m.startChat(request, "ready", "opencode", DirectoryCurrent, false)
+	c, err := m.startChat(request, "ready", "opencode", DirectoryCurrent, false, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func TestPublishedChatOutlivesRequestAndCloseCancelsPendingStart(t *testing.T) {
 	}))
 	started := make(chan error, 1)
 	go func() {
-		_, err := m.startChat(context.Background(), "pending", "opencode", DirectoryCurrent, false)
+		_, err := m.startChat(context.Background(), "pending", "opencode", DirectoryCurrent, false, nil, "")
 		started <- err
 	}()
 	waitChatStart(t, entered)

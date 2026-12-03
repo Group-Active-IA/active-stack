@@ -48,16 +48,18 @@ type process interface {
 }
 
 type Session struct {
-	ID        string `json:"id"`
-	ProjectID string `json:"projectId"`
-	Directory string `json:"directory"`
-	Agent     string `json:"agent"`
-	AgentName string `json:"agentName"`
-	Mode      string `json:"mode"`
-	Branch    string `json:"branch,omitempty"`
-	Isolated  bool   `json:"isolated,omitempty"`
-	Running   bool   `json:"running"`
-	Archived  bool   `json:"archived"`
+	ID        string   `json:"id"`
+	ProjectID string   `json:"projectId"`
+	Directory string   `json:"directory"`
+	Agent     string   `json:"agent"`
+	AgentName string   `json:"agentName"`
+	Mode      string   `json:"mode,omitempty"`
+	Model     string   `json:"model,omitempty"`
+	Branch    string   `json:"branch,omitempty"`
+	Isolated  bool     `json:"isolated,omitempty"`
+	Running   bool     `json:"running"`
+	Archived  bool     `json:"archived"`
+	WorkItem  WorkItem `json:"workItem,omitzero"`
 }
 
 type Output struct {
@@ -125,15 +127,15 @@ func (m *Manager) ConfigurePreferences(store *preferences.Store) {
 	m.preferences = store
 }
 
-func (m *Manager) preferredAgent() string {
+func (m *Manager) launchDefaults() preferences.Values {
 	if m.preferences == nil {
-		return ""
+		return preferences.Values{}
 	}
 	prefs, err := m.preferences.Load()
 	if err != nil {
-		return ""
+		return preferences.Values{}
 	}
-	return prefs.Agent
+	return prefs
 }
 
 func (m *Manager) Programs() []Program {
@@ -213,17 +215,26 @@ func (m *Manager) Start(projectID, agent, mode string) (Session, error) {
 }
 
 func (m *Manager) StartIn(projectID, agent, mode string, choice DirectoryChoice, allowShared bool) (Session, error) {
-	return m.start(projectID, agent, mode, nil, choice, allowShared, Size{})
+	return m.start(projectID, agent, mode, nil, choice, allowShared, Size{}, nil, "")
 }
 
-func (m *Manager) start(projectID, agent, mode string, args []string, choice DirectoryChoice, allowShared bool, size Size) (Session, error) {
+func validSessionModel(agent, model string) bool {
+	return model == "" || slices.Contains(preferences.Models(agent), model)
+}
+
+func (m *Manager) start(projectID, agent, mode string, args []string, choice DirectoryChoice, allowShared bool, size Size, item *WorkItem, model string) (Session, error) {
 	program, ok := m.programs[agent]
-	modeAllowed := mode == "SDD" || mode == "ODD" || (mode == ModeFoundation && len(args) != 0)
+	modeAllowed := mode == "" || mode == "SDD" || mode == "ODD" || (mode == ModeFoundation && len(args) != 0)
 	if size == (Size{}) {
 		size = Size{Columns: 100, Rows: 28}
 	}
-	if !ok || !modeAllowed || !size.valid() || (choice != DirectoryCurrent && choice != DirectoryIsolated) {
+	if !ok || !modeAllowed || !validSessionModel(agent, model) || !size.valid() ||
+		(choice != DirectoryCurrent && choice != DirectoryIsolated) {
 		return Session{}, ErrInvalid
+	}
+	workItem, err := item.validated()
+	if err != nil {
+		return Session{}, err
 	}
 	path, err := exec.LookPath(program.Bin)
 	if err != nil {
@@ -260,8 +271,13 @@ func (m *Manager) start(projectID, agent, mode string, args []string, choice Dir
 	} else {
 		branch = m.workspacePolicy.describe(directory).Branch
 	}
-	if model := m.preferences.Model(agent); model != "" && len(args) == 0 {
-		args = []string{"--model", model}
+	if len(args) == 0 {
+		if model == "" {
+			model = m.preferences.Model(agent)
+		}
+		if model != "" {
+			args = []string{"--model", model}
+		}
 	}
 	terminal, err := m.startProcess(path, args, directory, size.Columns, size.Rows)
 	if err != nil {
@@ -269,7 +285,7 @@ func (m *Manager) start(projectID, agent, mode string, args []string, choice Dir
 	}
 	info := Session{
 		ID: id, ProjectID: projectID, Directory: directory, Agent: agent, AgentName: program.Name,
-		Mode: mode, Running: true, Branch: branch, Isolated: tree != nil,
+		Mode: mode, Model: model, Running: true, Branch: branch, Isolated: tree != nil, WorkItem: workItem,
 	}
 	if m.store != nil {
 		_ = m.store.Record(info)
