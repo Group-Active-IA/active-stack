@@ -58,7 +58,6 @@ func (d Driver) connect(ctx context.Context, directory string, selection *driver
 		"--disable", "plugins", "--disable", "shell_tool", "-c", "mcp_servers={}")
 	proc.Dir, proc.Env = dir, subscriptionEnvironment(os.Environ())
 	proc.WaitDelay = 2 * time.Second
-	drivers.HideConsole(proc)
 	stdin, err := proc.StdinPipe()
 	if err != nil {
 		stop()

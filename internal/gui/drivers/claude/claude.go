@@ -113,13 +113,11 @@ func (d Driver) StartWithModel(ctx context.Context, spec drivers.SessionSpec, mo
 	cmd := exec.CommandContext(ctx, path, arguments(d.edit, model, personalDeny, read)...)
 	cmd.Dir = spec.Directory
 	cmd.Env = subscriptionEnv()
-	drivers.HideConsole(cmd)
 	if d.verifySubscription {
 		authCtx, stop := context.WithTimeout(ctx, 10*time.Second)
 		auth := exec.CommandContext(authCtx, path, "auth", "status")
 		auth.Env = cmd.Env
 		auth.Dir = spec.Directory
-		drivers.HideConsole(auth)
 		output, err := auth.Output()
 		stop()
 		var status struct {
