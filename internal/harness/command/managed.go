@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"crypto/rand"
 	"crypto/sha256"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -12,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/Group-Active-IA/active-stack/internal/backup"
 )
@@ -307,38 +305,12 @@ func ManagedTargets(base string, adapters []AgentAdapter) []string {
 }
 
 // snapshotManaged persists the bytes already read by the confined reader.
-// OriginalPath is a restore destination only. It is never reopened to back up.
 func snapshotManaged(base, backupDir, dest string, previous []byte, mode fs.FileMode, expected []byte) error {
-	id := "ui-command-" + rand.Text()
-	dir := filepath.Join(backupDir, id)
-	root, leaf, err := openCommandParent(base, filepath.Join(dir, backup.ManifestFilename), true)
-	if err != nil {
-		return fmt.Errorf("open backup for %q: %w", dest, err)
-	}
-	defer root.Close()
-	entry := backup.ManifestEntry{OriginalPath: dest, Existed: previous != nil, Mode: uint32(mode)}
-	m := backup.Manifest{
-		ID: id, RootDir: dir, CreatedAt: time.Now().UTC(),
-		Description: "Active Stack GUI command", Entries: []backup.ManifestEntry{entry},
-	}
-	if entry.Existed {
-		m.FileCount = 1
-		m.Entries[0].SnapshotPath = filepath.Join(dir, "command.md")
-		if _, err := writeNewCommand(root, "command.md", previous, 0600); err != nil {
-			return err
-		}
-	}
-	if expected != nil {
-		m.Source = backup.BackupSourceInstall
-		m.GuardPersistentRestore(dest, sha256.Sum256(expected))
-	}
-	content, err := json.MarshalIndent(m, "", "  ")
-	if err != nil {
-		return err
-	}
-	if _, err := writeNewCommand(root, "manifest.tmp", append(content, '\n'), 0600); err != nil {
-		return err
-	}
-	defer root.Remove("manifest.tmp")
-	return root.Rename("manifest.tmp", leaf)
+	return backup.SnapshotManagedFile(base, backupDir, backup.ManagedFileSnapshot{
+		Harness: GUICommand,
+		Path:    dest,
+		Before:  previous,
+		After:   expected,
+		Mode:    mode,
+	})
 }
