@@ -89,3 +89,5 @@
 @media (max-width: 48rem) {
   .columns { grid-template-columns: minmax(0, 1fr); }
 }
+
+.fuenteCupo time { white-space: nowrap; }
