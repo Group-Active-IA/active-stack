@@ -101,7 +101,7 @@ type verificationCheck struct {
 func (m *machineMaintenance) verify(w http.ResponseWriter, r *http.Request) {
 	m.actions.mu.Lock()
 	defer m.actions.mu.Unlock()
-	if m.actions.running {
+	if m.actions.runningID != "" {
 		http.Error(w, "operation in progress", http.StatusConflict)
 		return
 	}
@@ -238,12 +238,12 @@ func (m *machineMaintenance) confirm(w http.ResponseWriter, r *http.Request, id 
 func (m *machineActions) beginMaintenance() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.running {
+	if m.runningID != "" {
 		return false
 	}
-	m.running = true
+	m.runningID = "maintenance"
 	if m.pending != nil {
-		m.pending.cancel()
+		m.pending.discard()
 		m.pending = nil
 	}
 	return true
@@ -252,5 +252,5 @@ func (m *machineActions) beginMaintenance() bool {
 func (m *machineActions) finishMaintenance() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.running = false
+	m.runningID = ""
 }

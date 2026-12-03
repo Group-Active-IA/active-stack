@@ -29,6 +29,7 @@ import (
 )
 
 const machineActionsRoute = "/api/v1/machine/operations"
+const operationIDBytes = 24
 
 type actionRequest struct {
 	Action   string               `json:"action"`
@@ -37,18 +38,39 @@ type actionRequest struct {
 	Custom   []string             `json:"custom"`
 	Tier     model.PermissionTier `json:"tier"`
 	BackupID string               `json:"backupId"`
+	Name     string               `json:"name"`
 }
 
 type actionPlan struct {
-	ID        string                 `json:"id"`
-	Steps     []pipeline.PlannedStep `json:"steps"`
-	Targets   []string               `json:"targets"`
-	ExpiresAt time.Time              `json:"expiresAt"`
+	ID             string                 `json:"id"`
+	Steps          []pipeline.PlannedStep `json:"steps"`
+	Targets        []string               `json:"targets"`
+	ExpiresAt      time.Time              `json:"expiresAt"`
+	Agent          model.Agent            `json:"agent,omitempty"`
+	Mode           model.InstallMode      `json:"mode,omitempty"`
+	Custom         []string               `json:"custom,omitempty"`
+	Tier           model.PermissionTier   `json:"tier,omitempty"`
+	BackupID       string                 `json:"backupId,omitempty"`
+	PreviousName   string                 `json:"previousName,omitempty"`
+	Name           string                 `json:"name,omitempty"`
+	RestoreTargets []restoreTarget        `json:"restoreTargets,omitempty"`
 }
 
 type actionResult struct {
-	Status   string `json:"status"`
-	Rollback string `json:"rollback,omitempty"`
+	Status     string `json:"status"`
+	Rollback   string `json:"rollback,omitempty"`
+	BackupID   string `json:"backupId,omitempty"`
+	RecoveryID string `json:"recoveryId,omitempty"`
+}
+
+type restoreTarget struct {
+	Path   string `json:"path"`
+	Action string `json:"action"`
+}
+
+type completedAction struct {
+	id     string
+	result actionResult
 }
 
 type pendingAction struct {
@@ -57,13 +79,20 @@ type pendingAction struct {
 	cancel func() bool
 }
 
+func (p pendingAction) discard() {
+	if p.cancel != nil {
+		p.cancel()
+	}
+}
+
 type machineActions struct {
-	mu      sync.Mutex
-	home    string
-	cat     *catalog.Catalog
-	agents  *agents.Registry
-	pending *pendingAction
-	running bool
+	mu        sync.Mutex
+	home      string
+	cat       *catalog.Catalog
+	agents    *agents.Registry
+	pending   *pendingAction
+	runningID string
+	completed []completedAction
 	// buildInstall permits tests to prepare a rollback-capable fixture.
 	buildInstall func(install.Catalog, install.Intent, install.Options) (install.Plan, error)
 }
@@ -96,6 +125,8 @@ func (m *machineActions) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case r.Method == http.MethodGet && r.URL.Path == machineActionsRoute:
 		m.writeOptions(w, r)
+	case r.Method == http.MethodGet && r.URL.Path == machineActionsRoute+"/result":
+		m.serveResult(w, r.URL.Query().Get("id"))
 	case r.Method == http.MethodPost && r.URL.Path == machineActionsRoute+"/preview":
 		var request actionRequest
 		if !readActionRequest(w, r, &request) {
@@ -176,7 +207,7 @@ func (m *machineActions) writeOptions(w http.ResponseWriter, r *http.Request) {
 func (m *machineActions) preview(w http.ResponseWriter, req actionRequest) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.running {
+	if m.runningID != "" {
 		http.Error(w, "operation in progress", http.StatusConflict)
 		return
 	}
@@ -185,16 +216,16 @@ func (m *machineActions) preview(w http.ResponseWriter, req actionRequest) {
 		http.Error(w, "could not prepare operation", http.StatusUnprocessableEntity)
 		return
 	}
-	var secret [24]byte
+	var secret [operationIDBytes]byte
 	if _, err := rand.Read(secret[:]); err != nil {
-		operation.cancel()
+		operation.discard()
 		http.Error(w, "could not prepare operation", http.StatusInternalServerError)
 		return
 	}
 	operation.plan.ID = hex.EncodeToString(secret[:])
 	operation.plan.ExpiresAt = time.Now().Add(5 * time.Minute)
 	if m.pending != nil {
-		m.pending.cancel()
+		m.pending.discard()
 	}
 	m.pending = &operation
 	writeActionJSON(w, operation.plan)
@@ -202,7 +233,7 @@ func (m *machineActions) preview(w http.ResponseWriter, req actionRequest) {
 
 func (m *machineActions) confirm(w http.ResponseWriter, r *http.Request, id string) {
 	m.mu.Lock()
-	if m.pending == nil || m.pending.plan.ID != id || m.running {
+	if m.pending == nil || m.pending.plan.ID != id || m.runningID != "" {
 		m.mu.Unlock()
 		http.Error(w, "operation unavailable", http.StatusConflict)
 		return
@@ -212,7 +243,7 @@ func (m *machineActions) confirm(w http.ResponseWriter, r *http.Request, id stri
 	expired := !time.Now().Before(action.plan.ExpiresAt)
 	if expired || r.URL.Path == machineActionsRoute+"/cancel" {
 		m.mu.Unlock()
-		action.cancel()
+		action.discard()
 		if expired {
 			http.Error(w, "operation expired", http.StatusConflict)
 		} else {
@@ -220,21 +251,54 @@ func (m *machineActions) confirm(w http.ResponseWriter, r *http.Request, id stri
 		}
 		return
 	}
-	m.running = true
+	m.runningID = id
 	m.mu.Unlock()
-	defer func() {
-		m.mu.Lock()
-		m.running = false
-		m.mu.Unlock()
-	}()
 	// Once claimed, an operation finishes or rolls back even if its browser
 	// disconnects. A disconnected request must not interrupt a write midway.
-	writeActionJSON(w, action.apply(context.WithoutCancel(r.Context())))
+	writeActionJSON(w, m.apply(context.WithoutCancel(r.Context()), id, action))
+}
+
+func (m *machineActions) apply(ctx context.Context, id string, action *pendingAction) (result actionResult) {
+	result.Status = "indeterminate"
+	defer func() {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		m.runningID = ""
+		const maxCompleted = 16
+		if len(m.completed) == maxCompleted {
+			m.completed = slices.Delete(m.completed, 0, 1)
+		}
+		m.completed = append(m.completed, completedAction{id, result})
+	}()
+	return action.apply(ctx)
+}
+
+func (m *machineActions) serveResult(w http.ResponseWriter, id string) {
+	if len(id) != hex.EncodedLen(operationIDBytes) {
+		http.Error(w, "operation result unavailable", http.StatusNotFound)
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if id == m.runningID {
+		w.WriteHeader(http.StatusAccepted)
+		return
+	}
+	for _, item := range m.completed {
+		if item.id == id {
+			writeActionJSON(w, item.result)
+			return
+		}
+	}
+	http.Error(w, "operation result unavailable", http.StatusNotFound)
 }
 
 func (m *machineActions) prepare(req actionRequest) (pendingAction, error) {
 	if req.Action == "restore" {
 		return m.prepareRestore(req.BackupID)
+	}
+	if req.Action == "rename" {
+		return m.prepareRename(req.BackupID, req.Name)
 	}
 	adapter, ok := m.agents.Get(req.Agent)
 	if !ok || len(m.cat.ForAgent(req.Agent)) == 0 {
@@ -251,16 +315,27 @@ func (m *machineActions) prepare(req actionRequest) (pendingAction, error) {
 
 	switch req.Action {
 	case "backup":
-		targets := []string{update.StatePath(m.home)}
+		receipt := update.StatePath(m.home)
+		targets := []string{receipt}
 		for _, target := range []string{adapter.SettingsPath(m.home), adapter.InstructionsPath(m.home)} {
 			if target != "" && !slices.Contains(targets, target) {
 				targets = append(targets, target)
 			}
 		}
-		return prepareBackupPlan("backup:create", targets, func() error {
-			_, err := store.Create(targets, "Active Stack GUI")
-			return err
-		})
+		if err := store.ValidateCreatePaths(targets); err != nil {
+			return pendingAction{}, err
+		}
+		guard, err := reviewBackupCreation(receipt, targets)
+		if err != nil {
+			return pendingAction{}, err
+		}
+		return pendingAction{
+			plan: actionPlan{Agent: req.Agent, Steps: backupStep("backup:create"), Targets: targets},
+			apply: func(context.Context) actionResult {
+				created, err := store.CreateReviewed(targets, "Active Stack GUI", guard)
+				return actionResult{Status: backupResultStatus(err), BackupID: created.ID}
+			},
+		}, nil
 	case "reinstall":
 		if !configured {
 			return pendingAction{}, errors.New("agent has no saved selection")
@@ -280,8 +355,22 @@ func (m *machineActions) prepare(req actionRequest) (pendingAction, error) {
 				return pendingAction{}, err
 			}
 			intent = combined
+			selected, err := install.SelectHarnesses(m.cat, intent)
+			if err != nil {
+				return pendingAction{}, err
+			}
+			intent.Mode = model.ModeCustom
+			intent.Custom = make([]string, 0, len(selected))
+			for _, harness := range selected {
+				intent.Custom = append(intent.Custom, harness.ID)
+			}
 		}
-		return m.prepareUninstall(intent)
+		operation, err := m.prepareUninstall(intent)
+		operation.plan.Agent, operation.plan.Mode, operation.plan.Custom = req.Agent, intent.Mode, intent.Custom
+		if configured {
+			operation.plan.Mode, operation.plan.Custom = current.Mode, current.Custom
+		}
+		return operation, err
 	case "install":
 	default:
 		return pendingAction{}, errors.New("unsupported operation")
@@ -303,7 +392,39 @@ func (m *machineActions) prepare(req actionRequest) (pendingAction, error) {
 	if req.Action == "permissions" && configured {
 		saved.Mode, saved.Custom = current.Mode, current.Custom
 	}
-	return m.prepareInstall(intent, saved, adapter)
+	operation, err := m.prepareInstall(intent, saved, adapter)
+	operation.plan.Agent = req.Agent
+	if req.Action != "permissions" {
+		operation.plan.Mode, operation.plan.Custom = saved.Mode, saved.Custom
+	}
+	if model.TierCapable(agentList) {
+		operation.plan.Tier = saved.Tier
+	}
+	return operation, err
+}
+
+func reviewBackupCreation(receipt string, targets []string) (func() error, error) {
+	if _, err := os.Lstat(filepath.Dir(receipt)); !errors.Is(err, os.ErrNotExist) {
+		return pipeline.ReviewTargets(targets)
+	}
+	// Taking the store lock on a fresh profile creates the receipt directory.
+	// The reviewed receipt itself must still be absent after taking the lock.
+	var agentPaths []string
+	for _, path := range targets {
+		if path != receipt {
+			agentPaths = append(agentPaths, path)
+		}
+	}
+	guard, err := pipeline.ReviewTargets(agentPaths)
+	if err != nil {
+		return nil, err
+	}
+	return func() error {
+		if _, err := os.Lstat(receipt); !errors.Is(err, os.ErrNotExist) {
+			return pipeline.ErrPlanChanged
+		}
+		return guard()
+	}, nil
 }
 
 // withSavedExtras translates a preset plus previously installed custom
@@ -410,33 +531,70 @@ func (m *machineActions) prepareUninstall(intent install.Intent) (pendingAction,
 }
 
 func (m *machineActions) prepareRestore(id string) (pendingAction, error) {
-	if id == "" || !filepath.IsLocal(id) || filepath.Base(id) != id {
-		return pendingAction{}, errors.New("invalid backup ID")
-	}
 	store := backup.NewOperations(m.home)
-	available, err := store.List()
+	var operation pendingAction
+	err := store.ReviewSnapshot(id, func(snapshot backup.Manifest) error {
+		targets, sources, err := store.ReviewedRestorePaths(snapshot)
+		if err != nil {
+			return err
+		}
+		if len(targets) == 0 {
+			return errors.New("backup has no restore destinations")
+		}
+		guard, err := pipeline.ReviewTargets(append(slices.Clone(targets), sources...))
+		if err != nil {
+			return err
+		}
+		actions := make([]restoreTarget, 0, len(snapshot.Entries))
+		for _, entry := range snapshot.Entries {
+			kind := "replace"
+			if !entry.Existed {
+				kind = "remove"
+			}
+			actions = append(actions, restoreTarget{Path: entry.OriginalPath, Action: kind})
+		}
+		operation = pendingAction{
+			plan: actionPlan{BackupID: id, Steps: backupStep("backup:restore"), Targets: targets, RestoreTargets: actions},
+			apply: func(context.Context) actionResult {
+				outcome, err := store.RestoreReviewed(id, guard)
+				return actionResult{Status: backupResultStatus(err), BackupID: id, RecoveryID: outcome.Recovery.ID, Rollback: string(outcome.Rollback)}
+			},
+		}
+		return nil
+	})
+	return operation, err
+}
+
+func (m *machineActions) prepareRename(id, name string) (pendingAction, error) {
+	name, err := backup.NormalizeBackupName(name)
 	if err != nil {
 		return pendingAction{}, err
 	}
-	for _, snapshot := range available {
-		if snapshot.ID != id {
-			continue
+	store := backup.NewOperations(m.home)
+	var operation pendingAction
+	err = store.ReviewSnapshot(id, func(snapshot backup.Manifest) error {
+		if !store.CanRename(snapshot) {
+			return errors.New("backup cannot be renamed")
 		}
-		targets := make([]string, 0, len(snapshot.Entries))
-		for _, entry := range snapshot.Entries {
-			targets = append(targets, entry.OriginalPath)
-		}
-		sources, err := store.ReviewedSourcePaths(snapshot)
+		path := filepath.Join(snapshot.RootDir, backup.ManifestFilename)
+		guard, err := pipeline.ReviewTargets([]string{path})
 		if err != nil {
-			return pendingAction{}, err
-		}
-		watched := append(slices.Clone(targets), sources...)
-		return prepareBackupPlanWithGuard("backup:restore", targets, watched, func() error {
-			_, err := store.Restore(id)
 			return err
-		})
-	}
-	return pendingAction{}, errors.New("backup not found")
+		}
+		previous := snapshot.Description
+		if previous == "" {
+			previous = id
+		}
+		operation = pendingAction{
+			plan: actionPlan{BackupID: id, Name: name, PreviousName: previous, Steps: backupStep("backup:rename"), Targets: []string{}},
+			apply: func(context.Context) actionResult {
+				err := store.RenameReviewed(id, name, guard)
+				return actionResult{Status: backupResultStatus(err), BackupID: id}
+			},
+		}
+		return nil
+	})
+	return operation, err
 }
 
 type machineStep struct {
@@ -447,28 +605,21 @@ type machineStep struct {
 func (s machineStep) ID() string { return s.id }
 func (s machineStep) Run() error { return s.run() }
 
-func prepareBackupPlan(step string, targets []string, run func() error) (pendingAction, error) {
-	return prepareBackupPlanWithGuard(step, targets, targets, run)
+func backupStep(id string) []pipeline.PlannedStep {
+	return []pipeline.PlannedStep{{ID: id, Stage: pipeline.StageApply}}
 }
 
-func prepareBackupPlanWithGuard(step string, targets, watched []string, run func() error) (pendingAction, error) {
-	plan, err := pipeline.ReviewPlanWithTargetGuard(pipeline.StagePlan{
-		Apply: []pipeline.Step{machineStep{step, run}}, Targets: watched,
-	})
-	if err != nil {
-		return pendingAction{}, err
+func backupResultStatus(err error) string {
+	switch {
+	case err == nil:
+		return "applied"
+	case errors.Is(err, backup.ErrOperationJournal):
+		return "indeterminate"
+	case errors.Is(err, pipeline.ErrPlanChanged), errors.Is(err, backup.ErrReviewedBackupChanged):
+		return "stale"
+	default:
+		return "failed"
 	}
-	return pendingAction{
-		plan: actionPlan{Steps: plan.Preview(), Targets: targets},
-		apply: func(context.Context) actionResult {
-			out := plan.Execute(pipeline.NewOrchestrator(pipeline.DefaultRollbackPolicy()))
-			if out.Err == nil {
-				return actionResult{Status: "applied"}
-			}
-			return failedAction(out)
-		},
-		cancel: plan.Cancel,
-	}, nil
 }
 
 func failedAction(out pipeline.ExecutionResult) actionResult {

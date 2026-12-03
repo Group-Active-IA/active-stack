@@ -228,6 +228,7 @@ func (s *Server) routes() []route {
 		root := "/api/v1/machine/operations"
 		routes = append(routes,
 			route{http.MethodGet, root, false, s.machineActions.ServeHTTP},
+			route{http.MethodGet, root + "/result", false, s.machineActions.ServeHTTP},
 			route{http.MethodPost, root + "/preview", false, s.machineActions.ServeHTTP},
 			route{http.MethodPost, root + "/apply", false, s.machineActions.ServeHTTP},
 			route{http.MethodPost, root + "/cancel", false, s.machineActions.ServeHTTP},

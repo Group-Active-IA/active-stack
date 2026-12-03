@@ -1,6 +1,7 @@
 package backup
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -57,9 +58,9 @@ func TestOperationsRollBackAfterPartialRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	ops := NewOperations(home)
-	before, err := ops.Restore("install")
-	if err == nil || before.ID == "" {
-		t.Fatalf("restore = %+v, %v", before, err)
+	outcome, err := ops.RestoreReviewed("install", nil)
+	if err == nil || outcome.Recovery.ID == "" || outcome.Rollback != RestoreRollbackRestored {
+		t.Fatalf("restore = %+v, %v", outcome, err)
 	}
 	checkOperationFile(t, first, "current")
 	if _, err := os.Stat(second); !os.IsNotExist(err) {
@@ -68,6 +69,47 @@ func TestOperationsRollBackAfterPartialRestore(t *testing.T) {
 	history, err := ops.History()
 	if err != nil || len(history) != 1 || history[0].Status != "failed" {
 		t.Fatalf("history = %v, %v", history, err)
+	}
+}
+
+func TestOperationsStopWhenPreRestoreBackupCannotBeSaved(t *testing.T) {
+	home := t.TempDir()
+	ops := NewOperations(home)
+	target := filepath.Join(home, "configuration")
+	writeOperationFile(t, target, "current")
+	slot := filepath.Join(ops.store(), "install")
+	if err := WriteManifest(filepath.Join(slot, ManifestFilename), Manifest{
+		ID: "install", RootDir: slot, Entries: []ManifestEntry{{OriginalPath: target}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var obstructionErr error
+	outcome, err := ops.RestoreReviewed("install", func() error {
+		obstructionErr = os.WriteFile(filepath.Join(ops.root(), "snapshots"), []byte("not a directory"), 0600)
+		return obstructionErr
+	})
+	if obstructionErr != nil || err == nil || outcome.Recovery.ID != "" || outcome.Rollback != "" {
+		t.Fatalf("restore without pre-backup: %+v, %v (fixture: %v)", outcome, err, obstructionErr)
+	}
+	checkOperationFile(t, target, "current")
+}
+
+func TestRestoreWithRecoveryReportsBothFailures(t *testing.T) {
+	partial := errors.New("restore stopped after a write")
+	recoveryErr := errors.New("could not restore the previous data")
+	selected := Manifest{ID: "selected"}
+	recovery := Manifest{ID: "previous"}
+	var calls []string
+	rollback, err := restoreWithRecovery(selected, recovery, func(m Manifest) error {
+		calls = append(calls, m.ID)
+		if m.ID == selected.ID {
+			return partial
+		}
+		return recoveryErr
+	})
+	if rollback != RestoreRollbackFailed || !errors.Is(err, partial) || !errors.Is(err, recoveryErr) ||
+		len(calls) != 2 || calls[0] != selected.ID || calls[1] != recovery.ID {
+		t.Fatalf("recovery = %q, %v, calls: %v", rollback, err, calls)
 	}
 }
 

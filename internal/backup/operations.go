@@ -17,6 +17,26 @@ type Operations struct {
 	home string
 }
 
+var (
+	// ErrOperationJournal means the operation ran but its final receipt was not recorded.
+	ErrOperationJournal = errors.New("could not finalize backup operation record")
+	// ErrReviewedBackupChanged means an identity or path is no longer valid at confirmation.
+	ErrReviewedBackupChanged = errors.New("reviewed backup changed")
+)
+
+type RestoreOutcome struct {
+	Recovery Manifest
+	// Rollback is empty when recovery was not attempted.
+	Rollback RestoreRollback
+}
+
+type RestoreRollback string
+
+const (
+	RestoreRollbackRestored RestoreRollback = "restored"
+	RestoreRollbackFailed   RestoreRollback = "failed"
+)
+
 type OperationRecord struct {
 	ID         string    `json:"id"`
 	Action     string    `json:"action"`
@@ -57,7 +77,7 @@ func (o Operations) list() ([]Manifest, error) {
 	if err := o.checkPath(snapshots, true, true); err != nil {
 		return nil, err
 	}
-	backups, err := ListManifests(snapshots)
+	backups, err := o.listSnapshots(snapshots)
 	if err != nil {
 		return nil, err
 	}
@@ -91,12 +111,51 @@ func (o Operations) list() ([]Manifest, error) {
 	return backups, nil
 }
 
+func (o Operations) listSnapshots(snapshots string) ([]Manifest, error) {
+	entries, err := os.ReadDir(snapshots)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var manifests []Manifest
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		path := filepath.Join(snapshots, entry.Name(), ManifestFilename)
+		if err := o.checkPath(path, false, true); err != nil {
+			return nil, err
+		}
+		manifest, err := ReadManifest(path)
+		if err == nil {
+			manifests = append(manifests, manifest)
+		}
+	}
+	return manifests, nil
+}
+
 func (o Operations) Create(paths []string, description string) (m Manifest, err error) {
+	return o.CreateReviewed(paths, description, nil)
+}
+
+// CreateReviewed revalidates the preview under the write lock before recording a copy.
+func (o Operations) CreateReviewed(paths []string, description string, validate func() error) (m Manifest, err error) {
 	release, err := o.lockOperations(true)
 	if err != nil {
 		return m, err
 	}
 	defer release()
+	validationErr := o.ValidateCreatePaths(paths)
+	if validate != nil {
+		if validationErr != nil {
+			return m, errors.Join(ErrReviewedBackupChanged, validationErr)
+		}
+		if err := validate(); err != nil {
+			return m, err
+		}
+	}
 
 	record, err := o.begin("create", "")
 	if err != nil {
@@ -104,72 +163,89 @@ func (o Operations) Create(paths []string, description string) (m Manifest, err 
 	}
 	defer func() { err = o.finish(record, err) }()
 
-	if len(paths) == 0 {
-		return m, errors.New("select at least one configuration file")
-	}
-	for _, path := range paths {
-		if err := o.checkPath(path, false, false); err != nil {
-			return m, err
-		}
+	if validationErr != nil {
+		return m, validationErr
 	}
 	m, err = o.snapshot(paths, nil, BackupSourceManual, description)
 	record.BackupID = m.ID
 	return m, err
 }
 
+// ValidateCreatePaths permits review of destinations before reading them.
+func (o Operations) ValidateCreatePaths(paths []string) error {
+	if len(paths) == 0 {
+		return errors.New("select at least one configuration file")
+	}
+	for _, path := range paths {
+		if err := o.checkPath(path, false, false); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // Restore returns the retained pre-restore backup, including when applying the
 // selected backup fails and recovery has to be attempted.
 func (o Operations) Restore(id string) (recovery Manifest, err error) {
+	outcome, err := o.RestoreReviewed(id, nil)
+	return outcome.Recovery, err
+}
+
+// RestoreReviewed revalidates the preview under the write lock and reports
+// whether recovery was attempted and completed after a failed restore.
+func (o Operations) RestoreReviewed(id string, validate func() error) (outcome RestoreOutcome, err error) {
 	release, err := o.lockOperations(true)
 	if err != nil {
-		return recovery, err
+		return outcome, err
 	}
 	defer release()
+	m, validationErr := o.findSnapshot(id)
+	var paths []string
+	if validationErr == nil {
+		paths, _, validationErr = o.ReviewedRestorePaths(m)
+	}
+	if validate != nil {
+		if validationErr != nil {
+			return outcome, errors.Join(ErrReviewedBackupChanged, validationErr)
+		}
+		if err := validate(); err != nil {
+			return outcome, err
+		}
+	}
 
 	record, err := o.begin("restore", id)
 	if err != nil {
-		return recovery, err
+		return outcome, err
 	}
 	defer func() { err = o.finish(record, err) }()
 
-	backups, err := o.list()
+	if validationErr != nil {
+		return outcome, validationErr
+	}
+	dirs := make(map[string]bool)
+	for _, e := range m.Entries {
+		dirs[filepath.Clean(e.OriginalPath)] = e.IsDir
+	}
+	outcome.Recovery, err = o.snapshot(paths, dirs, BackupSourcePreRestore, "")
 	if err != nil {
-		return recovery, err
+		return outcome, err
 	}
-	for _, m := range backups {
-		if m.ID != id {
-			continue
-		}
-		var paths []string
-		dirs := make(map[string]bool)
-		for _, e := range m.Entries {
-			if err := o.checkPath(e.OriginalPath, e.IsDir, false); err != nil {
-				return recovery, err
-			}
-			paths = append(paths, e.OriginalPath)
-			dirs[filepath.Clean(e.OriginalPath)] = e.IsDir
-		}
-		if err := o.checkSource(m); err != nil {
-			return recovery, err
-		}
-		recovery, err = o.snapshot(paths, dirs, BackupSourcePreRestore, "")
-		if err != nil {
-			return recovery, err
-		}
-		record.RecoveryID = recovery.ID
-		if err := o.writeRecord(record); err != nil {
-			return recovery, err
-		}
-		if err := restoreConfiguration(m); err != nil {
-			recoverErr := restoreConfiguration(recovery)
-			if recoverErr != nil {
-				err = errors.Join(err, fmt.Errorf("recover from backup %s: %w", recovery.ID, recoverErr))
-			}
-			return recovery, err
-		}
-		return recovery, nil
+	record.RecoveryID = outcome.Recovery.ID
+	if err := o.writeRecord(record); err != nil {
+		return outcome, err
 	}
-	return recovery, fmt.Errorf("backup %q not found", id)
+	outcome.Rollback, err = restoreWithRecovery(m, outcome.Recovery, restoreConfiguration)
+	return outcome, err
+}
+
+func restoreWithRecovery(selected, recovery Manifest, restore func(Manifest) error) (RestoreRollback, error) {
+	if err := restore(selected); err != nil {
+		if recoverErr := restore(recovery); recoverErr != nil {
+			return RestoreRollbackFailed, errors.Join(err, fmt.Errorf("recover from backup %s: %w", recovery.ID, recoverErr))
+		}
+		return RestoreRollbackRestored, err
+	}
+	return "", nil
 }
 
 func (o Operations) checkSource(m Manifest) error {
@@ -353,7 +429,10 @@ func (o Operations) finish(record OperationRecord, err error) error {
 		record.Status = "failed"
 	}
 	record.FinishedAt = time.Now().UTC()
-	return errors.Join(err, o.writeRecord(record))
+	if journalErr := o.writeRecord(record); journalErr != nil {
+		return errors.Join(err, fmt.Errorf("%w: %w", ErrOperationJournal, journalErr))
+	}
+	return err
 }
 
 func (o Operations) writeRecord(record OperationRecord) error {
