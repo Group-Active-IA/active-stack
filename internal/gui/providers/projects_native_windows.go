@@ -16,22 +16,105 @@ import (
 	"golang.org/x/sys/windows"
 )
 
+// The panel runs in the background while the browser holds the foreground.
+// Windows then opens an owner-less picker behind the browser, where nobody sees
+// it and the request waits until it times out. The picker gets an invisible
+// owner for centring, and a timer lifts the dialog above the other windows
+// once it exists. No input is synthesised and no focus is taken by force.
 const windowsDirectoryDialog = `
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+Add-Type -Namespace AS -Name Native -MemberDefinition @'
+public delegate bool EnumProc(IntPtr h, IntPtr l);
+[DllImport("user32.dll")] public static extern bool EnumThreadWindows(uint t, EnumProc p, IntPtr l);
+[DllImport("user32.dll")] public static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
+[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f);
+[DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
+private delegate IntPtr HookProc(int code, IntPtr wParam, IntPtr lParam);
+[DllImport("user32.dll")] private static extern IntPtr SetWindowsHookEx(int id, HookProc proc, IntPtr module, uint thread);
+[DllImport("user32.dll")] private static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr wParam, IntPtr lParam);
+[DllImport("user32.dll")] private static extern bool UnhookWindowsHookEx(IntPtr hook);
+[DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr window, uint command);
+private static readonly HookProc OpeningHook = HandleOpeningActivation;
+private static IntPtr openingHook;
+private static IntPtr pickerOwner;
+
+public static void BeforeOpening(IntPtr owner) {
+  const int WH_CBT = 5;
+  pickerOwner = owner;
+  openingHook = SetWindowsHookEx(WH_CBT, OpeningHook, IntPtr.Zero, GetCurrentThreadId());
+}
+
+public static void AfterOpening() {
+  if (openingHook == IntPtr.Zero) return;
+  if (UnhookWindowsHookEx(openingHook)) openingHook = IntPtr.Zero;
+}
+
+private static IntPtr HandleOpeningActivation(int code, IntPtr window, IntPtr activation) {
+  const int HCBT_ACTIVATE = 5;
+  // CBTACTIVATESTRUCT begins with the Win32 BOOL fMouse.
+  if (code == HCBT_ACTIVATE && IsPickerDialog(window) && Marshal.ReadInt32(activation) == 0) {
+    return (IntPtr)1;
+  }
+  return CallNextHookEx(openingHook, code, window, activation);
+}
+
+private static bool IsPickerDialog(IntPtr window) {
+  const uint GW_OWNER = 4;
+  if (pickerOwner == IntPtr.Zero || GetWindow(window, GW_OWNER) != pickerOwner) return false;
+  var name = new System.Text.StringBuilder(64);
+  GetClassName(window, name, name.Capacity);
+  return name.ToString() == "#32770";
+}
+
+public static bool RaiseDialogs() {
+  bool found = false;
+  EnumThreadWindows(GetCurrentThreadId(), (h, l) => {
+    if (IsPickerDialog(h)) {
+      const int HWND_TOPMOST = -1;
+      const uint SWP_NOSIZE = 0x0001;
+      const uint SWP_NOMOVE = 0x0002;
+      const uint SWP_NOACTIVATE = 0x0010;
+      const uint SWP_SHOWWINDOW = 0x0040;
+      found = SetWindowPos(h, (IntPtr)HWND_TOPMOST, 0, 0, 0, 0,
+        SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    }
+    return !found;
+  }, IntPtr.Zero);
+  return found;
+}
+'@
 $dialog = [System.Windows.Forms.FolderBrowserDialog]::new()
+$owner = [System.Windows.Forms.Form]::new()
+$timer = [System.Windows.Forms.Timer]::new()
 try {
+    $owner.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::None
+    $owner.ShowInTaskbar = $false
+    $owner.Opacity = 0
+    $owner.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen
+    $owner.Size = [System.Drawing.Size]::new(1, 1)
+    # Create the owner handle without showing or activating the form.
+    $null = $owner.Handle
+    $timer.Interval = 100
+    $timer.Add_Tick({ if ([AS.Native]::RaiseDialogs()) { [AS.Native]::AfterOpening(); $timer.Stop() } })
+    # Prevent the shell from activating its modal window while opening it.
+    [AS.Native]::BeforeOpening($owner.Handle)
+    $timer.Start()
     $dialog.Description = 'Active Stack - Select a project folder'
     $dialog.RootFolder = [Environment+SpecialFolder]::Desktop
     $dialog.ShowNewFolderButton = $false
-    if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
+    if ($dialog.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) {
         ConvertTo-Json -InputObject $dialog.SelectedPath -Compress
     } else {
         'null'
     }
 } finally {
+    [AS.Native]::AfterOpening()
+    $timer.Dispose()
     $dialog.Dispose()
+    $owner.Dispose()
 }
 `
 
