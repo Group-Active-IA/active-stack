@@ -10,6 +10,7 @@ import (
 
 	"github.com/Group-Active-IA/active-stack/assets"
 	"github.com/Group-Active-IA/active-stack/internal/agents"
+	"github.com/Group-Active-IA/active-stack/internal/backup"
 	"github.com/Group-Active-IA/active-stack/internal/catalog"
 	"github.com/Group-Active-IA/active-stack/internal/harness/skill"
 	"github.com/Group-Active-IA/active-stack/internal/install"
@@ -60,6 +61,15 @@ func TestActiveUIManagedLifecycle(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		wantTargets := []string{managed}
+		if slices.Contains(selected, model.AgentCodex) {
+			wantTargets = append(wantTargets, personal)
+		}
+		for _, target := range wantTargets {
+			if !slices.Contains(plan.Targets, target) {
+				t.Fatalf("install preview omits %s: %v", target, plan.Targets)
+			}
+		}
 		return pipeline.NewOrchestrator(pipeline.DefaultRollbackPolicy()).Execute(plan.StagePlan).Apply
 	}
 	if applied := installPlan(selected); applied.Err == nil {
@@ -72,6 +82,27 @@ func TestActiveUIManagedLifecycle(t *testing.T) {
 		t.Fatal("install changed personal skill")
 	}
 
+	if applied := installPlan(selected[:1]); applied.Err != nil {
+		t.Fatal(applied.Err)
+	}
+	backups := backup.NewOperations(home)
+	points, err := backups.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	idx := slices.IndexFunc(points, func(m backup.Manifest) bool {
+		return m.Source == backup.BackupSourceInstall && len(m.Entries) == 1 &&
+			m.Entries[0].OriginalPath == managed && !m.Entries[0].Existed
+	})
+	if idx < 0 {
+		t.Fatal("fresh install did not create a restore point for the skill")
+	}
+	if _, err := backups.Restore(points[idx].ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(managed); !os.IsNotExist(err) {
+		t.Fatalf("first install restore left the skill in place: %v", err)
+	}
 	if applied := installPlan(selected[:1]); applied.Err != nil {
 		t.Fatal(applied.Err)
 	}
@@ -117,6 +148,11 @@ func TestActiveUIManagedLifecycle(t *testing.T) {
 		plan, err := uninstall.BuildPlan(cat, intent, opts)
 		if err != nil {
 			t.Fatal(err)
+		}
+		for _, target := range []string{managed, personal} {
+			if !slices.Contains(plan.Targets, target) {
+				t.Fatalf("uninstall preview omits %s: %v", target, plan.Targets)
+			}
 		}
 		if result := pipeline.NewOrchestrator(pipeline.DefaultRollbackPolicy()).Execute(plan.StagePlan); result.Err != nil {
 			t.Fatal(result.Err)

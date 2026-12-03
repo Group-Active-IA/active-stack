@@ -64,6 +64,18 @@ func RemoveActiveUI(h model.Harness, adapters []AgentAdapter, base string) (func
 	})
 }
 
+// ActiveUITargets lists the managed documents changed by this harness.
+func ActiveUITargets(h model.Harness, adapters []AgentAdapter, base string) []string {
+	var paths []string
+	for _, adapter := range adapters {
+		dir := adapter.SkillsDir(base)
+		if dir != "" && h.SupportsAgent(adapter.Agent()) {
+			paths = append(paths, filepath.Join(dir, ActiveUI, activeUIDoc))
+		}
+	}
+	return paths
+}
+
 func applyActiveUI(h model.Harness, adapters []AgentAdapter, base string, apply func(string) (func() error, error)) (func() error, error) {
 	var changes []func() error
 	undo := func() error {
@@ -221,16 +233,15 @@ func changeActiveUI(base, path string, wanted []byte, result *Result) (func() er
 	case bytes.Equal(current, wanted):
 		result.AlreadyInstalled = true
 		return nil, nil
-	default:
-		if err := backup.SnapshotManagedFile(base, backup.ManagedSnapshotDir(base), backup.ManagedFileSnapshot{
-			Harness: ActiveUI,
-			Path:    filepath.Join(path, activeUIDoc),
-			Before:  current,
-			After:   wanted,
-			Mode:    mode,
-		}); err != nil {
-			return nil, err
-		}
+	}
+	if err := backup.SnapshotManagedFile(base, backup.ManagedSnapshotDir(base), backup.ManagedFileSnapshot{
+		Harness: ActiveUI,
+		Path:    filepath.Join(path, activeUIDoc),
+		Before:  current,
+		After:   wanted,
+		Mode:    mode,
+	}); err != nil {
+		return nil, err
 	}
 
 	directory, err := root.Stat(".")

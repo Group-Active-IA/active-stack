@@ -132,6 +132,9 @@ func BuildPlan(cat Catalog, intent Intent, opts Options) (Plan, error) {
 		if s, ok := step.(*commandRemovalStep); ok && s.h.ID == command.GUICommand {
 			targets = append(targets, command.ManagedTargets(s.homeDir, s.managedAdapters())...)
 		}
+		if s, ok := step.(*skillRemovalStep); ok && s.h.ID == skill.ActiveUI {
+			targets = append(targets, skill.ActiveUITargets(s.h, s.managedAdapters(), s.homeDir)...)
+		}
 	}
 	return Plan{
 		StagePlan: pipeline.StagePlan{

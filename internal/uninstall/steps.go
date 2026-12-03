@@ -279,13 +279,17 @@ type skillRemovalStep struct {
 func (s *skillRemovalStep) ID() string                     { return "skill-removal:" + s.h.ID }
 func (s *skillRemovalStep) setManifest(m *backup.Manifest) { s.manifest = m }
 
+func (s *skillRemovalStep) managedAdapters() []skill.AgentAdapter {
+	adapters := make([]skill.AgentAdapter, 0, len(s.adapters))
+	for _, a := range s.adapters {
+		adapters = append(adapters, a)
+	}
+	return adapters
+}
+
 func (s *skillRemovalStep) Run() error {
 	if s.h.ID == skill.ActiveUI {
-		adapters := make([]skill.AgentAdapter, 0, len(s.adapters))
-		for _, a := range s.adapters {
-			adapters = append(adapters, a)
-		}
-		undo, err := skill.RemoveActiveUI(s.h, adapters, s.homeDir)
+		undo, err := skill.RemoveActiveUI(s.h, s.managedAdapters(), s.homeDir)
 		s.managedUndo = undo
 		return err
 	}
