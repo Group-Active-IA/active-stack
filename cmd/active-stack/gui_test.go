@@ -7,6 +7,7 @@ import (
 	"errors"
 	"html"
 	"io"
+	"io/fs"
 	"net"
 	"net/http"
 	"os"
@@ -16,6 +17,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/Group-Active-IA/active-stack/internal/gui/server"
@@ -56,6 +58,7 @@ func startGUI(t *testing.T, stdin string, openErr error, args ...string) *guiRun
 	ctx, cancel := context.WithCancel(context.Background())
 	run := &guiRun{t: t, opened: make(chan string, 4), cancel: cancel, exit: make(chan int, 1)}
 	env := guiEnv{
+		assets:  testGUIAssets,
 		stdin:   strings.NewReader(stdin),
 		stdout:  &run.stdout,
 		stderr:  &run.stderr,
@@ -75,6 +78,10 @@ func startGUI(t *testing.T, stdin string, openErr error, args ...string) *guiRun
 	go func() { run.exit <- runGUI(args, env) }()
 	t.Cleanup(cancel)
 	return run
+}
+
+func testGUIAssets() (fs.FS, bool) {
+	return fstest.MapFS{"index.html": {Data: []byte("<title>Panel de prueba</title>")}}, true
 }
 
 func (r *guiRun) wait() int {
@@ -428,6 +435,7 @@ func TestGUIServesNoAgentCredentials(t *testing.T) {
 
 	// Only the terminal, the browser and the interrupt are replaced.
 	env := guiCommandEnv()
+	env.assets = testGUIAssets
 	var stdout, stderr syncBuffer
 	opened := make(chan string, 1)
 	ctx, cancel := context.WithCancel(context.Background())

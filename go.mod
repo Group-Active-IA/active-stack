@@ -3,6 +3,7 @@ module github.com/Group-Active-IA/active-stack
 go 1.26
 
 require (
+	github.com/Microsoft/go-winio v0.6.2
 	github.com/charmbracelet/bubbletea v1.3.5
 	github.com/charmbracelet/lipgloss v1.1.0
 	github.com/charmbracelet/x/exp/teatest v0.0.0-20260527151214-009e6338d40d

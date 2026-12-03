@@ -80,7 +80,7 @@ var commandRules = map[string]rules{
 	// browser launcher.
 	"gui.go": {
 		imports: []string{
-			"bufio", "context", "encoding/json", "errors", "flag", "fmt", "io", "net", "os",
+			"bufio", "context", "encoding/json", "errors", "flag", "fmt", "io", "io/fs", "net", "os",
 			"os/signal", "strings", "syscall",
 			internalPackages + "catalog",
 			internalPackages + "gui/providers",
@@ -91,7 +91,7 @@ var commandRules = map[string]rules{
 		},
 		selectors: map[string][]string{
 			internalPackages + "gui/session":              {"NewManager", "NewContentStore"},
-			"encoding/json":                               {"Marshal"},
+			"encoding/json":                               {"Marshal", "NewEncoder"},
 			internalPackages + "catalog":                  {"Load"},
 			internalPackages + "gui/providers":            {"ProjectCatalog", "MachineJSON", "MachineActions", "MachineMaintenance", "RestartPanel", "NewProjectRegistry", "ModelAssignments", "TerminalPrograms", "NewFoundation", "GUIPreferences"},
 			"github.com/Group-Active-IA/active-stack/web": {"Assets"},
@@ -103,9 +103,25 @@ var commandRules = map[string]rules{
 			internalPackages + "gui/server": {"Listen", "New", "Options", "PageText", "AccessEvent", "AccessRedeemed", "AccessRevoked"},
 			internalPackages + "i18n":       {"Lang", "Parse", "T", "Tf"},
 		},
-		external: []string{"buildVersion", "openBrowser", "preferredLang"},
+		external: []string{"buildVersion", "openBrowser", "preferredLang", "guiManagedStartup", "guiWorkerFlag", "runGUIWorker", "runManagedGUI"},
 	},
-	// The only source that runs a program; see TestBrowserLauncherRunsOneProgram.
+	"gui_managed.go": {
+		imports: []string{
+			"context", "encoding/json", "errors", "fmt", "os", "strconv", "time",
+			internalPackages + "gui/launchcontrol", internalPackages + "gui/launchproc",
+			internalPackages + "gui/providers", internalPackages + "i18n",
+		},
+		selectors: map[string][]string{
+			"os":                                   {"Executable", "Getpid"},
+			"encoding/json":                        {"NewEncoder", "Unmarshal"},
+			internalPackages + "gui/launchcontrol": {"Acquire", "ErrRunning", "ErrNotRunning", "Inspect", "Stop", "Info"},
+			internalPackages + "gui/launchproc":    {"Start", "ErrWorkerUnreaped"},
+			internalPackages + "gui/providers":     {"RestartPanelUsing", "ErrPanelAlreadyRunning", "ErrUnreapedPanel"},
+			internalPackages + "i18n":              {"T", "Tf"},
+		},
+		external: []string{"guiEnv", "guiOptions", "guiResult", "writeGUIResult", "parseGUIFlags", "serveGUI"},
+	},
+	// Only the browser program runs directly from the GUI command.
 	"gui_browser.go": {
 		imports: []string{"os/exec", "runtime", "time"},
 		selectors: map[string][]string{

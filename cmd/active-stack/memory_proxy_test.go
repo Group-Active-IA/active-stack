@@ -8,9 +8,14 @@ import (
 	"testing"
 )
 
-// TestMain lets this test binary act as a fake Engram MCP server that echoes
-// its input, so the proxy command is tested over real pipes.
+// TestMain also runs process fixtures when the test binary is launched as a child.
 func TestMain(m *testing.M) {
+	if os.Getenv("ACTIVE_STACK_GUI_WORKER_FIXTURE") == "1" && len(os.Args) >= 3 && os.Args[1] == "gui" && os.Args[2] == guiWorkerFlag {
+		env := guiCommandEnv()
+		env.assets = testGUIAssets
+		env.open = func(string) error { return nil }
+		os.Exit(runGUIWorker(os.Args[3:], env))
+	}
 	if os.Getenv("ACTIVE_STACK_FAKE_MCP") == "echo" {
 		buf := make([]byte, 4096)
 		for {
