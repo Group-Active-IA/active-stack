@@ -43,13 +43,13 @@ func pickNativeDirectory(ctx context.Context) (string, error) {
 	return "", errNativePickerUnavailable
 }
 
-func canAnchorNativeGit() bool {
+func canAnchorNativeGit(string) bool {
 	var info unix.Statfs_t
 	return unix.Statfs("/proc/self/fd", &info) == nil && info.Type == unix.PROC_SUPER_MAGIC
 }
 
 func anchorNativeGit(parent *os.Root, name string, expected os.FileInfo) (string, func(), error) {
-	if !canAnchorNativeGit() {
+	if !canAnchorNativeGit(parent.Name()) {
 		return "", nil, errNativeWriteUnavailable
 	}
 	opened, err := parent.Open(name)

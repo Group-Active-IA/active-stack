@@ -31,7 +31,7 @@ func pickNativeDirectory(ctx context.Context) (string, error) {
 	return path, nil
 }
 
-func canAnchorNativeGit() bool { return false }
+func canAnchorNativeGit(string) bool { return false }
 
 func anchorNativeGit(*os.Root, string, os.FileInfo) (string, func(), error) {
 	return "", nil, errNativeWriteUnavailable

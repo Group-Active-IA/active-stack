@@ -326,6 +326,14 @@ func (r *ProjectRegistry) addInFolder(ctx context.Context, req ProjectRequest, f
 	if pathErr != nil || !os.SameFile(reserved, current) {
 		return cleanup(ErrProjectUnavailable)
 	}
+	if anchorWrite {
+		actual, err := filepath.EvalSymlinks(dest)
+		actualInfo, infoErr := reopenedDirectoryIdentity(dest)
+		if err != nil || actual != dest || infoErr != nil || !os.SameFile(reserved, actualInfo) {
+			releaseAnchor()
+			return cleanup(ErrProjectUnavailable)
+		}
+	}
 	p, err := r.register(dest)
 	if err != nil {
 		releaseAnchor()

@@ -127,10 +127,26 @@ func finalNativePath(path string, folder windows.Handle) bool {
 	return ok && strings.EqualFold(canonical, path)
 }
 
-func canAnchorNativeGit() bool { return true }
+func canAnchorNativeGit(path string) bool {
+	if _, ok := physicalDrive(path); !ok {
+		return false
+	}
+	root := windows.StringToUTF16Ptr(filepath.VolumeName(path) + `\`)
+	var flags uint32
+	if err := windows.GetVolumeInformation(root, nil, 0, nil, nil, &flags, nil, 0); err != nil {
+		return false
+	}
+	// FILE_SHARE_READ blocks rename and handles opened for file-data writes,
+	// but not a FILE_WRITE_ATTRIBUTES-only handle. Filesystems advertising
+	// reparse points can still redirect a path through such a handle.
+	return flags&windows.FILE_SUPPORTS_REPARSE_POINTS == 0
+}
 
 func anchorNativeGit(parent *os.Root, name string, expected os.FileInfo) (string, func(), error) {
 	parentPath := filepath.Clean(parent.Name())
+	if !canAnchorNativeGit(parentPath) {
+		return "", nil, errNativeWriteUnavailable
+	}
 	target := filepath.Join(parentPath, name)
 	paths := []string{target}
 	for folder := parentPath; filepath.Dir(folder) != folder; folder = filepath.Dir(folder) {
@@ -169,7 +185,7 @@ func holdNativeDirectory(path string) (*os.File, error) {
 	if err != nil {
 		return nil, ErrProjectUnavailable
 	}
-	handle, err := windows.CreateFile(ptr, windows.FILE_READ_ATTRIBUTES,
+	handle, err := windows.CreateFile(ptr, windows.FILE_LIST_DIRECTORY|windows.FILE_READ_ATTRIBUTES,
 		windows.FILE_SHARE_READ, nil, windows.OPEN_EXISTING,
 		windows.FILE_FLAG_BACKUP_SEMANTICS|windows.FILE_FLAG_OPEN_REPARSE_POINT, 0)
 	if err != nil {

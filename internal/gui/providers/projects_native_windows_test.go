@@ -1,12 +1,15 @@
 package providers
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"golang.org/x/sys/windows"
 )
 
-func TestWindowsNativeGitAnchorBlocksRenamingDestinationAndAncestors(t *testing.T) {
+func TestWindowsNativeGitAnchorRejectsReparseVolumesOrBlocksRenaming(t *testing.T) {
 	base := t.TempDir()
 	native := filepath.Join(base, "selected")
 	parentPath := filepath.Join(native, "parent")
@@ -23,7 +26,21 @@ func TestWindowsNativeGitAnchorBlocksRenamingDestinationAndAncestors(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
+	volume := windows.StringToUTF16Ptr(filepath.VolumeName(path) + `\`)
+	var flags uint32
+	if err := windows.GetVolumeInformation(volume, nil, 0, nil, nil, &flags, nil, 0); err != nil {
+		t.Fatal(err)
+	}
 	_, release, err := anchorNativeGit(parent, "target", info)
+	if flags&windows.FILE_SUPPORTS_REPARSE_POINTS != 0 {
+		if !errors.Is(err, errNativeWriteUnavailable) {
+			if release != nil {
+				release()
+			}
+			t.Fatalf("reparse-capable Windows volume not rejected: %v", err)
+		}
+		return
+	}
 	if err != nil {
 		t.Fatal(err)
 	}

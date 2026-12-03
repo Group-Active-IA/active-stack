@@ -215,7 +215,7 @@ func (r *ProjectRegistry) requiresNativeAnchor(folder string, req ProjectRequest
 	if err == nil && filepath.IsLocal(relative) {
 		return false, nil
 	}
-	if err != nil && !distinctProjectVolumes(home, folder) || !canAnchorNativeGit() {
+	if (err != nil && !distinctProjectVolumes(home, folder)) || !canAnchorNativeGit(folder) {
 		return false, errNativeWriteUnavailable
 	}
 	return true, nil

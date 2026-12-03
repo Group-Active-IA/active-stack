@@ -171,7 +171,7 @@ func TestNativeDirectoryOutsideHomeUsesAnchoredGitOrDeclinesWithoutWriting(t *te
 	registry := NewProjectRegistry(t.TempDir())
 	outside := t.TempDir()
 	registry.pickNative = func(context.Context) (string, error) { return outside, nil }
-	if !canAnchorNativeGit() {
+	if !canAnchorNativeGit(outside) {
 		result := nativeRequest(registry.ServeNativeDirectory, `{"action":"create"}`, "first")
 		if result.Code != http.StatusUnprocessableEntity || !strings.Contains(result.Body.String(), "native_write_unavailable") {
 			t.Fatalf("unsupported write = %d %s", result.Code, result.Body)

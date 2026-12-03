@@ -8,13 +8,13 @@ import (
 )
 
 func TestLinuxNativeGitStaysInSelectedObjectAfterReplacement(t *testing.T) {
-	if !canAnchorNativeGit() {
+	outside := t.TempDir()
+	if !canAnchorNativeGit(outside) {
 		t.Skip("procfs file descriptors not available")
 	}
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is not available")
 	}
-	outside := t.TempDir()
 	parent, err := os.OpenRoot(outside)
 	if err != nil {
 		t.Fatal(err)
