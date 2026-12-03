@@ -40,6 +40,10 @@ func nativePick(t *testing.T, registry *ProjectRegistry, action, session string)
 func TestNativeDirectoryScopesInspectionAndConsumesOnlyOnRegistration(t *testing.T) {
 	registry := NewProjectRegistry(t.TempDir())
 	outside := t.TempDir()
+	canonical, err := filepath.EvalSymlinks(outside)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(filepath.Join(outside, "AGENTS.md"), []byte("fixture"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -49,8 +53,8 @@ func TestNativeDirectoryScopesInspectionAndConsumesOnlyOnRegistration(t *testing
 		return nil
 	}
 	selected := nativePick(t, registry, "open", "first")
-	if selected.Path != outside {
-		t.Fatalf("selected path = %q, want %q", selected.Path, outside)
+	if selected.Path != canonical {
+		t.Fatalf("selected path = %q, want canonical path %q", selected.Path, canonical)
 	}
 	preview := `{"selection":"` + selected.Selection + `"}`
 	create := `{"action":"open","selection":"` + selected.Selection + `"}`
@@ -70,6 +74,9 @@ func TestNativeDirectoryScopesInspectionAndConsumesOnlyOnRegistration(t *testing
 		t.Fatalf("previews must not register: %+v %v", projects, err)
 	}
 	assertStatus(registry.ServeProjects, commit, "first", http.StatusCreated)
+	if projects, err := registry.List(); err != nil || len(projects) != 1 || projects[0].Path != canonical {
+		t.Fatalf("registration must preserve the canonical path: %+v %v", projects, err)
+	}
 	assertStatus(registry.ServeProjectInspection, preview, "first", http.StatusGone)
 	assertStatus(registry.ServeProjects, commit, "first", http.StatusGone)
 }
