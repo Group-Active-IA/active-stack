@@ -178,7 +178,7 @@ Alcance acotado al shell, a la navegación de proyecto validado y de máquina, y
 | ID | Decisión registrada y evidencia actual | Disposición |
 |---|---|---|
 | U-13 · Documentos y Uso | D6 de [GUI-00](../../knowledge-base/entrega/GUI-00.md) ubica Documentos en proyecto y Uso en «Esta máquina». `rutas.ts` conserva ambos destinos en esos ámbitos. | Resuelta. Documentos requiere proyecto validado y Uso queda accesible desde «Esta máquina». |
-| U-13 · Operaciones y Actualizaciones | `Pantalla.tsx` enruta a `OperacionesMaquina` y a `Actualizaciones`, ambas con acciones existentes. La verificación actualmente está dentro de Actualizaciones y llama por GET a `/api/v1/machine/maintenance/verify`. | Pendiente. Default recomendado: conservar los enlaces directos y el acceso mediante enlaces secundarios en «Esta máquina», junto a Uso. |
+| U-13 · Operaciones y Actualizaciones | `Pantalla.tsx` enruta a `OperacionesMaquina` y a `Actualizaciones`, ambas con acciones existentes. La verificación está dentro de Actualizaciones en la línea base y llama por GET a `/api/v1/machine/maintenance/verify`. | Aprobada el 2026-12-02. Conservar las URLs y ofrecer enlaces secundarios desde «Esta máquina» junto a Uso. |
 | U-14 · Entrada y secciones | El goal activo pide acceso a Agentes, Backups, Configuración y Verificación. Hoy la barra tiene varias entradas de máquina y `Maquina.tsx` tiene pestañas internas que duplican destinos. | Una entrada «Esta máquina» y cuatro enlaces de sección con ruta propia. Las acciones por fila y el panel de instalación quedan para revisión de governance ALTO. |
 | U-18 · Preferencias por agente | `ConfiguracionGUI.tsx` usa los agentes y modelos que informa la API y explica cuándo la elección de modelo o idioma depende del agente. `ModelosFase.tsx` corresponde al enrutamiento de Claude Code. | Mantener las capacidades existentes. Definir ampliaciones por driver y «Restablecer» fuera de este bloque, con revisión previa si implican escrituras. |
 
@@ -196,7 +196,8 @@ Alcance acotado al shell, a la navegación de proyecto validado y de máquina, y
 - **Estado:** G0–G6 cerrados. El goal activo de Codex coincide con G7. Contrato y revisión de U-13, U-14 y U-18 en `19cf83f`.
 - **Línea base en Windows, `19cf83f`:** `go test ./internal/gui/... ./internal/app/...` y `go vet ./internal/gui/... ./internal/app/...` verdes. En `web/`, `npm test -- --run` (160 pruebas, 27 archivos), `npm run typecheck` y `npm run build` verdes. Vite informó el aviso preexistente del bundle de 573,28 kB.
 - **Arranque de referencia en Windows, `adefd43`:** `go test ./web ./cmd/active-stack` verde. Tras el build de web, también pasó `ACTIVE_STACK_REQUIRE_WEB=1 go test ./web -run '^TestFrontendEmbebido$' -count=1`. Se compiló `./cmd/active-stack` en una carpeta temporal y se levantó `gui --port <puerto libre> --no-open` con `HOME` y `USERPROFILE` descartables. El intercambio del código de un solo uso permitió obtener HTTP 200 en `/app/` y en el JavaScript embebido. Se detuvo el servidor y se eliminó la carpeta temporal.
-- **Próximo paso:** resolver la tanda inicial. Además del acceso a Operaciones y Actualizaciones, se propone que el relevo sea el diseño de las acciones restantes del paso 6, con revisión de governance ALTO previa a cualquier implementación. Tras registrar las respuestas, empezar TDD por navegación y verificar las pantallas en la app.
+- **Tanda inicial:** aprobada el 2026-12-02 («ok a todo»). G8 queda acordado para diseñar las acciones por agente y de backups restantes del paso 6, con revisión previa para las escrituras.
+- **Próximo paso:** TDD por áreas de shell y pantallas de máquina, seguido por verificación de la app compilada.
 - **Validaciones pendientes:** repetir pruebas Go y web, vet, typecheck y build sobre el cambio. Correr la app compilada y verificar teclado, navegación, capturas y consola. Las acciones de escritura quedan pendientes de revisión del alcance y del contrato de operación.
 
 #### Mensaje para pegar si G7 se interrumpe
@@ -208,6 +209,10 @@ continuar
 Mensaje 2
 /goal Completar el primer bloque del paso 6 de la fase 2 de la GUI de Active Stack. Implementar la barra lateral contraíble y la navegación de «Esta máquina» aplicando el sistema de diseño aprobado (`system-only`). Escribir primero el contrato de navegación y verificar que la barra se pueda contraer y expandir con teclado, que la ruta activa siga identificable en ambos estados, que la navegación de proyecto solo aparezca con un proyecto activo y que «Esta máquina» permita llegar a Agentes, Backups, Configuración y Verificación. Reutilizar las capacidades existentes y explicar los estados no disponibles con datos reales. Dejar las operaciones que modifiquen instalación, configuración o backups pendientes de revisión previa de governance ALTO. Cerrar con las pruebas de Go y web, vet, typecheck y build. Verificar el recorrido en la app compilada a 390×844 y 1440×900 con capturas y sin errores de consola. Actualizar Estado.md con la evidencia, hacer commit y push, y dejar listo el bloque de /compact y el próximo /goal.
 ```
+
+### G8: acciones por agente y de backups (paso 6, segundo bloque)
+
+> Completar el diseño del segundo bloque del paso 6 de la fase 2 de la GUI de Active Stack. Desde la navegación de «Esta máquina» de G7, relevar las acciones existentes por agente y de backups. Escribir el contrato y los criterios de aceptación para las acciones por fila, el panel de instalación y los flujos de crear, renombrar y restaurar backups. Identificar las capacidades disponibles y sus fuentes, y especificar las vistas previas, confirmaciones, estados de error y resguardos que requieren las mutaciones. Aplicar el sistema de diseño aprobado en modo system-only. Marcar las operaciones de governance ALTO para revisión previa y obtener aprobación explícita antes de implementar escrituras. Registrar la evidencia y el punto de reanudación en Estado.md.
 
 ## Punto de reanudación de la fase 1 (histórico)
 
