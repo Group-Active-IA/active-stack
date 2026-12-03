@@ -1,7 +1,6 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App";
-import { RUTAS } from "./rutas";
 import { violaciones } from "../ui/pruebas/axe";
 
 beforeEach(() => {
@@ -27,8 +26,10 @@ describe("distribución", () => {
 
   it("las entradas globales siguen en el DOM cuando se pliega el menú", () => {
     render(<App />);
-    const enNav = screen.getByRole("navigation").querySelectorAll("a");
-    expect(enNav.length).toBe(RUTAS.filter((r) => r.grupo !== null && r.grupo !== "proyecto").length);
+    const nav = within(screen.getByRole("navigation", { name: "Navegación principal" }));
+    expect(nav.getAllByRole("link").map(enlace => enlace.textContent)).toEqual([
+      "Proyectos", "Catálogo", "Esta máquina",
+    ]);
   });
 
   it("el botón de menú abre y cierra la navegación y expone aria-expanded", () => {
@@ -45,11 +46,29 @@ describe("distribución", () => {
 
   it("cada enlace conserva su nombre accesible aunque el texto se oculte visualmente", () => {
     render(<App />);
-    for (const r of RUTAS.filter((x) => x.grupo !== null && x.grupo !== "proyecto")) {
-      const enlace = document.querySelector(`nav a[href="#/${r.ruta}"]`)!;
-      expect(enlace.textContent?.trim()).not.toBe("");
-      expect(enlace.getAttribute("title")).toBe(enlace.textContent);
+    const nav = within(screen.getByRole("navigation", { name: "Navegación principal" }));
+    for (const nombre of ["Proyectos", "Catálogo", "Esta máquina"]) {
+      expect(nav.getByRole("link", { name: nombre }).getAttribute("title")).toBe(nombre);
     }
+  });
+
+  it("contrae y expande la barra sin perder foco ni la ubicación de máquina", () => {
+    window.location.hash = "#/maquina/backups";
+    render(<App />);
+    const navegacion = screen.getByRole("navigation", { name: "Navegación principal" });
+    const control = screen.getByRole("button", { name: "Contraer barra lateral" });
+    const maquina = within(navegacion).getByRole("link", { name: "Esta máquina", current: "location" });
+    expect(control.getAttribute("aria-controls")).toBe(navegacion.id);
+    expect(control.getAttribute("aria-expanded")).toBe("true");
+    control.focus();
+    fireEvent.click(control);
+    expect(screen.getByRole("button", { name: "Expandir barra lateral" })).toBe(control);
+    expect(control.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(control);
+    expect(within(navegacion).getByRole("link", { name: "Esta máquina", current: "location" })).toBe(maquina);
+    fireEvent.click(control);
+    expect(screen.getByRole("button", { name: "Contraer barra lateral" })).toBe(control);
+    expect(control.getAttribute("aria-expanded")).toBe("true");
   });
 
   it("elegir la pantalla actual cierra el menú y le devuelve el foco", () => {

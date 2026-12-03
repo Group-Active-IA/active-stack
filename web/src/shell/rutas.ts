@@ -7,15 +7,27 @@ export interface Ruta {
   /** Camino después de "#/". */
   ruta: string;
   texto: ClaveTexto;
-  /** Grupo de la barra lateral; null si no tiene entrada propia (se llega con un enlace). */
+  /** Contexto de navegación. Las rutas auxiliares sin contexto usan null. */
   grupo: GrupoNav | null;
   icono: NombreIcono;
 }
 
 export const RUTA_INICIAL = "proyectos";
+export const RUTA_MAQUINA = "maquina/agentes";
 
-// Tabla de rutas de la propuesta (sección 4, «Navegación propuesta»). Cada pantalla
-// futura reemplaza el marcador provisorio de su línea; no se agrega código de registro.
+export const SECCIONES_MAQUINA: readonly Ruta[] = [
+  { ruta: RUTA_MAQUINA, texto: "ruta.agentes", grupo: "maquina", icono: "robot" },
+  { ruta: "maquina/backups", texto: "ruta.backups", grupo: "maquina", icono: "guardar" },
+  { ruta: "maquina/configuracion", texto: "ruta.configuracion", grupo: "maquina", icono: "engranaje" },
+  { ruta: "maquina/verificacion", texto: "ruta.verificacion", grupo: "maquina", icono: "lista" },
+];
+
+export const ENLACES_MAQUINA: readonly Ruta[] = [
+  { ruta: "maquina/operaciones", texto: "operacion.titulo", grupo: "maquina", icono: "engranaje" },
+  { ruta: "maquina/actualizaciones", texto: "ruta.actualizaciones", grupo: "maquina", icono: "actualizar" },
+  { ruta: "maquina/uso", texto: "ruta.uso", grupo: "maquina", icono: "medidor" },
+];
+
 export const RUTAS: readonly Ruta[] = [
   { ruta: "proyectos", texto: "ruta.proyectos", grupo: "interfaz", icono: "carpeta" },
   { ruta: "proyectos/nuevo", texto: "ruta.proyectosNuevo", grupo: null, icono: "carpeta" },
@@ -27,18 +39,9 @@ export const RUTAS: readonly Ruta[] = [
   { ruta: "fundacion", texto: "ruta.fundacion", grupo: "proyecto", icono: "capas" },
   { ruta: "arneses", texto: "ruta.arneses", grupo: "proyecto", icono: "enchufe" },
   { ruta: "documentos", texto: "ruta.documentos", grupo: "proyecto", icono: "documento" },
-  { ruta: "maquina/agentes", texto: "ruta.agentes", grupo: "maquina", icono: "robot" },
-  { ruta: "maquina/actualizaciones", texto: "ruta.actualizaciones", grupo: "maquina", icono: "actualizar" },
-  { ruta: "maquina/operaciones", texto: "operacion.titulo", grupo: "maquina", icono: "engranaje" },
-  { ruta: "maquina/backups", texto: "ruta.backups", grupo: "maquina", icono: "guardar" },
-  { ruta: "maquina/configuracion", texto: "ruta.configuracion", grupo: "maquina", icono: "engranaje" },
-  { ruta: "maquina/configuracion/modelos", texto: "ruta.modelosFase", grupo: null, icono: "engranaje" },
-  { ruta: "maquina/uso", texto: "ruta.uso", grupo: "maquina", icono: "medidor" },
-];
-
-export const GRUPOS_GLOBALES: readonly { grupo: GrupoNav; texto?: ClaveTexto }[] = [
-  { grupo: "interfaz" },
-  { grupo: "maquina", texto: "nav.grupo.maquina" },
+  ...SECCIONES_MAQUINA,
+  ...ENLACES_MAQUINA,
+  { ruta: "maquina/configuracion/modelos", texto: "ruta.modelosFase", grupo: "maquina", icono: "engranaje" },
 ];
 
 export function rutaProyecto(id: string, seccion: string) {

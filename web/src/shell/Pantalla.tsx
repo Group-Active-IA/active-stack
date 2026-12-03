@@ -15,9 +15,11 @@ import { ListaProyectos, RegistroProyectos } from "../screens/RegistroProyectos"
 import { SesionesTerminal } from "../screens/SesionesTerminal";
 import { Trabajo } from "../screens/Trabajo";
 import { UsoAgentes } from "../screens/UsoAgentes";
+import { VerificacionMaquina } from "../screens/VerificacionMaquina";
 import type { Proyecto } from "../screens/proyectosApi";
 import { Aviso, Boton, EstadoCarga } from "../ui";
 import { NOMBRE_MARCA } from "./marca";
+import { NavegacionMaquina } from "./NavegacionMaquina";
 import estilos from "./Pantalla.module.css";
 import { RUTA_INICIAL, rutaProyecto, type Ruta } from "./rutas";
 import type { useProyectoRuta } from "./useProyectoRuta";
@@ -99,16 +101,15 @@ export function Pantalla({ actual, ruta, contexto }: { actual: string; ruta?: Ru
   </>;
 
   let contenido;
-  let encabezado = nombrePantalla;
   switch (ruta.ruta) {
     case "maquina/uso": contenido = <UsoAgentes />; break;
-    case "maquina/actualizaciones": contenido = <Actualizaciones />; encabezado = t("nav.grupo.maquina"); break;
-    case "maquina/operaciones": contenido = <OperacionesMaquina />; encabezado = t("nav.grupo.maquina"); break;
+    case "maquina/actualizaciones": contenido = <Actualizaciones />; break;
+    case "maquina/operaciones": contenido = <OperacionesMaquina />; break;
     case "maquina/agentes":
     case "maquina/backups":
       contenido = <Maquina key={ruta.ruta} mostrarBackups={ruta.ruta === "maquina/backups"} />;
-      encabezado = t("nav.grupo.maquina");
       break;
+    case "maquina/verificacion": contenido = <VerificacionMaquina />; break;
     case "maquina/configuracion/modelos": contenido = <ModelosFase />; break;
     case "maquina/configuracion": contenido = <ConfiguracionGUI />; break;
     case "proyectos/intencion": contenido = <IntencionGUI />; break;
@@ -116,5 +117,9 @@ export function Pantalla({ actual, ruta, contexto }: { actual: string; ruta?: Ru
     case "proyectos": contenido = <ListaProyectos />; break;
     case "catalogo": contenido = <Catalogo />; break;
   }
-  return <><h1 ref={titulo} tabIndex={-1}>{encabezado}</h1>{contenido}</>;
+  return <>
+    <h1 ref={titulo} tabIndex={-1}>{nombrePantalla}</h1>
+    {ruta.grupo === "maquina" && <NavegacionMaquina actual={ruta} />}
+    {contenido}
+  </>;
 }

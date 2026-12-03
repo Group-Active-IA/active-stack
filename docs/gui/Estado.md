@@ -29,7 +29,7 @@ Corregir la interfaz ya implementada (GUI-00 a GUI-27) según el [informe unific
    Goal Gn cerrado (resumen en una línea, con evidencia). Para seguir:
 
    1. En esta sesión: escribí /compact. Cuando termine, escribí «continuar» y pegá el goal.
-   2. O en una sesión nueva (misma rama ui-mejoras-UI): abrila y pegá los dos mensajes.
+   2. O abrí una sesión nueva en la rama indicada en el punto de reanudación y pegá los dos mensajes.
 
    Mensaje 1:
    continuar
@@ -197,8 +197,9 @@ Alcance acotado al shell, a la navegación de proyecto validado y de máquina, y
 - **Línea base en Windows, `19cf83f`:** `go test ./internal/gui/... ./internal/app/...` y `go vet ./internal/gui/... ./internal/app/...` verdes. En `web/`, `npm test -- --run` (160 pruebas, 27 archivos), `npm run typecheck` y `npm run build` verdes. Vite informó el aviso preexistente del bundle de 573,28 kB.
 - **Arranque de referencia en Windows, `adefd43`:** `go test ./web ./cmd/active-stack` verde. Tras el build de web, también pasó `ACTIVE_STACK_REQUIRE_WEB=1 go test ./web -run '^TestFrontendEmbebido$' -count=1`. Se compiló `./cmd/active-stack` en una carpeta temporal y se levantó `gui --port <puerto libre> --no-open` con `HOME` y `USERPROFILE` descartables. El intercambio del código de un solo uso permitió obtener HTTP 200 en `/app/` y en el JavaScript embebido. Se detuvo el servidor y se eliminó la carpeta temporal.
 - **Tanda inicial:** aprobada el 2026-12-02 («ok a todo»). G8 queda acordado para diseñar las acciones por agente y de backups restantes del paso 6, con revisión previa para las escrituras.
-- **Pantallas de máquina:** Agentes y Backups tienen contenido propio basado en la lectura existente. Verificación reutiliza el GET de mantenimiento y Actualizaciones enlaza a la nueva ruta. TDD: 4 fallos esperados en rojo, 10 pruebas verdes en las 3 suites del área; typecheck verde.
-- **Próximo paso:** integrar el shell y comprobar rutas, teclado y estados en la app compilada.
+- **Pantallas de máquina, `96fd518`:** Agentes y Backups tienen contenido propio basado en la lectura existente. Verificación reutiliza el GET de mantenimiento y Actualizaciones enlaza a la nueva ruta. TDD: 4 fallos esperados en rojo, 10 pruebas verdes en las 3 suites del área; typecheck verde.
+- **Shell:** se integraron el control de plegado, el enlace global de máquina, las secciones por URL y el resaltado de destinos desde el historial. TDD: 15 fallos esperados en rojo, 41 pruebas verdes en las 3 suites del área; typecheck verde.
+- **Próximo paso:** comprobar rutas, teclado y estados en la app compilada y correr las suites completas.
 - **Validaciones pendientes:** repetir pruebas Go y web, vet, typecheck y build sobre el cambio. Correr la app compilada y verificar teclado, navegación, capturas y consola. Las acciones de escritura quedan pendientes de revisión del alcance y del contrato de operación.
 
 #### Mensaje para pegar si G7 se interrumpe

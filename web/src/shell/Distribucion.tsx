@@ -3,19 +3,20 @@ import logo from "../../../design-system/assets/logo.svg";
 import { useIdioma } from "../i18n/idioma";
 import type { Proyecto } from "../screens/proyectosApi";
 import { Boton } from "../ui/Boton";
+import { Icono } from "../ui/Icono";
 import type { Ruta } from "./rutas";
 import estilos from "./Distribucion.module.css";
 import { NOMBRE_MARCA } from "./marca";
 import { Navegacion } from "./Navegacion";
 import { SelectorIdioma } from "./SelectorIdioma";
 
-// Barra lateral con íconos y texto en escritorio, solo íconos en el ancho medio y un
-// menú plegable en el móvil (D13). No se pierde ninguna entrada en ningún ancho.
 export function Distribucion({ actual, ruta, proyecto, children }: { actual: string; ruta?: Ruta; proyecto: Proyecto | null; children: ReactNode }) {
   const { t } = useIdioma();
   const idNav = useId();
   const menu = useRef<HTMLButtonElement>(null);
   const [abierto, setAbierto] = useState(false);
+  const [compacta, setCompacta] = useState(false);
+  const accionBarra = t(compacta ? "nav.expandir" : "nav.contraer");
 
   useEffect(() => {
     setAbierto(false);
@@ -28,14 +29,26 @@ export function Distribucion({ actual, ruta, proyecto, children }: { actual: str
   }
 
   return (
-    <div className={estilos.app}>
+    <div className={compacta ? estilos.app + " " + estilos.compacta : estilos.app}>
       <aside className={estilos.lateral}>
-        <div className={estilos.marca}>
-          <img src={logo} alt="" className={estilos.logo} />
-          <div className={estilos.textoMarca}>
-            <span className={estilos.nombre}>{NOMBRE_MARCA}</span>
-            <span className={estilos.subtitulo}>{t("nav.panelLocal")}</span>
+        <div className={estilos.cabeceraLateral}>
+          <div className={estilos.marca}>
+            <img src={logo} alt="" className={estilos.logo} />
+            <div className={estilos.textoMarca}>
+              <span className={estilos.nombre}>{NOMBRE_MARCA}</span>
+              <span className={estilos.subtitulo}>{t("nav.panelLocal")}</span>
+            </div>
           </div>
+          <Boton
+            variante="lateral"
+            className={estilos.controlBarra}
+            aria-label={accionBarra}
+            title={accionBarra}
+            aria-expanded={!compacta}
+            aria-controls={idNav}
+            icono={<Icono nombre={compacta ? "expandirBarra" : "contraerBarra"} clase={estilos.iconoControl} />}
+            onClick={() => setCompacta(valor => !valor)}
+          />
         </div>
         <Boton
           ref={menu}
@@ -47,7 +60,7 @@ export function Distribucion({ actual, ruta, proyecto, children }: { actual: str
         >
           {t("nav.menu")}
         </Boton>
-        <Navegacion actual={ruta} proyecto={proyecto} id={idNav} abierta={abierto} alSeleccionar={seleccionarRuta} />
+        <Navegacion actual={ruta} proyecto={proyecto} id={idNav} abierta={abierto} compacta={compacta} alSeleccionar={seleccionarRuta} />
         <div className={estilos.local} title={t("nav.local")}>
           <span className={estilos.punto} aria-hidden="true" />
           <span className={estilos.textoLocal}>{t("nav.local")}</span>

@@ -2,15 +2,6 @@
   display: block;
 }
 
-.titulo {
-  margin: var(--as-space-3) var(--as-space-2) var(--as-space-1);
-  font-size: var(--as-text-xs);
-  font-weight: var(--as-weight-regular);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--as-color-side-muted);
-}
-
 .contexto {
   margin: var(--as-space-4) var(--as-space-2) var(--as-space-1);
   font-size: var(--as-text-sm);
@@ -33,13 +24,14 @@
   color: var(--as-color-side-text);
   text-decoration: none;
   transition: background var(--as-motion-fast) var(--as-motion-ease);
+  min-height: 2.75rem;
 }
 
 .enlace:hover {
   background: var(--as-color-side-raised);
 }
 
-.enlace[aria-current="page"] {
+.enlace[aria-current] {
   background: var(--as-color-side-selected);
   color: var(--as-color-side-strong);
   font-weight: var(--as-weight-medium);
@@ -51,11 +43,10 @@
   flex: none;
 }
 
-/* Ancho medio: solo íconos. El texto sigue disponible para lectores de pantalla. */
-@media (48rem < width <= 64rem) {
-  .titulo,
-  .contexto,
-  .etiqueta {
+/* En el riel compacto, el texto sigue disponible para lectores de pantalla. */
+@media (width > 48rem) {
+  .compacta .contexto,
+  .compacta .etiqueta {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -64,7 +55,7 @@
     white-space: nowrap;
   }
 
-  .enlace {
+  .compacta .enlace {
     justify-content: center;
     padding: var(--as-space-2);
   }
@@ -84,7 +75,7 @@
 }
 
 @media (forced-colors: active) {
-  .enlace[aria-current="page"] {
+  .enlace[aria-current] {
     outline: 2px solid CanvasText;
   }
 }
