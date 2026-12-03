@@ -298,7 +298,18 @@ Mensaje 2
 
 - **Base:** `36ba8ff`, merge de G10 ([PR #149](https://github.com/Group-Active-IA/active-stack/pull/149)). Rama `ui09-selector-cupo-claude-UI`.
 - **Goal:** completar el selector nativo y el cupo de Claude tras aprobación de la [revisión de seguridad previa U-3/U-6](revision-seguridad-g11-selector-cupo-claude.md). Verificar la app compilada, registrar evidencia y publicar PR a `main-UI` con merge automático.
-- **Estado:** el usuario aprobó ambos flujos de governance ALTO el 2026-12-03. Implementación y verificación en curso.
+- **Aprobación ALTO:** ambos flujos aprobados por el usuario el 2026-12-03 (`6544e22`), con los controles de la revisión previa.
+- **Selector:** el diálogo real de Windows devolvió selecciones al panel; se inspeccionaron sin registrar esas carpetas. También se comprobó la expiración del diálogo y el acceso al explorador dentro de HOME. En una compilación de verificación con un selector de fixture se inspeccionó un repositorio descartable fuera de HOME, se comprobó que seguía sin registrar y se confirmó el alta sin modificar sus archivos. En Windows no había un segundo volumen local para verificar la selección visual.
+- **Escrituras fuera de HOME:** el selector permite abrir carpetas. Para crear o clonar, Linux requiere un cwd anclado a un descriptor de directorio en procfs. En Windows, el manejo por ruta no es suficiente en volúmenes que admiten puntos de reanálisis, incluido NTFS. Esos destinos, y macOS, mantienen el fallback para escrituras dentro de HOME. La UI informa cuando no puede usar un destino de escritura externo. [Indicadores del volumen en Windows](https://learn.microsoft.com/windows/win32/api/fileapi/nf-fileapi-getvolumeinformationbyhandlew)
+- **Cupo de Claude:** en la app compilada, Chrome/Windows a 390×844 y 1440×900, un doble local de la CLI invocó el colector desde Git Bash con un ejecutable en una ruta con espacios. Se comprobó consentimiento desactivado de inicio, 48 % restante para 5 h, 0 % para 7 d, fecha de observación y `settings.json` preexistente intacto. Falta repetir con una suscripción real, y probar los diálogos en macOS/Linux. Las capturas ocultan las rutas de prueba. Los recorridos positivos no mostraron errores de consola, fallos HTTP ni desborde; Impeccable conservó el aviso de Inter y las tarjetas existentes del selector de carpeta.
+- **Pruebas:** Windows pasó `go test -p 4 ./internal/gui/... ./internal/app/... ./web/...` con `ACTIVE_STACK_REQUIRE_WEB=1`, `go vet ./...`, 191 pruebas web, chequeo de tipos y build. Se compilaron las pruebas del backend para Linux amd64 y macOS arm64. La regresión de Git con sustitución de directorio en Linux se ejecuta en CI.
+- **Estado:** implementación verificada localmente. La revisión obligatoria de `main-UI` sigue vigente.
+
+| Pantalla | 390×844 | 1440×900 |
+|---|---|---|
+| Alta e inspección de carpeta externa | [Móvil](evidencia/g11/390-selector-nativo.png) | [Escritorio](evidencia/g11/1440-selector-nativo.png) |
+| Consentimiento por terminal | [Móvil](evidencia/g11/390-consentimiento.png) | [Escritorio](evidencia/g11/1440-consentimiento.png) |
+| Cupo observado de Claude | [Móvil](evidencia/g11/390-cupo-claude.png) | [Escritorio](evidencia/g11/1440-cupo-claude.png) |
 
 ## Punto de reanudación de la fase 1 (histórico)
 
