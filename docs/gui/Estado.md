@@ -199,13 +199,15 @@ Alcance acotado al shell, a la navegación de proyecto validado y de máquina, y
 - **Tanda inicial:** aprobada el 2026-12-02 («ok a todo»). G8 queda acordado para diseñar las acciones por agente y de backups restantes del paso 6, con revisión previa para las escrituras.
 - **Pantallas de máquina, `96fd518`:** Agentes y Backups tienen contenido propio basado en la lectura existente. Verificación reutiliza el GET de mantenimiento y Actualizaciones enlaza a la nueva ruta. TDD: 4 fallos esperados en rojo, 10 pruebas verdes en las 3 suites del área; typecheck verde.
 - **Shell, `2550676`:** se integraron el control de plegado, el enlace global de máquina, las secciones por URL y el resaltado de destinos desde el historial. TDD: 15 fallos esperados en rojo, 41 pruebas verdes en las 3 suites del área; typecheck verde.
-- **G7 verificado en Windows:** suites Go de GUI y app, `go vet` y verificación del frontend embebido verdes. Web pasó 168 pruebas en 28 archivos, typecheck y build. Vite mantiene el aviso de chunks mayores a 500 kB (bundle principal de 576,59 kB).
-- **Próximo paso:** abrir el PR a `main-UI` y comprobar el estado de revisión. G8 retoma el contrato de las acciones de máquina indicado abajo.
-- **Validaciones pendientes:** aprobación del PR y CI en las plataformas configuradas. Pruebas con teléfono físico y macOS. Las acciones de escritura quedan pendientes de revisión del alcance y del contrato de operación.
+- **G7 cerrado y verificado en Windows, evidencia en `8cea12a`:** `go test ./...`, `go vet ./...` y verificación del frontend embebido verdes. Web pasó 168 pruebas en 28 archivos, typecheck y build. Vite mantiene el aviso de chunks mayores a 500 kB (bundle principal de 576,59 kB).
+- **Entrega:** [PR #146](https://github.com/Group-Active-IA/active-stack/pull/146) abierto a `main-UI`, con revisión solicitada a Gianfranco05. GitHub reportó los seis checks exitosos en `8cea12a`.
+- **Próximo paso:** verificar la integración del PR #146 al retomar y seguir con el diseño de las acciones de máquina de G8.
+- **Validaciones pendientes:** aprobación e integración del PR #146, y pruebas con teléfono físico y macOS. Las acciones de escritura quedan pendientes de revisión previa de governance ALTO.
+- **Bloqueos resueltos:** la primera corrida de `go test ./...` coincidió con la escritura de capturas y detectó que el árbol cambió. El validador de consumo resolvía el alias de Python de Microsoft Store. La segunda corrida usó el árbol limpio y el Python de Codex con un ajuste de PATH limitado al proceso.
 
 ### Verificación de G7 en la app compilada
 
-- Windows y Chrome, perfil descartable y puerto local libre. Enter contrajo la barra de escritorio y Espacio la expandió. El foco quedó en el control y los nombres accesibles, el enlace activo y el indicador visual se conservaron. Menú móvil abierto y cerrado con teclado y cerrado al navegar. Sin desborde horizontal en las cuatro secciones.
+- Windows y Chrome, perfil descartable y puerto local libre. Tab llegó al control y recorrió los enlaces del riel. Enter contrajo la barra de escritorio y Espacio la expandió. El foco quedó en el control y los nombres accesibles, el enlace activo y el indicador visual se conservaron. Enter sobre «Esta máquina» movió el foco al encabezado. Menú móvil abierto y cerrado con teclado y cerrado al navegar. Sin desborde horizontal en las cuatro secciones ni en la comprobación intermedia de 800 px.
 - Agentes listó agentes y dependencias reales. Backups mostró el estado vacío del perfil. Configuración cargó las preferencias del servidor. Verificación respondió HTTP 200 por GET, mostró el catálogo correcto y explicó que faltaban agentes en el registro de instalación para verificar la configuración. Se visitaron los enlaces secundarios de Operaciones, Actualizaciones y Uso.
 - Un proyecto registrado dentro del perfil permitió entrar a Documentos, volver a la barra global y restaurar el contexto con Atrás y Adelante. Al entrar al proyecto solo se mostraron enlaces de proyecto. Se comprobó también la apertura directa de Verificación al recargar.
 - Cero errores y advertencias de consola y cero respuestas HTTP de error. Las únicas solicitudes canceladas correspondieron a vistas abandonadas durante la navegación. Se detuvo el servidor y se limpió el perfil de prueba.
@@ -220,14 +222,14 @@ Alcance acotado al shell, a la navegación de proyecto validado y de máquina, y
 | Barra global | [Menú abierto](evidencia/g7/390-menu-abierto.png) | [Barra contraída](evidencia/g7/1440-barra-contraida.png) |
 | Proyecto activo | [Móvil](evidencia/g7/390-proyecto.png) | [Escritorio](evidencia/g7/1440-proyecto.png) |
 
-#### Mensaje para pegar si G7 se interrumpe
+#### Mensajes para retomar G8 después de `/compact`
 
 ```text
 Mensaje 1
 continuar
 
 Mensaje 2
-/goal Completar el primer bloque del paso 6 de la fase 2 de la GUI de Active Stack. Implementar la barra lateral contraíble y la navegación de «Esta máquina» aplicando el sistema de diseño aprobado (`system-only`). Escribir primero el contrato de navegación y verificar que la barra se pueda contraer y expandir con teclado, que la ruta activa siga identificable en ambos estados, que la navegación de proyecto solo aparezca con un proyecto activo y que «Esta máquina» permita llegar a Agentes, Backups, Configuración y Verificación. Reutilizar las capacidades existentes y explicar los estados no disponibles con datos reales. Dejar las operaciones que modifiquen instalación, configuración o backups pendientes de revisión previa de governance ALTO. Cerrar con las pruebas de Go y web, vet, typecheck y build. Verificar el recorrido en la app compilada a 390×844 y 1440×900 con capturas y sin errores de consola. Actualizar Estado.md con la evidencia, hacer commit y push, y dejar listo el bloque de /compact y el próximo /goal.
+/goal Completar el diseño del segundo bloque del paso 6 de la fase 2 de la GUI de Active Stack. Desde la navegación de «Esta máquina» de G7, relevar las acciones existentes por agente y de backups. Escribir el contrato y los criterios de aceptación para las acciones por fila, el panel de instalación y los flujos de crear, renombrar y restaurar backups. Identificar las capacidades disponibles y sus fuentes, y especificar las vistas previas, confirmaciones, estados de error y resguardos que requieren las mutaciones. Aplicar el sistema de diseño aprobado en modo system-only. Marcar las operaciones de governance ALTO para revisión previa y obtener aprobación explícita antes de implementar escrituras. Registrar la evidencia y el punto de reanudación en Estado.md.
 ```
 
 ### G8: acciones por agente y de backups (paso 6, segundo bloque)
