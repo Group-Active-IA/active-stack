@@ -269,7 +269,7 @@ Mensaje 2
 
 - **Base:** `1df609d`, merge de G8 ([PR #147](https://github.com/Group-Active-IA/active-stack/pull/147)). Rama `ui07-modo-trabajo-sesiones-UI`.
 - **Goal:** implementar el [contrato de G9](contrato-g9-modo-sesiones.md), con evidencia de Trabajo → Sesiones, pestañas, ruta y rama, autorizaciones y detalles basados en datos reales. Verificar a 390×844 y 1440×900 en la app compilada. Publicar el PR a `main-UI` con revisión solicitada y merge automático.
-- **Estado:** implementación y verificación listas. La revisión obligatoria de `main-UI` sigue vigente.
+- **Entrega:** [PR #148](https://github.com/Group-Active-IA/active-stack/pull/148) abierto a `main-UI` con merge automático, pendiente de CI y de la revisión obligatoria.
 - **Pruebas:** regresiones en rojo y verde para arranque genérico, modo ODD de la ficha, enlace sin asignación, catálogo Claude y autorización en el panel. Go verde en `./internal/gui/... ./internal/app/... ./web/...` con `ACTIVE_STACK_REQUIRE_WEB=1` y `go vet ./...`. Web pasó 176 pruebas en 29 archivos, chequeo de tipos y build. Vite mantiene su aviso de tamaño del bundle (598,41 kB).
 - **App compilada (Windows y Chrome):** proyecto Git descartable, Active Delivery consultado con Python 3.12, OpenCode ACP sintético sin tráfico a proveedor. Se verificó terminal desde R-01 (ODD), chat desde R-02 (SDD), borrador editable sin envío automático, detalles con carpeta y rama, rechazo del permiso sobre `work.md` y conservación del contenido. A 390×844 y 1440×900 no hubo desborde, errores de consola ni solicitudes fallidas. Impeccable señaló Inter (tipografía aprobada), el aviso dentro del panel de permisos y el salto del nombre de la carpeta de prueba en móvil.
 
