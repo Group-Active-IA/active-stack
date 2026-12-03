@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/Group-Active-IA/active-stack/internal/backup"
+	"github.com/Group-Active-IA/active-stack/internal/harness/command"
 	cfginstaller "github.com/Group-Active-IA/active-stack/internal/harness/config"
 	"github.com/Group-Active-IA/active-stack/internal/harness/external"
 	"github.com/Group-Active-IA/active-stack/internal/model"
@@ -349,8 +350,14 @@ func collectWritePaths(adapters []AgentAdapter, effectiveBase string, target mod
 			}
 		case model.HarnessCommand:
 			for _, a := range adapters {
-				// CommandsDir is a directory — track as dir hint so rollback can RemoveAll.
-				addDir(resolvedCommandsDir(a, effectiveBase, target))
+				dir := resolvedCommandsDir(a, effectiveBase, target)
+				if h.ID == command.GUICommand {
+					if rel := command.RelPathForHarness(h.ID, a.VariantKey()); dir != "" && rel != "" && h.SupportsAgent(a.Agent()) {
+						addFile(filepath.Join(dir, rel))
+					}
+				} else {
+					addDir(dir)
+				}
 			}
 		}
 		cloudWritePaths(h, adapters, effectiveBase, target, addFile)

@@ -249,10 +249,10 @@ func collectUninstallPaths(adapters []AgentAdapter, homeDir string, harnesses []
 			// Skip adapters with empty CommandsDir or unknown VariantKey.
 			for _, a := range adapters {
 				commandsDir := a.CommandsDir(homeDir)
-				if commandsDir == "" {
+				if commandsDir == "" || !h.SupportsAgent(a.Agent()) {
 					continue
 				}
-				relPath := command.RelPathForVariant(a.VariantKey())
+				relPath := command.RelPathForHarness(h.ID, a.VariantKey())
 				if relPath == "" {
 					continue
 				}

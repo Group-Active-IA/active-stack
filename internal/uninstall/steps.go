@@ -319,19 +319,26 @@ func (s *commandRemovalStep) ID() string                     { return "command-r
 func (s *commandRemovalStep) setManifest(m *backup.Manifest) { s.manifest = m }
 
 func (s *commandRemovalStep) Run() error {
+	if s.h.ID == command.GUICommand {
+		var adapters []command.AgentAdapter
+		for _, a := range s.adapters {
+			if s.h.SupportsAgent(a.Agent()) {
+				adapters = append(adapters, a)
+			}
+		}
+		return command.RemoveManagedForAdapters(s.h.ID, s.homeDir, adapters)
+	}
 	for _, a := range s.adapters {
 		commandsDir := a.CommandsDir(s.homeDir)
-		if commandsDir == "" {
-			// Adapter does not support commands; skip silently.
+		if commandsDir == "" || !s.h.SupportsAgent(a.Agent()) {
 			continue
 		}
-		relPath := command.RelPathForVariant(a.VariantKey())
+		relPath := command.RelPathForHarness(s.h.ID, a.VariantKey())
 		if relPath == "" {
 			// Unknown variant — no command file to remove; skip silently.
 			continue
 		}
-		commandPath := filepath.Join(commandsDir, relPath)
-		if err := commandRemovalFn(commandPath); err != nil {
+		if err := commandRemovalFn(filepath.Join(commandsDir, relPath)); err != nil {
 			return fmt.Errorf("command removal for harness %q on agent %q: %w", s.h.ID, a.Agent(), err)
 		}
 	}

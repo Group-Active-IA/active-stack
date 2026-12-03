@@ -505,18 +505,18 @@ func toCommandAdapters(adapters []AgentAdapter) []cmdinstaller.AgentAdapter {
 // commandInstallFn is the backing function for command installation.
 // It is a package-level variable so tests can inject a fake without real writes.
 var commandInstallFn = func(
+	harnessID string,
 	adapters []AgentAdapter,
 	homeDir, backupDir string,
 ) error {
 	ins := cmdinstaller.NewInstaller(embeddedCommandsFS)
 	cmdAdapters := toCommandAdapters(adapters)
-	_, err := ins.Install(cmdAdapters, homeDir, backupDir)
+	_, err := ins.InstallForHarness(harnessID, cmdAdapters, homeDir, backupDir)
 	return err
 }
 
 // embeddedCommandsFS is the fs.FS for command assets. It is set via
 // WithEmbeddedCommandsFS so the production binary passes assets.CommandsFS.
-// When nil, commandInstallFn falls back to an empty FS (nothing installed).
 var embeddedCommandsFS fs.FS
 
 type commandStep struct {
@@ -531,7 +531,7 @@ func (s *commandStep) ID() string                     { return "command:" + s.h.
 func (s *commandStep) setManifest(m *backup.Manifest) { s.manifest = m }
 
 func (s *commandStep) Run() error {
-	return commandInstallFn(s.adapters, s.homeDir, s.backupDir)
+	return commandInstallFn(s.h.ID, s.adapters, s.homeDir, s.backupDir)
 }
 
 func (s *commandStep) Rollback() error {

@@ -43,11 +43,27 @@ func (ins *Installer) Install(
 	adapters []AgentAdapter,
 	homeDir, backupDir string,
 ) ([]Result, error) {
+	return ins.InstallForHarness(starterCommand, adapters, homeDir, backupDir)
+}
+
+const starterCommand = "starter-add-command"
+
+// GUICommand is the catalog ID of the managed panel command.
+const GUICommand = "ui-command"
+
+// InstallForHarness materializes only the files owned by harnessID.
+func (ins *Installer) InstallForHarness(
+	harnessID string, adapters []AgentAdapter, homeDir, backupDir string,
+) ([]Result, error) {
 	if ins.commandsFS == nil {
 		return nil, fmt.Errorf("command installer: commandsFS is nil")
 	}
+	if harnessID != starterCommand && harnessID != GUICommand {
+		return nil, fmt.Errorf("command installer: unknown harness %q", harnessID)
+	}
 
 	var results []Result
+	var changes []func() error
 	for _, adapter := range adapters {
 		commandsDir := adapter.CommandsDir(homeDir)
 		if commandsDir == "" {
@@ -55,11 +71,16 @@ func (ins *Installer) Install(
 			continue
 		}
 
-		result, err := ins.installForAdapter(adapter, commandsDir, backupDir)
+		result, undo, err := ins.installForAdapter(harnessID, adapter, commandsDir, backupDir)
 		if err != nil {
-			return nil, fmt.Errorf("agent %q: %w", adapter.Agent(), err)
+			return nil, rollbackChanges(fmt.Errorf("agent %q: %w", adapter.Agent(), err), changes)
 		}
-		results = append(results, result)
+		if undo != nil {
+			changes = append(changes, undo)
+		}
+		if result.CommandPath != "" {
+			results = append(results, result)
+		}
 	}
 	return results, nil
 }
@@ -67,47 +88,53 @@ func (ins *Installer) Install(
 // installForAdapter reads the embedded asset for the adapter's variant and
 // writes it idempotently (with backup-before-overwrite) to the commands directory.
 func (ins *Installer) installForAdapter(
+	harnessID string,
 	adapter AgentAdapter,
 	commandsDir, backupDir string,
-) (Result, error) {
-	assetPath, relPath := assetAndRelPathForVariant(adapter.VariantKey())
-	if assetPath == "" {
+) (Result, func() error, error) {
+	variantKey := adapter.VariantKey()
+	relPath := RelPathForHarness(harnessID, variantKey)
+	if relPath == "" {
 		// Unknown variant — no asset available; skip silently.
-		return Result{}, nil
+		return Result{}, nil, nil
 	}
+	assetPath := "commands/" + variantKey + "/" + filepath.ToSlash(relPath)
 
 	content, err := fs.ReadFile(ins.commandsFS, assetPath)
 	if err != nil {
-		return Result{}, fmt.Errorf("command: embedded asset not found at %q: %w", assetPath, err)
+		return Result{}, nil, fmt.Errorf("command: embedded asset not found at %q: %w", assetPath, err)
 	}
 
 	destFile := filepath.Join(commandsDir, relPath)
+	if harnessID == GUICommand {
+		return installManaged(harnessID, variantKey, commandsDir, relPath, backupDir, content)
+	}
 
 	// Idempotence check: skip if content is byte-identical.
 	identical, err := checkIdempotent(destFile, content)
 	if err != nil {
-		return Result{}, err
+		return Result{}, nil, err
 	}
 	if identical {
-		return Result{CommandPath: destFile, AlreadyInstalled: true}, nil
+		return Result{CommandPath: destFile, AlreadyInstalled: true}, nil, nil
 	}
 
 	// Backup existing file if it exists (governance ALTO).
 	if _, statErr := os.Stat(destFile); statErr == nil {
 		if backupErr := snapshotCommandFile(backupDir, destFile, adapter.VariantKey()); backupErr != nil {
-			return Result{}, backupErr
+			return Result{}, nil, backupErr
 		}
 	}
 
 	// Write the command file.
 	if err := os.MkdirAll(filepath.Dir(destFile), 0o755); err != nil {
-		return Result{}, fmt.Errorf("command: mkdir %q: %w", filepath.Dir(destFile), err)
+		return Result{}, nil, fmt.Errorf("command: mkdir %q: %w", filepath.Dir(destFile), err)
 	}
 	if err := os.WriteFile(destFile, content, 0o644); err != nil {
-		return Result{}, fmt.Errorf("command: write %q: %w", destFile, err)
+		return Result{}, nil, fmt.Errorf("command: write %q: %w", destFile, err)
 	}
 
-	return Result{CommandPath: destFile}, nil
+	return Result{CommandPath: destFile}, nil, nil
 }
 
 // RelPathForVariant returns the relative file path (under commandsDir) for
@@ -120,37 +147,29 @@ func (ins *Installer) installForAdapter(
 //
 // An unknown variantKey returns "" — the caller must skip silently.
 func RelPathForVariant(variantKey string) string {
-	switch variantKey {
-	case "claude":
-		return filepath.Join("active", "starter-add.md")
-	case "opencode":
-		return "active-starter-add.md"
+	return RelPathForHarness(starterCommand, variantKey)
+}
+
+// RelPathForHarness is shared by installation, snapshots and uninstall.
+// Unknown harness or agent combinations have no destination.
+func RelPathForHarness(harnessID, variantKey string) string {
+	var name string
+	switch harnessID {
+	case starterCommand:
+		name = "starter-add"
+	case GUICommand:
+		name = "ui"
 	default:
 		return ""
 	}
-}
-
-// assetAndRelPathForVariant returns the embedded FS asset path and the
-// relative path (under commandsDir) for the given agent variant key.
-//
-// The asset path follows the structure: commands/<variantKey>/<relPath>.
-// Delegates to RelPathForVariant for the relative path (single source of truth).
-//
-// An unknown variantKey returns ("", "") — the caller skips silently.
-func assetAndRelPathForVariant(variantKey string) (assetPath, relPath string) {
-	relPath = RelPathForVariant(variantKey)
-	if relPath == "" {
-		return "", ""
-	}
-	// The asset path mirrors: commands/<variantKey>/<relPath>, but uses
-	// forward slashes (embedded FS always uses /).
 	switch variantKey {
 	case "claude":
-		assetPath = "commands/claude/active/starter-add.md"
+		return filepath.Join("active", name+".md")
 	case "opencode":
-		assetPath = "commands/opencode/active-starter-add.md"
+		return "active-" + name + ".md"
+	default:
+		return ""
 	}
-	return assetPath, relPath
 }
 
 // snapshotCommandFile backs up the existing command file at destFile into a
