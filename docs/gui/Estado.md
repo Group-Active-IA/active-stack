@@ -325,7 +325,7 @@ Mensaje 2
 - **Pruebas en Windows:** `go test ./internal/gui/... ./internal/app/... ./web/...` con `ACTIVE_STACK_REQUIRE_WEB=1`, y `go vet` en esos paquetes, verdes. Web: 211 pruebas en 29 archivos, typecheck y build verdes. Vite avisó por el tamaño del bundle principal (629,49 kB minificado).
 - **App compilada:** Chrome con HOME descartable y puerto 17622. La prueba abrió el menú móvil, comprobó Escape y el foco, cambió ES/EN, alternó borradores y ejemplos, creó un proyecto de prueba desde la consigna, abrió un documento, y verificó las dos confirmaciones de carpeta. También recorrió Catálogo, Resumen, Agentes, Operaciones y Modelos por fase. Cero errores, advertencias de consola, fallos HTTP y desborde horizontal en las vistas capturadas a ambos tamaños. Las capturas ocultan las rutas locales de prueba.
 - **Validaciones pendientes:** teléfono físico y macOS. Impeccable reportó cero antipatrones y un aviso de color computado en la galería portable. Su petición sin sesión a la GUI compilada recibió HTTP 403. La comprobación visual del panel usó Chrome autenticado en un perfil descartable.
-- **Entrega:** PR de `ui10-pulido-regresion-UI` a `main-UI`. Para integrar se exige una aprobación de otra persona y la CI requerida.
+- **Entrega:** [PR #151](https://github.com/Group-Active-IA/active-stack/pull/151) de `ui10-pulido-regresion-UI` a `main-UI`, con etiqueta UI y revisión solicitada a Gianfranco05. GitHub tiene habilitada la fusión automática, sujeta a CI y una aprobación de otra persona.
 
 ### Capturas de G12
 
