@@ -10,9 +10,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/Group-Active-IA/active-stack/internal/backup"
+	"github.com/Group-Active-IA/active-stack/internal/filemerge"
 	"github.com/Group-Active-IA/active-stack/internal/model"
 )
 
@@ -127,50 +127,16 @@ func ownsActiveUI(content []byte) bool {
 	return start >= 0 && bytes.Equal(content[start:], activeUIFooter(content[:start]))
 }
 
-// Follow only real agent directories under the resolved home or project base.
 func openActiveUI(base, path string, create bool) (*os.Root, error) {
-	rel, err := filepath.Rel(base, path)
-	if err != nil || !filepath.IsLocal(rel) || rel == "." {
-		return nil, fmt.Errorf("active-ui path %q is outside its installation base", path)
+	var mode fs.FileMode
+	if create {
+		mode = 0755
 	}
-	root, err := os.OpenRoot(base)
-	if err != nil {
-		return nil, err
+	root, err := filemerge.OpenLocalDirectory(base, path, mode)
+	if errors.Is(err, filemerge.ErrNotRealDirectory) {
+		err = fmt.Errorf("%q: %w", path, errors.Join(err, errForeignSkill))
 	}
-	defer func() {
-		if root != nil {
-			_ = root.Close()
-		}
-	}()
-	for _, component := range strings.Split(rel, string(filepath.Separator)) {
-		info, err := root.Lstat(component)
-		if errors.Is(err, fs.ErrNotExist) && create {
-			if err = root.Mkdir(component, 0755); err != nil && !errors.Is(err, fs.ErrExist) {
-				return nil, err
-			}
-			info, err = root.Lstat(component)
-		}
-		if err != nil {
-			return nil, err
-		}
-		if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-			return nil, fmt.Errorf("%q: %w", path, errForeignSkill)
-		}
-		next, err := root.OpenRoot(component)
-		if err != nil {
-			return nil, err
-		}
-		actual, err := next.Stat(".")
-		if err != nil || !os.SameFile(info, actual) {
-			_ = next.Close()
-			return nil, fmt.Errorf("active-ui directory changed at %q", component)
-		}
-		_ = root.Close()
-		root = next
-	}
-	opened := root
-	root = nil
-	return opened, nil
+	return root, err
 }
 
 func readActiveUI(root *os.Root) ([]byte, fs.FileMode, error) {

@@ -9,8 +9,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
+
+	"github.com/Group-Active-IA/active-stack/internal/filemerge"
 )
 
 // ManagedFileSnapshot records a single artifact observed by its installer.
@@ -38,7 +39,7 @@ func SnapshotManagedFile(base, snapshotDir string, file ManagedFileSnapshot) err
 	if err != nil || !filepath.IsLocal(relative) || !filepath.IsAbs(file.Path) {
 		return fmt.Errorf("invalid managed snapshot paths %q and %q", snapshotDir, file.Path)
 	}
-	root, err := openSnapshotRoot(base, relative)
+	root, err := filemerge.OpenLocalDirectory(base, snapshotDir, 0700)
 	if err != nil {
 		return err
 	}
@@ -47,7 +48,7 @@ func SnapshotManagedFile(base, snapshotDir string, file ManagedFileSnapshot) err
 	if err := root.Mkdir(id, 0700); err != nil {
 		return err
 	}
-	snapshot, err := openSnapshotDirectory(root, id, false)
+	snapshot, err := filemerge.OpenChildDirectory(root, id, 0)
 	if err != nil {
 		return err
 	}
@@ -81,51 +82,6 @@ func SnapshotManagedFile(base, snapshotDir string, file ManagedFileSnapshot) err
 	}
 	defer snapshot.Remove(pending)
 	return snapshot.Rename(pending, ManifestFilename)
-}
-
-func openSnapshotRoot(base, relative string) (*os.Root, error) {
-	root, err := os.OpenRoot(base)
-	if err != nil {
-		return nil, err
-	}
-	if relative == "." {
-		return root, nil
-	}
-	for _, part := range strings.Split(relative, string(filepath.Separator)) {
-		child, err := openSnapshotDirectory(root, part, true)
-		root.Close()
-		if err != nil {
-			return nil, err
-		}
-		root = child
-	}
-	return root, nil
-}
-
-func openSnapshotDirectory(root *os.Root, name string, create bool) (*os.Root, error) {
-	info, err := root.Lstat(name)
-	if errors.Is(err, fs.ErrNotExist) && create {
-		if err := root.Mkdir(name, 0700); err != nil && !errors.Is(err, fs.ErrExist) {
-			return nil, err
-		}
-		info, err = root.Lstat(name)
-	}
-	if err != nil {
-		return nil, err
-	}
-	if !info.IsDir() {
-		return nil, fmt.Errorf("invalid snapshot directory %q", name)
-	}
-	child, err := root.OpenRoot(name)
-	if err != nil {
-		return nil, err
-	}
-	actual, err := child.Stat(".")
-	if err != nil || !os.SameFile(info, actual) {
-		child.Close()
-		return nil, fmt.Errorf("snapshot directory %q changed while opening", name)
-	}
-	return child, nil
 }
 
 func writeSnapshotFile(root *os.Root, name string, content []byte) error {

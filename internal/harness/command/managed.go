@@ -10,9 +10,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/Group-Active-IA/active-stack/internal/backup"
+	"github.com/Group-Active-IA/active-stack/internal/filemerge"
 )
 
 const maxManagedCommandBytes = 256 << 10
@@ -237,53 +237,16 @@ func removeManaged(id, base, commandsDir, relPath, backupDir string) (func() err
 	return undoManaged(base, dest, identity, nil, content, mode), nil
 }
 
-// openCommandParent walks real directories below the chosen home/project root.
-// Every opened directory is checked against the entry observed without following links.
 func openCommandParent(base, dest string, create bool) (*os.Root, string, error) {
-	rel, err := filepath.Rel(base, dest)
-	if err != nil || !filepath.IsLocal(rel) || rel == "." {
-		return nil, "", fmt.Errorf("command path %q is outside %q", dest, base)
+	var mode fs.FileMode
+	if create {
+		mode = 0700
 	}
-	root, err := os.OpenRoot(base)
-	if err != nil {
-		return nil, "", err
+	root, err := filemerge.OpenLocalDirectory(base, filepath.Dir(dest), mode)
+	if errors.Is(err, filemerge.ErrNotRealDirectory) {
+		err = errors.Join(err, errUnmanaged)
 	}
-	parts := strings.Split(rel, string(filepath.Separator))
-	for _, part := range parts[:len(parts)-1] {
-		child, err := openCommandDirectory(root, part, create)
-		root.Close()
-		if err != nil {
-			return nil, "", err
-		}
-		root = child
-	}
-	return root, parts[len(parts)-1], nil
-}
-
-func openCommandDirectory(root *os.Root, part string, create bool) (*os.Root, error) {
-	info, err := root.Lstat(part)
-	if errors.Is(err, fs.ErrNotExist) && create {
-		if err := root.Mkdir(part, 0700); err != nil && !errors.Is(err, fs.ErrExist) {
-			return nil, err
-		}
-		info, err = root.Lstat(part)
-	}
-	if err != nil {
-		return nil, err
-	}
-	if !info.IsDir() {
-		return nil, fmt.Errorf("command directory %q: %w", part, errUnmanaged)
-	}
-	child, err := root.OpenRoot(part)
-	if err != nil {
-		return nil, err
-	}
-	actual, err := child.Stat(".")
-	if err != nil || !os.SameFile(info, actual) {
-		child.Close()
-		return nil, fmt.Errorf("command directory %q changed while opening", part)
-	}
-	return child, nil
+	return root, filepath.Base(dest), err
 }
 
 // ManagedBackupDir stores command snapshots alongside the GUI's restore points.
