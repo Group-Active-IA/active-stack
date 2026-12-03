@@ -6,7 +6,7 @@ Contrato aprobado por el usuario el 2026-12-03 para implementar las operaciones 
 
 El segundo bloque del paso 6 cubre los hallazgos M-13, M-14, G-34, G-38 y E-M9 y propone una disposición para U-14. Agentes y Backups son los puntos de entrada contextuales. Se conserva `#/maquina/operaciones` como acceso secundario y compatible con marcadores según U-13. Comparte el flujo de revisión y confirmación. Configuración y Verificación siguen el contrato de G7. Borrar backups y ampliar preferencias por driver están fuera de G8. [Informe unificado](informe-unificado-ui-2026-12-02.md) · [Estado de la fase](Estado.md)
 
-| Fuente vigente | Datos y capacidades |
+| Fuente en la línea base de G7 | Datos y capacidades |
 |---|---|
 | [`GET /api/v1/machine`](../../internal/gui/providers/machine.go) | Agentes por ID, nombre, detección del programa, sesión y configuración de Active Stack. Dependencias y backups con ID, fecha y cantidad de archivos. `backupsAvailable` distingue lectura fallida de lista vacía. |
 | [`GET /api/v1/machine/operations?lang=…`](../../internal/gui/providers/machine_actions.go) | Agentes de la intersección entre registro de adapters y catálogo. Por agente expone `configured`, `permissionTiers` y componentes disponibles. El recibo es la fuente de la configuración registrada. |
@@ -24,7 +24,7 @@ La fila mantiene separados programa, sesión y gestión por Active Stack. Las op
 | Desinstalar | Agente elegible y gestionado. Presenta el retiro selectivo que resulta del recibo y los archivos que afectará. La variante existente sin recibo queda en Operaciones con modo y componentes explícitos. |
 | Cambiar permisos | Se ofrece cuando el agente admite niveles. Muestra el nivel solicitado y advierte sobre Bypass. Para un agente gestionado, se preserva la selección registrada del resto de la instalación. |
 
-La GUI actual presenta estas acciones en un formulario central. Para su implementación se propone reutilizar el formulario y la confirmación compartidos, con selección fija al llegar desde una fila. Diferenciar la detección del programa y la gestión por Active Stack también cuando el programa no se encuentre y el recibo siga presente. [Pantallas actuales](../../web/src/screens/Maquina.tsx) · [Formulario actual](../../web/src/screens/OperacionesMaquina.tsx) · [Rutas](../../web/src/shell/rutas.ts)
+En G7 el formulario central presentaba estas acciones. G8 comparte el formulario y la confirmación con selección fija al llegar desde una fila. La detección del programa y la gestión por Active Stack se muestran por separado cuando el programa no se encuentra y el recibo sigue presente. [Pantallas](../../web/src/screens/Maquina.tsx) · [Formulario](../../web/src/screens/FormularioOperacion.tsx) · [Rutas](../../web/src/shell/rutas.ts)
 
 ## Backups
 
@@ -68,6 +68,8 @@ flowchart TD
 
 ## Evidencia y alcance de la revisión
 
-La base ya tiene pruebas de cancelar sin escribir, caducidad, confirmación repetida, reinstalación con extras, creación y restauración, guardia de la fuente y recuperación. El motor prueba el bloqueo entre procesos y la preservación de archivos ajenos. La web prueba la cancelación, la confirmación por ID y la presentación de resultados en el formulario actual. Los criterios anteriores corresponden a la implementación futura. [Pruebas del proveedor](../../internal/gui/providers/machine_actions_test.go) · [Pruebas del motor](../../internal/backup/operations_test.go) · [Bloqueo](../../internal/backup/operations_lock_test.go) · [Pruebas web](../../web/src/screens/OperacionesMaquina.test.tsx)
+La base ya tenía pruebas de cancelar sin escribir, caducidad, confirmación repetida, reinstalación con extras, creación y restauración, guardia de la fuente y recuperación. G8 agrega evidencia de renombrado controlado, consulta del resultado y respaldo previo obligatorio. El motor prueba el bloqueo entre procesos y la preservación de archivos ajenos. [Pruebas del proveedor](../../internal/gui/providers/machine_actions_test.go) · [Pruebas del motor](../../internal/backup/operations_test.go) · [Bloqueo](../../internal/backup/operations_lock_test.go) · [Pruebas web](../../web/src/screens/OperacionesMaquina.test.tsx)
 
 La aprobación explícita registrada en [Estado.md](Estado.md) cubre las acciones por agente, los tres flujos de backup y las extensiones del contrato de máquina que los habilitan. Los commits con escrituras autorizadas llevan `[revisar]`.
+
+G8 expone `description` y `renameAvailable` para las copias manuales y muestra el ID en las automáticas. `GET /api/v1/machine/operations/result?id=…` permite consultar un resultado reciente en el mismo proceso del servidor. Tras reiniciar el servidor o si el resultado ya no está disponible, se muestra un estado indeterminado y se vuelve a leer la máquina. Los resultados de la app compilada y las capturas están en [Estado.md](Estado.md#verificación-de-g8-en-la-app-compilada).

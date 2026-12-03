@@ -201,7 +201,7 @@ Alcance acotado al shell, a la navegación de proyecto validado y de máquina, y
 - **Shell, `2550676`:** se integraron el control de plegado, el enlace global de máquina, las secciones por URL y el resaltado de destinos desde el historial. TDD: 15 fallos esperados en rojo, 41 pruebas verdes en las 3 suites del área; typecheck verde.
 - **G7 cerrado y verificado en Windows, evidencia en `8cea12a`:** `go test ./...`, `go vet ./...` y verificación del frontend embebido verdes. Web pasó 168 pruebas en 28 archivos, typecheck y build. Vite mantiene el aviso de chunks mayores a 500 kB (bundle principal de 576,59 kB).
 - **Entrega:** [PR #146](https://github.com/Group-Active-IA/active-stack/pull/146) abierto a `main-UI`, con revisión solicitada a Gianfranco05. GitHub reportó los seis checks exitosos en `8cea12a`.
-- **Próximo paso:** completar y verificar la implementación del [contrato de G8](contrato-g8-acciones-maquina.md) sobre la rama derivada. Verificar la integración del PR #146 antes de entregar G8 a `main-UI`.
+- **Próximo paso:** revisar los commits `[revisar]` de G8. La integración de G8 a `main-UI` queda pendiente mientras el PR #146 de G7 siga abierto.
 - **Validaciones pendientes:** aprobación e integración del PR #146, y pruebas con teléfono físico y macOS. Las acciones de escritura quedan pendientes de revisión previa de governance ALTO.
 - **Bloqueos resueltos:** la primera corrida de `go test ./...` coincidió con la escritura de capturas y detectó que el árbol cambió. El validador de consumo resolvía el alias de Python de Microsoft Store. La segunda corrida usó el árbol limpio y el Python de Codex con un ajuste de PATH limitado al proceso.
 
@@ -246,7 +246,23 @@ Mensaje 2
 - **Revisión del contrato contra el motor:** precisados la vigencia del plan, la ejecución tras desconexión y los archivos que integran la fuente de restauración. Los criterios distinguen vistas previas con cero escrituras de confirmaciones aceptadas una sola vez.
 - **Motor implementado [revisar]:** renombrado atómico para copias manuales, verificación del plan bajo el bloqueo de backups, ID de copia y resultado de recuperación, y consulta autenticada de resultados recientes por ID de plan. El retiro gestionado reconstruye los arneses del recibo mediante el mismo catálogo que la instalación, incluidos los permisos obligatorios cuando Custom quedó sin adicionales. La estrategia de retiro conserva los ajustes de permisos compartidos. Pruebas focalizadas verdes en `internal/gui/providers`, `internal/gui/server`, `internal/backup` e `internal/pipeline`.
 - **Interfaz implementada [revisar]:** Agentes y Backups abren el formulario con la entidad seleccionada. Operaciones conserva su URL y comparte la confirmación. La vista previa anuncia alcance, archivos, vencimiento y copia previa cuando corresponde. La interfaz recupera el resultado por ID si se pierde la respuesta y actualiza las listas, con foco visible y vuelta al control de origen al cancelar. Web pasó 172 pruebas en 28 archivos y el chequeo de tipos.
-- **Retomar:** implementar y verificar las operaciones aprobadas en `ui06-acciones-agentes-backups-UI`. GitHub confirmó el 2026-12-03 que el PR #146 sigue abierto en `e3cfd76`. La rama derivada permite probar con la navegación de G7. Antes de entregar G8 a `main-UI`, verificar la integración de G7.
+- **Retomar:** G8 implementado en `ui06-acciones-agentes-backups-UI`. Revisar `8289ce8` y `2ab47fc`, ambos `[revisar]`. GitHub confirmó el 2026-12-03 que el PR #146 sigue abierto en `e3cfd76`. Luego de que G7 se integre, contrastar la rama con `origin/main-UI` antes de solicitar revisión de G8.
+
+#### Verificación de G8 en la app compilada
+
+- Windows y Chrome a 390×844 y 1440×900 con un perfil descartable. Se recorrieron Agentes y el panel Instalación con teclado, se canceló la vista previa con Escape, se comprobó que el recibo siguió intacto y que el foco volvió al botón de origen. Con Codex se aplicó instalación Personalizada sin adicionales, reinstalación, cambio de permisos y desinstalación selectiva. El retiro eliminó el recibo de Codex y conservó los ajustes compartidos de permisos. Operaciones siguió abriendo por su URL directa.
+- En Backups vacío, se eligió Codex y se confirmó crear un respaldo. Se verificó el ID devuelto y su presencia en la lista. Tras renombrar, el ID se mantuvo. Al restaurar, el archivo recuperó su contenido anterior y la copia previa permaneció en la lista con el ID informado. Al simular la pérdida de la respuesta tras aplicar un renombrado, el GET recuperó el resultado y se verificó un solo POST.
+- Sin desborde horizontal, errores HTTP ni errores de consola durante el recorrido normal. La interrupción deliberada registró `net::ERR_FAILED`. Impeccable señaló únicamente Inter en Agentes a 1440×900 y la vista previa de restauración a 390×844. Inter pertenece al sistema de diseño aprobado. Se inspeccionaron las capturas y se cerraron el servidor y el perfil de prueba.
+- **Suite:** `go test -p 4 ./...` verde con Python 3.12 del runtime de Codex y sin el alias de Microsoft Store en el `PATH` del proceso de pruebas y `go vet ./...`. Frontend embebido verificado con `ACTIVE_STACK_REQUIRE_WEB=1`. Web pasó 172 pruebas en 28 archivos, chequeo de tipos y build. Vite mantuvo el aviso de tamaño del bundle. Los fallos inducidos antes y durante la restauración se verificaron con pruebas Go, incluidos los estados de recuperación exitosa y fallida. La prueba de escritorio usó Codex en Windows. Otros agentes, macOS, Linux y teléfono físico quedan para validación en sus entornos.
+
+| Pantalla | 390×844 | 1440×900 |
+|---|---|---|
+| Agentes | [Móvil](evidencia/g8/390-agentes.png) | [Escritorio](evidencia/g8/1440-agentes.png) |
+| Instalación | [Móvil](evidencia/g8/390-instalacion.png) | [Escritorio](evidencia/g8/1440-instalacion.png) |
+| Backups vacío | [Móvil](evidencia/g8/390-backups-vacios.png) | [Escritorio](evidencia/g8/1440-backups-vacios.png) |
+| Crear backup | [Móvil](evidencia/g8/390-crear-backup.png) | [Escritorio](evidencia/g8/1440-crear-backup.png) |
+| Renombrar backup | [Móvil](evidencia/g8/390-renombrar-backup.png) | [Escritorio](evidencia/g8/1440-renombrar-backup.png) |
+| Restaurar backup | [Móvil](evidencia/g8/390-restaurar-backup.png) | [Escritorio](evidencia/g8/1440-restaurar-backup.png) |
 
 ## Punto de reanudación de la fase 1 (histórico)
 
