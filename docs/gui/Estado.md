@@ -1,6 +1,6 @@
 # Estado: fase de mejoras de la interfaz
 
-Rama de trabajo: `ui-mejoras-UI` (sale de `main-UI`). Este archivo es la única fuente de verdad de la fase. Si dice otra cosa que un chat anterior, vale este archivo.
+Rama de trabajo de la fase 2: `ui06-barra-lateral-esta-maquina-UI` (sale de `origin/main-UI`). La fase 1 se trabajó en `ui-mejoras-UI`. Este archivo es la fuente de verdad para retomar ambas fases.
 
 ## Objetivo
 
@@ -51,7 +51,7 @@ Durante un goal no se pregunta nada. Sin excepciones:
 - **Algo no se puede probar** (teléfono, mando físico, agente no instalado): anotarlo en «Validaciones para el usuario» y seguir.
 - **No pedir confirmación** para commit, push, tests, typecheck ni para compilar y levantar la app en un puerto aparte con `HOME` descartable. La tanda inicial lo autoriza para esta fase.
 
-### Ramas y PR (excepción a las reglas de la UI, solo esta fase)
+### Ramas y PR de la fase 1 (histórico)
 
 - Una sola rama larga `ui-mejoras-UI`. Commits chicos, `conventional commits`, sin atribución de IA. Push a `origin ui-mejoras-UI` (no a `main-UI`).
 - Un único PR de `ui-mejoras-UI` a `main-UI`, abierto con la plantilla `ui.md` cuando el usuario lo pida o al terminar el último goal. Por Q1, habilitar el merge automático del PR final a `main-UI` tras los checks y las revisiones requeridos. El agente nunca abre un PR de `main-UI` a `main`.
@@ -135,7 +135,7 @@ Estado de la tanda: **respondida** el 2026-12-02.
 | Q14 | Aceptar el hook de diseño de Impeccable (escribe en la configuración de Claude Code de esta máquina y revisa cada archivo de UI editado) | Sí | Sí. En Codex el usuario lo aprueba en /hooks. |
 | Q15 | Versionar `PRODUCT.md` y `.impeccable/config.json` generados por `/impeccable init` (`DESIGN.md` se deriva de `design-system/`) | Sí | Sí. |
 
-Fuera de alcance de esta fase, salvo que el usuario lo pida: selector nativo de carpeta y cupo por statusline (paso 9, governance ALTO), barra contraíble y «Esta máquina» (paso 6), modo de trabajo y Sesiones completa (paso 7), Codex y modelos (paso 8), alineación con el Figma (paso 11). Decisiones que los bloquean: U-3, U-5, U-6, U-12 a U-14, U-18 a U-20, U-30, U-32.
+Quedaron fuera de la fase 1 los pasos 6 a 11. La fase 2 empieza por el primer bloque del paso 6, detallado abajo.
 
 ## Goals (en orden; ejecutar uno por vez)
 
@@ -169,7 +169,45 @@ Cada texto se pega con `/goal`. Los IDs remiten a las filas del informe.
 
 > Con el bucle de diseño por pantalla (ver «Skills de diseño»). Proyectos como tablero (contadores, filtros, estado y rama), Fundación con la información por fase que el backend ya entrega, Arneses con la versión instalada, Resumen y Trabajo con contrato, alta de carpeta que abre el proyecto. IDs: Gi-1, E-M2, E-M7, NAV-06, NAV-08, NAV-15, NAV-16, M-09 a M-12. Depende de G2.
 
-## Punto de reanudación
+## Fase 2 · G7: barra lateral y «Esta máquina» (paso 6, primer bloque)
+
+Alcance acotado al shell, a la navegación de proyecto validado y de máquina, y a las capacidades existentes de lectura o consulta. Se reutiliza el sistema de diseño aprobado, revisión 3, `system-only`. La entrega continúa el flujo acotado de la fase 1 con contrato previo, TDD, delegación por área si los archivos son independientes, verificación y commit/push por tarea. La rama sigue la convención `uiNN-descripcion-UI` y su PR tiene base `main-UI`.
+
+### Decisiones del bloque
+
+| ID | Decisión registrada y evidencia actual | Disposición |
+|---|---|---|
+| U-13 · Documentos y Uso | D6 de [GUI-00](../../knowledge-base/entrega/GUI-00.md) ubica Documentos en proyecto y Uso en «Esta máquina». `rutas.ts` conserva ambos destinos en esos ámbitos. | Resuelta. Documentos requiere proyecto validado y Uso queda accesible desde «Esta máquina». |
+| U-13 · Operaciones y Actualizaciones | `Pantalla.tsx` enruta a `OperacionesMaquina` y a `Actualizaciones`, ambas con acciones existentes. La verificación actualmente está dentro de Actualizaciones y llama por GET a `/api/v1/machine/maintenance/verify`. | Pendiente. Default recomendado: conservar los enlaces directos y el acceso mediante enlaces secundarios en «Esta máquina», junto a Uso. |
+| U-14 · Entrada y secciones | El goal activo pide acceso a Agentes, Backups, Configuración y Verificación. Hoy la barra tiene varias entradas de máquina y `Maquina.tsx` tiene pestañas internas que duplican destinos. | Una entrada «Esta máquina» y cuatro enlaces de sección con ruta propia. Las acciones por fila y el panel de instalación quedan para revisión de governance ALTO. |
+| U-18 · Preferencias por agente | `ConfiguracionGUI.tsx` usa los agentes y modelos que informa la API y explica cuándo la elección de modelo o idioma depende del agente. `ModelosFase.tsx` corresponde al enrutamiento de Claude Code. | Mantener las capacidades existentes. Definir ampliaciones por driver y «Restablecer» fuera de este bloque, con revisión previa si implican escrituras. |
+
+### Contrato de navegación
+
+- La barra de escritorio tiene un control con nombre accesible y estado anunciado. Se opera con Tab, Enter y Espacio. En vista compacta los enlaces conservan nombre accesible, foco visible e indicador de ruta activa. En móvil el menú sigue siendo plegable y la ruta activa se identifica al abrirlo.
+- La navegación de proyecto se muestra únicamente cuando el ID de la URL corresponde a un proyecto validado. «Todos los proyectos» vuelve a la navegación global. La ruta de Documentos conserva el ID del proyecto y el recorrido Atrás/Adelante conserva el contexto.
+- Desde la navegación global, «Esta máquina» abre Agentes. Agentes, Backups, Configuración y Verificación son accesibles por enlace, URL directa e historial. El enlace de la sección actual se identifica semántica y visualmente.
+- Agentes y Backups consumen la lectura de máquina. Configuración conserva el origen de datos actual. Verificación reutiliza la consulta existente y distingue carga, resultado y error. Los estados vacíos o no disponibles reflejan la respuesta de la fuente. Las modificaciones a instalación, configuración o backups requieren revisión previa.
+- Aceptación: pruebas web en rojo y verde para las rutas, los estados del control y el contexto de proyecto. Verificar el recorrido por teclado en la app compilada con un perfil descartable, capturas de 390×844 y 1440×900, y revisión de consola.
+
+### Punto de reanudación de la fase 2
+
+- **Rama y base:** `ui06-barra-lateral-esta-maquina-UI`, creada desde `755cfdb`. Después de `git fetch origin --prune`, `origin/main-UI` y el HEAD inicial resolvieron al merge `755cfdb` del [PR #145](https://github.com/Group-Active-IA/active-stack/pull/145). `git merge-base --is-ancestor 755cfdb origin/main-UI` devolvió 0.
+- **Estado:** G0–G6 cerrados. El goal activo de Codex coincide con G7. La primera revisión de U-13, U-14 y U-18 y el contrato están en este commit.
+- **Próximo paso:** resolver la tanda inicial. Además del acceso a Operaciones y Actualizaciones, se propone que el relevo sea el diseño de las acciones restantes del paso 6, con revisión de governance ALTO previa a cualquier implementación. Tras registrar las respuestas, empezar TDD por navegación y verificar las pantallas en la app.
+- **Validaciones pendientes:** ejecución de pruebas Go y web, vet, typecheck, build y recorrido en navegador. Las acciones de escritura quedan pendientes de revisión del alcance y del contrato de operación.
+
+#### Mensaje para pegar si G7 se interrumpe
+
+```text
+Mensaje 1
+continuar
+
+Mensaje 2
+/goal Completar el primer bloque del paso 6 de la fase 2 de la GUI de Active Stack. Implementar la barra lateral contraíble y la navegación de «Esta máquina» aplicando el sistema de diseño aprobado (`system-only`). Escribir primero el contrato de navegación y verificar que la barra se pueda contraer y expandir con teclado, que la ruta activa siga identificable en ambos estados, que la navegación de proyecto solo aparezca con un proyecto activo y que «Esta máquina» permita llegar a Agentes, Backups, Configuración y Verificación. Reutilizar las capacidades existentes y explicar los estados no disponibles con datos reales. Dejar las operaciones que modifiquen instalación, configuración o backups pendientes de revisión previa de governance ALTO. Cerrar con las pruebas de Go y web, vet, typecheck y build. Verificar el recorrido en la app compilada a 390×844 y 1440×900 con capturas y sin errores de consola. Actualizar Estado.md con la evidencia, hacer commit y push, y dejar listo el bloque de /compact y el próximo /goal.
+```
+
+## Punto de reanudación de la fase 1 (histórico)
 
 - **Goals cerrados:** G0, G2, G3, G4, G5 y G6.
 - **Siguiente goal de implementación:** ninguno registrado para el alcance aprobado.
