@@ -75,6 +75,11 @@
 .ventanas small { font-size: var(--as-text-md); }
 
 .cupoVacio { margin: 0; }
+.fuenteCupo {
+  margin: var(--as-space-2) 0;
+  color: var(--as-color-text-muted);
+  font-size: var(--as-text-md);
+}
 
 .preview {
   margin-top: var(--as-space-4);

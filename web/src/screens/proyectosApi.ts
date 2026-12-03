@@ -70,13 +70,14 @@ export class ProyectoError extends Error {
   }
 }
 
-export interface AltaProyecto {
+export type AltaProyecto = {
   action: OrigenProyecto;
-  path: string;
   name?: string;
   url?: string;
   confirmed?: boolean;
-}
+} & ({path: string; selection?: never} | {selection: string; path?: never});
+
+type RespuestaDirectorioNativo = {path: string; selection: string} | {cancelled: true};
 
 export function crearApiProyectos(enviar: typeof fetch = fetch) {
   async function consultar<T>(recurso: string, init?: RequestInit): Promise<T> {
@@ -85,8 +86,19 @@ export function crearApiProyectos(enviar: typeof fetch = fetch) {
       const cuerpo: { error?: string } = await respuesta.json().catch(() => ({}));
       throw new ProyectoError(cuerpo.error ?? "registry", respuesta.status);
     }
+    if (respuesta.status === 204) return undefined as T;
     return await respuesta.json() as T;
   }
+
+  function post<T>(recurso: string, body: object, options?: Pick<RequestInit, "signal" | "keepalive">) {
+    return consultar<T>(recurso, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      ...options,
+    });
+  }
+
   return {
     listar: (signal?: AbortSignal) => consultar<Proyecto[]>("", { signal }),
     tablero: (signal?: AbortSignal) => consultar<TableroProyectos>("/dashboard", { signal }),
@@ -99,10 +111,11 @@ export function crearApiProyectos(enviar: typeof fetch = fetch) {
     },
     directorio: (path: string) => consultar<Directorio>(`/directories?${new URLSearchParams({ path })}`),
     inspeccionar: (path: string) => consultar<InspeccionProyecto>(`/inspect?${new URLSearchParams({ path })}`),
-    agregar: (proyecto: AltaProyecto) => consultar<Proyecto>("", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(proyecto),
-    }),
+    elegirDirectorioNativo: (action: OrigenProyecto, signal: AbortSignal) =>
+      post<RespuestaDirectorioNativo>("/native-directory", {action}, {signal}),
+    inspeccionarSeleccion: (selection: string, signal: AbortSignal) =>
+      post<InspeccionProyecto>("/inspect", {selection}, {signal}),
+    revocarSeleccion: (selection: string) => post<void>("/native-directory/revoke", {selection}, {keepalive:true}),
+    agregar: (proyecto: AltaProyecto) => post<Proyecto>("", proyecto),
   };
 }

@@ -52,6 +52,26 @@ it("shows the availability diagnostic when Codex returns no windows", async () =
   expect(screen.queryByRole("listitem", {name: "Ventana principal"})).toBeNull();
 });
 
+it("distinguishes unobserved, stale and observed Claude quota and uses the recorded source", async () => {
+  const fetcher = vi.fn()
+    .mockResolvedValueOnce(Response.json({sessions:[], quotaProviders:[{id:"claude", name:"Claude Code"}]}))
+    .mockResolvedValueOnce(Response.json([]))
+    .mockResolvedValueOnce(Response.json({available:false, reason:"quota_unobserved"}))
+    .mockResolvedValueOnce(Response.json({available:false, reason:"quota_stale", observedAt:1893456000}))
+    .mockResolvedValueOnce(Response.json({available:true, observedAt:1893456000, primary:{remainingPercent:0}}));
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><UsoAgentes /></ProveedorIdioma>);
+  fireEvent.click(await screen.findByRole("button", {name:"Consultar cupo"}));
+  expect(await screen.findByText(/Todavía no hay una observación de Claude/)).toBeDefined();
+  fireEvent.click(screen.getByRole("button", {name:"Consultar cupo"}));
+  expect(await screen.findByText(/La última observación de Claude venció/)).toBeDefined();
+  expect(screen.getByText("Observado en una terminal de esta GUI").closest("p")?.querySelector("time")?.dateTime).toBe("2030-01-01T00:00:00.000Z");
+  fireEvent.click(screen.getByRole("button", {name:"Consultar cupo"}));
+  expect((await screen.findByRole("listitem", {name:"Ventana de 5 horas"})).textContent).toContain("0%");
+  expect(screen.getByRole("listitem", {name:"Ventana de 7 días"}).textContent).toContain("Sin datos");
+  expect(fetcher.mock.calls.filter(([route]) => route === "/api/v1/usage/quota?agent=claude")).toHaveLength(3);
+});
+
 it("requiere elegir explícitamente el proyecto que se usará para preparar evidencia", async () => {
   sessionStorage.setItem("active-stack.current-project", "anterior");
   try {

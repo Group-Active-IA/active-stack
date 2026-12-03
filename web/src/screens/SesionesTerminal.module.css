@@ -131,6 +131,19 @@
   .columnas { grid-template-columns: minmax(0, 1fr); }
 }
 
+.cupoConsentimiento {
+  max-width: 42rem;
+  color: var(--as-color-text-muted);
+}
+.cupoConsentimiento label {
+  display: flex;
+  align-items: center;
+  gap: var(--as-space-2);
+  min-height: 44px;
+  color: var(--as-color-text);
+}
+.cupoConsentimiento input { margin: 0; }
+
 .panel .guardar {
   display: flex;
   align-items: center;
