@@ -1,6 +1,6 @@
 # G8 · Acciones de agentes y backups de «Esta máquina»
 
-Propuesta para revisión. Operaciones de escritura **[revisar · ALTO]**. Usa el [sistema de diseño aprobado, revisión 3](../../design-system/README.md), en modo `system-only`.
+Contrato aprobado por el usuario el 2026-12-03 para implementar las operaciones de escritura **[revisar · ALTO]**. Usa el [sistema de diseño aprobado, revisión 3](../../design-system/README.md), en modo `system-only`.
 
 ## Alcance y fuentes
 
@@ -70,4 +70,4 @@ flowchart TD
 
 La base ya tiene pruebas de cancelar sin escribir, caducidad, confirmación repetida, reinstalación con extras, creación y restauración, guardia de la fuente y recuperación. El motor prueba el bloqueo entre procesos y la preservación de archivos ajenos. La web prueba la cancelación, la confirmación por ID y la presentación de resultados en el formulario actual. Los criterios anteriores corresponden a la implementación futura. [Pruebas del proveedor](../../internal/gui/providers/machine_actions_test.go) · [Pruebas del motor](../../internal/backup/operations_test.go) · [Bloqueo](../../internal/backup/operations_lock_test.go) · [Pruebas web](../../web/src/screens/OperacionesMaquina.test.tsx)
 
-La aprobación explícita debe cubrir las acciones por agente, los tres flujos de backup y las extensiones del contrato de máquina que los habilitan. Registrar qué operaciones se aprueban en [Estado.md](Estado.md) y usar commits `[revisar]` para las escrituras autorizadas.
+La aprobación explícita registrada en [Estado.md](Estado.md) cubre las acciones por agente, los tres flujos de backup y las extensiones del contrato de máquina que los habilitan. Los commits con escrituras autorizadas llevan `[revisar]`.
