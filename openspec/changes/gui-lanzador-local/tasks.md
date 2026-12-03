@@ -5,10 +5,10 @@
 
 ## 2. Lanzador CLI y ciclo de vida
 
-- [ ] 2.1 Implementar validación de flags, salida JSON y diagnóstico por frontend ausente en ES/EN. Verificar salida única, combinaciones inválidas y error antes de abrir el listener en un binario sin frontend.
-- [ ] 2.2 Implementar arranque con confirmación privada y apertura del navegador desde el binario. Verificar en pruebas de proceso que el comando retorna, el servidor sigue vivo, el fallo y el timeout se informan, y la salida omite los secretos. Cubrir stdin cerrado, puerto predeterminado ocupado y puerto explícito ocupado.
-- [ ] 2.3 Implementar exclusión por perfil, publicación atómica del estado, canal local y `--status`/`--stop`. Probar arranques concurrentes, estado obsoleto, PID reutilizado, identidad ajena, cierre comprobado y una segunda apertura con sesiones existentes.
-- [ ] 2.4 Conectar el reinicio de actualización al mismo ciclo de vida administrado. Probar transferencia tras arranque sano, restauración ante fallo, y que el cierre anterior no borra el estado del sucesor. Mantener verdes las pruebas de acceso, revocación y frontera del servidor.
+- [x] 2.1 Implementar validación de flags, salida JSON y diagnóstico por frontend ausente en ES/EN. Verificar salida única, combinaciones inválidas y error antes de abrir el listener en un binario sin frontend.
+- [x] 2.2 Implementar arranque con confirmación privada y apertura del navegador desde el binario. Verificar en pruebas de proceso que el comando retorna, el servidor sigue vivo, el fallo y el timeout se informan, y la salida omite los secretos. Cubrir stdin cerrado, puerto predeterminado ocupado y puerto explícito ocupado.
+- [x] 2.3 Implementar exclusión por perfil, publicación atómica del estado, canal local y `--status`/`--stop`. Probar arranques concurrentes, estado obsoleto, PID reutilizado, identidad ajena, cierre comprobado y una segunda apertura con sesiones existentes.
+- [x] 2.4 Conectar el reinicio de actualización al mismo ciclo de vida administrado. Probar transferencia tras arranque sano, restauración ante fallo, y que el cierre anterior no borra el estado del sucesor. Mantener verdes las pruebas de acceso, revocación y frontera del servidor.
 - [ ] 2.5 Verificar el lanzador en Windows, Linux y macOS con build embebido y perfil descartable. Registrar evidencia de primera apertura, sesión preservada, estado y apagado. Integrar el PR del lanzador en `main-UI` tras CI y revisión independiente.
 
 ## 3. Accesos por agente
