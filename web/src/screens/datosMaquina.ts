@@ -3,7 +3,7 @@ import type { Configuracion, Sesion } from "../agents/EstadosAgente";
 
 type Agente = { id: string; name: string; installed: boolean; session: Sesion; configuration: Configuracion };
 type Dependencia = { name: string; detected: boolean };
-type Backup = { id: string; createdAt: string; fileCount: number };
+export type Backup = { id: string; createdAt: string; fileCount: number; description?: string; renameAvailable?: boolean };
 
 export interface LecturaMaquina {
   agents: Agente[];
@@ -34,7 +34,9 @@ function esDependencia(x: unknown): x is Dependencia {
 
 function esBackup(x: unknown): x is Backup {
   return objeto(x) && typeof x.id === "string" && typeof x.createdAt === "string"
-    && Number.isFinite(Date.parse(x.createdAt)) && Number.isSafeInteger(x.fileCount) && Number(x.fileCount) >= 0;
+    && Number.isFinite(Date.parse(x.createdAt)) && Number.isSafeInteger(x.fileCount) && Number(x.fileCount) >= 0
+    && (x.description === undefined || typeof x.description === "string")
+    && (x.renameAvailable === undefined || typeof x.renameAvailable === "boolean");
 }
 
 export async function cargarMaquina(fetcher: typeof fetch, signal: AbortSignal): Promise<LecturaMaquina> {

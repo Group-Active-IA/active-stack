@@ -25,6 +25,36 @@
   margin-block-start: 0;
 }
 
+.cabecera {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-end: var(--as-space-3);
+}
+
+.accionesFila {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--as-space-2);
+}
+
+.relectura {
+  display: grid;
+  justify-items: start;
+  gap: var(--as-space-2);
+  margin-block: var(--as-space-3);
+}
+
+.detalleBackup {
+  display: grid;
+  gap: var(--as-space-1);
+  min-width: 0;
+}
+
+.idBackup {
+  color: var(--as-color-text-secondary);
+}
+
 .tabla {
   width: 100%;
   border-collapse: collapse;
@@ -88,6 +118,10 @@
 
   .tabla tbody th {
     padding-block-end: var(--as-space-1);
+    border-bottom: 0;
+  }
+
+  .tabla tbody td:not(:last-child) {
     border-bottom: 0;
   }
 

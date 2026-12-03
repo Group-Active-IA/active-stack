@@ -20,8 +20,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("shows agents and dependencies on the same read-only page", async () => {
-  const fetcher = vi.fn().mockResolvedValue(Response.json(datos));
+it("shows agents and dependencies on the same page", async () => {
+  const fetcher = vi.fn().mockImplementation(async ruta => Response.json(ruta === "/api/v1/machine" ? datos : { agents: [] }));
   vi.stubGlobal("fetch", fetcher);
   render(<ProveedorIdioma inicial="es"><Maquina /></ProveedorIdioma>);
   expect(await screen.findByRole("rowheader", { name: "Codex" })).toBeDefined();
@@ -41,7 +41,7 @@ it("shows agents and dependencies on the same read-only page", async () => {
   expect(screen.getByText(/No se pudo consultar el registro de instalación/)).toBeDefined();
   expect(screen.queryByText("respaldo")).toBeNull();
   expect(screen.queryByRole("tablist")).toBeNull();
-  expect(fetcher).toHaveBeenCalledTimes(1);
+  expect(fetcher).toHaveBeenCalledTimes(2);
   expect(fetcher).toHaveBeenCalledWith("/api/v1/machine", expect.objectContaining({ credentials: "same-origin" }));
   expect(fetcher.mock.calls[0][1].method).toBeUndefined();
 });
@@ -72,8 +72,11 @@ it("shows an empty state when the backup store can be checked", async () => {
 });
 
 it("rejects an invalid schema and allows a new read", async () => {
-  const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ ...datos, schemaVersion: 2 }))
-    .mockResolvedValueOnce(Response.json(datos));
+  let lectura = 0;
+  const fetcher = vi.fn().mockImplementation(async ruta => {
+    if (ruta !== "/api/v1/machine") return Response.json({ agents: [] });
+    return Response.json(++lectura === 1 ? { ...datos, schemaVersion: 2 } : datos);
+  });
   vi.stubGlobal("fetch", fetcher);
   render(<ProveedorIdioma inicial="es"><Maquina /></ProveedorIdioma>);
   expect(await screen.findByText("No se pudo consultar esta máquina.")).toBeDefined();
