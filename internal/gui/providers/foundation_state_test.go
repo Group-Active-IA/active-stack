@@ -132,3 +132,30 @@ func TestFoundationWithoutStateIsRouteNone(t *testing.T) {
 		}
 	}
 }
+
+func TestRegistryRemoveDeletesOnlyTheRecord(t *testing.T) {
+	directory := t.TempDir()
+	if err := os.WriteFile(filepath.Join(directory, "keep.txt"), []byte("mío"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	registry := NewProjectRegistry(t.TempDir())
+	project, err := registry.Add(t.Context(), ProjectRequest{Action: "open", Path: directory})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := registry.Remove("not-an-id"); !errors.Is(err, ErrProjectInput) {
+		t.Fatalf("invalid id: %v", err)
+	}
+	if err := registry.Remove(project.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := registry.OpenProject(project.ID); err == nil {
+		t.Fatal("project still registered")
+	}
+	if data, err := os.ReadFile(filepath.Join(directory, "keep.txt")); err != nil || string(data) != "mío" {
+		t.Fatalf("the project folder must not be touched: %v", err)
+	}
+	if err := registry.Remove(project.ID); !errors.Is(err, ErrProjectUnavailable) {
+		t.Fatalf("second removal: %v", err)
+	}
+}

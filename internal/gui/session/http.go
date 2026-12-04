@@ -73,11 +73,12 @@ func (m *Manager) ServeTerminals(w http.ResponseWriter, r *http.Request) {
 			ClaudeQuotaCapture bool                            `json:"claudeQuotaCapture,omitempty"`
 			Workspace          Workspace                       `json:"workspace"`
 			ChatDrivers        map[string]drivers.Capabilities `json:"chatDrivers"`
+			PermissionTiers    map[string]string               `json:"permissionTiers,omitempty"`
 		}{
 			Programs: programs, Models: models, DefaultAgent: defaults.Agent, DefaultModel: defaults.Model,
 			Sessions: m.List(id), ChatSessions: m.listChats(id), Supported: terminalSupported(),
 			CaptureEnabled: m.store != nil && m.store.Enabled(id), Workspace: workspace, ChatDrivers: m.listChatDrivers(),
-			ClaudeQuotaCapture: claudeQuotaCapture,
+			ClaudeQuotaCapture: claudeQuotaCapture, PermissionTiers: m.installedTiers(),
 		}, nil)
 	case "POST /api/v1/sessions":
 		choice := request.DirectoryChoice

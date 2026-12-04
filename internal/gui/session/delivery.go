@@ -3,6 +3,8 @@ package session
 import (
 	"bufio"
 	"bytes"
+	"encoding/json"
+	"os"
 	"regexp"
 	"strings"
 )
@@ -112,4 +114,39 @@ func (m *Manager) link(projectID, id string, item *WorkItem) error {
 	defer c.mu.Unlock()
 	c.workItem = validated
 	return nil
+}
+
+// installedTiers reads the permission level each agent was installed with from
+// the machine's installation receipt (the profile configured for the quota
+// capture). It shows what Active Stack configured: manual edits to an agent's
+// own settings are not visible here.
+func (m *Manager) installedTiers() map[string]string {
+	if m.claudeQuotaHome == "" {
+		return nil
+	}
+	root, err := os.OpenRoot(m.claudeQuotaHome)
+	if err != nil {
+		return nil
+	}
+	defer root.Close()
+	data, err := readOwned(root, ".active-stack/installation.json", 1<<20)
+	if err != nil {
+		return nil
+	}
+	var receipt struct {
+		Agents map[string]struct {
+			Tier string `json:"tier"`
+		} `json:"agents"`
+	}
+	if json.Unmarshal(data, &receipt) != nil {
+		return nil
+	}
+	out := make(map[string]string)
+	for agent, selection := range receipt.Agents {
+		switch selection.Tier {
+		case "estricto", "balanceado", "bypass":
+			out[agent] = selection.Tier
+		}
+	}
+	return out
 }

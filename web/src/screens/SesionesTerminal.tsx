@@ -99,6 +99,7 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
   const ayudaCupo = useId();
   const [historial,setHistorial] = useState(0);
   const [perfiles, setPerfiles] = useState<Record<string, PerfilChat>>({});
+  const [niveles, setNiveles] = useState<Record<string, string>>({});
   const [usarChat,setUsarChat] = useState(false);
   // Sin git (no hay worktree posible) y con una sesión ya en la carpeta: ahí sí se confirma a mano.
   const decidirAMano = Boolean(workspace && workspace.shared > 0 && !workspace.createAllowed);
@@ -136,6 +137,7 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
       const sesiones = sesionesDe(datos);
       setLista(sesiones);
       setPerfiles(datos.chatDrivers ?? {});
+      setNiveles(datos.permissionTiers ?? {});
       setWorkspace(datos.workspace);
       if (datos.workspace?.createAllowed && datos.workspace.shared > 0) setCarpeta("isolated");
       setProgramas(datos.programs);
@@ -493,6 +495,12 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
       {!modoSesion && seleccionada.workItem && <div><dt>{t("panelSesion.modo")}</dt><dd>{t("modo.sinDecidir")}</dd></div>}
       {seleccionada.kind === "chat" && perfiles[seleccionada.agent]?.broadPermissions &&
         <div><dt>{t("contexto.permisos")}</dt><dd><Insignia tono="atencion">{t("contexto.permisosAmplios")}</Insignia></dd></div>}
+      {seleccionada.kind !== "chat" && niveles[seleccionada.agent] && <div><dt>{t("contexto.permisos")}</dt><dd>
+        <Insignia tono={niveles[seleccionada.agent] === "bypass" ? "error" : "neutro"}>{t(
+          niveles[seleccionada.agent] === "bypass" ? "contexto.nivel.bypass"
+            : niveles[seleccionada.agent] === "estricto" ? "contexto.nivel.estricto" : "contexto.nivel.balanceado")}</Insignia>
+        <span className={estilos.secundarioFranja}> · {t("contexto.nivelFuente")}</span>
+      </dd></div>}
       <div><dt>{t("contexto.espacio")}</dt><dd>{seleccionada.isolated ? t("contexto.espacioWorktree") : t("contexto.espacioProyecto")}</dd></div>
     </dl>}
     {seleccionada?.directory && seleccionada.directory !== workspace?.directory &&

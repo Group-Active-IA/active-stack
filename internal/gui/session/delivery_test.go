@@ -68,3 +68,23 @@ func TestLinkAttachesFichaToLiveSession(t *testing.T) {
 		t.Fatalf("unknown session: %d", w.Code)
 	}
 }
+
+func TestInstalledTiersComeFromTheInstallationReceipt(t *testing.T) {
+	home := t.TempDir()
+	m, _ := terminalLifecycleFixture(t, nil)
+	if m.installedTiers() != nil {
+		t.Fatal("without a configured home there is nothing to read")
+	}
+	if err := os.MkdirAll(filepath.Join(home, ".active-stack"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	receipt := `{"version":1,"agents":{"claude":{"mode":"full","tier":"bypass"},"codex":{"mode":"lite","tier":"inventado"},"opencode":{"mode":"lite"}}}`
+	if err := os.WriteFile(filepath.Join(home, ".active-stack", "installation.json"), []byte(receipt), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m.claudeQuotaHome = home
+	tiers := m.installedTiers()
+	if len(tiers) != 1 || tiers["claude"] != "bypass" {
+		t.Fatalf("only known tiers are reported: %v", tiers)
+	}
+}

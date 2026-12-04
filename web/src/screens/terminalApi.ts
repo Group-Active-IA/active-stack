@@ -48,6 +48,8 @@ interface VistaTerminal {
   chatSessions?: Omit<SesionChat, "kind">[];
   workspace?: CarpetaTrabajo;
   chatDrivers?: Record<string, PerfilChat>;
+  /** Nivel de permisos con que se instaló cada agente (recibo de instalación, no sus ajustes propios). */
+  permissionTiers?: Record<string, "estricto" | "balanceado" | "bypass">;
 }
 interface Salida {data: string; offset: number; running: boolean; dropped: boolean}
 

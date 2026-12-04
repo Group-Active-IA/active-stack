@@ -29,6 +29,12 @@ export function TerminalMedicion({nodo}: {nodo: Ref<HTMLDivElement>}) {
   </div>;
 }
 
+// Salida ya recibida de cada sesión. Al volver a una pestaña la terminal se vuelve a crear:
+// con esta copia se repinta de una vez y se sigue desde el offset, sin pedir todo de nuevo.
+const TOPE_SALIDA_GUARDADA = 1 << 20;
+const salidaGuardada = new Map<string, {partes: Uint8Array[]; bytes: number; offset: number}>();
+export function vaciarSalidaGuardada() { salidaGuardada.clear(); }
+
 export async function medirTerminal(nodo: HTMLDivElement | null): Promise<TamanoTerminal> {
   const {Terminal, FitAddon} = await cargarTerminal();
   if (!nodo?.isConnected) throw Error("Terminal viewport unavailable");
@@ -74,6 +80,7 @@ export function TerminalViewport({
     let observado: ResizeObserver | undefined;
     let espera: number | undefined;
     let pausaAjuste: number | undefined;
+    const claveSalida = `${sesion.projectId}:${sesion.id}`;
     let offset = 0;
     let cola = Promise.resolve();
     let activo = sesion.running;
@@ -103,10 +110,18 @@ export function TerminalViewport({
         }
         if (salida.dropped) {
           terminal.clear();
+          salidaGuardada.delete(claveSalida);
           alPerderRef.current();
         }
         if (salida.data) {
-          terminal?.write(Uint8Array.from(atob(salida.data), c => c.charCodeAt(0)));
+          const bytes = Uint8Array.from(atob(salida.data), c => c.charCodeAt(0));
+          terminal?.write(bytes);
+          const guardada = salidaGuardada.get(claveSalida) ?? {partes: [], bytes: 0, offset: 0};
+          guardada.partes.push(bytes);
+          guardada.bytes += bytes.length;
+          guardada.offset = salida.offset;
+          if (guardada.bytes > TOPE_SALIDA_GUARDADA) salidaGuardada.delete(claveSalida);
+          else salidaGuardada.set(claveSalida, guardada);
         }
         if (salida.running) espera = window.setTimeout(leer, 120);
         else {
@@ -187,6 +202,14 @@ export function TerminalViewport({
             }
           }).catch(error);
         });
+        const previa = salidaGuardada.get(claveSalida);
+        if (previa) {
+          const todo = new Uint8Array(previa.bytes);
+          let posicion = 0;
+          for (const parte of previa.partes) { todo.set(parte, posicion); posicion += parte.length; }
+          terminal.write(todo);
+          offset = previa.offset;
+        }
         adjust();
         void leer();
       } catch { error(); }

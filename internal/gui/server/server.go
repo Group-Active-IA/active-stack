@@ -208,6 +208,11 @@ func (s *Server) routes() []route {
 			route{http.MethodGet, "/api/v1/projects/inspect", false, s.projects.ServeProjectInspection},
 		)
 	}
+	if remover, ok := s.projects.(interface {
+		ServeProjectRemove(http.ResponseWriter, *http.Request)
+	}); ok {
+		routes = append(routes, route{http.MethodPost, "/api/v1/projects/{id}/remove", false, remover.ServeProjectRemove})
+	}
 	if native, ok := s.projects.(interface {
 		ServeNativeDirectory(http.ResponseWriter, *http.Request)
 		ServeNativeDirectoryRevoke(http.ResponseWriter, *http.Request)

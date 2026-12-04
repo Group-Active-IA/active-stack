@@ -297,3 +297,10 @@ it("reanuda una conversación de Claude detenida y reemplaza su pestaña", async
   expect(JSON.parse(String(llamada[1]?.body))).toMatchObject({projectId:"project", id:"vieja"});
   expect(screen.getAllByRole("button", {name:/^Claude Code · 3$/})).toHaveLength(1);
 });
+
+it("muestra el nivel de permisos instalado de una terminal, con BYPASS en tono de peligro y su fuente", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({...vista, permissionTiers:{codex:"bypass"}, sessions:[sesion]})));
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  expect(await screen.findByText("BYPASS: sin pedir aprobación")).toBeDefined();
+  expect(screen.getByText(/según la instalación/)).toBeDefined();
+});
