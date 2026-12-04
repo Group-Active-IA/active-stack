@@ -1,6 +1,7 @@
 package session
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -11,6 +12,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
+	"github.com/Group-Active-IA/active-stack/internal/model"
 )
 
 type workspaceResolver struct{ directory string }
@@ -153,5 +157,38 @@ func TestCreatedWorktreePersistsWhenTerminalCannotStart(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join(directory, "checked.txt"))
 	if err != nil || string(data) != "original" {
 		t.Fatalf("failed start must keep its worktree, got %q, %v", data, err)
+	}
+}
+
+type codexPolicyFailureFixture struct{ chatStartDriver }
+
+func (codexPolicyFailureFixture) Agent() model.Agent { return model.AgentCodex }
+
+func TestCodexPolicyFailureRetainsLinkedWorktree(t *testing.T) {
+	policy, repo := worktreeFixture(t)
+	m := NewManager(workspaceResolver{repo}, nil)
+	m.workspacePolicy = policy
+	t.Cleanup(m.Close)
+
+	var directory string
+	m.AddDriver(codexPolicyFailureFixture{func(_ context.Context, spec drivers.SessionSpec) (drivers.Session, error) {
+		directory = spec.Directory
+		return nil, drivers.ErrSessionPolicy
+	}})
+	_, err := m.startChat(t.Context(), "project", string(model.AgentCodex), DirectoryIsolated, false, nil, drivers.ModelSelection{})
+	if err != chatStartFailure("agent_policy") {
+		t.Fatalf("start error = %v, want sandbox policy failure", err)
+	}
+	if directory == "" || sameDirectory(directory, repo) {
+		t.Fatalf("driver directory was not a distinct worktree: %q", directory)
+	}
+	branch := strings.TrimSpace(runFixtureGit(t, directory, "branch", "--show-current"))
+	if !strings.HasPrefix(branch, "active-stack/gui-") {
+		t.Fatalf("retained branch = %q", branch)
+	}
+	runFixtureGit(t, repo, "show-ref", "--verify", "refs/heads/"+branch)
+	data, err := os.ReadFile(filepath.Join(directory, "checked.txt"))
+	if err != nil || string(data) != "original" {
+		t.Fatalf("failed start lost its checkout: %q, %v", data, err)
 	}
 }

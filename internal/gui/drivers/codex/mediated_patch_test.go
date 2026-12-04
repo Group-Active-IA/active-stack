@@ -38,6 +38,13 @@ func TestMediatedPatchWritesOnlyApprovedBytes(t *testing.T) {
 	}
 	edit := testChange("draft.txt", "update", "@@ -2 +2 @@\n-unique\n+reviewed\n")
 	approval := approve(edit)
+	if runtime.GOOS != "windows" {
+		if err := applyMediatedPatch(root, edit, approval); err == nil {
+			t.Fatal("editing requires a predecessor transaction")
+		}
+		assertMediatedContent(t, path, create.Diff)
+		return
+	}
 	if err := applyMediatedPatch(root, edit, approval); err != nil {
 		t.Fatal(err)
 	}

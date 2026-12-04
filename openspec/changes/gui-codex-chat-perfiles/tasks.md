@@ -9,7 +9,7 @@ Rama `ui37-gui-codex-chat-perfiles-UI` desde `main-UI`. Gobernanza ALTO. Antes d
 ## 2. Decisiones y resultados en el chat
 
 - [x] 2.1 Adaptar los pedidos al contrato de una decisión por hilo, turno e ítem. Probar en fixtures aprobación puntual elegible, rechazo, vencimiento, repetición, cambio de comando o carpeta, Bypass sin confirmaciones y denegación de solicitudes de escalación, red, ampliación o cambio de reglas. Confirmar en el protocolo real qué pedidos son elegibles.
-- [ ] 2.2 Preservar el diff de Estricto mediante escritura mediada confinada y verificar en pruebas de creación y edición que se aplican exactamente los bytes mostrados. Comprobar rechazo, preimagen desactualizada, carrera de sustitución de ruta, enlaces y junctions. Probar que el shell de Estricto sigue sin poder escribir.
+- [x] 2.2 Preservar el diff de Estricto mediante escritura mediada confinada y verificar en pruebas de creación y edición que se aplican exactamente los bytes mostrados. Comprobar rechazo, preimagen desactualizada, carrera de sustitución de ruta, enlaces y junctions. Probar que el shell de Estricto sigue sin poder escribir.
 - [x] 2.3 Publicar eventos de comando correlacionados y mostrar perfil, directorio, aviso de escritura directa, comandos, salida acotada, retorno y motivo de bloqueo. Probar estados de ejecución, error, truncamiento y autorización con el sistema de diseño revisión 3. Comprobar que los otros drivers mantienen sus flujos.
 
 ## 3. Verificación integrada

@@ -17,8 +17,22 @@ Se inspeccionaron los estados a 1440 × 900 y 390 × 844. El navegador no regist
 ## Límites observados
 
 - Git para Windows devuelve `this operation must be run in a work tree` al ejecutar `git status` bajo Estricto en el entorno probado. En escritorio, la GUI mostró la salida de error y el código 1. Se verificaron lectura y comandos de solo lectura con alternativas como `git --version`. Balanceado y Bypass completaron `git status`.
-- La mediación de diffs está habilitada en Windows. El directorio queda fijado contra sustituciones, y los tests comprueban preimagen desactualizada y rutas redirigidas. Un proceso ajeno aún puede sustituir el archivo final durante el breve intervalo entre la última comprobación y el reemplazo atómico. El runtime no depende de aprobar una reejecución fuera del sandbox.
+- La primera implementación de diffs dejaba una ventana entre la última comprobación del archivo y el reemplazo atómico. El seguimiento del PR la cierra con el bloqueo transaccional descrito abajo.
 - Codex 0.173.0 queda fijado para esta ruta porque se valida la semántica de su protocolo experimental. Los controles observados en esta ronda corresponden a Windows.
+
+## Seguimiento del PR 164 en worktrees vinculados
+
+La aplicación compilada creó tres worktrees desde **Crear un worktree separado**. Git confirmó en el anfitrión que cada uno estaba registrado en su repositorio sintético y apuntaba a su propia rama. En los tres, Codex 0.173.0 leyó el marcador y ejecutó `git --version` con código 0 desde el chat. Estricto aplicó una edición de archivo existente después de mostrar y aprobar el diff. Balanceado y Bypass crearon un archivo en el worktree. Bypass también ejecutó desde la GUI un intento a través de una junction hacia el checkout original y el comando informó que quedó bloqueado. Bypass emitió cero solicitudes de aprobación. Los archivos originales del checkout principal permanecieron intactos.
+
+La prueba del ejecutor real se ejecutó sobre un worktree vinculado para los tres perfiles. Comprobó los bloqueos de lectura y escritura exterior, escritura mediante junction, red y lectura directa de la metadata Git compartida. El gestor conservó el worktree registrado, su rama y sus archivos tras un fallo de arranque por política. Recibos `384ec175180da99b90ae105c03e63e83`, `5d706f4ed25ec75dd104f39dd1146419` y `c4ffb4988de8ccbec68f17408c2ae6fe` (revisión independiente).
+
+### Bloqueo de git status en Windows
+
+El diagnóstico Win32 bajo MXC y el perfil de lectura exacto confirmó que el cambio al directorio absoluto con barras invertidas funciona, mientras que la misma ruta con barras normales y el destino `.` devuelven error 5. Git para Windows 2.56.1 convierte las barras invertidas antes de llamar a `_wchdir`. Además, el `.git` de un worktree enlazado apunta a metadata compartida fuera del directorio de sesión. Conceder lectura temporal solo a la metadata de un fixture permitió reconocer el worktree, pero Estricto siguió fallando al cambiar de directorio. La configuración de producto conserva los perfiles y las raíces existentes. La prueba Win32 quedó en el recibo `c7100dc8d48aa2cf785e2d8dabf9f8b3`. [Código de Git para Windows](https://github.com/git-for-windows/git/blob/v2.56.1.windows.1/compat/mingw.c#L1118-L1141) · [Reproducción upstream](https://github.com/openai/codex/issues/55032)
+
+### Reemplazo mediado bajo concurrencia
+
+Una transacción NTFS bloquea el archivo existente desde la comprobación final de su identidad y bytes hasta la publicación. Se comprobaron intentos paralelos de renombrar, borrar y abrir para escribir, además de cambios de contenido y sustitución por un archivo con bytes idénticos. Se mantiene intacto el contenido accesible por un enlace duro al archivo reemplazado. La GUI aplicó una edición aprobada con Codex real sobre el worktree y se verificó el contenido exacto en disco. Si el volumen o el sistema no admite TxF, se rechaza la edición mediada de un archivo existente. Las creaciones siguen sin sobrescribir un destino existente. [Disponibilidad de TxF](https://learn.microsoft.com/en-us/windows/win32/fileio/deprecation-of-txf)
 
 ## Seguimiento
 
