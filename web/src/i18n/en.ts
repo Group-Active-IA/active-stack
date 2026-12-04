@@ -496,6 +496,10 @@ export const en: Diccionario = {
   "panelSesion.carpeta": "Folder",
   "panelSesion.ficha": "Work item",
   "panelSesion.modo": "Work mode",
+  "modo.fuente.handoff": (ruta: string) => `confirmed in ${ruta}`,
+  "modo.fuente.ficha": "from the ficha",
+  "modo.fuente.sesion": "from the session",
+  "modo.sinDecidir": "Decided during the work (active-delivery)",
   "panelSesion.fundacion": "Foundation request",
   "panelSesion.sinAccion": "Handle agent requests in the terminal.",
 

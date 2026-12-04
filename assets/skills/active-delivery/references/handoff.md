@@ -22,7 +22,8 @@ appropriate. The project record remains sufficient to resume without Engram.
 # <ID> · <work title>
 
 - Roadmap reference or local ID
-- Current mode and status
+- **Modo:** ODD | SDD (the confirmed delivery mode; the GUI reads this exact line)
+- Current status
 - OpenSpec change name or pending promotion, when relevant
 
 ## Scope and acceptance

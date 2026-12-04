@@ -494,6 +494,10 @@ export const es = {
   "panelSesion.carpeta": "Carpeta",
   "panelSesion.ficha": "Unidad de trabajo",
   "panelSesion.modo": "Modo de trabajo",
+  "modo.fuente.handoff": (ruta: string) => `confirmado en ${ruta}`,
+  "modo.fuente.ficha": "de la ficha",
+  "modo.fuente.sesion": "de la sesión",
+  "modo.sinDecidir": "Se decide durante el trabajo (active-delivery)",
   "panelSesion.fundacion": "Pedido de fundación",
   "panelSesion.sinAccion": "Gestioná los pedidos del agente en la terminal.",
 

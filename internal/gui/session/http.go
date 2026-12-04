@@ -102,6 +102,11 @@ func (m *Manager) ServeTerminals(w http.ResponseWriter, r *http.Request) {
 		writeReply(w, nil, m.writeContentPolicy(request.ProjectID, request.Enabled, false))
 	case "POST /api/v1/sessions/erase":
 		writeReply(w, nil, m.writeContentPolicy(request.ProjectID, false, true))
+	case "GET /api/v1/sessions/delivery":
+		out, err := m.delivery(r.URL.Query().Get("projectId"), r.URL.Query().Get("id"))
+		writeReply(w, out, err)
+	case "POST /api/v1/sessions/link":
+		writeReply(w, nil, m.link(request.ProjectID, request.ID, request.WorkItem))
 	case "POST /api/v1/sessions/stop":
 		writeReply(w, nil, m.StopIn(request.ProjectID, request.ID))
 	case "POST /api/v1/sessions/forget", "POST /api/v1/sessions/close":

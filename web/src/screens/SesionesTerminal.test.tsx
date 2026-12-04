@@ -261,3 +261,22 @@ it("writes opt-in only in response to user action", async () => {
     method:"POST",body:JSON.stringify({projectId:"project",enabled:true}),
   }));
 });
+
+it("muestra el modo observado del handoff con su fuente, y avisa si todavía no se decidió", async () => {
+  const fetcher = vi.fn(async (route: string) => {
+    if (route.includes("/delivery")) return Response.json({mode:"SDD", source:"handoff", handoffPath:"knowledge-base/entrega/R-07.md"});
+    return Response.json({...vista, sessions:[{...sesion, workItem:{id:"R-07", title:"Algo"}}]});
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  expect(await screen.findByText("SDD")).toBeDefined();
+  expect(screen.getByText(/confirmado en knowledge-base\/entrega\/R-07.md/)).toBeDefined();
+  expect(fetcher.mock.calls.some(([url]) => String(url).includes("/delivery?"))).toBe(true);
+});
+
+it("sin modo confirmado dice que se decide durante el trabajo", async () => {
+  vi.stubGlobal("fetch", vi.fn(async (route: string) => route.includes("/delivery") ? Response.json({})
+    : Response.json({...vista, sessions:[{...sesion, mode:undefined, workItem:{id:"R-08", title:"Otro"}}]})));
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  expect(await screen.findByText("Se decide durante el trabajo (active-delivery)")).toBeDefined();
+});

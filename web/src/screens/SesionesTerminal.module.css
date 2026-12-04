@@ -188,6 +188,7 @@
 
 .franja > div { min-width: 0; }
 .franja dt { color: var(--as-color-text-muted); font-size: var(--as-text-sm); }
+.secundarioFranja { color: var(--as-color-text-muted); font-weight: var(--as-weight-regular); }
 .franja dd { margin: 0; overflow-wrap: anywhere; font-weight: var(--as-weight-medium); }
 
 /* Nueva sesión: lo habitual en una fila; lo demás, plegado. */

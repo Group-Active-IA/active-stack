@@ -14,7 +14,7 @@ import type { ClaveTexto } from "../i18n/es";
 import { Aviso, Boton, Campo, EstadoCarga, Insignia } from "../ui";
 import { Icono } from "../ui/Icono";
 import { ConfirmarCierreSesion } from "./ConfirmarCierreSesion";
-import { ErrorCarpetaCompartida, terminalAPI, type CarpetaTrabajo, type DirectorioSesion, type UnidadTrabajo, type SesionTerminal } from "./terminalApi";
+import { ErrorCarpetaCompartida, terminalAPI, type CarpetaTrabajo, type DirectorioSesion, type EntregaSesion, type UnidadTrabajo, type SesionTerminal } from "./terminalApi";
 import { SeleccionCarpeta } from "./SeleccionCarpeta";
 import { medirTerminal, TerminalMedicion, TerminalViewport } from "./TerminalViewport";
 import estilos from "./SesionesTerminal.module.css";
@@ -179,9 +179,24 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
     return () => control.abort();
   }, [projectId, fichaId, fichaOmitida]);
 
+  const consultada = lista?.find(s => s.id === actual);
+  const claveEntrega = consultada?.workItem?.id ? `${consultada.id}:${consultada.running}` : "";
+  const [entrega, setEntrega] = useState<{clave: string; datos: EntregaSesion}>();
+  useEffect(() => {
+    if (!claveEntrega || !consultada) return;
+    const control = new AbortController();
+    void terminalAPI.entrega(projectId, consultada.id, control.signal)
+      .then(datos => { if (!control.signal.aborted) setEntrega({clave: claveEntrega, datos}); }, () => undefined);
+    return () => control.abort();
+    // Se vuelve a leer cuando cambia la sesión o termina (el handoff se escribe durante el trabajo).
+  }, [claveEntrega, projectId]);
+
   if (!lista) return <EstadoCarga etiqueta={t("sesiones.carga")} />;
   const seleccionada = lista.find(s => s.id === actual);
-  const modoSesion = seleccionada ? (seleccionada.workItem?.mode ?? (seleccionada.kind === "chat" ? undefined : seleccionada.mode)) : undefined;
+  const observada = entrega && entrega.clave === claveEntrega ? entrega.datos : undefined;
+  const modoSesion = observada?.mode ?? (seleccionada ? (seleccionada.workItem?.mode ?? (seleccionada.kind === "chat" ? undefined : seleccionada.mode)) : undefined);
+  const fuenteModo = observada?.mode && observada.source ? (observada.source === "handoff" && observada.handoffPath
+    ? t("modo.fuente.handoff", observada.handoffPath) : observada.source === "ficha" ? t("modo.fuente.ficha") : t("modo.fuente.sesion")) : undefined;
   const proyecto = projectId;
   const chatActivo = seleccionada?.kind === "chat";
   const fichaVisible = fichaId && fichaId !== fichaOmitida ? fichaId : undefined;
@@ -456,7 +471,8 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
       <div><dt>{t("contexto.estado")}</dt><dd>{seleccionada.running ? t("sesiones.activa") : t("sesiones.terminada")}</dd></div>
       <div><dt>{t("contexto.rama")}</dt><dd>{seleccionada.branch ?? t("contexto.sinDato")}</dd></div>
       {seleccionada.workItem && <div><dt>{t("panelSesion.ficha")}</dt><dd>{seleccionada.workItem.id} · {seleccionada.workItem.title}</dd></div>}
-      {modoSesion && <div><dt>{t("panelSesion.modo")}</dt><dd>{modoSesion === "foundation" ? t("panelSesion.fundacion") : modoSesion}</dd></div>}
+      {modoSesion && <div><dt>{t("panelSesion.modo")}</dt><dd>{modoSesion === "foundation" ? t("panelSesion.fundacion") : modoSesion}{fuenteModo && <span className={estilos.secundarioFranja}> · {fuenteModo}</span>}</dd></div>}
+      {!modoSesion && seleccionada.workItem && <div><dt>{t("panelSesion.modo")}</dt><dd>{t("modo.sinDecidir")}</dd></div>}
       {seleccionada.kind === "chat" && perfiles[seleccionada.agent]?.broadPermissions &&
         <div><dt>{t("contexto.permisos")}</dt><dd><Insignia tono="atencion">{t("contexto.permisosAmplios")}</Insignia></dd></div>}
       <div><dt>{t("contexto.espacio")}</dt><dd>{seleccionada.isolated ? t("contexto.espacioWorktree") : t("contexto.espacioProyecto")}</dd></div>

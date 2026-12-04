@@ -17,6 +17,8 @@ export interface CarpetaTrabajo {
 }
 export class ErrorCarpetaCompartida extends Error {}
 class ErrorSesionAusente extends Error {}
+/** Modo ODD/SDD observado del trabajo: lo decide active-delivery, la interfaz solo lo lee. */
+export interface EntregaSesion { mode?: "ODD" | "SDD"; source?: "handoff" | "ficha" | "sesion"; handoffPath?: string }
 export interface SesionTerminal {
   kind?: "terminal";
   id: string;
@@ -82,6 +84,9 @@ export const terminalAPI = {
     enviar<void>("/size", {id,columns,rows}, signal),
   guardar: (projectId: string, enabled: boolean) => enviar<void>("/content", {projectId,enabled}),
   borrar: (projectId: string) => enviar<void>("/erase", {projectId}),
+  entrega: (projectId: string, id: string, signal: AbortSignal) =>
+    pedir<EntregaSesion>(`/delivery?${new URLSearchParams({projectId,id})}`, {signal}),
+  vincular: (projectId: string, id: string, workItem: UnidadTrabajo) => enviar<void>("/link", {projectId, id, workItem}),
   detener: (projectId: string, id: string) => enviar<void>("/stop", {projectId,id}),
   cerrar: (projectId: string, id: string) => enviar<void>("/forget", {projectId,id}).catch(error => {
     if (!(error instanceof ErrorSesionAusente)) throw error;
