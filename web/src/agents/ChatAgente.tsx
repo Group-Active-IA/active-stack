@@ -132,10 +132,11 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
           seguir.current = area.scrollHeight - area.scrollTop - area.clientHeight < 32;
         }}>
         {loaded && events.length === 0 && <p className={styles.empty}>{t("chat.vacio")}</p>}
-        {events.map(event => {
+        {events.map((event, indice) => {
           const user = event.type === "user.message";
-          return <div key={event.sequence} className={`${styles.message} ${user ? styles.user : ""}`}>
-            <strong className={styles.author}>{user ? t("chat.usuario") : agentName}</strong>
+          const seguido = indice > 0 && events[indice - 1].type === event.type;
+          return <div key={event.sequence} className={`${styles.message} ${user ? styles.user : ""} ${seguido ? styles.seguido : ""}`}>
+            {!seguido && <strong className={styles.author}>{user ? t("chat.usuario") : agentName}</strong>}
             {user ? <p className={styles.literal}>{event.text}</p>
               : <Markdown skipHtml remarkPlugins={[remarkGfm]} components={componentesMarkdown}>{event.text}</Markdown>}
           </div>;

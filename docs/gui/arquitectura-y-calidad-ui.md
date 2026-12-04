@@ -1,6 +1,6 @@
 # Arquitectura y calidad de la interfaz (Sesiones y arneses)
 
-> **Estado:** propuesta para aprobar (2026-12-04). Las reglas de las secciones 1 a 7 aplican a todo módulo nuevo de Sesiones; la sección 8 propone una revisión del sistema de diseño y **no se aplica hasta que el responsable la apruebe**. Lo que no está decidido lleva `(TBD)`.
+> **Estado:** aprobado por el responsable (2026-12-04). Las reglas de las secciones 1 a 7 aplican a todo módulo nuevo de Sesiones. La sección 8 se aplicó como **Revisión 4** del sistema de diseño (controles de 28 px, chat sin cajas, botones sin movimiento); el aviso «Qué datos recibe el agente» se mantiene visible por su función de transparencia y solo se compactó. Lo que no está decidido lleva `(TBD)`.
 >
 > Antes de implementar un módulo (M6 en adelante) se lee este documento. Si algo del módulo lo contradice, se corrige el documento primero, no el módulo a escondidas.
 
@@ -97,7 +97,7 @@ Reglas de feeling, aplicables a todo módulo:
 7. **Vacío:** un estado vacío dice qué falta y ofrece **una** acción.
 8. **Información que se repite:** un dato aparece una vez por vista.
 
-Cambios de tokens que implica (a aprobar, **no aplicados**): `--as-size-touch` 44→28 px, `--as-size-control-compact` 36→24 px, el espaciado actual ya es múltiplo de 4 y se conserva, borde de control tenue. Se sube a `Revision: 4` y se renuevan las referencias del catálogo.
+Cambios de tokens aplicados: `--as-size-touch` 44→28 px, `--as-size-control-compact` 36→24 px, el espaciado actual ya es múltiplo de 4 y se conserva, borde de control tenue. Se sube a `Revision: 4` y se renuevan las referencias del catálogo.
 
 ## 9. Pendientes (TBD)
 
