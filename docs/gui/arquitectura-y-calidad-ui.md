@@ -1,0 +1,108 @@
+# Arquitectura y calidad de la interfaz (Sesiones y arneses)
+
+> **Estado:** propuesta para aprobar (2026-12-04). Las reglas de las secciones 1 a 7 aplican a todo módulo nuevo de Sesiones; la sección 8 propone una revisión del sistema de diseño y **no se aplica hasta que el responsable la apruebe**. Lo que no está decidido lleva `(TBD)`.
+>
+> Antes de implementar un módulo (M6 en adelante) se lee este documento. Si algo del módulo lo contradice, se corrige el documento primero, no el módulo a escondidas.
+
+## 1. Por qué existe
+
+Active Stack es un conjunto de **arneses independientes** (`internal/catalog/harnesses.yaml`): cada uno sabe cómo se instala, de qué depende (`DependsOn`) y en qué agentes aplica (`Agents`; vacío = todos, ver `Harness.SupportsAgent`). La interfaz tiene que reflejar esa forma. Si Sesiones crece como una pantalla que conoce a todos, cada arnés nuevo obliga a editarla y se rompe lo que ya andaba. Eso es lo que hay que evitar.
+
+## 2. Núcleo y arneses
+
+| | Núcleo de la sesión | Módulo de arnés |
+|---|---|---|
+| Qué es | Lo que hace que una sesión exista: la conversación o la terminal, la franja de contexto y el panel de información de la sesión. | Una capacidad con vida propia: fundación, memoria (Engram), una skill ejecutada, etc. |
+| Quién lo conoce | `SesionesTerminal` | Solo el registro (sección 4) |
+| Se puede ocultar | No (perdería su estado) | Sí |
+| Cuántos hay | Fijos | Los que apliquen a ese proyecto, esa sesión y ese agente |
+
+## 3. Contrato de un módulo de arnés
+
+Cada arnés vive en su carpeta `web/src/arneses/<id>/` y expone un único manifiesto:
+
+```ts
+interface ModuloArnes {
+  id: string;               // el mismo id del catálogo: «engram», «design-system»...
+  ambito: "proyecto" | "sesion";
+  titulo: ClaveTexto;       // texto propio del módulo
+  celda: { w: number; h: number; minW: number; minH: number };
+  Panel: ComponentType<ContextoModulo>;   // carga diferida (lazy)
+}
+interface ContextoModulo { proyecto: Proyecto; sesion?: Sesion }
+```
+
+Reglas del módulo:
+
+1. **Datos propios.** El módulo pide sus datos por su cuenta. Nunca los recibe de `SesionesTerminal` ni los pide otro módulo.
+2. **Sin dato, sin bloque.** Un módulo declara si tiene qué mostrar. Si no hay fuente real (por ejemplo, lo ejecutado dentro de una sesión mientras no exista el registro), **no aparece**; no se dibuja un bloque vacío con «Sin dato». Qué arneses podrían mostrarse y no se muestran se ofrece en un menú «Agregar bloque» (TBD).
+3. **No conoce nombres de agente.** Si un arnés no aplica a un agente, lo decide el catálogo (`Agents`/`SupportsAgent`), que llega por la API. Ninguna pantalla escribe «claude» o «codex» a mano.
+4. **Falla aislada.** Cada módulo va dentro de un límite de error y de carga: si uno falla o tarda, los demás y el núcleo siguen andando.
+5. **Textos propios.** Sus claves de i18n llevan el prefijo del módulo (`arneses.<id>.*`).
+6. **Pruebas propias.** Un módulo se prueba solo, con datos simulados.
+
+## 4. Registro y anfitrión
+
+- `web/src/arneses/registro.ts` es una lista de manifiestos. **Agregar un arnés = agregar su carpeta y una línea en el registro.** No se edita `SesionesTerminal`.
+- El anfitrión de la sesión recibe `{ proyecto, sesion?, agente }`, arma los bloques así y los pasa a `GrillaBloques`:
+  1. los del núcleo;
+  2. cada módulo del registro cuyo `ambito` encaje, que esté instalado en el proyecto y cuyo catálogo admita a ese agente.
+- **Un bloque por arnés y por agente:** un arnés que el agente no admite no genera bloque. La disposición se guarda por proyecto **y por agente**, porque los bloques disponibles difieren.
+- Un arnés de **ámbito sesión** puede tener varias ejecuciones en una misma sesión (por ejemplo, la misma skill dos veces): sigue siendo **un bloque por arnés**, con la lista de ejecuciones adentro. `(TBD: depende de la fuente de datos, ver sección 9.)`
+- Un arnés de **ámbito proyecto** muestra lo mismo en todas las sesiones del proyecto.
+
+## 5. Capas y dependencias
+
+```
+ui  ←  grilla  ←  arneses/<id>  ←  anfitrión (screens/Sesiones…)
+```
+
+- Un módulo importa solo de `ui/`, `grilla/`, `generic/` e `i18n/`. **Nunca de otro módulo ni de `screens/`.**
+- `grilla/` no conoce a ningún arnés. `ui/` no conoce a `grilla/`.
+- Una prueba (a escribir en el módulo que lo introduzca) recorre los imports y falla si se rompe esta dirección. Una regla sin prueba se pierde.
+
+## 6. Reglas de la grilla
+
+1. **Mover** solo por la barra de título; **redimensionar** por la esquina; **todo con teclado**.
+2. **Ocultar** desmonta el bloque; **colapsar** deja solo la barra de título y lo mantiene montado. El núcleo no se oculta ni se desmonta; puede colapsarse.
+3. **Maximizar** (doble clic en la barra o su botón) reemplaza a «Ampliar conversación». Escape o el mismo gesto lo devuelve. `(TBD: se agrega en M6.)`
+4. Una decisión pendiente (por ejemplo un permiso) **fuerza** el bloque a la vista (`siempreVisible`).
+5. La disposición se versiona en el almacenamiento (`v1`); si cambia el conjunto de bloques, vuelve al diseño por defecto, nunca a uno roto. Siempre hay «Restablecer».
+6. Un bloque jamás se reubica solo por algo que pasa dentro de otro.
+
+## 7. Cómo se trabaja un módulo
+
+Antes de escribir: una nota corta de qué hace, qué datos usa (fuente real) y qué archivos toca. Al cerrar: pruebas del módulo y de la dirección de dependencias, `npm run typecheck`, `npm test`, y revisión en el navegador de escritorio a **1280, 1440 y 1920 px** de ancho (la interfaz es solo para computadoras; no se optimiza para celular). Sin Figma ni mockups.
+
+## 8. Calidad de interacción (propuesta de Revisión 4 del sistema de diseño)
+
+Los colores y la paleta **no se tocan**. Lo que hoy hace que la interfaz se sienta de poca calidad no es el color: es la densidad, el ritmo y la respuesta. Diagnóstico sobre el código actual:
+
+| Qué se percibe | Causa en el código | Cómo lo resuelven las herramientas reales | Propuesta |
+|---|---|---|---|
+| Todo es grande y «de juguete» | Cada botón y pestaña tiene `min-height: 2.75rem` (44 px, medida táctil de celular) y el «compacto» mide 36 px. | Las herramientas de escritorio (VS Code, JetBrains, Linear) usan controles de 24 a 32 px y densidad alta. | Controles de **28 px** (compacto 24 px). El tamaño táctil de 44 px se retira porque no hay celular. |
+| Espacio de sobra entre mensajes | Cada mensaje es una tarjeta con borde, relleno y 12 px de separación, también el del agente. | Los chats profesionales dejan el texto del asistente **sin caja**; solo el del usuario lleva un fondo suave. Separan más entre turnos que dentro de un turno, y repiten el nombre del autor solo cuando cambia. | Asistente sin borde ni tarjeta; usuario con fondo suave; 16 px entre turnos, 4 a 8 px dentro; autor solo al cambiar. |
+| «Qué datos recibe el agente» ocupa un cuarto del chat | Es un panel abierto por defecto sobre el cuadro de texto. | Los avisos persistentes van en una línea o un ícono con detalle a demanda. | Una sola línea con «Ver detalle» (plegada por defecto). |
+| Los botones se sienten pesados | Todos tienen borde de contraste 3:1, `transform` al apretar y transición solo de fondo. | Botones secundarios casi sin borde, con un cambio de fondo claro al pasar el mouse, sin movimiento. | Secundario con borde tenue; hover y presionado con un paso de fondo; sin `translateY`; foco con anillo solo con teclado. |
+| No hay respuesta inmediata | Sin estado intermedio al tocar. | Toda acción responde en menos de 100 ms (estado presionado); si tarda más de 300 ms, progreso en el mismo lugar. | Regla de respuesta (abajo). |
+
+Reglas de feeling, aplicables a todo módulo:
+
+1. **Grilla de 4 px.** Todo relleno, separación y altura es múltiplo de 4.
+2. **Una sola jerarquía visual por vista:** un botón primario como máximo.
+3. **Superficie:** borde **o** sombra, no ambos. Radio uniforme (`md`).
+4. **Movimiento:** solo color y opacidad, 100 a 150 ms, curva suave. Nunca `all`, nunca cambios de layout al tocar.
+5. **Reversible no pide confirmación:** se hace y se ofrece «Deshacer». El diálogo se reserva para lo irreversible.
+6. **Chat:** el cuadro de texto crece de 1 a 8 líneas y queda fijo abajo; si no estás al final, aparece «Ir al último»; no se mueve el scroll mientras leés.
+7. **Vacío:** un estado vacío dice qué falta y ofrece **una** acción.
+8. **Información que se repite:** un dato aparece una vez por vista.
+
+Cambios de tokens que implica (a aprobar, **no aplicados**): `--as-size-touch` 44→28 px, `--as-size-control-compact` 36→24 px, el espaciado actual ya es múltiplo de 4 y se conserva, borde de control tenue. Se sube a `Revision: 4` y se renuevan las referencias del catálogo.
+
+## 9. Pendientes (TBD)
+
+1. **Fuente de los arneses de sesión.** Hoy no existe un registro de qué skill o arnés se ejecutó dentro de una sesión. Sin eso, los módulos de ámbito sesión no pueden mostrar datos reales. Hay que decidir de dónde sale (TBD).
+2. Menú «Agregar bloque» para los arneses disponibles sin datos todavía.
+3. Maximizar bloque (sección 6.3).
+4. Si la disposición también se comparte entre agentes cuando coinciden los bloques.
+5. Paleta de comandos y atajos globales: fuera de alcance por ahora.
