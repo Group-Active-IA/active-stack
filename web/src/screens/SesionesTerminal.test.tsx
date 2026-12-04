@@ -175,7 +175,7 @@ it("shows the context strip and does not repeat the project folder when the sess
   expect(screen.queryByText((_, nodo) => nodo?.tagName === "P" && nodo.textContent?.startsWith("Carpeta") === true)).toBeNull();
 });
 
-it("warns about a shared folder and confirms an isolated worktree without changing the original", async () => {
+it("abre en un worktree separado, sin pedir elegir, cuando la carpeta ya tiene una sesión", async () => {
   const fetcher = vi.fn().mockResolvedValueOnce(Response.json({
     ...vista, workspace:{directory:"/fixture", branch:"main", shared:1, createAllowed:true},
   })).mockResolvedValueOnce(Response.json({
@@ -184,13 +184,10 @@ it("warns about a shared folder and confirms an isolated worktree without changi
   vi.stubGlobal("fetch", fetcher);
   render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
   fireEvent.click(await screen.findByRole("button", {name:"Nueva sesión"}));
-  expect(screen.getByText("La carpeta actual ya tiene una sesión abierta.")).toBeDefined();
-  expect((screen.getByRole("radio", {name:"Crear un worktree separado"}) as HTMLInputElement).checked).toBe(true);
-  fireEvent.click(screen.getByRole("button", {name:"Revisar y continuar"}));
-  expect(screen.getByRole("dialog")).toBeDefined();
-  expect(screen.getByText("El worktree y la rama se conservan al cerrar la sesión.")).toBeDefined();
+  expect(screen.getByText(/ya tiene una sesión: esta se abrirá en un worktree separado/)).toBeDefined();
+  expect(screen.queryByRole("button", {name:"Revisar y continuar"})).toBeNull();
   expect(fetcher).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByRole("button", {name:"Abrir sesión"}));
+  fireEvent.click(screen.getByRole("button", {name:"Abrir terminal"}));
   expect((await screen.findAllByText("/worktrees/fixture")).length).toBeGreaterThan(0);
   expect(screen.getByLabelText("Contexto de la sesión").textContent).toContain("active-stack/gui-fixture");
   expect(fetcher).toHaveBeenCalledWith("/api/v1/sessions", expect.objectContaining({
@@ -200,16 +197,26 @@ it("warns about a shared folder and confirms an isolated worktree without changi
   }));
 });
 
-it("confirma la carpeta actual sin anunciar un worktree", async () => {
+it("abre en la carpeta del proyecto cuando está libre y deja elegir el worktree en «Más opciones»", async () => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json({
     ...vista, workspace:{directory:"/fixture", branch:"main", shared:0, createAllowed:true},
   })));
   render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
   fireEvent.click(await screen.findByRole("button", {name:"Nueva sesión"}));
-  fireEvent.click(screen.getByRole("radio", {name:"Usar la carpeta actual"}));
-  fireEvent.click(screen.getByRole("button", {name:"Revisar y continuar"}));
-  expect(screen.getByText("La sesión se abre en la carpeta del proyecto.")).toBeDefined();
-  expect(screen.queryByText("El worktree y la rama se conservan al cerrar la sesión.")).toBeNull();
+  expect((screen.getByRole("radio", {name:"Usar la carpeta actual"}) as HTMLInputElement).checked).toBe(true);
+  expect(screen.queryByText(/se abrirá en un worktree separado/)).toBeNull();
+  fireEvent.click(screen.getByRole("radio", {name:"Crear un worktree separado"}));
+  expect(screen.getByText(/Se abrirá en un worktree separado/)).toBeDefined();
+});
+
+it("sin git y con la carpeta ocupada, la confirmación a mano se conserva", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json({
+    ...vista, workspace:{directory:"/fixture", branch:"", shared:1, createAllowed:false},
+  })));
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  fireEvent.click(await screen.findByRole("button", {name:"Nueva sesión"}));
+  expect(screen.getByRole("button", {name:"Revisar y continuar"})).toBeDefined();
+  expect(screen.getByText("La carpeta actual ya tiene una sesión abierta.")).toBeDefined();
 });
 
 it("preserves last selected terminal on a fresh mount and defaults recording to off", async () => {

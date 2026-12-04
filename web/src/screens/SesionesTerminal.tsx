@@ -100,6 +100,9 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
   const [historial,setHistorial] = useState(0);
   const [perfiles, setPerfiles] = useState<Record<string, PerfilChat>>({});
   const [usarChat,setUsarChat] = useState(false);
+  // Sin git (no hay worktree posible) y con una sesión ya en la carpeta: ahí sí se confirma a mano.
+  const decidirAMano = Boolean(workspace && workspace.shared > 0 && !workspace.createAllowed);
+  const automatico = Boolean(workspace) && !decidirAMano;
   const ofreceCupo = cupoDisponible && agente === "claude" && !usarChat;
   const chatCodex = usarChat && agente === "codex" && perfiles.codex?.chat;
   const catalogoCodex = useCatalogoCodex(mostrando && chatCodex ? projectId : undefined);
@@ -387,7 +390,7 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
     {error && <Aviso tono="error">{t("sesiones.error")}</Aviso>}
     {!error && (!soportado ? <Aviso tono="atencion">{t("sesiones.noSoportado")}</Aviso>
       : programas.length === 0 ? <Aviso tono="info">{t("sesiones.noInstalado")}</Aviso> : null)}
-    {mostrando && <form className={estilos.panel} onSubmit={e => {e.preventDefault(); if (!workspace) void abrir();}}>
+    {mostrando && <form className={estilos.panel} onSubmit={e => {e.preventDefault(); if (!decidirAMano) void abrir();}}>
       <h2>{t("sesiones.nueva")}</h2>
       {/* Lo habitual a la vista (agente y clase); modelo, esfuerzo y cupo, plegados. */}
       <div className={estilos.nuevaFila}>
@@ -399,9 +402,14 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
         </Campo>}
       </div>
       {desdeObjetivo && ficha && <p>{ficha.id} · {ficha.title}{ficha.mode && ` · ${ficha.mode}`}</p>}
-      {(modelosDelAgente.length > 0 || chatCodex || ofreceCupo) && <details className={estilos.opciones}>
+      {(modelosDelAgente.length > 0 || chatCodex || ofreceCupo || (workspace?.createAllowed && !decidirAMano)) && <details className={estilos.opciones}>
         <summary>{t("sesiones.masOpciones")}</summary>
         <div className={estilos.opcionesCuerpo}>
+          {workspace?.createAllowed && !decidirAMano && <fieldset className={estilos.dondeTrabajar}>
+            <legend>{t("carpetaTrabajo.carpeta")}</legend>
+            <label><input type="radio" name="donde-trabajar" checked={carpeta === "current"} onChange={() => setCarpeta("current")} />{t("carpetaTrabajo.actual")}</label>
+            <label><input type="radio" name="donde-trabajar" checked={carpeta === "isolated"} onChange={() => setCarpeta("isolated")} />{t("carpetaTrabajo.separada")}</label>
+          </fieldset>}
           {modelosDelAgente.length > 0 && <Campo como="select" etiqueta={t("sesiones.modelo")} value={modelo} onChange={e => setModelo(e.target.value)}>
             <option value="">{t("sesiones.predeterminado")}{modeloPredeterminado && ` · ${modeloPredeterminado}`}</option>
             {modelosDelAgente.map(opcion => <option key={opcion}>{opcion}</option>)}
@@ -417,9 +425,11 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
         </div>
       </details>}
       {perfiles[agente]?.chat && usarChat && <Aviso tono="info">{t("sesiones.ventana")}</Aviso>}
-      {workspace && <SeleccionCarpeta estado={workspace} seleccion={carpeta} cambiar={setCarpeta} ocupado={ocupado || consultandoSeleccionCodex} continuar={abrir} />}
+      {automatico && carpeta === "isolated" && <Aviso tono="info">{t(workspace && workspace.shared > 0 ? "carpetaTrabajo.automaticaOcupada" : "carpetaTrabajo.automaticaElegida")}</Aviso>}
+      {automatico && carpeta === "current" && workspace && workspace.shared > 0 && <Aviso tono="atencion">{t("carpetaTrabajo.avisar")}</Aviso>}
+      {decidirAMano && workspace && <SeleccionCarpeta estado={workspace} seleccion={carpeta} cambiar={setCarpeta} ocupado={ocupado || consultandoSeleccionCodex} continuar={abrir} />}
       <div className={estilos.sesiones}>
-        {!workspace && <Boton variante="primario" type="submit" enCurso={ocupado} disabled={consultandoSeleccionCodex}>{usarChat ? t("sesiones.iniciarChat") : t("sesiones.iniciar")}</Boton>}
+        {!decidirAMano && <Boton variante="primario" type="submit" enCurso={ocupado} disabled={consultandoSeleccionCodex}>{usarChat ? t("sesiones.iniciarChat") : t("sesiones.iniciar")}</Boton>}
         <Boton onClick={() => {setDesdeObjetivo(false); setMostrando(false);}} disabled={ocupado}>{t("accion.cancelar")}</Boton>
       </div>
     </form>}

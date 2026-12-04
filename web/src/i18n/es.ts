@@ -699,6 +699,8 @@ export const es = {
   "intencion.ejemploDocumentosTexto": "Quiero ordenar la documentación de un proyecto de ejemplo.",
   "intencion.otroOrigen": "Abrir una carpeta o clonar un repositorio",
 
+  "carpetaTrabajo.automaticaOcupada": "La carpeta del proyecto ya tiene una sesión: esta se abrirá en un worktree separado. El worktree y su rama se conservan al cerrar la sesión.",
+  "carpetaTrabajo.automaticaElegida": "Se abrirá en un worktree separado. El worktree y su rama se conservan al cerrar la sesión.",
   "carpetaTrabajo.donde": "Elegí dónde trabajar",
   "carpetaTrabajo.carpeta": "Carpeta de esta sesión",
   "carpetaTrabajo.actual": "Usar la carpeta actual",

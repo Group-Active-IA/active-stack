@@ -701,6 +701,8 @@ export const en: Diccionario = {
   "intencion.ejemploDocumentosTexto": "I want to organize the documentation of a sample project.",
   "intencion.otroOrigen": "Open a folder or clone a repository",
 
+  "carpetaTrabajo.automaticaOcupada": "The project folder already has a session: this one will open in a separate worktree. The worktree and its branch are kept when the session closes.",
+  "carpetaTrabajo.automaticaElegida": "It will open in a separate worktree. The worktree and its branch are kept when the session closes.",
   "carpetaTrabajo.donde": "Choose where to work",
   "carpetaTrabajo.carpeta": "Folder for this session",
   "carpetaTrabajo.actual": "Use the current folder",
