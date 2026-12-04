@@ -340,6 +340,12 @@ func (m *Manager) start(projectID, agent, mode string, args []string, choice Dir
 	if m.seqs == nil {
 		m.seqs = make(map[string]int)
 	}
+	if _, seeded := m.seqs[projectID]; !seeded && m.store != nil {
+		// Records from earlier runs keep their number; new sessions continue after them.
+		for _, previous := range m.store.List(projectID) {
+			m.seqs[projectID] = max(m.seqs[projectID], previous.Seq)
+		}
+	}
 	m.seqs[projectID]++
 	info := Session{
 		StartedAt: time.Now().UnixMilli(), Seq: m.seqs[projectID],

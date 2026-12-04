@@ -1,6 +1,6 @@
 # Propuesta M9: ciclo de vida de las sesiones
 
-> **Estado (2026-12-04):** fases 1 y 2 **aprobadas e implementadas** (rutas `/sessions/stop`, `/sessions/forget` y `/chat/stop`, `/chat/forget`; `close` queda como alias; `startedAt` y `seq` por proyecto; la X detiene y luego olvida con confirmación). Fases 3 y 4 siguen **pendientes de aprobación**. Propuesta original `[revisar]`. **Governance ALTA**: toca el backend de sesiones y datos guardados en el equipo del usuario. **No se escribió código.** Cada fase se implementa solo cuando el responsable la apruebe. Lo no decidido lleva `(TBD)`.
+> **Estado (2026-12-04):** fases 1 y 2 **aprobadas e implementadas** (rutas `/sessions/stop`, `/sessions/forget` y `/chat/stop`, `/chat/forget`; `close` queda como alias; `startedAt` y `seq` por proyecto; la X detiene y luego olvida con confirmación). Fase 3 **aprobada e implementada en su parte necesaria** (ver «Resultado de la fase 3»). Fase 4 sigue **pendiente de aprobación**. Propuesta original `[revisar]`. **Governance ALTA**: toca el backend de sesiones y datos guardados en el equipo del usuario. **No se escribió código.** Cada fase se implementa solo cuando el responsable la apruebe. Lo no decidido lleva `(TBD)`.
 
 ## 1. Qué pasa hoy (verificado en el código)
 
@@ -72,3 +72,14 @@ Cada fase se puede aprobar, probar y revertir por separado. El orden reduce el r
 | D5 | ¿Proponer aparte la persistencia de chats? | Sí, más adelante. |
 
 Hasta recibir D2, **no escribo código de M9**.
+
+## 6. Resultado de la fase 3 (2026-12-04)
+
+Al leer el código para implementarla apareció que **la premisa de D1 era parcialmente incorrecta**: `Manager.start` ya llama a `ContentStore.Record` siempre (`manager.go`), así que los **metadatos de cada sesión ya se guardan sin opt-in** en `~/.active-stack/gui/session-history/<proyecto>/<id>.json`. Solo el **contenido** (`.tty`) depende de la captura. Y al leerlos, todo registro se marca archivado y no corriendo (`readHistoryRecord`), de modo que el *reconcile* propuesto ya ocurre por construcción: tras reiniciar la GUI nada figura como activo.
+
+Por eso la fase 3 se redujo a lo que de verdad faltaba, sin campos ni formatos nuevos:
+- `startedAt` y `seq` ya se persisten en ese mismo registro (campos opcionales; los registros viejos siguen cargando).
+- Al primer inicio de un proyecto en una ejecución nueva, `seq` **continúa después del mayor guardado**, para no repetir números con sesiones anteriores (prueba `TestSeqContinuesAfterRecordsFromEarlierRuns`).
+- No se agregaron `status`, `title` ni `agentSessionId`: `status` no aporta (siempre es «detenida» al leer) y `agentSessionId` pertenece a la fase 4.
+
+Queda como decisión del responsable (D1 revisada): hoy los metadatos se guardan siempre y no hay forma de desactivarlo salvo olvidar cada sesión. **(TBD)** si se quiere un interruptor.
