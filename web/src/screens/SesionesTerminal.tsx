@@ -389,26 +389,34 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
       : programas.length === 0 ? <Aviso tono="info">{t("sesiones.noInstalado")}</Aviso> : null)}
     {mostrando && <form className={estilos.panel} onSubmit={e => {e.preventDefault(); if (!workspace) void abrir();}}>
       <h2>{t("sesiones.nueva")}</h2>
-      <Campo como="select" etiqueta={t("sesiones.agente")} value={agente} onChange={e => {setAgente(e.target.value); setModelo(""); setEsfuerzo(""); setCompartirCupo(false); setUsarChat(false);}}>
-        {programas.map(programa => <option key={programa.id} value={programa.id}>{programa.name}</option>)}
-      </Campo>
-      {modelosDelAgente.length > 0 && <Campo como="select" etiqueta={t("sesiones.modelo")} value={modelo} onChange={e => setModelo(e.target.value)}>
-        <option value="">{t("sesiones.predeterminado")}{modeloPredeterminado && ` · ${modeloPredeterminado}`}</option>
-        {modelosDelAgente.map(opcion => <option key={opcion}>{opcion}</option>)}
-      </Campo>}
+      {/* Lo habitual a la vista (agente y clase); modelo, esfuerzo y cupo, plegados. */}
+      <div className={estilos.nuevaFila}>
+        <Campo como="select" etiqueta={t("sesiones.agente")} value={agente} onChange={e => {setAgente(e.target.value); setModelo(""); setEsfuerzo(""); setCompartirCupo(false); setUsarChat(false);}}>
+          {programas.map(programa => <option key={programa.id} value={programa.id}>{programa.name}</option>)}
+        </Campo>
+        {perfiles[agente]?.chat && <Campo como="select" etiqueta={t("sesiones.clase")} value={usarChat ? "chat" : "terminal"} onChange={e => {setCompartirCupo(false); setUsarChat(e.target.value === "chat");}}>
+          <option value="terminal">{t("sesiones.elegirTerminal")}</option><option value="chat">{t("sesiones.chat")}</option>
+        </Campo>}
+      </div>
       {desdeObjetivo && ficha && <p>{ficha.id} · {ficha.title}{ficha.mode && ` · ${ficha.mode}`}</p>}
-      {perfiles[agente]?.chat && <Campo como="select" etiqueta={t("sesiones.clase")} value={usarChat ? "chat" : "terminal"} onChange={e => {setCompartirCupo(false); setUsarChat(e.target.value === "chat");}}>
-        <option value="terminal">{t("sesiones.elegirTerminal")}</option><option value="chat">{t("sesiones.chat")}</option>
-      </Campo>}
-      {chatCodex && <OpcionesChatCodex resultado={catalogoCodex.resultado} reintentar={catalogoCodex.reintentar}
-        opcionRetirada={Boolean(modelo && !modeloCodex || esfuerzo && !esfuerzoCodex)} modelo={modeloCodex} esfuerzo={esfuerzoCodex?.id ?? ""}
-        cambiarModelo={id => {setModelo(id); setEsfuerzo("");}} cambiarEsfuerzo={setEsfuerzo} />}
+      {(modelosDelAgente.length > 0 || chatCodex || ofreceCupo) && <details className={estilos.opciones}>
+        <summary>{t("sesiones.masOpciones")}</summary>
+        <div className={estilos.opcionesCuerpo}>
+          {modelosDelAgente.length > 0 && <Campo como="select" etiqueta={t("sesiones.modelo")} value={modelo} onChange={e => setModelo(e.target.value)}>
+            <option value="">{t("sesiones.predeterminado")}{modeloPredeterminado && ` · ${modeloPredeterminado}`}</option>
+            {modelosDelAgente.map(opcion => <option key={opcion}>{opcion}</option>)}
+          </Campo>}
+          {chatCodex && <OpcionesChatCodex resultado={catalogoCodex.resultado} reintentar={catalogoCodex.reintentar}
+            opcionRetirada={Boolean(modelo && !modeloCodex || esfuerzo && !esfuerzoCodex)} modelo={modeloCodex} esfuerzo={esfuerzoCodex?.id ?? ""}
+            cambiarModelo={id => {setModelo(id); setEsfuerzo("");}} cambiarEsfuerzo={setEsfuerzo} />}
+          {ofreceCupo && <div className={estilos.cupoConsentimiento}>
+            <label><input type="checkbox" checked={compartirCupo} onChange={e => setCompartirCupo(e.target.checked)}
+              aria-describedby={ayudaCupo} disabled={ocupado} />{t("sesiones.compartirCupo")}</label>
+            <p id={ayudaCupo}>{t("sesiones.explicarCupo")}</p>
+          </div>}
+        </div>
+      </details>}
       {perfiles[agente]?.chat && usarChat && <Aviso tono="info">{t("sesiones.ventana")}</Aviso>}
-      {ofreceCupo && <div className={estilos.cupoConsentimiento}>
-        <label><input type="checkbox" checked={compartirCupo} onChange={e => setCompartirCupo(e.target.checked)}
-          aria-describedby={ayudaCupo} disabled={ocupado} />{t("sesiones.compartirCupo")}</label>
-        <p id={ayudaCupo}>{t("sesiones.explicarCupo")}</p>
-      </div>}
       {workspace && <SeleccionCarpeta estado={workspace} seleccion={carpeta} cambiar={setCarpeta} ocupado={ocupado || consultandoSeleccionCodex} continuar={abrir} />}
       <div className={estilos.sesiones}>
         {!workspace && <Boton variante="primario" type="submit" enCurso={ocupado} disabled={consultandoSeleccionCodex}>{usarChat ? t("sesiones.iniciarChat") : t("sesiones.iniciar")}</Boton>}

@@ -567,6 +567,7 @@ export const en: Diccionario = {
   "contexto.permisosAmplios": "Broad, no approval asked",
   "contexto.sinDato": "No data",
   "contexto.cargando": "Loading…",
+  "sesiones.masOpciones": "More options",
   "sesiones.nueva": "New session",
   "sesiones.clase": "Session interface",
   "sesiones.chat": "Chat",

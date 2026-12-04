@@ -189,3 +189,10 @@
 .franja > div { min-width: 0; }
 .franja dt { color: var(--as-color-text-muted); font-size: var(--as-text-sm); }
 .franja dd { margin: 0; overflow-wrap: anywhere; font-weight: var(--as-weight-medium); }
+
+/* Nueva sesión: lo habitual en una fila; lo demás, plegado. */
+.nuevaFila { display: flex; flex-wrap: wrap; gap: var(--as-space-3); align-items: end; }
+.opciones { width: 100%; }
+.opciones > summary { cursor: pointer; color: var(--as-color-text-muted); font-size: var(--as-text-sm); }
+.opciones > summary:hover { color: var(--as-color-text); }
+.opcionesCuerpo { display: flex; flex-wrap: wrap; gap: var(--as-space-3); align-items: end; margin-block-start: var(--as-space-2); }

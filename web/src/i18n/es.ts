@@ -565,6 +565,7 @@ export const es = {
   "contexto.permisosAmplios": "Amplios, sin pedir aprobación",
   "contexto.sinDato": "Sin dato",
   "contexto.cargando": "Cargando…",
+  "sesiones.masOpciones": "Más opciones",
   "sesiones.nueva": "Nueva sesión",
   "sesiones.clase": "Interfaz de sesión",
   "sesiones.chat": "Chat",

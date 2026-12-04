@@ -151,3 +151,9 @@ Cambios de tokens aplicados: `--as-size-touch` 44→28 px, `--as-size-control-co
 **Permisos amplios** pasan de un texto dentro de la pestaña Acción a una **insignia permanente** en la franja («Amplios, sin pedir aprobación»). Los permisos pendientes siguen en la pestaña Acción y fuerzan el panel a la vista.
 
 **Pendiente (TBD):** el modo de permisos de las sesiones de terminal no tiene fuente de datos; no se muestra.
+
+## 13. Formulario «Nueva sesión» (M8, 2026-12-04)
+
+**Referencias.** La terminal de VS Code crea con **un clic** usando el perfil predeterminado y ofrece las variantes en un menú aparte ([perfiles de terminal](https://code.visualstudio.com/docs/terminal/profiles)). Copilot Chat deja el modelo y el modo como selectores compactos junto a la entrada, con una opción «Auto» por defecto ([elegir el modelo de chat](https://docs.github.com/en/copilot/how-tos/use-ai-models/change-the-chat-model)). Patrón común: **lo habitual a la vista, lo avanzado plegado** (divulgación progresiva).
+
+**Decisión.** El formulario muestra en una fila el **agente** y la **clase** (terminal o chat); **modelo, esfuerzo y cupo compartido** van plegados en «Más opciones», que solo aparece si hay algo que elegir. La elección de carpeta no cambió. Pendiente (TBD): recordar la última elección y crear con un clic; hoy sigue siendo un formulario con confirmación.
