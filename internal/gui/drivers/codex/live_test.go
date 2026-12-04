@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -16,6 +17,9 @@ import (
 func TestLiveCodex(t *testing.T) {
 	if os.Getenv("ACTIVE_STACK_TEST_CODEX_LIVE") != "1" {
 		t.Skip("requires an explicitly enabled Codex subscription integration test")
+	}
+	if runtime.GOOS != "windows" {
+		t.Skip("mediated patch currently requires Windows directory pinning")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)
 	defer cancel()
@@ -33,8 +37,8 @@ func TestLiveCodex(t *testing.T) {
 		{"gui22-approve.txt", "MARCADOR_GUI22_APROBADO", drivers.Allow},
 		{"gui22-reject.txt", "MARCADOR_GUI22_RECHAZADO", drivers.Deny},
 	} {
-		prompt := "Prueba local descartable. Usá apply_patch una sola vez para crear solamente " + test.path +
-			" en la carpeta actual, con una línea exacta que diga " + test.marker +
+		prompt := "Prueba local descartable. Llamá a active_stack_patch (operation add) una sola vez para crear solamente " + test.path +
+			" en la carpeta actual, con una línea exacta que diga " + test.marker + " y un salto final" +
 			". No uses shell ni otro comando o herramienta y no leas otros archivos. Si el permiso es denegado, no reintentes. Respondé en una frase en español qué ocurrió."
 		if err := sess.Send(ctx, drivers.Message{Text: prompt}); err != nil {
 			t.Fatal(err)

@@ -27,7 +27,7 @@ type nativeModel struct {
 func (d Driver) ListModels(ctx context.Context) ([]drivers.ModelOption, error) {
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	client, err := d.connect(ctx, os.TempDir(), nil)
+	client, err := d.connect(ctx, os.TempDir(), nil, chatPolicy{})
 	if err != nil {
 		return nil, err
 	}

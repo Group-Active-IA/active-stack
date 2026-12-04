@@ -13,6 +13,7 @@ import (
 
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers/claude"
+	"github.com/Group-Active-IA/active-stack/internal/model"
 )
 
 const (
@@ -53,6 +54,9 @@ func chatTextSize(event drivers.Event) int {
 	size := len(event.Type) + len(event.Text) + len(event.RequestID) + len(event.Decision) + len(event.Reason)
 	if event.Usage != nil {
 		size += len(event.Usage.Model)
+	}
+	if command := event.Command; command != nil {
+		size += len(command.ID) + len(command.Command) + len(command.Directory) + len(command.Status) + len(command.Output) + len(command.Reason)
 	}
 	return size
 }
@@ -202,6 +206,9 @@ func (m *Manager) startChat(request context.Context, project, agent string, choi
 		cancel()
 	}
 	spec := drivers.SessionSpec{Directory: reservation.directory}
+	if driver.Agent() == model.AgentCodex {
+		spec.PermissionTier, spec.PermissionFallback = codexChatTier(m.workspacePolicy.home)
+	}
 	var session drivers.Session
 	configurable, supportsModel := driver.(modelChatStarter)
 	model := selection.Model

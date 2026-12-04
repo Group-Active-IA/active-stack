@@ -17,9 +17,12 @@ import (
 	"github.com/Group-Active-IA/active-stack/internal/model"
 )
 
-type Driver struct{ binary string }
+type Driver struct {
+	binary     string
+	openRunner func(context.Context, context.Context, string, string) (*conversation, error)
+}
 
-func New(binary string) Driver { return Driver{binary} }
+func New(binary string) Driver { return Driver{binary: binary, openRunner: sandboxRunner} }
 
 func (Driver) Agent() model.Agent { return model.AgentCodex }
 
@@ -35,14 +38,14 @@ func (d Driver) StartWithSelection(ctx context.Context, spec drivers.SessionSpec
 	if !selection.Valid() {
 		return nil, drivers.ErrInvalid
 	}
-	session, err := d.connect(ctx, spec.Directory, &selection)
+	session, err := d.connect(ctx, spec.Directory, &selection, sessionPolicy(spec))
 	if err != nil {
 		return nil, err
 	}
 	return session, nil
 }
 
-func (d Driver) connect(ctx context.Context, directory string, selection *drivers.ModelSelection) (*conversation, error) {
+func (d Driver) connect(ctx context.Context, directory string, selection *drivers.ModelSelection, policy chatPolicy) (*conversation, error) {
 	path, err := exec.LookPath(d.binary)
 	if err != nil {
 		return nil, drivers.ErrExecutableNotFound
@@ -51,12 +54,44 @@ func (d Driver) connect(ctx context.Context, directory string, selection *driver
 	if err != nil || !filepath.IsAbs(dir) {
 		return nil, drivers.ErrInvalid
 	}
-	startup, finish := context.WithTimeout(ctx, 10*time.Second)
+	startup, finish := context.WithTimeout(ctx, 20*time.Second)
 	defer finish()
+	args := []string{"app-server", "--listen", "stdio://", "--disable", "hooks",
+		"--disable", "plugins", "--disable", "shell_tool", "-c", "mcp_servers={}"}
+	if selection != nil {
+		args = append(args, "--enable", "code_mode", "--enable", "code_mode_host", "--enable", "code_mode_only",
+			"--disable", "multi_agent", "--disable", "multi_agent_v2", "--disable", "apps", "-c", "web_search=\"disabled\"")
+	}
+	client, err := startProcess(ctx, path, dir, subscriptionEnvironment(os.Environ()), args, nil)
+	if err != nil {
+		return nil, err
+	}
+	client.policy = policy
+	if err := client.initialize(startup, selection); err != nil {
+		_ = client.Close()
+		return nil, err
+	}
+	if selection != nil {
+		runner, err := d.openRunner(client.ctx, startup, path, dir)
+		if err != nil {
+			_ = client.Close()
+			return nil, err
+		}
+		client.mu.Lock()
+		client.runner = runner
+		client.mu.Unlock()
+		if err := client.verifyRunner(startup); err != nil {
+			_ = client.Close()
+			return nil, err
+		}
+	}
+	return client, nil
+}
+
+func startProcess(ctx context.Context, path, dir string, env, args []string, clean func()) (*conversation, error) {
 	procCtx, stop := context.WithCancel(ctx)
-	proc := exec.CommandContext(procCtx, path, "app-server", "--listen", "stdio://", "--disable", "hooks",
-		"--disable", "plugins", "--disable", "shell_tool", "-c", "mcp_servers={}")
-	proc.Dir, proc.Env = dir, subscriptionEnvironment(os.Environ())
+	proc := exec.CommandContext(procCtx, path, args...)
+	proc.Dir, proc.Env = dir, env
 	proc.WaitDelay = 2 * time.Second
 	stdin, err := proc.StdinPipe()
 	if err != nil {
@@ -76,16 +111,12 @@ func (d Driver) connect(ctx context.Context, directory string, selection *driver
 		return nil, drivers.ErrLaunch
 	}
 	client := &conversation{
-		ctx: procCtx, stop: stop, dir: dir, process: proc, events: make(chan drivers.Event, 128),
+		ctx: procCtx, stop: stop, dir: dir, process: proc, events: make(chan drivers.Event, 128), clean: clean,
 		done: make(chan struct{}), send: make(chan any, 16), waiting: make(map[int64]chan rpcMessage),
 		changes: make(map[itemKey]fileChange), seen: make(map[itemKey]bool),
 	}
 	go client.writeTo(stdin)
 	go client.readFrom(stdout)
-	if err := client.initialize(startup, selection); err != nil {
-		_ = client.Close()
-		return nil, err
-	}
 	return client, nil
 }
 
@@ -125,6 +156,10 @@ type conversation struct {
 	changes   map[itemKey]fileChange
 	seen      map[itemKey]bool
 	pending   *permission
+	policy    chatPolicy
+	runner    *conversation
+	command   bool
+	clean     func()
 }
 
 type rpcMessage struct {
@@ -140,12 +175,16 @@ func (c *conversation) Events() <-chan drivers.Event { return c.events }
 func (c *conversation) Details() drivers.SessionDetails {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return drivers.SessionDetails{Provider: c.provider, Model: c.modelName, Effort: c.effort}
+	return drivers.SessionDetails{Provider: c.provider, Model: c.modelName, Effort: c.effort,
+		PermissionTier: c.policy.tier, PermissionFallback: c.policy.fallback, BroadPermissions: c.policy.writable()}
 }
 
 func (c *conversation) Close() error {
 	c.stop()
 	<-c.done
+	if c.runner != nil {
+		_ = c.runner.Close()
+	}
 	return nil
 }
 
@@ -217,14 +256,30 @@ func (c *conversation) request(ctx context.Context, method string, params, resul
 	}
 }
 
-func (c *conversation) initialize(ctx context.Context, selection *drivers.ModelSelection) error {
+func (c *conversation) handshake(ctx context.Context, tools bool) error {
 	params := map[string]any{"clientInfo": map[string]string{"name": "active_stack", "version": "1"}}
-	var initialized map[string]json.RawMessage
-	if err := c.request(ctx, "initialize", params, &initialized); err != nil || initialized == nil {
+	if tools {
+		params["capabilities"] = map[string]bool{"experimentalApi": true}
+	}
+	var initialized struct{ UserAgent string }
+	if err := c.request(ctx, "initialize", params, &initialized); err != nil || initialized.UserAgent == "" {
 		return drivers.ErrProtocol
+	}
+	if tools {
+		product, _, _ := strings.Cut(initialized.UserAgent, " (")
+		if !strings.HasSuffix(product, "/0.173.0") {
+			return drivers.ErrSessionPolicy
+		}
 	}
 	if err := c.queue(map[string]string{"method": "initialized"}); err != nil {
 		return drivers.ErrProtocol
+	}
+	return nil
+}
+
+func (c *conversation) initialize(ctx context.Context, selection *drivers.ModelSelection) error {
+	if err := c.handshake(ctx, selection != nil); err != nil {
+		return err
 	}
 	var account struct {
 		Account struct{ Type string } `json:"account"`
@@ -249,10 +304,19 @@ func (c *conversation) initialize(ctx context.Context, selection *drivers.ModelS
 			Type          string
 			NetworkAccess bool
 		}
-		Thread struct{ ID string }
+		Thread struct {
+			ID           string
+			Environments []json.RawMessage
+		}
+	}
+	sandbox, sandboxType := "read-only", "readOnly"
+	if c.policy.writable() {
+		sandbox, sandboxType = "workspace-write", "workspaceWrite"
 	}
 	threadOptions := map[string]any{
-		"cwd": c.dir, "ephemeral": true, "approvalPolicy": "on-request", "sandbox": "read-only", "approvalsReviewer": "user",
+		"cwd": c.dir, "ephemeral": true, "approvalPolicy": c.policy.approval(), "sandbox": sandbox, "approvalsReviewer": "user",
+		"environments": []any{}, "dynamicTools": c.policy.dynamicTools(),
+		"developerInstructions": c.policy.toolInstructions(),
 	}
 	if selection.Model != "" {
 		threadOptions["model"] = selection.Model
@@ -261,8 +325,9 @@ func (c *conversation) initialize(ctx context.Context, selection *drivers.ModelS
 		threadOptions["config"] = map[string]string{"model_reasoning_effort": selection.Effort}
 	}
 	if err := c.request(ctx, "thread/start", threadOptions, &started); err != nil ||
-		started.Cwd != c.dir || started.ApprovalPolicy != "on-request" || started.ApprovalsReviewer != "user" || started.Sandbox.Type != "readOnly" ||
-		started.Sandbox.NetworkAccess || started.Thread.ID == "" {
+		started.Cwd != c.dir || started.ApprovalPolicy != c.policy.approval() || started.ApprovalsReviewer != "user" || started.Sandbox.Type != sandboxType ||
+		started.Sandbox.NetworkAccess || started.Thread.ID == "" ||
+		started.Thread.Environments == nil || len(started.Thread.Environments) != 0 {
 		return drivers.ErrSessionPolicy
 	}
 	c.mu.Lock()
@@ -312,6 +377,9 @@ func (c *conversation) readFrom(input io.ReadCloser) {
 	c.mu.Unlock()
 	c.stop()
 	_ = c.process.Wait()
+	if c.clean != nil {
+		c.clean()
+	}
 	close(c.done)
 }
 

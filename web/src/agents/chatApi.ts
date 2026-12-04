@@ -15,8 +15,33 @@ export interface SesionChat {
   isolated?: boolean;
   workItem?: UnidadTrabajo;
 }
-export interface EventoChat extends DecisionCambio {sequence: number; type: string; text?: string}
-export interface DetallesChat {provider?: string; model?: string; effort?: string; protocol?: string}
+export interface ComandoChat {
+  id: string;
+  command: string;
+  directory: string;
+  status: "inProgress" | "completed" | "failed" | "declined";
+  output?: string;
+  exitCode?: number;
+  truncated?: boolean;
+  reason?: string;
+}
+
+export interface EventoChat extends DecisionCambio {
+  sequence: number;
+  type: string;
+  text?: string;
+  command?: ComandoChat;
+}
+
+export interface DetallesChat {
+  provider?: string;
+  model?: string;
+  effort?: string;
+  protocol?: string;
+  permissionTier?: "estricto" | "balanceado" | "bypass";
+  permissionFallback?: boolean;
+  broadPermissions?: boolean;
+}
 export interface ModeloCodex {
   id: string;
   name: string;

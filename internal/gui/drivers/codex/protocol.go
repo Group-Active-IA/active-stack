@@ -19,6 +19,7 @@ type permission struct {
 	change  fileChange
 	preview drivers.Approval
 	timer   *time.Timer
+	dynamic bool
 }
 
 func (c *conversation) Send(ctx context.Context, msg drivers.Message) error {
@@ -82,6 +83,10 @@ func (c *conversation) Decide(ctx context.Context, id string, decision drivers.D
 			_ = c.resolve(drivers.Deny)
 			return drivers.ErrRequestGone
 		}
+		if !p.dynamic || applyMediatedPatch(c.dir, p.change, p.preview) != nil {
+			_ = c.resolve(drivers.Deny)
+			return drivers.ErrRequestGone
+		}
 	}
 	return c.resolve(decision)
 }
@@ -96,10 +101,13 @@ func (c *conversation) clearPermission() {
 func (c *conversation) resolve(decision drivers.Decision) error {
 	p := c.pending
 	c.clearPermission()
-	native := "decline"
-	if decision == drivers.Allow {
-		native = "accept"
+	if p.dynamic {
+		if decision == drivers.Allow {
+			return c.toolResult(p.rpcID, true, "The approved diff was applied.")
+		}
+		return c.toolResult(p.rpcID, false, "The edit was declined or is no longer valid.")
 	}
+	native := "decline"
 	return c.respond(p.rpcID, native)
 }
 
@@ -117,10 +125,13 @@ func (c *conversation) respond(id json.RawMessage, decision string) error {
 }
 
 type notification struct {
-	ThreadID string
-	TurnID   string
-	ItemID   string
-	Turn     struct {
+	ThreadID  string
+	TurnID    string
+	ItemID    string
+	CallID    string
+	Tool      string
+	Arguments json.RawMessage
+	Turn      struct {
 		ID     string
 		Status string
 	}
@@ -237,7 +248,14 @@ func (c *conversation) handleNotification(method string, n notification) {
 
 func (c *conversation) handleRequest(msg rpcMessage, n notification) {
 	switch msg.Method {
+	case "item/tool/call":
+		c.toolCall(msg, n)
 	case "item/fileChange/requestApproval":
+		// Native file approval can rerun with elevated sandbox permissions.
+		if c.runner != nil {
+			_ = c.respond(msg.ID, "decline")
+			return
+		}
 		key := itemKey{n.ThreadID, n.TurnID, n.ItemID}
 		if c.pending != nil && c.pending.key == key {
 			sameRPC := string(c.pending.rpcID) == string(msg.ID)
@@ -254,23 +272,9 @@ func (c *conversation) handleRequest(msg rpcMessage, n notification) {
 			return
 		}
 		c.seen[key] = true
-		c.rpcID++
-		id := "codex-" + strconv.FormatInt(c.rpcID, 10)
-		preview, ok := reviewableChange(c.dir, change, id)
-		if !ok {
+		if !c.requestPatch(msg.ID, key, change, false) {
 			_ = c.respond(msg.ID, "decline")
-			return
 		}
-		p := &permission{id: id, rpcID: msg.ID, key: key, change: change, preview: preview}
-		p.timer = time.AfterFunc(45*time.Second, func() {
-			c.mu.Lock()
-			defer c.mu.Unlock()
-			if c.pending == p {
-				c.invalidate("expired")
-			}
-		})
-		c.pending = p
-		c.emit(drivers.Event{Type: "approval.requested", Approval: &preview})
 	case "item/commandExecution/requestApproval":
 		_ = c.respond(msg.ID, "decline")
 	case "item/permissions/requestApproval":
@@ -280,4 +284,24 @@ func (c *conversation) handleRequest(msg rpcMessage, n notification) {
 	default:
 		_ = c.queue(map[string]any{"id": msg.ID, "error": map[string]any{"code": -32601, "message": "Unsupported request"}})
 	}
+}
+
+func (c *conversation) requestPatch(rpcID json.RawMessage, key itemKey, change fileChange, dynamic bool) bool {
+	c.rpcID++
+	id := "codex-" + strconv.FormatInt(c.rpcID, 10)
+	preview, ok := reviewableChange(c.dir, change, id)
+	if !ok {
+		return false
+	}
+	p := &permission{id: id, rpcID: rpcID, key: key, change: change, preview: preview, dynamic: dynamic}
+	p.timer = time.AfterFunc(45*time.Second, func() {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if c.pending == p {
+			c.invalidate("expired")
+		}
+	})
+	c.pending = p
+	c.emit(drivers.Event{Type: "approval.requested", Approval: &preview})
+	return true
 }

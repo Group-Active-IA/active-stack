@@ -114,3 +114,74 @@ it("keeps the conversation reduced while an approval is pending so the decision 
   // The side panel holding Approve/Reject is hidden while expanded, so expansion must not stick.
   expect(screen.getByRole("button", {name: "Ampliar conversación"}).getAttribute("aria-expanded")).toBe("false");
 });
+
+it.each([
+  {tier: "estricto", fallback: true, broadPermissions: false, label: "Estricto"},
+  {tier: "balanceado", fallback: false, broadPermissions: true, label: "Balanceado"},
+  {tier: "bypass", fallback: false, broadPermissions: true, label: "Bypass (con sandbox)"},
+])("presents the effective profile $tier and its permissions", async ({tier, fallback, broadPermissions, label}) => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+    events: [], running: true, dropped: false,
+    details: {permissionTier: tier, permissionFallback: fallback, broadPermissions},
+    // A Bypass session must never offer a confirmation, even if there is a stale pending frame.
+    pending: tier === "bypass" ? {
+      id: "stale", operation: "edit", path: "work.md", before: "Antes", after: "Después",
+      expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    } : undefined,
+  })));
+  render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+    perfil={{chat: true, approvals: true, diff: true}}
+    sesion={{kind: "chat", id: "chat", projectId: "project", agent: "codex", agentName: "Codex",
+      directory: "/project/worktree", running: true}}
+    onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+
+  const heading = screen.getByRole("heading", {name: "Conversación"}).closest("header")!;
+  expect(await within(heading).findByText(label)).toBeDefined();
+  expect(Boolean(screen.queryByText(/se aplicó Estricto porque/i))).toBe(fallback);
+  expect(Boolean(screen.queryByText(/puede escribir en la carpeta de esta sesión sin pedir confirmación/i))).toBe(broadPermissions);
+  expect(screen.queryByRole("button", {name: "Aprobar"})).toBeNull();
+  expect(screen.queryByRole("button", {name: "Revisar permiso pendiente"})).toBeNull();
+  fireEvent.click(screen.getByRole("tab", {name: "Detalles"}));
+  const details = within(screen.getByRole("tabpanel", {name: "Detalles"}));
+  expect(details.getByText(label)).toBeDefined();
+  expect(details.getByText("/project/worktree")).toBeDefined();
+});
+
+it("updates one command entry with its actual output, exit code and blocked reason", async () => {
+  const command = {id: "git", command: "git status", directory: "/project/worktree"};
+  let finishCommand = () => {};
+  const completion = new Promise<void>(resolve => { finishCommand = resolve; });
+  vi.stubGlobal("fetch", vi.fn(async (route: string) => {
+    if (route.includes("after=1")) await completion;
+    return Response.json({
+      running: true, dropped: false,
+      hasMore: route.includes("after=0"),
+      events: route.includes("after=0") ? [
+        {sequence: 1, type: "command.started", command: {...command, status: "inProgress"}},
+      ] : route.includes("after=1") ? [
+        {sequence: 2, type: "command.completed", command: {
+          ...command, status: "completed", exitCode: 0, output: "<img src=fixture>\nOn branch feature", truncated: true,
+        }},
+        {sequence: 3, type: "command.completed", command: {
+          ...command, id: "blocked", command: "git fetch", status: "declined", reason: "sandbox",
+        }},
+      ] : [],
+    });
+  }));
+  render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+    sesion={{kind: "chat", id: "chat", projectId: "project", agent: "codex", agentName: "Codex",
+      directory: "/project/worktree", running: true}}
+    onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+
+  const log = within(await screen.findByRole("log", {name: "Conversación"}));
+  expect(await log.findByText("En ejecución")).toBeDefined();
+  finishCommand();
+  expect(await log.findByText("Código de salida 0")).toBeDefined();
+  expect(log.getAllByText("git status")).toHaveLength(1);
+  expect(log.getByText("Salida truncada")).toBeDefined();
+  expect(log.getByText(/<img src=fixture>/)).toBeDefined();
+  expect(log.queryByRole("img")).toBeNull();
+  expect(log.getByText("git fetch")).toBeDefined();
+  expect(log.getByText(/El comando requería salir del sandbox/i)).toBeDefined();
+  expect(log.queryByText("En ejecución")).toBeNull();
+});
