@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { fetchAPI } from "../generic/api";
 import { claveIdentidadTrabajo, type TrabajoDatos } from "./Trabajo";
 import { ObjetivoSesion } from "./ObjetivoSesion";
@@ -66,7 +66,7 @@ function PanelTerminal({sesion, visible, suspendida, historial, alParar}: {
   </section>;
 }
 
-export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: string; chatId?: string; fichaId?: string}) {
+export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projectId: string; chatId?: string; fichaId?: string; contexto?: ReactNode}) {
   const { t } = useIdioma();
   const [objetivo, setObjetivo] = useState(() => leerObjetivo(projectId));
   const [desdeObjetivo, setDesdeObjetivo] = useState(false);
@@ -409,11 +409,14 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
         <Boton onClick={() => {setDesdeObjetivo(false); setMostrando(false);}} disabled={ocupado}>{t("accion.cancelar")}</Boton>
       </div>
     </form>}
-    {seleccionada?.directory && (seleccionada.directory !== workspace?.directory
-      ? <p className={estilos.rutaSesion}>
-        {t("sesiones.carpeta")} <strong>{seleccionada.directory}{seleccionada.branch ? ` · ${seleccionada.branch}` : ""}</strong>
-      </p>
-      : seleccionada.branch && <p className={estilos.rutaSesion}>{t("comun.rama")} <strong>{seleccionada.branch}</strong></p>)}
+    {seleccionada && <dl className={estilos.franja} aria-label={t("contexto.etiqueta")}>
+      {contexto}
+      <div><dt>{t("contexto.estado")}</dt><dd>{seleccionada.running ? t("sesiones.activa") : t("sesiones.terminada")}</dd></div>
+      <div><dt>{t("contexto.rama")}</dt><dd>{seleccionada.branch ?? t("contexto.sinDato")}</dd></div>
+      <div><dt>{t("contexto.espacio")}</dt><dd>{seleccionada.isolated ? t("contexto.espacioWorktree") : t("contexto.espacioProyecto")}</dd></div>
+    </dl>}
+    {seleccionada?.directory && seleccionada.directory !== workspace?.directory &&
+      <p className={estilos.rutaSesion}>{t("sesiones.carpeta")} <strong>{seleccionada.directory}</strong></p>}
     {lista.map(s => s.kind === "chat" && visitadas.has(s.id) && <ChatAgente key={s.id} sesion={s} perfil={perfiles[s.agent]}
       visible={s.id === actual} suspendida={s.id === cerrandoId}
       initialMessage={borradorObjetivo?.id === s.id ? borradorObjetivo.texto : undefined} onSendInitial={() => {

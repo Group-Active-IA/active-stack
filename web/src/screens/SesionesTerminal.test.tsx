@@ -162,13 +162,15 @@ it("checks which nearby tabs are still active before moving the selection", asyn
   expect((await screen.findByRole("button", {name:"Active · 2"})).getAttribute("aria-pressed")).toBe("true");
 });
 
-it("does not repeat the project folder when the session runs in it, only the branch", async () => {
+it("shows the context strip and does not repeat the project folder when the session runs in it", async () => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json({
     ...vista, workspace:{directory:"/fixture", branch:"main", shared:1, createAllowed:true},
     sessions:[{...sesion, directory:"/fixture", branch:"main"}],
   })));
   render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
-  expect(await screen.findByText((_, nodo) => nodo?.tagName === "P" && nodo.textContent === "Rama main")).toBeDefined();
+  const contexto = await screen.findByLabelText("Contexto de la sesión");
+  expect(contexto.textContent).toContain("Rama" + "main");
+  expect(contexto.textContent).toContain("Carpeta del proyecto");
   expect(screen.queryByText((_, nodo) => nodo?.tagName === "P" && nodo.textContent?.startsWith("Carpeta") === true)).toBeNull();
 });
 
@@ -188,7 +190,8 @@ it("warns about a shared folder and confirms an isolated worktree without changi
   expect(screen.getByText("El worktree y la rama se conservan al cerrar la sesión.")).toBeDefined();
   expect(fetcher).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole("button", {name:"Abrir sesión"}));
-  expect(await screen.findByText(/\/worktrees\/fixture · active-stack\/gui-fixture/)).toBeDefined();
+  expect((await screen.findAllByText("/worktrees/fixture")).length).toBeGreaterThan(0);
+  expect(screen.getByLabelText("Contexto de la sesión").textContent).toContain("active-stack/gui-fixture");
   expect(fetcher).toHaveBeenCalledWith("/api/v1/sessions", expect.objectContaining({
     method:"POST", body:JSON.stringify({
       projectId:"project", agent:"codex", directoryChoice:"isolated", allowShared:false, columns:74, rows:29,

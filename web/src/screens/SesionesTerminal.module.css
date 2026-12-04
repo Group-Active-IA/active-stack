@@ -170,3 +170,18 @@
   align-content: start;
   gap: var(--as-space-4);
 }
+
+.franja {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--as-space-2) var(--as-space-6);
+  margin: 0;
+  padding: var(--as-space-3) var(--as-space-4);
+  border: 1px solid var(--as-color-line);
+  border-radius: var(--as-radius-md);
+  background: var(--as-color-surface);
+}
+
+.franja > div { min-width: 0; }
+.franja dt { color: var(--as-color-text-muted); font-size: var(--as-text-sm); }
+.franja dd { margin: 0; overflow-wrap: anywhere; font-weight: var(--as-weight-medium); }
