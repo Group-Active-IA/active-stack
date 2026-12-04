@@ -63,6 +63,9 @@ type Session struct {
 	Running   bool     `json:"running"`
 	Archived  bool     `json:"archived"`
 	WorkItem  WorkItem `json:"workItem,omitzero"`
+	// AgentSessionID is the agent's own conversation id (Claude terminals only). It
+	// is not a credential: it lets the same conversation be resumed later.
+	AgentSessionID string `json:"agentSessionId,omitempty"`
 	// StartedAt (unix ms) and Seq (1-based, per project, never reused while the
 	// GUI runs) give tabs a stable order and name.
 	StartedAt int64 `json:"startedAt,omitempty"`
@@ -255,7 +258,11 @@ func validSessionModel(agent, model string) bool {
 	return model == "" || slices.Contains(preferences.Models(agent), model)
 }
 
-func (m *Manager) start(projectID, agent, mode string, args []string, choice DirectoryChoice, allowShared bool, size Size, item *WorkItem, model string, shareClaudeQuota bool) (Session, error) {
+func (m *Manager) start(projectID, agent, mode string, args []string, choice DirectoryChoice, allowShared bool, size Size, item *WorkItem, model string, shareClaudeQuota bool, opts ...startOption) (Session, error) {
+	var option startOptions
+	for _, apply := range opts {
+		apply(&option)
+	}
 	program, ok := m.programs[agent]
 	modeAllowed := mode == "" || mode == "SDD" || mode == "ODD" || (mode == ModeFoundation && len(args) != 0)
 	if size == (Size{}) {
@@ -293,7 +300,11 @@ func (m *Manager) start(projectID, agent, mode string, args []string, choice Dir
 		return Session{}, ErrBusy
 	}
 	directory := root.Name()
-	if choice == DirectoryCurrent && !allowShared && m.countInDirectory(directory) != 0 {
+	resumed := option.resume
+	if resumed != nil {
+		directory = resumed.directory
+	}
+	if choice == DirectoryCurrent && !allowShared && (resumed == nil || !resumed.record.Isolated) && m.countInDirectory(directory) != 0 {
 		return Session{}, ErrSharedDirectory
 	}
 	var quotaSettings string
@@ -312,7 +323,9 @@ func (m *Manager) start(projectID, agent, mode string, args []string, choice Dir
 	}
 	var tree *ownedWorktree
 	var branch string
-	if choice == DirectoryIsolated {
+	if resumed != nil {
+		branch = resumed.record.Branch
+	} else if choice == DirectoryIsolated {
 		tree, err = m.workspacePolicy.create(directory, id)
 		if err != nil {
 			return Session{}, ErrUnavailable
@@ -327,6 +340,16 @@ func (m *Manager) start(projectID, agent, mode string, args []string, choice Dir
 		}
 		if model != "" {
 			args = []string{"--model", model}
+		}
+	}
+	agentSessionID := ""
+	if agent == claudeAgentID && program.Bin != "" {
+		if resumed != nil {
+			agentSessionID = resumed.record.AgentSessionID
+		} else if agentSessionID, err = newUUID(); err != nil {
+			return Session{}, ErrUnavailable
+		} else {
+			args = append(args, "--session-id", agentSessionID)
 		}
 	}
 	if shareClaudeQuota {
@@ -346,11 +369,18 @@ func (m *Manager) start(projectID, agent, mode string, args []string, choice Dir
 			m.seqs[projectID] = max(m.seqs[projectID], previous.Seq)
 		}
 	}
-	m.seqs[projectID]++
+	if resumed == nil {
+		m.seqs[projectID]++
+	}
 	info := Session{
 		StartedAt: time.Now().UnixMilli(), Seq: m.seqs[projectID],
 		ID: id, ProjectID: projectID, Directory: directory, Agent: agent, AgentName: program.Name,
 		Mode: mode, Model: model, Running: true, Branch: branch, Isolated: tree != nil, WorkItem: workItem,
+		AgentSessionID: agentSessionID,
+	}
+	if resumed != nil {
+		info.Isolated = resumed.record.Isolated
+		info.Seq, info.StartedAt = resumed.record.Seq, resumed.record.StartedAt
 	}
 	if m.store != nil {
 		_ = m.store.Record(info)

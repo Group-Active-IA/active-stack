@@ -40,7 +40,7 @@ func TestTerminalUsesSavedModelOnlyForMatchingAgent(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if args := <-captured; !slices.Equal(args, test.args) {
+		if args := <-captured; !slices.Equal(withoutSessionID(args), test.args) {
 			t.Fatalf("args for %s = %v", test.agent, args)
 		}
 		if err := manager.Stop(out.ID); err != nil {
@@ -95,7 +95,7 @@ func TestSessionModelOptionsAndTerminalOverride(t *testing.T) {
 			t.Fatal("invalid model reached terminal launch")
 		}
 		if tc.wantStatus == http.StatusOK && (!strings.Contains(reply.Body.String(), `"model":"opus"`) ||
-			!slices.Equal(launchArgs, []string{"--model", "opus"})) {
+			!slices.Equal(withoutSessionID(launchArgs), []string{"--model", "opus"})) {
 			t.Fatalf("terminal model %s args %v", reply.Body, launchArgs)
 		}
 	}

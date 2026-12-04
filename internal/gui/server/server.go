@@ -255,6 +255,7 @@ func (s *Server) routes() []route {
 			route{http.MethodPost, "/api/v1/sessions/stop", false, s.terminals},
 			route{http.MethodGet, "/api/v1/sessions/delivery", false, s.terminals},
 			route{http.MethodPost, "/api/v1/sessions/link", false, s.terminals},
+			route{http.MethodPost, "/api/v1/sessions/resume", false, s.terminals},
 			route{http.MethodPost, "/api/v1/sessions/forget", false, s.terminals},
 			route{http.MethodPost, "/api/v1/sessions/content", false, s.terminals},
 			route{http.MethodPost, "/api/v1/sessions/erase", false, s.terminals},

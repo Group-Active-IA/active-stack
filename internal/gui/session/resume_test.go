@@ -1,0 +1,78 @@
+package session
+
+import (
+	"net/http"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// withoutSessionID drops the conversation id that every Claude terminal now
+// receives, so tests can keep asserting the rest of the command line.
+func withoutSessionID(args []string) []string {
+	if i := slices.Index(args, "--session-id"); i >= 0 && i+1 < len(args) {
+		return slices.Concat(args[:i], args[i+2:])
+	}
+	return args
+}
+
+func TestClaudeTerminalGetsSessionIDAndResumesInPlace(t *testing.T) {
+	store := NewContentStore(t.TempDir())
+	project := strings.Repeat("a", 32)
+	bin, _ := os.Executable()
+	dir := t.TempDir()
+	m := NewManager(registeredHistory{dir, project}, []Program{{ID: "claude", Name: "Claude", Bin: bin}}, store)
+	t.Cleanup(m.Close)
+	var launched [][]string
+	m.startProcess = func(_ string, args []string, _ string, _, _ uint16) (process, error) {
+		launched = append(launched, slices.Clone(args))
+		return &workspaceProcess{closed: make(chan struct{})}, nil
+	}
+	first, err := m.Start(project, "claude", "ODD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !agentSessionPattern.MatchString(first.AgentSessionID) || !slices.Contains(launched[0], "--session-id") ||
+		!slices.Contains(launched[0], first.AgentSessionID) {
+		t.Fatalf("first launch args %v, session %+v", launched[0], first)
+	}
+	sessionPost(t, m, "/api/v1/sessions/resume", map[string]any{"projectId": project, "id": first.ID, "columns": 80, "rows": 24}, http.StatusConflict)
+	sessionPost(t, m, "/api/v1/sessions/stop", map[string]any{"projectId": project, "id": first.ID}, http.StatusNoContent)
+	sessionPost(t, m, "/api/v1/sessions/resume", map[string]any{"projectId": project, "id": first.ID, "columns": 80, "rows": 24}, http.StatusOK)
+	if len(launched) != 2 || launched[1][0] != "--resume" || launched[1][1] != first.AgentSessionID {
+		t.Fatalf("resume args: %v", launched)
+	}
+	list := m.List(project)
+	var live []Session
+	for _, s := range list {
+		if !s.Archived || s.Running {
+			live = append(live, s)
+		}
+	}
+	if len(live) != 1 || live[0].ID == first.ID || live[0].Seq != first.Seq || live[0].AgentSessionID != first.AgentSessionID || !live[0].Running {
+		t.Fatalf("resumed tab must replace the old one and keep its number: %+v", list)
+	}
+}
+
+func TestResumeRefusesWhatIsNotAClaudeTerminalWithAnID(t *testing.T) {
+	m, project := terminalLifecycleFixture(t, nil)
+	m.startProcess = func(string, []string, string, uint16, uint16) (process, error) {
+		return &workspaceProcess{closed: make(chan struct{})}, nil
+	}
+	s, _ := m.Start(project, "fixture", "")
+	sessionPost(t, m, "/api/v1/sessions/stop", map[string]any{"projectId": project, "id": s.ID}, http.StatusNoContent)
+	sessionPost(t, m, "/api/v1/sessions/resume", map[string]any{"projectId": project, "id": s.ID}, http.StatusBadRequest)
+	sessionPost(t, m, "/api/v1/sessions/resume", map[string]any{"projectId": project, "id": strings.Repeat("e", 32)}, http.StatusNotFound)
+}
+
+func TestResumeDirectoryOnlyAcceptsProjectOrOwnedWorktree(t *testing.T) {
+	m, project := terminalLifecycleFixture(t, nil)
+	other := t.TempDir()
+	if _, err := m.resumeDirectory(project, Session{ID: strings.Repeat("b", 32), Directory: other}); err == nil {
+		t.Fatal("a folder outside the project must be refused")
+	}
+	if _, err := m.resumeDirectory(project, Session{ID: strings.Repeat("b", 32), Directory: other, Isolated: true}); err == nil {
+		t.Fatal("an isolated record pointing outside the managed worktrees must be refused")
+	}
+}

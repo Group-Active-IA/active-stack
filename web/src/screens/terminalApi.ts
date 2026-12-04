@@ -34,6 +34,7 @@ export interface SesionTerminal {
   isolated?: boolean;
   archived?: boolean;
   seq?: number;
+  agentSessionId?: string;
 }
 interface VistaTerminal {
   supported: boolean;
@@ -87,6 +88,8 @@ export const terminalAPI = {
   entrega: (projectId: string, id: string, signal: AbortSignal) =>
     pedir<EntregaSesion>(`/delivery?${new URLSearchParams({projectId,id})}`, {signal}),
   vincular: (projectId: string, id: string, workItem: UnidadTrabajo) => enviar<void>("/link", {projectId, id, workItem}),
+  reanudar: (projectId: string, id: string, size: TamanoTerminal) =>
+    enviar<SesionTerminal>("/resume", {projectId, id, ...size}),
   detener: (projectId: string, id: string) => enviar<void>("/stop", {projectId,id}),
   cerrar: (projectId: string, id: string) => enviar<void>("/forget", {projectId,id}).catch(error => {
     if (!(error instanceof ErrorSesionAusente)) throw error;

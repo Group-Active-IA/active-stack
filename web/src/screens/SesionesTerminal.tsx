@@ -293,6 +293,19 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
     } finally { setOcupado(false); }
   }
 
+  // Relanza la misma conversación de Claude en su carpeta; la pestaña vieja se reemplaza.
+  async function reanudar(s: SesionTerminal) {
+    if (ocupado) return;
+    setOcupado(true); setError(false);
+    try {
+      const size = await medirTerminal(medida.current);
+      const nueva = await terminalAPI.reanudar(proyecto, s.id, size);
+      setLista(actuales => (actuales ?? []).filter(x => x.id !== s.id));
+      setVisitadas(anteriores => new Set([...anteriores].filter(id => id !== s.id)));
+      incorporar(nueva);
+    } catch { setError(true); } finally { setOcupado(false); }
+  }
+
   async function abrir() {
     if (ocupado || !agente || consultandoSeleccionCodex) return;
     const solicitud = {agente, workItem: desdeObjetivo ? ficha : undefined,
@@ -469,6 +482,11 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
     {seleccionada && <dl className={estilos.franja} aria-label={t("contexto.etiqueta")}>
       {contexto}
       <div><dt>{t("contexto.estado")}</dt><dd>{seleccionada.running ? t("sesiones.activa") : t("sesiones.terminada")}</dd></div>
+      {seleccionada.kind !== "chat" && !seleccionada.running && seleccionada.agent === "claude" && seleccionada.agentSessionId &&
+        <div><dt>{t("sesiones.reanudar")}</dt><dd>
+          <Boton tamano="sm" disabled={ocupado} title={t("sesiones.reanudarAyuda")} aria-label={t("sesiones.reanudarAccion")}
+            onClick={() => void reanudar(seleccionada)}>{t("sesiones.reanudarBoton")}</Boton>
+        </dd></div>}
       <div><dt>{t("contexto.rama")}</dt><dd>{seleccionada.branch ?? t("contexto.sinDato")}</dd></div>
       {seleccionada.workItem && <div><dt>{t("panelSesion.ficha")}</dt><dd>{seleccionada.workItem.id} · {seleccionada.workItem.title}</dd></div>}
       {modoSesion && <div><dt>{t("panelSesion.modo")}</dt><dd>{modoSesion === "foundation" ? t("panelSesion.fundacion") : modoSesion}{fuenteModo && <span className={estilos.secundarioFranja}> · {fuenteModo}</span>}</dd></div>}

@@ -280,3 +280,20 @@ it("sin modo confirmado dice que se decide durante el trabajo", async () => {
   render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
   expect(await screen.findByText("Se decide durante el trabajo (active-delivery)")).toBeDefined();
 });
+
+it("reanuda una conversación de Claude detenida y reemplaza su pestaña", async () => {
+  const vieja = {...sesion, id:"vieja", agent:"claude", agentName:"Claude Code", running:false, agentSessionId:"11111111-2222-4333-8444-555555555555", seq:3};
+  const nueva = {...vieja, id:"nueva", running:true};
+  const fetcher = vi.fn(async (route: string, _opciones?: RequestInit) => {
+    if (route.endsWith("/resume")) return Response.json(nueva);
+    return Response.json({...vista, sessions:[vieja]});
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  fireEvent.click(await screen.findByRole("button", {name:"Reanudar la conversación de esta sesión"}));
+  expect(await screen.findByRole("button", {name:"Claude Code · 3"})).toBeDefined();
+  expect(screen.queryByRole("button", {name:"Reanudar la conversación de esta sesión"})).toBeNull();
+  const llamada = fetcher.mock.calls.find(([ruta]) => String(ruta).endsWith("/resume"))!;
+  expect(JSON.parse(String(llamada[1]?.body))).toMatchObject({projectId:"project", id:"vieja"});
+  expect(screen.getAllByRole("button", {name:/^Claude Code · 3$/})).toHaveLength(1);
+});

@@ -1,6 +1,6 @@
 # Propuesta M9: ciclo de vida de las sesiones
 
-> **Estado (2026-12-04):** fases 1 y 2 **aprobadas e implementadas** (rutas `/sessions/stop`, `/sessions/forget` y `/chat/stop`, `/chat/forget`; `close` queda como alias; `startedAt` y `seq` por proyecto; la X detiene y luego olvida con confirmación). Fase 3 **aprobada e implementada en su parte necesaria** (ver «Resultado de la fase 3»). Fase 4 sigue **pendiente de aprobación**. Propuesta original `[revisar]`. **Governance ALTA**: toca el backend de sesiones y datos guardados en el equipo del usuario. **No se escribió código.** Cada fase se implementa solo cuando el responsable la apruebe. Lo no decidido lleva `(TBD)`.
+> **Estado (2026-12-04):** fases 1 y 2 **aprobadas e implementadas** (rutas `/sessions/stop`, `/sessions/forget` y `/chat/stop`, `/chat/forget`; `close` queda como alias; `startedAt` y `seq` por proyecto; la X detiene y luego olvida con confirmación). Fase 3 **aprobada e implementada en su parte necesaria** (ver «Resultado de la fase 3»). Fase 4 **aprobada solo para la terminal de Claude** (ver «Resultado de la fase 4»); el chat sigue efímero. Propuesta original `[revisar]`. **Governance ALTA**: toca el backend de sesiones y datos guardados en el equipo del usuario. **No se escribió código.** Cada fase se implementa solo cuando el responsable la apruebe. Lo no decidido lleva `(TBD)`.
 
 ## 1. Qué pasa hoy (verificado en el código)
 
@@ -83,3 +83,9 @@ Por eso la fase 3 se redujo a lo que de verdad faltaba, sin campos ni formatos n
 - No se agregaron `status`, `title` ni `agentSessionId`: `status` no aporta (siempre es «detenida» al leer) y `agentSessionId` pertenece a la fase 4.
 
 Queda como decisión del responsable (D1 revisada): hoy los metadatos se guardan siempre y no hay forma de desactivarlo salvo olvidar cada sesión. **(TBD)** si se quiere un interruptor.
+
+## 7. Resultado de la fase 4 (2026-12-04): reanudar la terminal de Claude
+
+**Spike con el binario real (Claude Code 2.1.335, `--print`):** `--session-id <uuid>` fija el id al lanzar; `--resume <uuid>` recuerda la conversación (devolvió el dato de la primera llamada), también desde una subcarpeta. El comportamiento en la terminal interactiva se cubre por la misma bandera pero **no se probó a mano** (TBD, verificación manual).
+
+**Implementado.** Toda terminal de Claude se lanza con `--session-id` y el id queda en el registro (`agentSessionId`, no es una credencial). `POST /api/v1/sessions/resume` relanza `claude --resume <id>` (con el modelo guardado) **solo** si la sesión está detenida, es de Claude y tiene id válido, y la carpeta es la del proyecto o el worktree que esta aplicación creó para esa sesión. La pestaña vieja se reemplaza y conserva su número. No mantiene procesos vivos al cerrar la GUI. **Fuera de alcance:** Codex (el id no se puede fijar al lanzar, `codex resume` queda TBD) y el chat (persistir conversaciones es una decisión de privacidad aparte).
