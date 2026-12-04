@@ -29,6 +29,14 @@ type FoundationPhase struct {
 	Variants []string `json:"variants"`
 	Action   *string  `json:"action"`
 	Status   string   `json:"status,omitempty"`
+
+	Variant     string               `json:"variant,omitempty"`
+	Display     string               `json:"display"`
+	BlockedBy   []string             `json:"blockedBy"`
+	Artifacts   []FoundationArtifact `json:"artifacts"`
+	Drift       bool                 `json:"drift,omitempty"`
+	Unrecorded  bool                 `json:"unrecorded,omitempty"`
+	Requestable bool                 `json:"requestable"`
 }
 
 type FoundationAgent struct {
@@ -38,12 +46,14 @@ type FoundationAgent struct {
 }
 
 type FoundationView struct {
-	SchemaVersion int               `json:"schemaVersion"`
-	Status        string            `json:"status"`
-	Version       int               `json:"version,omitempty"`
-	Step          string            `json:"step,omitempty"`
-	Phases        []FoundationPhase `json:"phases"`
-	Agents        []FoundationAgent `json:"agents"`
+	SchemaVersion int                `json:"schemaVersion"`
+	Status        string             `json:"status"`
+	Version       int                `json:"version,omitempty"`
+	Step          string             `json:"step,omitempty"`
+	Phases        []FoundationPhase  `json:"phases"`
+	Agents        []FoundationAgent  `json:"agents"`
+	Route         string             `json:"route"`
+	Progress      FoundationProgress `json:"progress"`
 }
 
 type foundationSessions interface {
@@ -178,10 +188,16 @@ func (f *Foundation) View(project string) (FoundationView, error) {
 		add(phase)
 	}
 
-	return FoundationView{
+	view := FoundationView{
 		SchemaVersion: 1, Status: state.Status, Version: state.Version, Step: state.Step,
 		Phases: order, Agents: f.agentsView(),
-	}, nil
+	}
+	inPlan := make(map[string]bool)
+	for _, recorded := range state.Phases {
+		inPlan[recorded.ID] = true
+	}
+	f.applyFoundationState(root, &view, inPlan)
+	return view, nil
 }
 
 type FoundationRequest struct {
@@ -217,11 +233,22 @@ func (f *Foundation) Request(project string, request FoundationRequest) (Foundat
 	}
 	selected := slices.IndexFunc(view.Phases, func(p FoundationPhase) bool { return p.ID == request.Phase })
 	agent := slices.IndexFunc(view.Agents, func(a FoundationAgent) bool { return a.ID == request.Agent })
-	if selected < 0 || agent < 0 || view.Phases[selected].Action == nil {
+	action := ""
+	switch {
+	case agent < 0:
 		return FoundationLaunch{}, ErrProjectInput
+	case request.Phase == "init":
+		// The orchestrator itself asks route and plan; the GUI never decides them.
+		action = "init"
+	case selected < 0 || view.Phases[selected].Action == nil:
+		return FoundationLaunch{}, ErrProjectInput
+	case !view.Phases[selected].Requestable:
+		return FoundationLaunch{}, ErrProjectBlocked
+	default:
+		action = *view.Phases[selected].Action
 	}
 	launch := FoundationLaunch{
-		Command:    foundationPrompt(request.Agent, *view.Phases[selected].Action),
+		Command:    foundationPrompt(request.Agent, action),
 		Launchable: view.Agents[agent].Launchable && view.Status != "unsupported",
 	}
 	if !request.Confirmed {

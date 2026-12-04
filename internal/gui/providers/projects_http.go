@@ -238,6 +238,8 @@ func writeProjectReply(w http.ResponseWriter, status int, payload any, err error
 			status, code = http.StatusBadRequest, "invalid"
 		case errors.Is(err, ErrProjectUnavailable):
 			status, code = http.StatusNotFound, "unavailable"
+		case errors.Is(err, ErrProjectBlocked):
+			status, code = http.StatusConflict, "blocked"
 		case errors.Is(err, ErrProjectExists):
 			status, code = http.StatusConflict, "exists"
 		case errors.Is(err, ErrProjectGit):
