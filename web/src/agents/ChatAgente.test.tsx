@@ -96,7 +96,10 @@ it("opens the existing approval in Action from Details and sends only one decisi
   expect(fetcher.mock.calls.filter(([route]) => route.endsWith("/decision"))).toHaveLength(1);
 });
 
-it("keeps the conversation reduced while an approval is pending so the decision stays reachable", async () => {
+it("keeps the session panel in view while an approval is pending, even if it was hidden", async () => {
+  localStorage.setItem("active-stack.grilla.chat.project", JSON.stringify({
+    layout: [{i: "conversacion", x: 0, y: 0, w: 8, h: 14}, {i: "sesion", x: 8, y: 0, w: 4, h: 14}], ocultos: ["sesion"],
+  }));
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({
     events: [], running: true, dropped: false,
     pending: {id: "review", operation: "edit", path: "work.md", before: "Antes", after: "Después",
@@ -109,8 +112,6 @@ it("keeps the conversation reduced while an approval is pending so the decision 
     onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
 
   await screen.findByRole("button", {name: "Revisar permiso pendiente"});
-  const ampliar = screen.getByRole("button", {name: "Ampliar conversación"});
-  fireEvent.click(ampliar);
-  // The side panel holding Approve/Reject is hidden while expanded, so expansion must not stick.
-  expect(screen.getByRole("button", {name: "Ampliar conversación"}).getAttribute("aria-expanded")).toBe("false");
+  expect(await screen.findByRole("region", {name: "Información de la sesión"})).toBeDefined();
+  expect(screen.queryByRole("button", {name: "Ocultar Información de la sesión"})).toBeNull();
 });

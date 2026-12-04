@@ -221,8 +221,6 @@ export const en: Diccionario = {
   "chat.detener": "Interrupt",
   "chat.perdidos": "Part of the earlier conversation is no longer available.",
   "chat.permiso": "Review pending permission",
-  "chat.ampliar": "Expand conversation",
-  "chat.reducir": "Reduce conversation",
   "chat.vacio": "There are no messages yet.",
   "chat.placeholder": "Ask the agent…",
   "chat.teclado": "Enter to send · Shift + Enter for a new line",

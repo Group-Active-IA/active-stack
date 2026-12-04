@@ -13,6 +13,8 @@ export interface Bloque {
   celda: Omit<Celda, "i">;
   // Un bloque ocultable se desmonta al ocultarlo: no usar en chat ni terminal.
   ocultable?: boolean;
+  // Fuerza el bloque a la vista aunque esté oculto (p. ej. una decisión pendiente).
+  siempreVisible?: boolean;
 }
 
 const ALTO_FILA = 32;
@@ -39,8 +41,9 @@ export function GrillaBloques({ clave, bloques }: { clave: string; bloques: Bloq
     try { localStorage.setItem(clave, JSON.stringify(estado)); } catch { /* sin almacenamiento: la disposición dura la visita */ }
   }, [clave, estado]);
 
-  const visibles = bloques.filter(b => !estado.ocultos.includes(b.id));
-  const ocultos = bloques.filter(b => estado.ocultos.includes(b.id));
+  const estaOculto = (b: Bloque) => estado.ocultos.includes(b.id) && !b.siempreVisible;
+  const visibles = bloques.filter(b => !estaOculto(b));
+  const ocultos = bloques.filter(estaOculto);
   const layoutVisible = estado.layout.filter(c => visibles.some(b => b.id === c.i));
 
   function teclas(id: string, e: KeyboardEvent<HTMLElement>) {
@@ -68,7 +71,7 @@ export function GrillaBloques({ clave, bloques }: { clave: string; bloques: Bloq
               onKeyDown={e => teclas(b.id, e)}>
               <h2>{b.titulo}</h2>
             </div>
-            {b.ocultable && <Boton variante="fantasma" tamano="sm" aria-label={t("grilla.ocultar", b.titulo)}
+            {b.ocultable && !b.siempreVisible && <Boton variante="fantasma" tamano="sm" aria-label={t("grilla.ocultar", b.titulo)}
               onClick={() => setEstado(a => ({ ...a, ocultos: [...a.ocultos, b.id] }))}>×</Boton>}
           </div>
           <div className={estilos.contenido}>{b.contenido}</div>

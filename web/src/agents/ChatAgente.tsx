@@ -5,6 +5,7 @@ import { EstadoDecision, PermisoPendiente, PermisosAmplios, type DecisionCambio,
 import { useIdioma } from "../i18n/idioma";
 import { etiquetaEsfuerzo } from "./modelosCodex";
 import { PanelSesion, type ControlPanelSesion } from "../screens/PanelSesion";
+import { GrillaBloques } from "../grilla/GrillaBloques";
 import { Aviso, Boton, Campo, EstadoCarga, Icono } from "../ui";
 import { chatAPI, type DetallesChat, type EventoChat, type PerfilChat, type SesionChat } from "./chatApi";
 import styles from "./ChatAgente.module.css";
@@ -48,14 +49,10 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
   const [error, setError] = useState<"error" | "errorEnvio" | "errorInterrupcion">();
   const [dropped, setDropped] = useState(false);
   const [details, setDetails] = useState<DetallesChat>();
-  const [ampliada, setAmpliada] = useState(false);
   const [datosVisible, setDatosVisible] = useState(true);
   const canEdit = perfil?.approvals && perfil.diff;
   const revisarPermiso = canEdit && !desconectado && approval;
   const parar = useEffectEvent(onStop);
-  // El panel lateral (con Aprobar y Rechazar) queda oculto mientras la conversación está ampliada:
-  // con un permiso pendiente se reduce para que la decisión siga a la vista.
-  useEffect(() => { if (ampliada && revisarPermiso) setAmpliada(false); }, [ampliada, revisarPermiso]);
 
   useEffect(() => {
     if (!visible || suspendida || completa.current) return;
@@ -106,7 +103,7 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
 
   useLayoutEffect(() => {
     if (visible && seguir.current && log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [events, visible, ampliada]);
+  }, [events, visible]);
 
   async function send() {
     if (sending || busy || !message.trim() || !sesion.running || desconectado || !loaded) return;
@@ -121,13 +118,7 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
     finally { setSending(false); }
   }
 
-  return <div className={`${styles.columns} ${ampliada ? styles.expanded : ""}`} hidden={!visible}>
-    <section className={styles.panel}>
-      <header className={styles.heading}>
-        <h2>{t("chat.conversacion")}</h2>
-        <Boton variante="fantasma" tamano="sm" aria-expanded={ampliada} aria-controls={logId}
-          onClick={() => setAmpliada(!ampliada)}>{ampliada ? t("chat.reducir") : t("chat.ampliar")}</Boton>
-      </header>
+  const conversacion = <section className={styles.panel}>
       {!loaded && !desconectado && <EstadoCarga etiqueta={t("chat.carga")} />}
       {desconectado && <div className={styles.actions}>
         <Aviso tono="error">{t("chat.desconectado")}</Aviso>
@@ -186,8 +177,8 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
           <Boton variante="enlace" tamano="sm" onClick={() => panel.current?.enfocarAccion()}>{t("chat.permiso")}</Boton>
         </div> : busy && <p role="status" className={styles.meta}>{t("chat.esperando")}</p>}
       </form>}
-    </section>
-    <PanelSesion sesion={sesion} ref={panel} detalles={[
+    </section>;
+  const detallesSesion = <PanelSesion sesion={sesion} ref={panel} detalles={[
       {etiqueta: t("chat.proveedor"), valor: details?.provider},
       {etiqueta: t("chat.modelo"), valor: details?.model},
       {etiqueta: t("chat.esfuerzo"), valor: details?.effort ? etiquetaEsfuerzo(idioma, details.effort) : undefined},
@@ -200,6 +191,16 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
       {loaded && !desconectado && canEdit && !approval && !resultado && <p>{t("chat.sinPermiso")}</p>}
       {perfil?.authProvider && <p>{t("chat.cuenta", perfil.authProvider)}</p>}
       {!canEdit && <p>{t("chat.lectura")}</p>}
-    </>} />
+    </>} />;
+
+  // La conversación nunca se oculta (perdería su estado); el panel de la sesión sí,
+  // salvo con un permiso pendiente: la decisión tiene que seguir a la vista.
+  const filas = Math.max(14, Math.floor((window.innerHeight - 240) / 42));
+  return <div hidden={!visible}>
+    <GrillaBloques clave={`active-stack.grilla.chat.${projectId}`} bloques={[
+      { id: "conversacion", titulo: t("chat.conversacion"), contenido: conversacion, celda: { x: 0, y: 0, w: 8, h: filas, minW: 4, minH: 8 } },
+      { id: "sesion", titulo: t("panelSesion.panel"), contenido: detallesSesion, celda: { x: 8, y: 0, w: 4, h: filas, minW: 3, minH: 6 },
+        ocultable: true, siempreVisible: Boolean(revisarPermiso) },
+    ]} />
   </div>;
 }

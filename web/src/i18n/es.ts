@@ -219,8 +219,6 @@ export const es = {
   "chat.detener": "Interrumpir",
   "chat.perdidos": "Parte del historial anterior ya no está disponible.",
   "chat.permiso": "Revisar permiso pendiente",
-  "chat.ampliar": "Ampliar conversación",
-  "chat.reducir": "Reducir conversación",
   "chat.vacio": "Todavía no hay mensajes.",
   "chat.placeholder": "Pedile algo al agente…",
   "chat.teclado": "Enter para enviar · Mayús + Enter para una nueva línea",
