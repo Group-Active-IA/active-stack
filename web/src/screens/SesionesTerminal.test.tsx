@@ -162,6 +162,16 @@ it("checks which nearby tabs are still active before moving the selection", asyn
   expect((await screen.findByRole("button", {name:"Active · 2"})).getAttribute("aria-pressed")).toBe("true");
 });
 
+it("does not repeat the project folder when the session runs in it, only the branch", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json({
+    ...vista, workspace:{directory:"/fixture", branch:"main", shared:1, createAllowed:true},
+    sessions:[{...sesion, directory:"/fixture", branch:"main"}],
+  })));
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  expect(await screen.findByText((_, nodo) => nodo?.tagName === "P" && nodo.textContent === "Rama main")).toBeDefined();
+  expect(screen.queryByText((_, nodo) => nodo?.tagName === "P" && nodo.textContent?.startsWith("Carpeta") === true)).toBeNull();
+});
+
 it("warns about a shared folder and confirms an isolated worktree without changing the original", async () => {
   const fetcher = vi.fn().mockResolvedValueOnce(Response.json({
     ...vista, workspace:{directory:"/fixture", branch:"main", shared:1, createAllowed:true},

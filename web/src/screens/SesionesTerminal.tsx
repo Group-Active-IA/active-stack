@@ -409,9 +409,11 @@ export function SesionesTerminal({projectId, chatId, fichaId}: {projectId: strin
         <Boton onClick={() => {setDesdeObjetivo(false); setMostrando(false);}} disabled={ocupado}>{t("accion.cancelar")}</Boton>
       </div>
     </form>}
-    {seleccionada?.directory && <p className={estilos.rutaSesion}>
-      {t("sesiones.carpeta")} <strong>{seleccionada.directory}{seleccionada.branch ? ` · ${seleccionada.branch}` : ""}</strong>
-    </p>}
+    {seleccionada?.directory && (seleccionada.directory !== workspace?.directory
+      ? <p className={estilos.rutaSesion}>
+        {t("sesiones.carpeta")} <strong>{seleccionada.directory}{seleccionada.branch ? ` · ${seleccionada.branch}` : ""}</strong>
+      </p>
+      : seleccionada.branch && <p className={estilos.rutaSesion}>{t("comun.rama")} <strong>{seleccionada.branch}</strong></p>)}
     {lista.map(s => s.kind === "chat" && visitadas.has(s.id) && <ChatAgente key={s.id} sesion={s} perfil={perfiles[s.agent]}
       visible={s.id === actual} suspendida={s.id === cerrandoId}
       initialMessage={borradorObjetivo?.id === s.id ? borradorObjetivo.texto : undefined} onSendInitial={() => {
