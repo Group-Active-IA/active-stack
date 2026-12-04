@@ -53,6 +53,9 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
   const canEdit = perfil?.approvals && perfil.diff;
   const revisarPermiso = canEdit && !desconectado && approval;
   const parar = useEffectEvent(onStop);
+  // El panel lateral (con Aprobar y Rechazar) queda oculto mientras la conversación está ampliada:
+  // con un permiso pendiente se reduce para que la decisión siga a la vista.
+  useEffect(() => { if (ampliada && revisarPermiso) setAmpliada(false); }, [ampliada, revisarPermiso]);
 
   useEffect(() => {
     if (!visible || suspendida || completa.current) return;
