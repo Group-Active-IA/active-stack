@@ -12,20 +12,32 @@
 }
 
 .pestana {
+  --pestana-max: 28rem;
   display: inline-flex;
-  max-width: 100%;
+  max-width: min(100%, var(--pestana-max));
+  border: 1px solid var(--as-color-control-border);
+  border-radius: var(--as-radius-md);
+  background: var(--as-color-surface);
+}
+
+.pestana:has(> button[aria-pressed="true"]) {
+  border-color: var(--as-color-accent);
+  background: var(--as-color-accent-soft);
 }
 
 .pestana > button {
   min-height: var(--as-size-touch);
   overflow-wrap: anywhere;
+  border: 0;
 }
 
 .pestana > button:first-child {
   min-width: 0;
+  flex: 1 1 auto;
+  justify-content: flex-start;
+  text-align: start;
   border-start-end-radius: 0;
   border-end-end-radius: 0;
-  border-inline-end: 0;
 }
 
 .pestana > button:last-child {
@@ -35,11 +47,12 @@
   padding-inline: var(--as-space-2);
   border-start-start-radius: 0;
   border-end-start-radius: 0;
+  border-inline-start: 1px solid var(--as-color-line);
 }
 
 .pestana > button[aria-pressed="true"] {
-  background: var(--as-color-surface-sunken);
-  color: var(--as-color-text);
+  background: var(--as-color-accent-soft);
+  color: var(--as-color-accent-deep);
 }
 
 .estadoSesion {
