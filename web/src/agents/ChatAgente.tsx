@@ -196,11 +196,10 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
 
   // La conversación nunca se oculta (perdería su estado); el panel de la sesión sí,
   // salvo con un permiso pendiente: la decisión tiene que seguir a la vista.
-  const filas = Math.max(14, Math.floor((window.innerHeight - 240) / 42));
   return <div hidden={!visible}>
     <GrillaBloques clave={`active-stack.grilla.chat.${projectId}`} bloques={[
-      { id: "conversacion", titulo: t("chat.conversacion"), contenido: conversacion, celda: { x: 0, y: 0, w: 8, h: filas, minW: 4, minH: 8 } },
-      { id: "sesion", titulo: t("panelSesion.panel"), contenido: detallesSesion, celda: { x: 8, y: 0, w: 4, h: filas, minW: 3, minH: 6 },
+      { id: "conversacion", titulo: t("chat.conversacion"), contenido: conversacion, ancho: 8 },
+      { id: "sesion", titulo: t("panelSesion.panel"), contenido: detallesSesion, ancho: 4,
         ocultable: true, siempreVisible: Boolean(revisarPermiso) },
     ]} />
   </div>;

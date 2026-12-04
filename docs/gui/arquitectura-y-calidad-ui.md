@@ -63,9 +63,9 @@ ui  ←  grilla  ←  arneses/<id>  ←  anfitrión (screens/Sesiones…)
 
 ## 6. Reglas de la grilla
 
-1. **Mover** solo por la barra de título; **redimensionar** por la esquina; **todo con teclado**.
+1. **Mover** arrastrando la barra de título (se acopla a otro lado o se agrupa como pestaña); **redimensionar** por los divisores. Ocultar, mostrar, maximizar y restablecer funcionan con teclado. `(TBD: mover un bloque solo con teclado; dockview no lo trae y hay que construirlo con su API.)`
 2. **Ocultar** desmonta el bloque; **colapsar** deja solo la barra de título y lo mantiene montado. El núcleo no se oculta ni se desmonta; puede colapsarse.
-3. **Maximizar** (doble clic en la barra o su botón) reemplaza a «Ampliar conversación». Escape o el mismo gesto lo devuelve. `(TBD: se agrega en M6.)`
+3. **Maximizar** (botón de la barra de título) reemplaza a «Ampliar conversación»; el mismo botón lo devuelve. Hecho.
 4. Una decisión pendiente (por ejemplo un permiso) **fuerza** el bloque a la vista (`siempreVisible`).
 5. La disposición se versiona en el almacenamiento (`v1`); si cambia el conjunto de bloques, vuelve al diseño por defecto, nunca a uno roto. Siempre hay «Restablecer».
 6. Un bloque jamás se reubica solo por algo que pasa dentro de otro.
@@ -111,7 +111,7 @@ Cambios de tokens aplicados: `--as-size-touch` 44→28 px, `--as-size-control-co
 
 **Hallazgo.** Una grilla libre (react-grid-layout) deja huecos cuando se oculta o se achica un bloque. Las herramientas profesionales (VS Code, JetBrains) no usan una grilla libre: usan **paneles acoplados** (divisiones que siempre suman el 100 %). Si un panel se cierra, sus vecinos lo ocupan; los paneles se redimensionan por divisores, se maximizan y la disposición se guarda. Las vistas de un contenedor se pueden mostrar u ocultar desde un menú y reordenar.
 
-**Regla.** En Sesiones **nunca hay espacio vacío**: ocultar, colapsar o achicar un bloque reparte su espacio entre los vecinos de forma automática. Esto descarta la grilla libre como base. Modelo elegido: `(TBD: dockview, paneles divididos o grilla con relleno; ver la comparación entregada al responsable)`.
+**Regla.** En Sesiones **nunca hay espacio vacío**: ocultar, colapsar o achicar un bloque reparte su espacio entre los vecinos de forma automática. Esto descarta la grilla libre como base. **Modelo elegido (2026-12-04, responsable): dockview** (`dockview-react` 8.11.1, versión exacta), con el aspecto de los tokens `--as-*`. Reemplaza a react-grid-layout.
 
 **Controles.**
 

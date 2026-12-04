@@ -1,82 +1,154 @@
-import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
-import ReactGridLayout, { useContainerWidth } from "react-grid-layout";
-import "react-grid-layout/css/styles.css";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { DockviewReact, type DockviewApi, type DockviewReadyEvent, type IDockviewPanelHeaderProps, type IDockviewPanelProps } from "dockview-react";
+import "dockview-react/dist/styles/dockview.css";
 import { useIdioma } from "../i18n/idioma";
-import { Boton } from "../ui";
-import { COLUMNAS, fusionar, leerEstado, mover, redimensionar, type Celda, type EstadoGrilla } from "./layout";
+import { BotonIcono } from "../ui";
+import { MenuAcciones } from "./MenuAcciones";
 import estilos from "./GrillaBloques.module.css";
 
 export interface Bloque {
   id: string;
   titulo: string;
   contenido: ReactNode;
-  celda: Omit<Celda, "i">;
+  /** Ancho inicial relativo, de 1 a 12. */
+  ancho: number;
   // Un bloque ocultable se desmonta al ocultarlo: no usar en chat ni terminal.
   ocultable?: boolean;
-  // Fuerza el bloque a la vista aunque esté oculto (p. ej. una decisión pendiente).
+  // Lo fuerza a la vista aunque esté oculto (p. ej. una decisión pendiente).
   siempreVisible?: boolean;
 }
 
-const ALTO_FILA = 32;
-
-function leer(clave: string, ids: string[], porDefecto: EstadoGrilla): EstadoGrilla {
-  try { return leerEstado(localStorage.getItem(clave), ids, porDefecto); } catch { return porDefecto; }
+interface Contexto {
+  contenido: Map<string, ReactNode>;
+  ocultables: Set<string>;
+  forzados: Set<string>;
+  ocultar: (id: string) => void;
+}
+const Ctx = createContext<Contexto | null>(null);
+function useCtx() {
+  const c = useContext(Ctx);
+  if (!c) throw new Error("GrillaBloques ausente");
+  return c;
 }
 
-// Contenedor de bloques movibles y redimensionables. Solo se mueve por la barra
-// de título (el contenido, p. ej. xterm, conserva su propio arrastre), y todo
-// se puede hacer con teclado. La disposición se guarda por `clave`.
+function Contenido({ api }: IDockviewPanelProps) {
+  const { contenido } = useCtx();
+  return <div className={estilos.contenido}>{contenido.get(api.id)}</div>;
+}
+
+function Pestana({ api, containerApi }: IDockviewPanelHeaderProps) {
+  const { t } = useIdioma();
+  const { ocultables, forzados, ocultar } = useCtx();
+  const titulo = api.title ?? api.id;
+  const [maximizado, setMaximizado] = useState(api.group.api.isMaximized());
+  useEffect(() => {
+    setMaximizado(api.group.api.isMaximized());
+    const d = containerApi.onDidMaximizedGroupChange(() => setMaximizado(api.group.api.isMaximized()));
+    return () => d.dispose();
+  }, [api, containerApi]);
+
+  return <div className={estilos.pestana}>
+    <span className={estilos.titulo}>{titulo}</span>
+    <span className={estilos.acciones} onPointerDown={e => e.stopPropagation()}>
+      <BotonIcono icono={maximizado ? "restaurar" : "maximizar"} etiqueta={maximizado ? t("grilla.restaurar") : t("grilla.maximizar")}
+        aria-pressed={maximizado}
+        onClick={() => { if (maximizado) api.group.api.exitMaximized(); else api.group.api.maximize(); }} />
+      {ocultables.has(api.id) && !forzados.has(api.id) &&
+        <BotonIcono icono="cerrar" etiqueta={t("grilla.ocultar", titulo)} onClick={() => ocultar(api.id)} />}
+    </span>
+  </div>;
+}
+
+const COMPONENTES = { bloque: Contenido };
+const PESTANAS = { bloque: Pestana };
+
+function idsDe(json: unknown): string[] | null {
+  const paneles = (json as { panels?: Record<string, unknown> } | null)?.panels;
+  return paneles && typeof paneles === "object" ? Object.keys(paneles) : null;
+}
+
+// Espacio de bloques acoplables, como en un editor profesional: los bloques
+// siempre ocupan todo el espacio (al ocultar uno, los vecinos lo toman), se
+// mueven arrastrando su barra de título, se maximizan y la disposición se
+// guarda por `clave`.
 export function GrillaBloques({ clave, bloques }: { clave: string; bloques: Bloque[] }) {
   const { t } = useIdioma();
-  const { width, containerRef, mounted } = useContainerWidth();
-  const ids = bloques.map(b => b.id).join("|");
-  const porDefecto = useMemo<EstadoGrilla>(() => ({
-    layout: bloques.map(b => ({ i: b.id, ...b.celda })),
-    ocultos: [],
-  }), [ids]);
-  const [estado, setEstado] = useState<EstadoGrilla>(() => leer(clave, bloques.map(b => b.id), porDefecto));
+  const api = useRef<DockviewApi>(null);
+  const [presentes, setPresentes] = useState<string[]>([]);
+  const ultimos = useRef(bloques);
+  ultimos.current = bloques;
 
-  useEffect(() => { setEstado(leer(clave, bloques.map(b => b.id), porDefecto)); }, [clave, porDefecto]);
-  useEffect(() => {
-    try { localStorage.setItem(clave, JSON.stringify(estado)); } catch { /* sin almacenamiento: la disposición dura la visita */ }
-  }, [clave, estado]);
+  const ctx: Contexto = {
+    contenido: new Map(bloques.map(b => [b.id, b.contenido])),
+    ocultables: new Set(bloques.filter(b => b.ocultable).map(b => b.id)),
+    forzados: new Set(bloques.filter(b => b.siempreVisible).map(b => b.id)),
+    ocultar: id => api.current?.getPanel(id)?.api.close(),
+  };
 
-  const estaOculto = (b: Bloque) => estado.ocultos.includes(b.id) && !b.siempreVisible;
-  const visibles = bloques.filter(b => !estaOculto(b));
-  const ocultos = bloques.filter(estaOculto);
-  const layoutVisible = estado.layout.filter(c => visibles.some(b => b.id === c.i));
-
-  function teclas(id: string, e: KeyboardEvent<HTMLElement>) {
-    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-    if (!d) return;
-    e.preventDefault();
-    setEstado(a => ({ ...a, layout: e.shiftKey ? redimensionar(a.layout, id, d[0], d[1]) : mover(a.layout, id, d[0], d[1]) }));
+  function agregar(a: DockviewApi, b: Bloque, despuesDe?: string) {
+    a.addPanel({
+      id: b.id, component: "bloque", tabComponent: "bloque", title: b.titulo,
+      position: despuesDe ? { referencePanel: despuesDe, direction: "right" } : undefined,
+      initialWidth: a.width ? Math.round(a.width * b.ancho / 12) : undefined,
+    });
+  }
+  function disenoInicial(a: DockviewApi) {
+    a.clear();
+    let previo: string | undefined;
+    for (const b of ultimos.current) { agregar(a, b, previo); previo = b.id; }
+  }
+  function restaurarGuardado(a: DockviewApi) {
+    try {
+      const crudo = localStorage.getItem(clave);
+      if (!crudo) return false;
+      const json = JSON.parse(crudo) as unknown;
+      const ids = idsDe(json);
+      const conocidos = ultimos.current.map(b => b.id);
+      const obligatorios = ultimos.current.filter(b => !b.ocultable).map(b => b.id);
+      if (!ids || !ids.every(id => conocidos.includes(id)) || !obligatorios.every(id => ids.includes(id))) return false;
+      a.fromJSON(json as Parameters<DockviewApi["fromJSON"]>[0]);
+      return true;
+    } catch { return false; }
   }
 
-  return <div className={estilos.grilla}>
-    <div className={estilos.barra}>
-      {ocultos.length > 0 && <div role="group" aria-label={t("grilla.ocultos")} className={estilos.ocultos}>
-        {ocultos.map(b => <Boton key={b.id} tamano="sm" onClick={() => setEstado(a => ({ ...a, ocultos: a.ocultos.filter(id => id !== b.id) }))}>{t("grilla.mostrar", b.titulo)}</Boton>)}
-      </div>}
-      <Boton tamano="sm" onClick={() => setEstado(porDefecto)}>{t("grilla.restablecer")}</Boton>
+  function alIniciar(e: DockviewReadyEvent) {
+    api.current = e.api;
+    if (!restaurarGuardado(e.api)) disenoInicial(e.api);
+    const sincronizar = () => setPresentes(e.api.panels.map(p => p.id));
+    sincronizar();
+    e.api.onDidAddPanel(sincronizar);
+    e.api.onDidRemovePanel(sincronizar);
+    e.api.onDidLayoutChange(() => {
+      try { localStorage.setItem(clave, JSON.stringify(e.api.toJSON())); } catch { /* sin almacenamiento */ }
+    });
+  }
+
+  // Un bloque forzado reaparece aunque se hubiera ocultado.
+  useEffect(() => {
+    const a = api.current;
+    if (!a) return;
+    for (const b of bloques) if (b.siempreVisible && !a.getPanel(b.id)) agregar(a, b, a.panels.at(-1)?.id);
+  });
+  // El idioma puede cambiar el título.
+  useEffect(() => {
+    for (const b of bloques) api.current?.getPanel(b.id)?.api.setTitle(b.titulo);
+  }, [bloques]);
+
+  const ocultos = bloques.filter(b => !presentes.includes(b.id));
+  const acciones = [
+    ...ocultos.map(b => ({ id: b.id, texto: t("grilla.mostrar", b.titulo), alElegir: () => { if (api.current) agregar(api.current, b, api.current.panels.at(-1)?.id); } })),
+    { id: "restablecer", texto: t("grilla.restablecer"), alElegir: () => { if (api.current) disenoInicial(api.current); } },
+  ];
+
+  return <Ctx.Provider value={ctx}>
+    <div className={estilos.grilla}>
+      <div className={estilos.barra}>
+        <MenuAcciones etiqueta={t("grilla.menu")} acciones={acciones} />
+      </div>
+      <div className={estilos.espacio}>
+        <DockviewReact className={`dockview-theme-light ${estilos.tema}`} components={COMPONENTES} tabComponents={PESTANAS}
+          disableFloatingGroups onReady={alIniciar} />
+      </div>
     </div>
-    <div ref={containerRef}>
-      {mounted && <ReactGridLayout layout={layoutVisible} width={width}
-        gridConfig={{ cols: COLUMNAS, rowHeight: ALTO_FILA }}
-        dragConfig={{ enabled: true, handle: `.${estilos.asa}`, cancel: "button" }}
-        onLayoutChange={informado => setEstado(a => ({ ...a, layout: fusionar(a.layout, informado) }))}>
-        {visibles.map(b => <section key={b.id} className={estilos.bloque} aria-label={b.titulo}>
-          <div className={estilos.cabecera}>
-            <div className={estilos.asa} tabIndex={0} role="group" aria-label={t("grilla.asa", b.titulo)}
-              onKeyDown={e => teclas(b.id, e)}>
-              <h2>{b.titulo}</h2>
-            </div>
-            {b.ocultable && !b.siempreVisible && <Boton variante="fantasma" tamano="sm" aria-label={t("grilla.ocultar", b.titulo)}
-              onClick={() => setEstado(a => ({ ...a, ocultos: [...a.ocultos, b.id] }))}>×</Boton>}
-          </div>
-          <div className={estilos.contenido}>{b.contenido}</div>
-        </section>)}
-      </ReactGridLayout>}
-    </div>
-  </div>;
+  </Ctx.Provider>;
 }

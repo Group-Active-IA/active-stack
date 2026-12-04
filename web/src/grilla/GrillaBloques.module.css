@@ -1,48 +1,64 @@
-.grilla { min-width: 0; display: grid; gap: var(--as-space-2); }
+.grilla { min-width: 0; display: grid; gap: var(--as-space-1); }
 
-.barra {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: end;
-  gap: var(--as-space-2);
-}
+.barra { display: flex; justify-content: end; }
 
-.ocultos { display: flex; flex-wrap: wrap; gap: var(--as-space-2); }
-
-.bloque {
-  display: flex;
-  flex-direction: column;
+/* El alto lo da la ventana: el espacio de bloques no empuja la página. */
+.espacio {
+  --espacio-chrome: 230px;
   min-width: 0;
-  overflow: hidden;
+  min-height: calc(var(--as-space-7) * 8);
+  height: calc(100vh - var(--espacio-chrome));
+  height: calc(100dvh - var(--espacio-chrome));
   border: 1px solid var(--as-color-line);
   border-radius: var(--as-radius-lg);
-  background: var(--as-color-surface);
+  overflow: hidden;
 }
 
-.cabecera {
+/* Tema de dockview con los tokens del sistema de diseño. */
+.tema:global(.dockview-theme-light) {
+  --dv-tabs-and-actions-container-height: var(--as-size-touch);
+  --dv-tabs-and-actions-container-font-size: var(--as-text-sm);
+  --dv-tabs-and-actions-container-background-color: var(--as-color-surface-subtle);
+  --dv-group-view-background-color: var(--as-color-surface);
+  --dv-activegroup-visiblepanel-tab-background-color: var(--as-color-surface-subtle);
+  --dv-activegroup-hiddenpanel-tab-background-color: var(--as-color-surface-subtle);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--as-color-surface-subtle);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--as-color-surface-subtle);
+  --dv-activegroup-visiblepanel-tab-color: var(--as-color-text);
+  --dv-activegroup-hiddenpanel-tab-color: var(--as-color-text-muted);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--as-color-text);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--as-color-text-muted);
+  --dv-tab-divider-color: var(--as-color-line);
+  --dv-separator-border: var(--as-color-line);
+  --dv-paneview-header-border-color: var(--as-color-line);
+  --dv-sash-color: var(--as-color-line);
+  --dv-active-sash-color: var(--as-color-accent);
+  --dv-icon-hover-background-color: var(--as-color-surface-sunken);
+  --dv-drag-over-background-color: var(--as-color-accent-soft);
+  --dv-drag-over-border-color: var(--as-color-accent);
+  --dv-overlay-z-index: 50;
+  height: 100%;
+}
+
+.pestana {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--as-space-2);
-  padding: var(--as-space-1) var(--as-space-2) var(--as-space-1) var(--as-space-4);
-  border-bottom: 1px solid var(--as-color-line);
-  background: var(--as-color-surface-subtle);
-}
-
-.asa {
-  flex: 1;
-  min-width: 0;
+  width: 100%;
+  height: 100%;
+  padding-inline: var(--as-space-3) var(--as-space-1);
   cursor: grab;
-  border-radius: var(--as-radius-md);
 }
 
-.asa h2 { margin: 0; font-size: var(--as-text-sm); font-weight: var(--as-weight-medium); }
-
-.contenido { flex: 1; min-height: 0; min-width: 0; overflow: auto; }
-
-/* Marcador de destino al arrastrar: color del sistema, no el rojo de la librería. */
-.grilla :global(.react-grid-item.react-grid-placeholder) {
-  background: var(--as-color-accent-soft);
-  border-radius: var(--as-radius-lg);
-  opacity: 1;
+.titulo {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--as-weight-medium);
 }
+
+.acciones { display: inline-flex; flex: none; gap: var(--as-space-1); }
+
+.contenido { height: 100%; min-width: 0; overflow: auto; }

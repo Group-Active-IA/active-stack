@@ -8,3 +8,5 @@ export { Insignia } from "./Insignia";
 export { Pestanas, type Pestana } from "./Pestanas";
 export { Segmentado } from "./Segmentado";
 export type { Tono } from "./tipos";
+export { BotonIcono } from "./BotonIcono";
+export { Tooltip } from "./Tooltip";

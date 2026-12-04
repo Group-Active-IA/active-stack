@@ -1,59 +1,49 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it } from "vitest";
 import { ProveedorIdioma } from "../i18n/idioma";
 import { GrillaBloques, type Bloque } from "./GrillaBloques";
 
-class ObservadorFalso { observe() {} unobserve() {} disconnect() {} }
-
-beforeEach(() => {
-  localStorage.clear();
-  vi.stubGlobal("ResizeObserver", ObservadorFalso);
-  Object.defineProperty(HTMLElement.prototype, "offsetWidth", { configurable: true, value: 1200 });
-});
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+beforeEach(() => localStorage.clear());
+afterEach(cleanup);
 
 const bloques: Bloque[] = [
-  { id: "conv", titulo: "Conversación", contenido: <p>mensajes</p>, celda: { x: 0, y: 0, w: 8, h: 10 } },
-  { id: "det", titulo: "Detalles", contenido: <p>datos</p>, celda: { x: 8, y: 0, w: 4, h: 10 }, ocultable: true },
+  { id: "conv", titulo: "Conversación", contenido: <p>mensajes</p>, ancho: 8 },
+  { id: "det", titulo: "Detalles", contenido: <p>datos</p>, ancho: 4, ocultable: true },
 ];
 
-function pintar() {
-  return render(<ProveedorIdioma inicial="es"><GrillaBloques clave="prueba" bloques={bloques} /></ProveedorIdioma>);
+function pintar(lista = bloques) {
+  return render(<ProveedorIdioma inicial="es"><GrillaBloques clave="prueba" bloques={lista} /></ProveedorIdioma>);
 }
 
-it("muestra los bloques con su barra de título y solo oculta los ocultables", async () => {
+it("muestra cada bloque con su título y el contenido que le corresponde", async () => {
   pintar();
-  expect(await screen.findByRole("region", { name: "Conversación" })).toBeDefined();
-  expect(screen.getByRole("region", { name: "Detalles" })).toBeDefined();
-  expect(screen.queryByRole("button", { name: "Ocultar Conversación" })).toBeNull();
+  expect(await screen.findByText("mensajes")).toBeDefined();
+  expect(screen.getByText("datos")).toBeDefined();
+  expect(screen.getByText("Conversación")).toBeDefined();
+});
+
+it("solo los bloques ocultables tienen botón para ocultar", async () => {
+  pintar();
+  await screen.findByText("mensajes");
   expect(screen.getByRole("button", { name: "Ocultar Detalles" })).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Ocultar Conversación" })).toBeNull();
 });
 
-it("oculta un bloque, lo muestra de nuevo y recuerda la disposición", async () => {
-  const vista = pintar();
-  fireEvent.click(await screen.findByRole("button", { name: "Ocultar Detalles" }));
-  expect(screen.queryByRole("region", { name: "Detalles" })).toBeNull();
-  expect(JSON.parse(localStorage.getItem("prueba")!).ocultos).toEqual(["det"]);
-  vista.unmount();
+it("oculta un bloque, lo vuelve a mostrar desde el menú y restablece", async () => {
   pintar();
-  expect(screen.queryByRole("region", { name: "Detalles" })).toBeNull();
-  fireEvent.click(await screen.findByRole("button", { name: "Mostrar Detalles" }));
-  expect(screen.getByRole("region", { name: "Detalles" })).toBeDefined();
+  await screen.findByText("datos");
+  fireEvent.click(screen.getByRole("button", { name: "Ocultar Detalles" }));
+  expect(screen.queryByText("datos")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Acciones del espacio de trabajo" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Mostrar Detalles" }));
+  expect(await screen.findByText("datos")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Acciones del espacio de trabajo" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Restablecer disposición" }));
+  expect(await screen.findByText("datos")).toBeDefined();
 });
 
-it("restablece la disposición original", async () => {
-  pintar();
-  fireEvent.click(await screen.findByRole("button", { name: "Ocultar Detalles" }));
-  fireEvent.click(screen.getByRole("button", { name: "Restablecer disposición" }));
-  expect(screen.getByRole("region", { name: "Detalles" })).toBeDefined();
-  expect(screen.queryByRole("button", { name: "Mostrar Detalles" })).toBeNull();
-});
-
-it("mueve y redimensiona con el teclado desde la barra de título", async () => {
-  pintar();
-  const asa = await screen.findByRole("group", { name: /Mover Detalles/ });
-  fireEvent.keyDown(asa, { key: "ArrowLeft" });
-  fireEvent.keyDown(asa, { key: "ArrowLeft", shiftKey: true });
-  const guardado = JSON.parse(localStorage.getItem("prueba")!).layout.find((c: { i: string }) => c.i === "det");
-  expect(guardado).toMatchObject({ x: 7, w: 3 });
+it("un bloque forzado a la vista no se puede ocultar", async () => {
+  pintar([bloques[0], { ...bloques[1], siempreVisible: true }]);
+  await screen.findByText("datos");
+  expect(screen.queryByRole("button", { name: "Ocultar Detalles" })).toBeNull();
 });
