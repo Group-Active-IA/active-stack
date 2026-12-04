@@ -106,3 +106,18 @@ Cambios de tokens aplicados: `--as-size-touch` 44→28 px, `--as-size-control-co
 3. Maximizar bloque (sección 6.3).
 4. Si la disposición también se comparte entre agentes cuando coinciden los bloques.
 5. Paleta de comandos y atajos globales: fuera de alcance por ahora.
+
+## 10. Layout sin espacio vacío y controles (investigación, 2026-12-04)
+
+**Hallazgo.** Una grilla libre (react-grid-layout) deja huecos cuando se oculta o se achica un bloque. Las herramientas profesionales (VS Code, JetBrains) no usan una grilla libre: usan **paneles acoplados** (divisiones que siempre suman el 100 %). Si un panel se cierra, sus vecinos lo ocupan; los paneles se redimensionan por divisores, se maximizan y la disposición se guarda. Las vistas de un contenedor se pueden mostrar u ocultar desde un menú y reordenar.
+
+**Regla.** En Sesiones **nunca hay espacio vacío**: ocultar, colapsar o achicar un bloque reparte su espacio entre los vecinos de forma automática. Esto descarta la grilla libre como base. Modelo elegido: `(TBD: dockview, paneles divididos o grilla con relleno; ver la comparación entregada al responsable)`.
+
+**Controles.**
+
+1. Las acciones secundarias son **botones de ícono** (28 px) con nombre accesible (`aria-label`) y **tooltip** al pasar el mouse **y** al enfocar con teclado, con el mismo texto. El tooltip se puede descartar con Escape y no desaparece al mover el mouse sobre él (WCAG 1.4.13). Nunca se usa solo `title`.
+2. Las acciones del bloque van en su **barra de título**: colapsar, maximizar, ocultar. Las del conjunto («Restablecer disposición», mostrar bloques ocultos) van en **un menú «⋯» de la franja superior**, no en botones con texto largo.
+3. Un botón solo lleva texto si es la acción principal de la vista.
+4. Reversible no pide confirmación: se ofrece «Deshacer».
+
+**Fuentes.** [Guías de UX de VS Code](https://code.visualstudio.com/api/ux-guidelines/overview), [dockview](https://github.com/mathuo/dockview), [react-resizable-panels](https://www.npmjs.com/package/react-resizable-panels), [WCAG 1.4.13](https://www.w3.org/WAI/WCAG21/Understanding/content-on-hover-or-focus.html).
