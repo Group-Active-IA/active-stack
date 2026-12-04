@@ -53,7 +53,9 @@ type Capabilities struct {
 }
 
 type SessionSpec struct {
-	Directory string
+	Directory          string
+	PermissionTier     model.PermissionTier
+	PermissionFallback bool
 }
 
 type Message struct {
@@ -73,10 +75,22 @@ type Event struct {
 	Type      string    `json:"type"`
 	Text      string    `json:"text,omitempty"`
 	Approval  *Approval `json:"approval,omitempty"`
+	Command   *Command  `json:"command,omitempty"`
 	RequestID string    `json:"requestId,omitempty"`
 	Decision  Decision  `json:"decision,omitempty"`
 	Reason    string    `json:"reason,omitempty"`
 	Usage     *Usage    `json:"usage,omitempty"`
+}
+
+type Command struct {
+	ID        string `json:"id"`
+	Command   string `json:"command"`
+	Directory string `json:"directory"`
+	Status    string `json:"status"`
+	Output    string `json:"output,omitempty"`
+	ExitCode  *int   `json:"exitCode,omitempty"`
+	Truncated bool   `json:"truncated,omitempty"`
+	Reason    string `json:"reason,omitempty"`
 }
 
 type FileOperation string

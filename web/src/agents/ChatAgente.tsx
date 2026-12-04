@@ -2,11 +2,11 @@ import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } f
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { EstadoDecision, PermisoPendiente, PermisosAmplios, type DecisionCambio, type SolicitudCambio } from "../generic/chat/PermisoPendiente";
-import { useIdioma } from "../i18n/idioma";
+import { esClaveTexto, useIdioma } from "../i18n/idioma";
 import { etiquetaEsfuerzo } from "./modelosCodex";
 import { PanelSesion, type ControlPanelSesion } from "../screens/PanelSesion";
 import { Aviso, Boton, Campo, EstadoCarga, Icono } from "../ui";
-import { chatAPI, type DetallesChat, type EventoChat, type PerfilChat, type SesionChat } from "./chatApi";
+import { chatAPI, type ComandoChat, type DetallesChat, type EventoChat, type PerfilChat, type SesionChat } from "./chatApi";
 import styles from "./ChatAgente.module.css";
 
 const componentesMarkdown: Components = {
@@ -15,6 +15,41 @@ const componentesMarkdown: Components = {
     ? <a href={href} target="_blank" rel="noreferrer">{children}</a>
     : <span>{children}</span>,
 };
+
+function agregarEventos(previous: EventoChat[], received: EventoChat[]) {
+  const events = [...previous];
+  const commands = new Map<string, number>();
+  events.forEach(({command}, index) => {
+    if (command) commands.set(command.id, index);
+  });
+  for (const event of received) {
+    const command = event.command;
+    const index = command ? commands.get(command.id) : undefined;
+    if (index !== undefined) {
+      events[index] = event;
+    } else {
+      if (command) commands.set(command.id, events.length);
+      events.push(event);
+    }
+  }
+  return events.slice(-1024);
+}
+
+function ResultadoComando({command}: {command: ComandoChat}) {
+  const { t } = useIdioma();
+  const estado = `chat.comandoEstado.${command.status}`;
+  return <article className={`${styles.message} ${styles.command}`} aria-label={t("chat.comando")}>
+    <p className={styles.commandLine}><code>{command.command}</code></p>
+    <div className={styles.commandMeta}>
+      {esClaveTexto(estado) && <span>{t(estado)}</span>}
+      {typeof command.exitCode === "number" && <span>{t("chat.comandoSalidaCodigo", command.exitCode)}</span>}
+    </div>
+    <p className={styles.meta}>{t("chat.comandoCarpeta", command.directory)}</p>
+    {command.reason && <p>{command.reason === "sandbox" ? t("chat.comandoSandbox") : command.reason}</p>}
+    {command.output && <pre aria-label={t("chat.comandoSalida")} tabIndex={0}><code>{command.output}</code></pre>}
+    {command.truncated && <p className={styles.meta}>{t("chat.comandoTruncado")}</p>}
+  </article>;
+}
 
 export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage, onSendInitial, onStop}: {
   sesion: SesionChat;
@@ -50,7 +85,11 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
   const [details, setDetails] = useState<DetallesChat>();
   const [ampliada, setAmpliada] = useState(false);
   const [datosVisible, setDatosVisible] = useState(true);
-  const canEdit = perfil?.approvals && perfil.diff;
+  const tier = details?.permissionTier;
+  const tierKey = `chat.perfil.${tier}`;
+  const effectiveTier = esClaveTexto(tierKey) ? t(tierKey) : undefined;
+  const broadPermissions = details?.broadPermissions ?? perfil?.broadPermissions;
+  const canEdit = tier !== "bypass" && perfil?.approvals && perfil.diff;
   const revisarPermiso = canEdit && !desconectado && approval;
   const parar = useEffectEvent(onStop);
   // El panel lateral (con Aprobar y Rechazar) queda oculto mientras la conversación está ampliada:
@@ -76,9 +115,10 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
           if (event.type === "approval.decision") setResultado(event);
           if (event.type === "approval.requested") setResultado(undefined);
         }
-        const messages = next.events.filter(event => event.type === "user.message" || event.type === "assistant.completed");
+        const messages = next.events.filter(event => event.type === "user.message" || event.type === "assistant.completed"
+          || (event.command && ["command.started", "command.completed"].includes(event.type)));
         // Mirror the manager's bounded replay window instead of accumulating a second unbounded transcript.
-        if (messages.length) setEvents(previous => [...previous, ...messages].slice(-1024));
+        if (messages.length) setEvents(previous => agregarEventos(previous, messages));
         if (next.busy !== undefined) setBusy(next.busy);
         setApproval(next.pending);
         setDetails(next.details);
@@ -124,7 +164,11 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
   return <div className={`${styles.columns} ${ampliada ? styles.expanded : ""}`} hidden={!visible}>
     <section className={styles.panel}>
       <header className={styles.heading}>
-        <h2>{t("chat.conversacion")}</h2>
+        <div>
+          <h2>{t("chat.conversacion")}</h2>
+          {effectiveTier && <p className={styles.sessionProfile}>{effectiveTier}</p>}
+          {details?.permissionFallback && <p className={styles.sessionProfile}>{t("chat.perfilAlternativo")}</p>}
+        </div>
         <Boton variante="fantasma" tamano="sm" aria-expanded={ampliada} aria-controls={logId}
           onClick={() => setAmpliada(!ampliada)}>{ampliada ? t("chat.reducir") : t("chat.ampliar")}</Boton>
       </header>
@@ -142,6 +186,7 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
         }}>
         {loaded && events.length === 0 && <p className={styles.empty}>{t("chat.vacio")}</p>}
         {events.map(event => {
+          if (event.command) return <ResultadoComando key={`command-${event.command.id}`} command={event.command} />;
           const user = event.type === "user.message";
           return <div key={event.sequence} className={`${styles.message} ${user ? styles.user : ""}`}>
             <strong className={styles.author}>{user ? t("chat.usuario") : agentName}</strong>
@@ -188,18 +233,19 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
       </form>}
     </section>
     <PanelSesion sesion={sesion} ref={panel} detalles={[
+      {etiqueta: t("chat.perfil"), valor: effectiveTier},
       {etiqueta: t("chat.proveedor"), valor: details?.provider},
       {etiqueta: t("chat.modelo"), valor: details?.model},
       {etiqueta: t("chat.esfuerzo"), valor: details?.effort ? etiquetaEsfuerzo(idioma, details.effort) : undefined},
       {etiqueta: t("chat.protocolo"), valor: details?.protocol},
     ]} acciones={<>
-      {perfil?.broadPermissions && <PermisosAmplios />}
+      {broadPermissions && (tier ? <Aviso tono="atencion">{t("chat.escrituraConfinada")}</Aviso> : <PermisosAmplios />)}
       {revisarPermiso && <PermisoPendiente key={approval.id} solicitud={approval}
         decidir={(requestId, decision) => chatAPI.decidir(projectId, id, requestId, decision)} />}
       {resultado && <EstadoDecision resultado={resultado} />}
       {loaded && !desconectado && canEdit && !approval && !resultado && <p>{t("chat.sinPermiso")}</p>}
       {perfil?.authProvider && <p>{t("chat.cuenta", perfil.authProvider)}</p>}
-      {!canEdit && <p>{t("chat.lectura")}</p>}
+      {!canEdit && !tier && <p>{t("chat.lectura")}</p>}
     </>} />
   </div>;
 }

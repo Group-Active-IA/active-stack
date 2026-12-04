@@ -2,6 +2,7 @@ package codex
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"os"
@@ -10,6 +11,14 @@ import (
 
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
 )
+
+func fixtureDriver(binary string) Driver {
+	driver := New(binary)
+	driver.openRunner = func(ctx, _ context.Context, path, dir string) (*conversation, error) {
+		return startProcess(ctx, path, dir, subscriptionEnvironment(os.Environ()), []string{"app-server"}, nil)
+	}
+	return driver
+}
 
 func TestModelCatalogUsesAppServerPaginationAndVisibleSlugs(t *testing.T) {
 	binary, err := os.Executable()
@@ -55,7 +64,7 @@ func TestSelectedModelAndEffortUseThreadAndTurnOverrides(t *testing.T) {
 	} {
 		t.Run(tc.fixture, func(t *testing.T) {
 			t.Setenv("ACTIVE_STACK_TEST_CODEX_APP_SERVER", tc.fixture)
-			session, err := New(binary).StartWithSelection(t.Context(), drivers.SessionSpec{Directory: t.TempDir()},
+			session, err := fixtureDriver(binary).StartWithSelection(t.Context(), drivers.SessionSpec{Directory: t.TempDir()},
 				drivers.ModelSelection{Model: "fixture-model", Effort: "high"})
 			if err != nil {
 				t.Fatal(err)
@@ -81,7 +90,7 @@ func TestStartUsesAppServerProtocol(t *testing.T) {
 	t.Setenv("CLAUDE_CODE_CHILD_SESSION", "fixture")
 	t.Setenv("OPENAI_API_KEY", "fixture")
 	t.Setenv("ACTIVE_STACK_TEST_CODEX_APP_SERVER", "compatible")
-	session, err := New(binary).Start(t.Context(), drivers.SessionSpec{Directory: t.TempDir()})
+	session, err := fixtureDriver(binary).Start(t.Context(), drivers.SessionSpec{Directory: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +122,7 @@ func TestStartReportsSafeDiagnostic(t *testing.T) {
 	} {
 		t.Run(test.fixture, func(t *testing.T) {
 			t.Setenv("ACTIVE_STACK_TEST_CODEX_APP_SERVER", test.fixture)
-			session, err := New(binary).Start(t.Context(), drivers.SessionSpec{Directory: t.TempDir()})
+			session, err := fixtureDriver(binary).Start(t.Context(), drivers.SessionSpec{Directory: t.TempDir()})
 			if session != nil || !errors.Is(err, test.want) || !errors.Is(err, drivers.ErrUnavailable) {
 				t.Fatalf("expected %v, got %v %v", test.want, session, err)
 			}
@@ -154,7 +163,7 @@ func runAppServerFixture(fixture string) int {
 		var result any
 		switch request.Method {
 		case "initialize":
-			result = map[string]string{"userAgent": "fixture"}
+			result = map[string]string{"userAgent": "active_stack/0.173.0 (fixture)"}
 			if fixture == "invalid-protocol" {
 				result = nil
 			}
@@ -224,8 +233,10 @@ func runAppServerFixture(fixture string) int {
 			result = map[string]any{
 				"cwd": cwd, "model": model, "approvalPolicy": "on-request", "approvalsReviewer": "user",
 				"sandbox": map[string]any{"type": sandbox, "networkAccess": false},
-				"thread":  map[string]string{"id": "fixture-thread"}, "reasoningEffort": effort,
+				"thread":  map[string]any{"id": "fixture-thread", "environments": []any{}}, "reasoningEffort": effort,
 			}
+		case "command/exec":
+			result = map[string]any{"exitCode": 0, "stdout": "active-stack-runner-ready\n"}
 		case "turn/start":
 			var params struct{ ThreadID, Effort string }
 			effort := ""
