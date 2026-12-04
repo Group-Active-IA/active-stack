@@ -72,6 +72,8 @@ ui  ←  grilla  ←  arneses/<id>  ←  anfitrión (screens/Sesiones…)
 
 ## 7. Cómo se trabaja un módulo
 
+**Regla de oro (responsable, 2026-12-04): nada se resuelve «como salga».** Antes de implementar cada módulo o decisión de interacción se **investiga cómo lo resuelven herramientas profesionales** (VS Code, JetBrains, Linear, Figma, GitHub, etc., o las guías de sus equipos de diseño), se contrastan al menos dos alternativas **probándolas** en una carpeta aparte, y se elige con evidencia. Se deja escrito en este documento (o en el del módulo): qué se miró, qué se probó, qué se eligió y por qué, con las fuentes. Si no hay referencia profesional que respalde una decisión, se marca `(TBD)` y se consulta al responsable. Ejemplos ya hechos: layout de bloques (sección 10) y controles con tooltip.
+
 Antes de escribir: una nota corta de qué hace, qué datos usa (fuente real) y qué archivos toca. Al cerrar: pruebas del módulo y de la dirección de dependencias, `npm run typecheck`, `npm test`, y revisión en el navegador de escritorio a **1280, 1440 y 1920 px** de ancho (la interfaz es solo para computadoras; no se optimiza para celular). Sin Figma ni mockups.
 
 ## 8. Calidad de interacción (propuesta de Revisión 4 del sistema de diseño)
