@@ -7,7 +7,7 @@ import { etiquetaEsfuerzo } from "./modelosCodex";
 import { PanelSesion, type ControlPanelSesion } from "../screens/PanelSesion";
 import { GrillaBloques } from "../grilla/GrillaBloques";
 import { Aviso, Boton, Campo, EstadoCarga, Icono } from "../ui";
-import { chatAPI, type DetallesChat, type EventoChat, type PerfilChat, type SesionChat } from "./chatApi";
+import { chatAPI, type DetallesChat, type EventoChat, type PerfilChat, type ReglasChat, type SesionChat } from "./chatApi";
 import styles from "./ChatAgente.module.css";
 
 const componentesMarkdown: Components = {
@@ -49,6 +49,7 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
   const [error, setError] = useState<"error" | "errorEnvio" | "errorInterrupcion">();
   const [dropped, setDropped] = useState(false);
   const [details, setDetails] = useState<DetallesChat>();
+  const [reglas, setReglas] = useState<ReglasChat>();
   const [datosVisible, setDatosVisible] = useState(true);
   const canEdit = perfil?.approvals && perfil.diff;
   const revisarPermiso = canEdit && !desconectado && approval;
@@ -79,6 +80,7 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
         if (next.busy !== undefined) setBusy(next.busy);
         setApproval(next.pending);
         setDetails(next.details);
+        setReglas(next.rules);
         if (next.dropped) setDropped(true);
         setDesconectado(false);
         if (next.hasMore) timer = setTimeout(() => void poll(), 0);
@@ -118,6 +120,8 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
     finally { setSending(false); }
   }
 
+  const textoReglas = !reglas ? undefined : !reglas.present ? t("chat.reglasSin")
+    : t(reglas.truncated ? "chat.reglasRecortadas" : "chat.reglasEnUso", reglas.file, String(Math.max(1, Math.round((reglas.bytes ?? 0) / 1024))));
   const conversacion = <section className={styles.panel}>
       {!loaded && !desconectado && <EstadoCarga etiqueta={t("chat.carga")} />}
       {desconectado && <div className={styles.actions}>
@@ -155,6 +159,7 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
             <div><dt>{t("panelSesion.agente")}</dt><dd>{agentName}</dd></div>
             <div><dt>{t("chat.proveedor")}</dt><dd>{details?.provider || t("chat.proveedorSinInformar")}</dd></div>
             {details?.model && <div><dt>{t("chat.modelo")}</dt><dd>{details.model}</dd></div>}
+            {textoReglas && <div><dt>{t("chat.reglas")}</dt><dd>{textoReglas}</dd></div>}
             <div className={styles.carpeta}><dt>{t("panelSesion.carpeta")}</dt><dd>{sesion.directory}</dd></div>
           </dl>
           <p id={datosEnvioId}>{t("chat.datosEnvio")}</p>
@@ -183,6 +188,7 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
       // El proveedor y el modelo ya están en «Qué datos recibe»; si se cierra ese aviso, se muestran acá.
       {etiqueta: t("chat.proveedor"), valor: datosVisible ? undefined : details?.provider},
       {etiqueta: t("chat.modelo"), valor: datosVisible ? undefined : details?.model},
+      {etiqueta: t("chat.reglas"), valor: datosVisible ? undefined : textoReglas},
       {etiqueta: t("chat.esfuerzo"), valor: details?.effort ? etiquetaEsfuerzo(idioma, details.effort) : undefined},
       {etiqueta: t("chat.protocolo"), valor: details?.protocol},
     ]} acciones={<>

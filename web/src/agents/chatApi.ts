@@ -25,6 +25,8 @@ export interface ModeloCodex {
   efforts: {id: string; description?: string}[];
   defaultEffort?: string;
 }
+export interface ReglasChat { file: string; present: boolean; bytes?: number; truncated?: boolean }
+
 interface Frame {
   id: string;
   events: EventoChat[];
@@ -34,6 +36,7 @@ interface Frame {
   busy?: boolean;
   hasMore?: boolean;
   details?: DetallesChat;
+  rules?: ReglasChat;
   session?: Omit<SesionChat, "kind">;
 }
 

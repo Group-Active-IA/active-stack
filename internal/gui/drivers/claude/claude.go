@@ -110,7 +110,11 @@ func (d Driver) StartWithModel(ctx context.Context, spec drivers.SessionSpec, mo
 	ctx, cancel := context.WithCancel(ctx)
 	home, _ := os.UserHomeDir()
 	personalDeny, read := readDenyRules(home, spec.Directory)
-	cmd := exec.CommandContext(ctx, path, arguments(d.edit, model, personalDeny, read)...)
+	args := arguments(d.edit, model, personalDeny, read)
+	if spec.RulesFile != "" {
+		args = append(args, "--append-system-prompt-file", spec.RulesFile)
+	}
+	cmd := exec.CommandContext(ctx, path, args...)
 	cmd.Dir = spec.Directory
 	cmd.Env = subscriptionEnv()
 	if d.verifySubscription {

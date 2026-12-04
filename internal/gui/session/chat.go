@@ -42,6 +42,8 @@ type chat struct {
 	approvalsSeen map[string]struct{}
 	approvalTTL   time.Duration
 	done          chan struct{}
+	rules         *ChatRules
+	rulesDir      string
 }
 
 type chatEvent struct {
@@ -79,6 +81,7 @@ type chatOutput struct {
 	HasMore bool                    `json:"hasMore"`
 	Dropped bool                    `json:"dropped"`
 	Details *drivers.SessionDetails `json:"details,omitempty"`
+	Rules   *ChatRules              `json:"rules,omitempty"`
 }
 
 // ConfigureClaudeChat uses the CLI program selected from the catalog.
@@ -202,6 +205,11 @@ func (m *Manager) startChat(request context.Context, project, agent string, choi
 		cancel()
 	}
 	spec := drivers.SessionSpec{Directory: reservation.directory}
+	var rules *ChatRules
+	var rulesDir string
+	if agent == "claude" {
+		spec.RulesFile, rulesDir, rules = prepareChatRules(reservation.directory)
+	}
 	var session drivers.Session
 	configurable, supportsModel := driver.(modelChatStarter)
 	model := selection.Model
@@ -226,7 +234,7 @@ func (m *Manager) startChat(request context.Context, project, agent string, choi
 		}
 		c := &chat{id: id, project: project, agent: agent, agentName: name, directory: reservation.directory,
 			branch: reservation.branch, workItem: workItem, isolated: choice == DirectoryIsolated, running: true, session: session, cancel: cancel,
-			capabilities: driver.Capabilities(), approvalTTL: approvalLifetime, approvalsSeen: make(map[string]struct{}), done: make(chan struct{})}
+			capabilities: driver.Capabilities(), approvalTTL: approvalLifetime, approvalsSeen: make(map[string]struct{}), done: make(chan struct{}), rules: rules, rulesDir: rulesDir}
 		delete(m.startingChats, id)
 		m.chats[id] = c
 		m.consumption.Observe(id, agent, nil, time.Now())
@@ -236,6 +244,9 @@ func (m *Manager) startChat(request context.Context, project, agent string, choi
 	}
 	m.mu.Unlock()
 
+	if rulesDir != "" {
+		_ = os.RemoveAll(rulesDir)
+	}
 	cancel()
 	if session != nil {
 		_ = session.Close()
@@ -293,6 +304,9 @@ func (m *Manager) reserveChat(id, agent string, choice DirectoryChoice, allowSha
 
 func (m *Manager) watchChat(c *chat) {
 	defer close(c.done)
+	if c.rulesDir != "" {
+		defer os.RemoveAll(c.rulesDir)
+	}
 	defer c.cancel()
 	rejected := make(chan string, 8)
 	defer close(rejected)
@@ -409,7 +423,7 @@ func (c *chat) output(after uint64) (chatOutput, error) {
 		}
 	}
 	return chatOutput{ID: c.id, Events: append([]chatEvent{}, c.events[offset:end]...),
-		Pending: c.pending, Running: c.running, Busy: c.busy, HasMore: end < uint64(len(c.events)), Dropped: dropped, Details: details}, nil
+		Pending: c.pending, Running: c.running, Busy: c.busy, HasMore: end < uint64(len(c.events)), Dropped: dropped, Details: details, Rules: c.rules}, nil
 }
 
 // haltChat ends the chat's process but keeps it listed (not running).

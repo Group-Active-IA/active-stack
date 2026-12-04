@@ -116,3 +116,18 @@ it("keeps the session panel in view while an approval is pending, even if it was
   expect(await screen.findByRole("region", {name: "Información de la sesión"})).toBeDefined();
   expect(screen.queryByRole("button", {name: "Ocultar Información de la sesión"})).toBeNull();
 });
+
+it.each([
+  { rules: {file: "CLAUDE.md", present: true, bytes: 12288}, texto: "CLAUDE.md · 12 KB · en uso (se envía al proveedor)" },
+  { rules: {file: "CLAUDE.md", present: true, bytes: 65536, truncated: true}, texto: /recortado al tope/ },
+  { rules: {file: "CLAUDE.md", present: false}, texto: "Sin CLAUDE.md en esta carpeta" },
+])("dice si las reglas del proyecto llegan al agente ($texto)", async ({rules, texto}) => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({events: [], running: true, dropped: false, rules})));
+  render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+    perfil={{chat: true, approvals: true, diff: true}}
+    sesion={{kind: "chat", id: "chat", projectId: "project", agent: "claude", agentName: "Claude Code",
+      directory: "/project", running: true}}
+    onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+  const datos = await screen.findByRole("region", {name: "Qué datos recibe el agente"});
+  expect(await within(datos).findByText(texto)).toBeDefined();
+});
