@@ -80,7 +80,8 @@ it("opens the existing approval in Action from Details and sends only one decisi
   const action = screen.getByRole("tab", {name: "Acción"});
   const details = screen.getByRole("tab", {name: "Detalles"});
   fireEvent.click(details);
-  expect(within(screen.getByRole("tabpanel", {name: "Detalles"})).getByText("feature/work")).toBeDefined();
+  // La rama vive en la franja de contexto; el panel de detalles no la repite.
+  expect(within(screen.getByRole("tabpanel", {name: "Detalles"})).queryByText("feature/work")).toBeNull();
   expect(screen.queryByRole("button", {name: "Aprobar"})).toBeNull();
 
   fireEvent.click(review);

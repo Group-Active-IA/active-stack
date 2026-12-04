@@ -171,6 +171,7 @@ it("shows the context strip and does not repeat the project folder when the sess
   const contexto = await screen.findByLabelText("Contexto de la sesión");
   expect(contexto.textContent).toContain("Rama" + "main");
   expect(contexto.textContent).toContain("Carpeta del proyecto");
+  expect(contexto.textContent).toContain("Modo de trabajoODD");
   expect(screen.queryByText((_, nodo) => nodo?.tagName === "P" && nodo.textContent?.startsWith("Carpeta") === true)).toBeNull();
 });
 

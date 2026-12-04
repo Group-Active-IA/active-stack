@@ -561,6 +561,8 @@ export const es = {
   "contexto.espacio": "Espacio de trabajo",
   "contexto.espacioProyecto": "Carpeta del proyecto",
   "contexto.espacioWorktree": "Worktree separado",
+  "contexto.permisos": "Permisos",
+  "contexto.permisosAmplios": "Amplios, sin pedir aprobación",
   "contexto.sinDato": "Sin dato",
   "contexto.cargando": "Cargando…",
   "sesiones.nueva": "Nueva sesión",

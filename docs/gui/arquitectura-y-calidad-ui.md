@@ -134,3 +134,20 @@ Cambios de tokens aplicados: `--as-size-touch` 44→28 px, `--as-size-control-co
 3. No se ajusta mientras el bloque está oculto (ya estaba resuelto con `visible`).
 
 **Verificado** en navegador con xterm real: 99 columnas con el panel de información, 151 al ocultarlo, vuelve a 99 al mostrarlo, y se ajusta al maximizar y al restaurar. No verificado con un proceso real ni en Windows con ConPTY.
+
+## 12. Detalles, datos repetidos y permisos (M7, 2026-12-04)
+
+**Referencias.** VS Code separa la barra de estado en elementos del espacio de trabajo (izquierda) y del archivo activo (derecha), y pide no mostrar nada que el usuario no necesite ([guías de la barra de estado](https://code.visualstudio.com/api/ux-guidelines/status-bar)). Claude Code muestra el modo de permisos de forma **permanente** en su barra de estado, con un aviso visual cuando es «bypass permissions» ([modos de permisos](https://code.claude.com/docs/en/permission-modes)). Heurística de Nielsen: diseño minimalista, sin información repetida.
+
+**Reparto, un dato en un solo lugar:**
+
+| Dato | Dónde vive |
+|---|---|
+| Fundación, estado, rama, ficha, modo, espacio de trabajo, permisos | Franja de contexto (arriba, siempre visible) |
+| Proveedor, modelo, agente, carpeta (chat) | «Qué datos recibe el agente», junto al cuadro de texto: es la divulgación de privacidad y debe verse al enviar |
+| Esfuerzo, protocolo, y proveedor/modelo si se cierra el aviso | Panel «Información de la sesión», pestaña Detalles |
+| Agente y carpeta (terminal, que no tiene aviso) | Panel «Información de la sesión», pestaña Detalles |
+
+**Permisos amplios** pasan de un texto dentro de la pestaña Acción a una **insignia permanente** en la franja («Amplios, sin pedir aprobación»). Los permisos pendientes siguen en la pestaña Acción y fuerzan el panel a la vista.
+
+**Pendiente (TBD):** el modo de permisos de las sesiones de terminal no tiene fuente de datos; no se muestra.

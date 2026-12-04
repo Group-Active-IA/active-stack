@@ -11,7 +11,7 @@ import { GrillaBloques } from "../grilla/GrillaBloques";
 import { GuardarSesion } from "./GuardarSesion";
 import { esClaveTexto, useIdioma } from "../i18n/idioma";
 import type { ClaveTexto } from "../i18n/es";
-import { Aviso, Boton, Campo, EstadoCarga } from "../ui";
+import { Aviso, Boton, Campo, EstadoCarga, Insignia } from "../ui";
 import { Icono } from "../ui/Icono";
 import { ConfirmarCierreSesion } from "./ConfirmarCierreSesion";
 import { ErrorCarpetaCompartida, terminalAPI, type CarpetaTrabajo, type DirectorioSesion, type UnidadTrabajo, type SesionTerminal } from "./terminalApi";
@@ -178,6 +178,7 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
 
   if (!lista) return <EstadoCarga etiqueta={t("sesiones.carga")} />;
   const seleccionada = lista.find(s => s.id === actual);
+  const modoSesion = seleccionada ? (seleccionada.workItem?.mode ?? (seleccionada.kind === "chat" ? undefined : seleccionada.mode)) : undefined;
   const proyecto = projectId;
   const chatActivo = seleccionada?.kind === "chat";
   const fichaVisible = fichaId && fichaId !== fichaOmitida ? fichaId : undefined;
@@ -418,6 +419,10 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
       {contexto}
       <div><dt>{t("contexto.estado")}</dt><dd>{seleccionada.running ? t("sesiones.activa") : t("sesiones.terminada")}</dd></div>
       <div><dt>{t("contexto.rama")}</dt><dd>{seleccionada.branch ?? t("contexto.sinDato")}</dd></div>
+      {seleccionada.workItem && <div><dt>{t("panelSesion.ficha")}</dt><dd>{seleccionada.workItem.id} · {seleccionada.workItem.title}</dd></div>}
+      {modoSesion && <div><dt>{t("panelSesion.modo")}</dt><dd>{modoSesion === "foundation" ? t("panelSesion.fundacion") : modoSesion}</dd></div>}
+      {seleccionada.kind === "chat" && perfiles[seleccionada.agent]?.broadPermissions &&
+        <div><dt>{t("contexto.permisos")}</dt><dd><Insignia tono="atencion">{t("contexto.permisosAmplios")}</Insignia></dd></div>}
       <div><dt>{t("contexto.espacio")}</dt><dd>{seleccionada.isolated ? t("contexto.espacioWorktree") : t("contexto.espacioProyecto")}</dd></div>
     </dl>}
     {seleccionada?.directory && seleccionada.directory !== workspace?.directory &&

@@ -563,6 +563,8 @@ export const en: Diccionario = {
   "contexto.espacio": "Workspace",
   "contexto.espacioProyecto": "Project folder",
   "contexto.espacioWorktree": "Separate worktree",
+  "contexto.permisos": "Permissions",
+  "contexto.permisosAmplios": "Broad, no approval asked",
   "contexto.sinDato": "No data",
   "contexto.cargando": "Loading…",
   "sesiones.nueva": "New session",

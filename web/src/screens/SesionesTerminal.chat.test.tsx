@@ -37,8 +37,12 @@ it("shows driver-reported model details without keying chat on the name of the a
   const datos = within(await screen.findByRole("region", {name:"Qué datos recibe el agente"}));
   expect(datos.getByText("fixture-provider")).toBeDefined();
   expect(datos.getByText("/project/effective")).toBeDefined();
+  expect(datos.getByText("fixture-model")).toBeDefined();
+  // El aviso de permisos amplios es un indicador permanente de la franja, no un texto escondido en una pestaña.
+  expect(within(screen.getByLabelText("Contexto de la sesión")).getByText("Amplios, sin pedir aprobación")).toBeDefined();
   fireEvent.click(screen.getByRole("tab", {name:"Detalles"}));
-  expect(within(screen.getByRole("tabpanel", {name:"Detalles"})).getByText("fixture-model")).toBeDefined();
+  // Proveedor, modelo y carpeta están en «Qué datos recibe»: el panel no los repite.
+  expect(within(screen.getByRole("tabpanel", {name:"Detalles"})).queryByText("fixture-model")).toBeNull();
   expect(screen.getByText("ACP 1")).toBeDefined();
   expect(fetcher).toHaveBeenCalledWith("/api/v1/chat/start", expect.objectContaining({
     method:"POST", body:JSON.stringify({projectId:"project",agent:"unfamiliar",directoryChoice:"current",allowShared:false}),
@@ -177,8 +181,8 @@ it("queries the Codex catalog and applies a listed model and its effort only to 
   fireEvent.click(screen.getByRole("tab", {name:"Detalles"}));
   expect(screen.getByText("Esfuerzo actual")).toBeDefined();
   const details = within(screen.getByRole("tabpanel", {name:"Detalles"}));
-  expect(details.getByText("Modelo actual")).toBeDefined();
-  expect(details.getByText("effective-model")).toBeDefined();
+  expect(details.queryByText("effective-model")).toBeNull();
+  expect(screen.getByText("effective-model")).toBeDefined();
   expect(screen.getByText("Alto")).toBeDefined();
   expect(fetcher).toHaveBeenCalledWith("/api/v1/chat/start", expect.objectContaining({
     method:"POST", body: JSON.stringify({

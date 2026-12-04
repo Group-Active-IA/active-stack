@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { EstadoDecision, PermisoPendiente, PermisosAmplios, type DecisionCambio, type SolicitudCambio } from "../generic/chat/PermisoPendiente";
+import { EstadoDecision, PermisoPendiente, type DecisionCambio, type SolicitudCambio } from "../generic/chat/PermisoPendiente";
 import { useIdioma } from "../i18n/idioma";
 import { etiquetaEsfuerzo } from "./modelosCodex";
 import { PanelSesion, type ControlPanelSesion } from "../screens/PanelSesion";
@@ -179,13 +179,13 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
         </div> : busy && <p role="status" className={styles.meta}>{t("chat.esperando")}</p>}
       </form>}
     </section>;
-  const detallesSesion = <PanelSesion sesion={sesion} ref={panel} detalles={[
-      {etiqueta: t("chat.proveedor"), valor: details?.provider},
-      {etiqueta: t("chat.modelo"), valor: details?.model},
+  const detallesSesion = <PanelSesion sesion={sesion} ref={panel} sinIdentidad detalles={[
+      // El proveedor y el modelo ya están en «Qué datos recibe»; si se cierra ese aviso, se muestran acá.
+      {etiqueta: t("chat.proveedor"), valor: datosVisible ? undefined : details?.provider},
+      {etiqueta: t("chat.modelo"), valor: datosVisible ? undefined : details?.model},
       {etiqueta: t("chat.esfuerzo"), valor: details?.effort ? etiquetaEsfuerzo(idioma, details.effort) : undefined},
       {etiqueta: t("chat.protocolo"), valor: details?.protocol},
     ]} acciones={<>
-      {perfil?.broadPermissions && <PermisosAmplios />}
       {revisarPermiso && <PermisoPendiente key={approval.id} solicitud={approval}
         decidir={(requestId, decision) => chatAPI.decidir(projectId, id, requestId, decision)} />}
       {resultado && <EstadoDecision resultado={resultado} />}
