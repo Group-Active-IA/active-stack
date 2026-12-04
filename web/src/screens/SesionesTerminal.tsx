@@ -7,6 +7,7 @@ import { OpcionesChatCodex, useCatalogoCodex } from "../agents/modelosCodex";
 import { ChatAgente } from "../agents/ChatAgente";
 import { chatAPI, ErrorInicioChat, type PerfilChat, type SesionChat } from "../agents/chatApi";
 import { PanelSesion } from "./PanelSesion";
+import { GrillaBloques } from "../grilla/GrillaBloques";
 import { GuardarSesion } from "./GuardarSesion";
 import { esClaveTexto, useIdioma } from "../i18n/idioma";
 import type { ClaveTexto } from "../i18n/es";
@@ -47,15 +48,14 @@ function sesionCercana(lista: Sesion[], id: string) {
   return (derecha[siguienteActiva] ?? derecha[0] ?? izquierda[0])?.id ?? "";
 }
 
-function PanelTerminal({sesion, visible, suspendida, historial, alParar}: {
-  sesion: SesionTerminal; visible: boolean; suspendida: boolean; historial: number; alParar: () => void;
+function PanelTerminal({sesion, visible, suspendida, historial, alParar, contexto}: {
+  sesion: SesionTerminal; visible: boolean; suspendida: boolean; historial: number; alParar: () => void; contexto: ReactNode;
 }) {
   const { t } = useIdioma();
   const [desconectada,setDesconectada] = useState(false);
   const [incompleta,setIncompleta] = useState(false);
   const [reintento,setReintento] = useState(0);
-  return <section className={estilos.panel} hidden={!visible}>
-    <h2>{t("sesiones.terminal")}</h2>
+  const terminal = <div className={estilos.bloqueTerminal}>
     {desconectada && <><Aviso tono="atencion">{t("sesiones.interrumpida")}</Aviso>
       <Boton onClick={() => setReintento(n => n+1)}>{t("sesiones.reconectar")}</Boton></>}
     {incompleta && <Aviso tono="atencion">{t("sesiones.incompleta")}</Aviso>}
@@ -63,7 +63,13 @@ function PanelTerminal({sesion, visible, suspendida, historial, alParar}: {
       reintento={reintento} alError={() => setDesconectada(true)} alConectar={() => setDesconectada(false)}
       alPerderSalida={() => setIncompleta(true)} alParar={alParar} />
     {!sesion.running && <p role="status">{sesion.archived ? t("sesiones.historial") : t("sesiones.finalizada")}</p>}
-  </section>;
+  </div>;
+  return <div hidden={!visible}>
+    <GrillaBloques clave={`active-stack.grilla.terminal.${sesion.projectId}`} bloques={[
+      {id: "terminal", titulo: t("sesiones.terminal"), contenido: terminal, ancho: 8},
+      {id: "sesion", titulo: t("panelSesion.panel"), contenido: contexto, ancho: 4, ocultable: true},
+    ]} />
+  </div>;
 }
 
 export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projectId: string; chatId?: string; fichaId?: string; contexto?: ReactNode}) {
@@ -172,7 +178,6 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
 
   if (!lista) return <EstadoCarga etiqueta={t("sesiones.carga")} />;
   const seleccionada = lista.find(s => s.id === actual);
-  const sesion = seleccionada?.kind === "chat" ? undefined : seleccionada;
   const proyecto = projectId;
   const chatActivo = seleccionada?.kind === "chat";
   const fichaVisible = fichaId && fichaId !== fichaOmitida ? fichaId : undefined;
@@ -429,13 +434,12 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
         setBorradorObjetivo(undefined);
       }}
       onStop={() => setLista(items => items?.map(item => item.id === s.id && item.running ? {...item,running:false} : item) ?? [])} />)}
-    <div className={estilos.columnas} hidden={!sesion}>
-      {lista.map(s => s.kind !== "chat" && visitadas.has(s.id) && <PanelTerminal key={s.id} sesion={s} historial={historial}
-        visible={s.id === actual} suspendida={s.id === cerrandoId} alParar={() => {
-          if (s.running) setLista(actuales => actuales?.map(item => item.id === s.id ? {...item,running:false} : item) ?? []);
-        }} />)}
-      {sesion && <div className={estilos.contexto}><PanelSesion key={sesion.id} sesion={sesion} detalles={[{etiqueta:t("sesiones.modelo"), valor:sesion.model}]} />{guardado}</div>}
-    </div>
+    {lista.map(s => s.kind !== "chat" && visitadas.has(s.id) && <PanelTerminal key={s.id} sesion={s} historial={historial}
+      visible={s.id === actual} suspendida={s.id === cerrandoId} alParar={() => {
+        if (s.running) setLista(actuales => actuales?.map(item => item.id === s.id ? {...item,running:false} : item) ?? []);
+      }} contexto={<div className={estilos.contexto}>
+        <PanelSesion sesion={s} detalles={[{etiqueta:t("sesiones.modelo"), valor:s.model}]} />{s.id === actual && guardado}
+      </div>} />)}
     {!seleccionada && !falloChat && !arrancandoChat && <>{!mostrando && <p>{t("sesiones.vacio")}</p>}{guardado}</>}
   </div>;
 }

@@ -220,7 +220,7 @@ it("preserves last selected terminal on a fresh mount and defaults recording to 
   vi.stubGlobal("fetch",fetcher);
   const componente = render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
   expect((await screen.findByRole("button",{name:"Later · 2"})).getAttribute("aria-pressed")).toBe("true");
-  expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
+  expect(((await screen.findByRole("checkbox")) as HTMLInputElement).checked).toBe(false);
   componente.unmount();
   render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
   expect((await screen.findByRole("button",{name:"Later · 2"})).getAttribute("aria-pressed")).toBe("true");

@@ -136,6 +136,10 @@
 
 /* xterm halves the default foreground for ANSI dim text. Use the readable
    muted token for the default color and keep explicitly colored cells. */
+/* dentro de un bloque la terminal ocupa todo el alto disponible */
+.bloqueTerminal { display: flex; flex-direction: column; gap: var(--as-space-2); height: 100%; padding: var(--as-space-2); }
+.bloqueTerminal .terminal { flex: 1; height: auto; min-height: 0; }
+
 .terminal :global(.xterm-rows .xterm-dim:not([class*="xterm-fg-"], [style*="color:"])) {
   color: var(--as-color-text-muted);
 }

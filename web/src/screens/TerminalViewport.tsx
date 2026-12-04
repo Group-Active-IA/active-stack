@@ -73,6 +73,7 @@ export function TerminalViewport({
     let adaptador: FitAddon | undefined;
     let observado: ResizeObserver | undefined;
     let espera: number | undefined;
+    let pausaAjuste: number | undefined;
     let offset = 0;
     let cola = Promise.resolve();
     let activo = sesion.running;
@@ -165,7 +166,12 @@ export function TerminalViewport({
         adaptador = new FitAddon();
         terminal.loadAddon(adaptador);
         terminal.open(nodo.current);
-        observado = new ResizeObserver(adjust);
+        // Un ajuste por pausa del arrastre, no por cada pixel: reajustar el PTY en cada
+        // cuadro duplica la salida en Windows (ConPTY) y repinta de más.
+        observado = new ResizeObserver(() => {
+          window.clearTimeout(pausaAjuste);
+          pausaAjuste = window.setTimeout(adjust, 100);
+        });
         observado.observe(nodo.current);
         terminal.onResize(({cols, rows}) => {
           if (activo && conectado && visibleRef.current) void terminalAPI.ajustar(sesion.id, cols, rows, signal)
@@ -190,6 +196,7 @@ export function TerminalViewport({
       recuperar.current = () => {};
       actualizarVisibilidad.current = () => {};
       pausar();
+      window.clearTimeout(pausaAjuste);
       observado?.disconnect();
       terminal?.dispose();
     };

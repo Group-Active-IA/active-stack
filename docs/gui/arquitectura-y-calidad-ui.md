@@ -123,3 +123,14 @@ Cambios de tokens aplicados: `--as-size-touch` 44→28 px, `--as-size-control-co
 4. Reversible no pide confirmación: se ofrece «Deshacer».
 
 **Fuentes.** [Guías de UX de VS Code](https://code.visualstudio.com/api/ux-guidelines/overview), [dockview](https://github.com/mathuo/dockview), [react-resizable-panels](https://www.npmjs.com/package/react-resizable-panels), [WCAG 1.4.13](https://www.w3.org/WAI/WCAG21/Understanding/content-on-hover-or-focus.html).
+
+## 11. Terminal en el espacio de bloques (M6, 2026-12-04)
+
+**Referencias.** La terminal integrada de VS Code (xterm.js) reajusta el tamaño del terminal cuando cambia el panel; las guías de uso de xterm.js advierten que (a) una terminal creada en un contenedor oculto mide mal, y (b) `fit()` modifica el elemento observado, por lo que un `ResizeObserver` sin control se dispara en cadena. Un incidente de VS Code en Windows (ConPTY) muestra salida repetida al arrastrar el borde de un panel. Fuentes: [VS Code, Working with xterm.js](https://www.github.com/microsoft/vscode/wiki/Working-with-xterm.js), [VS Code #247385](https://github.com/microsoft/vscode/issues/247385), [xterm.js, discusión 4578](https://github-redirect.dependabot.com/xtermjs/xterm.js/discussions/4578).
+
+**Decisiones.**
+1. La terminal es un **bloque no ocultable**; el panel de información, ocultable. Cada sesión de terminal tiene su propio espacio de bloques y se mantiene montado aunque no esté a la vista (el proceso y la salida no se pierden).
+2. El tamaño del PTY se reajusta **una vez por pausa** del redimensionado (100 ms), no por cada cuadro: evita el reflujo y la salida repetida en Windows.
+3. No se ajusta mientras el bloque está oculto (ya estaba resuelto con `visible`).
+
+**Verificado** en navegador con xterm real: 99 columnas con el panel de información, 151 al ocultarlo, vuelve a 99 al mostrarlo, y se ajusta al maximizar y al restaurar. No verificado con un proceso real ni en Windows con ConPTY.
