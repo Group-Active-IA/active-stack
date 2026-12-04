@@ -8,6 +8,33 @@
 .columns[hidden] { display: none; }
 .expanded { grid-template-columns: minmax(0, 1fr); }
 
+.expanded .panel {
+  /* «Ampliar conversación» crece hacia arriba y a los costados, no solo a lo
+     ancho, pero como máximo el 80% del ancho de la ventana, centrada: sale
+     del flujo de la grilla para no depender del margen reservado para la
+     cabecera de la página por encima del panel. Con los cuatro lados de
+     `inset` fijados en porcentaje, el alto y el ancho quedan determinados por
+     la ventana (no por el contenido), así que la fila `1fr` de `.messages`
+     sigue acotada y desplazable. El margen superior es menor que el inferior
+     a pedido: queda pegada arriba en vez de centrada verticalmente. */
+  position: fixed;
+  inset: 5% 10% 10% 10%;
+  height: auto;
+  /* Red de seguridad: si el compositor (con «Qué datos recibe el agente»
+     abierto, su estado inicial) necesita más alto que el que deja una
+     ventana baja, que se pueda llegar a él con scroll del panel entero en
+     vez de que se corte sin forma de alcanzarlo. En el uso normal esto no se
+     nota porque `.messages` ya se encarga de su propio scroll interno. */
+  overflow-y: auto;
+}
+
+.expanded > aside {
+  /* El panel lateral sigue montado (conserva su `ref` y estado) pero no debe
+     asomar por los costados de la conversación ampliada, que ahora ocupa
+     menos del 100% del ancho. */
+  visibility: hidden;
+}
+
 .panel {
   display: grid;
   grid-template-rows: auto 1fr auto;

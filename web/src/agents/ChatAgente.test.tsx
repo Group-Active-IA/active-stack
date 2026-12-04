@@ -95,3 +95,22 @@ it("opens the existing approval in Action from Details and sends only one decisi
   fireEvent.click(approve);
   expect(fetcher.mock.calls.filter(([route]) => route.endsWith("/decision"))).toHaveLength(1);
 });
+
+it("keeps the conversation reduced while an approval is pending so the decision stays reachable", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+    events: [], running: true, dropped: false,
+    pending: {id: "review", operation: "edit", path: "work.md", before: "Antes", after: "Después",
+      expiresAt: new Date(Date.now() + 60_000).toISOString()},
+  })));
+  render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+    perfil={{chat: true, approvals: true, diff: true}}
+    sesion={{kind: "chat", id: "chat", projectId: "project", agent: "fixture", agentName: "Agente de prueba",
+      directory: "/project/branch", branch: "feature/work", running: true}}
+    onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+
+  await screen.findByRole("button", {name: "Revisar permiso pendiente"});
+  const ampliar = screen.getByRole("button", {name: "Ampliar conversación"});
+  fireEvent.click(ampliar);
+  // The side panel holding Approve/Reject is hidden while expanded, so expansion must not stick.
+  expect(screen.getByRole("button", {name: "Ampliar conversación"}).getAttribute("aria-expanded")).toBe("false");
+});
