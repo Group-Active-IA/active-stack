@@ -28,7 +28,7 @@ const TRAZOS = {
   informacion: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM12 11v5m0-8h.01",
   maximizar: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
   restaurar: "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5",
-  mas: "M5 12h.01M12 12h.01M19 12h.01",
+  mas: "M4.5 12h1.5M11.25 12h1.5M18 12h1.5",
   ausente: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM8 12h8",
 } as const;
 

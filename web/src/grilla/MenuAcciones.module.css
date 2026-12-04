@@ -6,7 +6,7 @@
   inset-inline-end: 0;
   z-index: 100;
   display: grid;
-  min-width: calc(var(--as-space-7) * 4);
+  min-width: calc(var(--as-space-7) * 6);
   margin-block-start: var(--as-space-1);
   padding: var(--as-space-1);
   border: 1px solid var(--as-color-line);
@@ -15,4 +15,4 @@
   box-shadow: var(--as-shadow-pop);
 }
 
-.item { justify-content: start; text-align: start; }
+.item { justify-content: start; text-align: start; white-space: nowrap; }

@@ -107,6 +107,8 @@ export function GrillaBloques({ clave, bloques }: { clave: string; bloques: Bloq
       const obligatorios = ultimos.current.filter(b => !b.ocultable).map(b => b.id);
       if (!ids || !ids.every(id => conocidos.includes(id)) || !obligatorios.every(id => ids.includes(id))) return false;
       a.fromJSON(json as Parameters<DockviewApi["fromJSON"]>[0]);
+      // Maximizado es un estado de la visita, no de la disposición: se abre siempre restaurado.
+      for (const g of a.groups) if (g.api.isMaximized()) g.api.exitMaximized();
       return true;
     } catch { return false; }
   }
