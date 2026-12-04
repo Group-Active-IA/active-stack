@@ -34,6 +34,30 @@ El diagnóstico Win32 bajo MXC y el perfil de lectura exacto confirmó que el ca
 
 Una transacción NTFS bloquea el archivo existente desde la comprobación final de su identidad y bytes hasta la publicación. Se comprobaron intentos paralelos de renombrar, borrar y abrir para escribir, además de cambios de contenido y sustitución por un archivo con bytes idénticos. Se mantiene intacto el contenido accesible por un enlace duro al archivo reemplazado. La GUI aplicó una edición aprobada con Codex real sobre el worktree y se verificó el contenido exacto en disco. Si el volumen o el sistema no admite TxF, se rechaza la edición mediada de un archivo existente. Las creaciones siguen sin sobrescribir un destino existente. [Disponibilidad de TxF](https://learn.microsoft.com/en-us/windows/win32/fileio/deprecation-of-txf)
 
+## Prueba de actualizaciones portátiles para git status
+
+En Windows 11 compilación 26300.9974 se probó **MinGit 2.56.1.windows.2** oficial con Codex 0.173.0 y **Codex 0.174.0** oficial en paralelo a la instalación. Ambas versiones ejecutaron con el perfil `chat-read` actual. También se probó MinGit con el ejecutor independiente **MXC SDK 1.1.0**, con una raíz de trabajo de solo lectura, salida de red y loopback denegados y ninguna raíz adicional de datos. Se verificaron los hashes publicados de las distribuciones descargadas. [MinGit 2.56.1.windows.2](https://github.com/git-for-windows/git/releases/tag/v2.56.1.windows.2) · [Codex 0.174.0](https://github.com/openai/codex/releases/tag/rust-v0.174.0) · [MXC SDK 1.1.0](https://github.com/microsoft/mxc/releases/tag/v1.1.0)
+
+Los dos casos fueron worktrees Git vinculados reales. En uno, `.git` apuntaba a los metadatos comunes del checkout principal fuera del alcance. En el control, los metadatos privados y comunes se ubicaron físicamente dentro del worktree descartable. Ese control permite probar el cambio de directorio con las mismas restricciones, independientemente de dónde suele guardar Git los metadatos.
+
+| Ejecutor y MinGit 2.56.1.windows.2 | Worktree con metadatos fuera de la raíz | Control con metadatos dentro de la raíz |
+|---|---|---|
+| App Server 0.173.0 y 0.174.0, perfil `chat-read` | `git status` y `rev-parse` devolvieron 128. Git no pudo abrir el repositorio al que apunta `.git`. | `rev-parse` reconoció el worktree. `git status` devolvió 128 al cambiar de directorio. |
+| MXC SDK 1.1.0 independiente | `git status` y `rev-parse` devolvieron 128 por la misma referencia a metadatos exteriores. | `rev-parse` reconoció el worktree. `git status` devolvió 128 al cambiar de directorio. |
+
+El control fuera del sandbox devolvió los cambios esperados. Las comprobaciones negativas dentro del sandbox bloquearon escritura, lectura exterior y una conexión al listener local. Los recibos del App Server y de MXC independiente son `69509955f9dbf39de2266b304ca41f1f`, `1222e19107d80dd185631ee66e036579`, `67e169e9060337aa57de9e1d9062430f` y `ebf8204fd146fff13c847476f7151ede`. No se desplegaron las versiones candidatas. El perfil de Bypass y las reglas de producción se conservaron.
+
+### Prototipo de corrección nativa
+
+Se recompiló el código fuente oficial de Git para Windows 2.56.1.windows.2, revisión `730154c22e58a84361cf27e1c3a7fdfaee756f69`, con un cambio local en `mingw_chdir`. La ruta enviada a `_wchdir` conserva las barras invertidas nativas. La prueba ejecutó el `git status` del binario recompilado en worktrees vinculados, bajo el mismo `chat-read` de Active Stack y también con MXC SDK 1.1.0 independiente. [Implementación original de Git para Windows](https://github.com/git-for-windows/git/blob/v2.56.1.windows.2/compat/mingw.c#L1340-L1460)
+
+- **Metadatos dentro de la raíz del worktree de control.** Código 0. El estado coincidió con el obtenido fuera del sandbox, incluidos la rama, un archivo modificado, uno agregado al índice y uno sin seguimiento. El sandbox mantuvo los bloqueos de escritura, lectura exterior y red.
+- **Worktree ordinario con metadatos comunes externos.** Código 128 por el destino de `.git`. El binario corregido no pudo leer fuera de la raíz autorizada.
+
+Se abrió el worktree de control como proyecto registrado en la GUI compilada de Active Stack. Codex real confirmó **Estricto** y ejecutó `git status --porcelain=v1` con el binario experimental a través del shell del chat. El evento del driver devolvió código 0, la rama `probe-inside`, ` M demo.txt`, `A  staged.txt` y `?? new.txt`, con cero solicitudes de aprobación. Una recompilación sin el parche, con el mismo compilador y dependencias, siguió devolviendo 128 en ese mismo worktree.
+
+Los recibos del prototipo son `ae008479e9900cfe20257153775eefb3` con el perfil de producto, `0d3dc03aea506d29ed8c78528fbfcac4` para la comparación con el mismo compilador y `078f778ab2a2ce9cbfb6fbba98c1b0dc` y `7c95bd3515c79f856ac89a3076dfed3e` con el ejecutor independiente. El arreglo nativo corrige el cambio de directorio. Git todavía necesita el índice privado y objetos y referencias comunes para determinar el estado de un worktree ordinario. La ubicación autocontenida se probó solo en un repositorio descartable y no se redistribuyó el binario experimental. [Estructura de un worktree de Git](https://git-scm.com/docs/git-worktree#_details)
+
 ## Seguimiento
 
 El registro de uso de cierre está pendiente de atribución completa de la sesión de coordinación, pruebas, revisores e integración. Los contadores disponibles de los chats de prueba se registran en sus capturas. Se inició el bloque de implementación el 2026-12-04 a las 13:00 UTC.
