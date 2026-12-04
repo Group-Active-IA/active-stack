@@ -2,6 +2,7 @@
 package session
 
 import (
+	"cmp"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -12,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/Group-Active-IA/active-stack/internal/consumption"
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
@@ -61,6 +63,10 @@ type Session struct {
 	Running   bool     `json:"running"`
 	Archived  bool     `json:"archived"`
 	WorkItem  WorkItem `json:"workItem,omitzero"`
+	// StartedAt (unix ms) and Seq (1-based, per project, never reused while the
+	// GUI runs) give tabs a stable order and name.
+	StartedAt int64 `json:"startedAt,omitempty"`
+	Seq       int   `json:"seq,omitempty"`
 }
 
 type Output struct {
@@ -107,6 +113,7 @@ type Manager struct {
 	claudeQuotaExe  string
 	claudeQuotaHome string
 	claudeQuota     *claudeQuotaStore
+	seqs            map[string]int
 	closed          bool
 	workspacePolicy workspacePolicy
 	startProcess    func(string, []string, string, uint16, uint16) (process, error)
@@ -193,7 +200,12 @@ func (m *Manager) List(projectID string) []Session {
 			}
 		}
 	}
-	slices.SortFunc(out, func(a, b Session) int { return strings.Compare(a.ID, b.ID) })
+	slices.SortFunc(out, func(a, b Session) int {
+		if a.StartedAt != b.StartedAt {
+			return cmp.Compare(a.StartedAt, b.StartedAt)
+		}
+		return strings.Compare(a.ID, b.ID)
+	})
 	return out
 }
 
@@ -325,7 +337,12 @@ func (m *Manager) start(projectID, agent, mode string, args []string, choice Dir
 		return Session{}, ErrUnavailable
 	}
 	started = true
+	if m.seqs == nil {
+		m.seqs = make(map[string]int)
+	}
+	m.seqs[projectID]++
 	info := Session{
+		StartedAt: time.Now().UnixMilli(), Seq: m.seqs[projectID],
 		ID: id, ProjectID: projectID, Directory: directory, Agent: agent, AgentName: program.Name,
 		Mode: mode, Model: model, Running: true, Branch: branch, Isolated: tree != nil, WorkItem: workItem,
 	}
@@ -458,10 +475,20 @@ func (m *Manager) Stop(id string) error {
 	}
 	_ = s.proc.Close()
 	<-s.done
-	m.mu.Lock()
-	delete(m.sessions, id)
-	m.mu.Unlock()
 	return nil
+}
+
+// StopIn ends the process of a project's session but keeps it listed (as not
+// running) until it is forgotten, so its output stays readable.
+func (m *Manager) StopIn(projectID, id string) error {
+	if !historyID(projectID) || !historyID(id) {
+		return ErrInvalid
+	}
+	s := m.get(id)
+	if s == nil || s.info.ProjectID != projectID {
+		return ErrNotFound
+	}
+	return m.Stop(id)
 }
 
 // Close terminates all processes, including when the GUI server shuts down

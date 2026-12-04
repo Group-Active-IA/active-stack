@@ -329,7 +329,7 @@ export const en: Diccionario = {
   "preferencias.error": "GUI preferences could not be loaded or saved.",
   "preferencias.cargando": "Loading preferences",
 
-  "cerrarSesion.confirmar": "Close and forget",
+  "cerrarSesion.confirmar": "Forget",
   "cerrarSesion.detalle": "This stops the process and removes this session’s history from the panel.",
 
   "documentos.files": "Files",
@@ -576,6 +576,10 @@ export const en: Diccionario = {
   "sesiones.agente": "Detected agent",
   "sesiones.iniciar": "Open terminal",
   "sesiones.cerrar": (nombre: string) => `Close session ${nombre}`,
+  "sesiones.detener": (nombre: string) => `Stop session ${nombre}`,
+  "sesiones.olvidar": (nombre: string) => `Forget session ${nombre}`,
+  "detenerSesion.confirmar": "Stop",
+  "detenerSesion.detalle": "This stops the process. The session stays visible as ended, with its output, until you forget it.",
   "sesiones.vacio": "No open sessions yet.",
   "sesiones.activos": "Project sessions",
   "sesiones.terminal": "Agent terminal",

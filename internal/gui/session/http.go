@@ -102,7 +102,9 @@ func (m *Manager) ServeTerminals(w http.ResponseWriter, r *http.Request) {
 		writeReply(w, nil, m.writeContentPolicy(request.ProjectID, request.Enabled, false))
 	case "POST /api/v1/sessions/erase":
 		writeReply(w, nil, m.writeContentPolicy(request.ProjectID, false, true))
-	case "POST /api/v1/sessions/close":
+	case "POST /api/v1/sessions/stop":
+		writeReply(w, nil, m.StopIn(request.ProjectID, request.ID))
+	case "POST /api/v1/sessions/forget", "POST /api/v1/sessions/close":
 		writeReply(w, nil, m.forget(request.ProjectID, request.ID))
 	default:
 		w.WriteHeader(http.StatusNotFound)

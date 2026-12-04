@@ -31,6 +31,7 @@ export interface SesionTerminal {
   branch?: string;
   isolated?: boolean;
   archived?: boolean;
+  seq?: number;
 }
 interface VistaTerminal {
   supported: boolean;
@@ -81,7 +82,8 @@ export const terminalAPI = {
     enviar<void>("/size", {id,columns,rows}, signal),
   guardar: (projectId: string, enabled: boolean) => enviar<void>("/content", {projectId,enabled}),
   borrar: (projectId: string) => enviar<void>("/erase", {projectId}),
-  cerrar: (projectId: string, id: string) => enviar<void>("/close", {projectId,id}).catch(error => {
+  detener: (projectId: string, id: string) => enviar<void>("/stop", {projectId,id}),
+  cerrar: (projectId: string, id: string) => enviar<void>("/forget", {projectId,id}).catch(error => {
     if (!(error instanceof ErrorSesionAusente)) throw error;
   }),
 };

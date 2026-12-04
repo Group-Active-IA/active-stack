@@ -110,7 +110,7 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
   const [falloChat, setFalloChat] = useState<{solicitud: SolicitudSesion; razon: string; clave: ClaveErrorChat}>();
   const [borradorObjetivo, setBorradorObjetivo] = useState<{id: string; texto: string; ficha?: string}>();
   const clave = `active-stack.terminal-selection.${projectId ?? ""}`;
-  const [cierre, setCierre] = useState<{id: string; nombre: string}>();
+  const [cierre, setCierre] = useState<{id: string; nombre: string; accion: "detener" | "olvidar"}>();
   const [cerrandoId, setCerrandoId] = useState("");
   const medida = useRef<HTMLDivElement>(null);
   const pestanas = useRef<HTMLDivElement>(null);
@@ -311,8 +311,21 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
       setLista(anteriores);
       setOcupado(false);
     }
-    if (anteriores.find(item => item.id === s.id)?.running) setCierre({id: s.id, nombre});
-    else await cerrar(s.id, anteriores);
+    const corre = anteriores.find(item => item.id === s.id)?.running;
+    setCierre({id: s.id, nombre, accion: corre ? "detener" : "olvidar"});
+  }
+
+  // Detener termina el proceso y deja la sesión a la vista (terminada); olvidar la quita y borra su historial.
+  async function detener(id: string, anteriores = lista ?? []) {
+    if (ocupado) return;
+    setOcupado(true); setError(false); setCerrandoId(id);
+    try {
+      const detenida = anteriores.find(s => s.id === id);
+      if (detenida?.kind === "chat") await chatAPI.detener(proyecto, id);
+      else await terminalAPI.detener(proyecto, id);
+      if (detenida && !detenida.isolated) setWorkspace(dato => dato ? { ...dato, shared: Math.max(0, dato.shared - 1) } : dato);
+      setLista(anteriores.map(s => s.id === id ? {...s, running: false} : s));
+    } catch { setError(true); } finally { setOcupado(false); setCerrandoId(""); }
   }
 
   async function cerrar(id: string, anteriores = lista ?? []) {
@@ -339,7 +352,7 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
   return <div className={estilos.pantalla}>
     <div ref={pestanas} role="group" aria-label={t("sesiones.activos")} className={estilos.sesiones}>
       {lista.map((s, i) => {
-        const nombre = [s.workItem?.id, s.agentName, s.kind === "chat" ? t("sesiones.chat") : undefined, i+1].filter(Boolean).join(" · ");
+        const nombre = [s.workItem?.id, s.agentName, s.kind === "chat" ? t("sesiones.chat") : undefined, s.kind !== "chat" && s.seq ? s.seq : i+1].filter(Boolean).join(" · ");
         const estado = s.running ? t("sesiones.activa") : s.kind !== "chat" && s.archived ? t("sesiones.archivada") : t("sesiones.terminada");
         const idEstado = `estado-sesion-${s.id}`;
         return <div className={estilos.pestana} key={s.id}>
@@ -348,16 +361,21 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
             <span>{nombre}<span id={idEstado} className={estilos.estadoSesion}>{estado}</span></span>
           </Boton>
           <Boton variante="fantasma" icono={<Icono nombre="cerrar" />}
-            aria-label={t("sesiones.cerrar", nombre)} title={t("sesiones.cerrar", nombre)} disabled={ocupado}
+            aria-label={t(s.running ? "sesiones.detener" : "sesiones.olvidar", nombre)}
+            title={t(s.running ? "sesiones.detener" : "sesiones.olvidar", nombre)} disabled={ocupado}
             onClick={() => void pedirCierre(s, nombre)} />
         </div>;
       })}
       <Boton data-nueva disabled={ocupado || !soportado || !programas.length}
         onClick={() => {setFalloChat(undefined); setDesdeObjetivo(false); setModelo(""); setEsfuerzo(""); setCompartirCupo(false); setMostrando(!mostrando);}}>{t("sesiones.nueva")}</Boton>
     </div>
-    {cierre && <ConfirmarCierreSesion titulo={t("sesiones.cerrar", cierre.nombre)} cancelar={() => setCierre(undefined)} confirmar={() => {
+    {cierre && <ConfirmarCierreSesion
+      titulo={t(cierre.accion === "detener" ? "sesiones.detener" : "sesiones.olvidar", cierre.nombre)}
+      detalle={t(cierre.accion === "detener" ? "detenerSesion.detalle" : "cerrarSesion.detalle")}
+      etiqueta={t(cierre.accion === "detener" ? "detenerSesion.confirmar" : "cerrarSesion.confirmar")}
+      cancelar={() => setCierre(undefined)} confirmar={() => {
       setCierre(undefined);
-      void cerrar(cierre.id);
+      void (cierre.accion === "detener" ? detener(cierre.id) : cerrar(cierre.id));
     }} />}
     {((mostrando && !usarChat) || puedeAbrirTerminal) && <TerminalMedicion nodo={medida} />}
     {arrancandoChat && <EstadoCarga etiqueta={t("sesiones.conectando")} />}

@@ -96,7 +96,9 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 				err = c.decide(r.Context(), input.RequestID, input.Decision)
 			case "/api/v1/chat/interrupt":
 				err = c.session.Interrupt(r.Context())
-			case "/api/v1/chat/close":
+			case "/api/v1/chat/stop":
+				err = m.haltChat(c)
+			case "/api/v1/chat/close", "/api/v1/chat/forget":
 				err = m.stopChat(c)
 			default:
 				err = ErrNotFound

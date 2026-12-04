@@ -1,6 +1,6 @@
 # Propuesta M9: ciclo de vida de las sesiones
 
-> **Estado:** propuesta `[revisar]` (2026-12-04). **Governance ALTA**: toca el backend de sesiones y datos guardados en el equipo del usuario. **No se escribió código.** Cada fase se implementa solo cuando el responsable la apruebe. Lo no decidido lleva `(TBD)`.
+> **Estado (2026-12-04):** fases 1 y 2 **aprobadas e implementadas** (rutas `/sessions/stop`, `/sessions/forget` y `/chat/stop`, `/chat/forget`; `close` queda como alias; `startedAt` y `seq` por proyecto; la X detiene y luego olvida con confirmación). Fases 3 y 4 siguen **pendientes de aprobación**. Propuesta original `[revisar]`. **Governance ALTA**: toca el backend de sesiones y datos guardados en el equipo del usuario. **No se escribió código.** Cada fase se implementa solo cuando el responsable la apruebe. Lo no decidido lleva `(TBD)`.
 
 ## 1. Qué pasa hoy (verificado en el código)
 

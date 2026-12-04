@@ -103,7 +103,7 @@ it.each([false, true])("requires explicit Claude terminal quota consent (%s)", a
   });
 });
 
-it("closes four sessions, confirms only the live session, and selects the nearest active tab", async () => {
+it("stops a live session without removing it, then forgets stopped ones after confirming", async () => {
   const fetcher = vi.fn(async (route: string) => route.includes("?") ? Response.json({...vista,sessions:[
     {...sesion,id:"past",agentName:"Past",running:false,archived:true},
     {...sesion,id:"terminal",agentName:"Middle",mode:"SDD"},
@@ -118,24 +118,33 @@ it("closes four sessions, confirms only the live session, and selects the neares
   fireEvent.click(screen.getByRole("button", {name:"Middle · 2"}));
   expect(screen.getByTestId("pty-terminal")).toBe(instancia);
 
-  fireEvent.click(screen.getByRole("button", {name:"Cerrar sesión Middle · 2"}));
+  fireEvent.click(screen.getByRole("button", {name:"Detener sesión Middle · 2"}));
   expect(screen.getByRole("dialog")).toBeDefined();
   fireEvent.click(screen.getByRole("button", {name:"Cancelar"}));
-  expect(fetcher.mock.calls.some(([url]) => url.endsWith("/close"))).toBe(false);
-  fireEvent.click(screen.getByRole("button", {name:"Cerrar sesión Middle · 2"}));
-  fireEvent.click(screen.getByRole("button", {name:"Cerrar y olvidar"}));
-  expect((await screen.findByRole("button", {name:"Nearby · 3"})).getAttribute("aria-pressed")).toBe("true");
+  expect(fetcher.mock.calls.some(([url]) => url.endsWith("/stop"))).toBe(false);
+  fireEvent.click(screen.getByRole("button", {name:"Detener sesión Middle · 2"}));
+  fireEvent.click(screen.getByRole("button", {name:"Detener"}));
+  expect(await screen.findByRole("button", {name:"Olvidar sesión Middle · 2"})).toBeDefined();
+  expect(screen.getByRole("button", {name:"Middle · 2"}).getAttribute("aria-pressed")).toBe("true");
 
-  fireEvent.click(screen.getByRole("button", {name:"Cerrar sesión Past · 1"}));
-  expect((await screen.findByRole("button", {name:"Nearby · 2"})).getAttribute("aria-pressed")).toBe("true");
-  fireEvent.click(screen.getByRole("button", {name:"Cerrar sesión Finished · 1"}));
-  fireEvent.click(await screen.findByRole("button", {name:"Cerrar sesión Nearby · 1"}));
-  fireEvent.click(screen.getByRole("button", {name:"Cerrar y olvidar"}));
+  for (const nombre of ["Past · 1", "Finished · 2"]) {
+    fireEvent.click(screen.getByRole("button", {name:`Olvidar sesión ${nombre}`}));
+    fireEvent.click(screen.getByRole("button", {name:"Olvidar"}));
+    await waitFor(() => expect(screen.queryByRole("button", {name:nombre})).toBeNull());
+  }
+  fireEvent.click(screen.getByRole("button", {name:"Olvidar sesión Middle · 1"}));
+  fireEvent.click(screen.getByRole("button", {name:"Olvidar"}));
+  expect((await screen.findByRole("button", {name:"Nearby · 1"})).getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(screen.getByRole("button", {name:"Detener sesión Nearby · 1"}));
+  fireEvent.click(screen.getByRole("button", {name:"Detener"}));
+  fireEvent.click(await screen.findByRole("button", {name:"Olvidar sesión Nearby · 1"}));
+  fireEvent.click(screen.getByRole("button", {name:"Olvidar"}));
   expect(await screen.findByText("Todavía no hay sesiones abiertas.")).toBeDefined();
-  expect(fetcher.mock.calls.filter(([url]) => url.endsWith("/close"))).toHaveLength(4);
+  expect(fetcher.mock.calls.filter(([url]) => url.endsWith("/stop"))).toHaveLength(2);
+  expect(fetcher.mock.calls.filter(([url]) => url.endsWith("/forget"))).toHaveLength(4);
 });
 
-it("skips confirmation when a background process has exited and clears tabs already removed elsewhere", async () => {
+it("confirms forgetting even when a background process had exited, and clears tabs already removed elsewhere", async () => {
   const fetcher = vi.fn().mockResolvedValueOnce(Response.json({...vista,sessions:[
     {...sesion,id:"first",agentName:"First"},
     {...sesion,id:"other",agentName:"Other"},
@@ -143,22 +152,25 @@ it("skips confirmation when a background process has exited and clears tabs alre
     .mockResolvedValueOnce(new Response(null,{status:404}));
   vi.stubGlobal("fetch", fetcher);
   render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
-  fireEvent.click(await screen.findByRole("button", {name:"Cerrar sesión Other · 2"}));
+  fireEvent.click(await screen.findByRole("button", {name:"Detener sesión Other · 2"}));
+  fireEvent.click(await screen.findByRole("button", {name:"Olvidar"}));
   await waitFor(() => expect(screen.queryByRole("button", {name:"Other · 2"})).toBeNull());
-  expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.getByRole("button", {name:"First · 1"}).getAttribute("aria-pressed")).toBe("true");
 });
 
-it("checks which nearby tabs are still active before moving the selection", async () => {
+it("checks which nearby tabs are still active before moving the selection after forgetting", async () => {
   const nearby = {...sesion,id:"nearby",agentName:"Nearby"};
   const active = {...sesion,id:"active",agentName:"Active"};
   const fetcher = vi.fn().mockResolvedValueOnce(Response.json({...vista,sessions:[sesion,nearby,active]}))
     .mockResolvedValueOnce(new Response(null,{status:204}))
+    .mockResolvedValueOnce(new Response(null,{status:204}))
     .mockResolvedValueOnce(Response.json({...vista,sessions:[{...nearby,running:false},active]}));
   vi.stubGlobal("fetch", fetcher);
   render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
-  fireEvent.click(await screen.findByRole("button", {name:"Cerrar sesión Codex · 1"}));
-  fireEvent.click(screen.getByRole("button", {name:"Cerrar y olvidar"}));
+  fireEvent.click(await screen.findByRole("button", {name:"Detener sesión Codex · 1"}));
+  fireEvent.click(screen.getByRole("button", {name:"Detener"}));
+  fireEvent.click(await screen.findByRole("button", {name:"Olvidar sesión Codex · 1"}));
+  fireEvent.click(screen.getByRole("button", {name:"Olvidar"}));
   expect((await screen.findByRole("button", {name:"Active · 2"})).getAttribute("aria-pressed")).toBe("true");
 });
 

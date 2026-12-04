@@ -412,6 +412,13 @@ func (c *chat) output(after uint64) (chatOutput, error) {
 		Pending: c.pending, Running: c.running, Busy: c.busy, HasMore: end < uint64(len(c.events)), Dropped: dropped, Details: details}, nil
 }
 
+// haltChat ends the chat's process but keeps it listed (not running).
+func (m *Manager) haltChat(c *chat) error {
+	_ = c.session.Close()
+	<-c.done
+	return nil
+}
+
 func (m *Manager) stopChat(c *chat) error {
 	_ = c.session.Close()
 	<-c.done

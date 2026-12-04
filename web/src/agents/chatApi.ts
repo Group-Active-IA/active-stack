@@ -74,5 +74,6 @@ export const chatAPI = {
   interrumpir: (projectId: string, id: string) => enviar<void>("/interrupt", {projectId, id}),
   decidir: (projectId: string, id: string, requestId: string, decision: "allow" | "deny") =>
     enviar<void>("/decision", {projectId, id, requestId, decision}),
-  cerrar: (projectId: string, id: string) => enviar<void>("/close", {projectId, id}),
+  detener: (projectId: string, id: string) => enviar<void>("/stop", {projectId, id}),
+  cerrar: (projectId: string, id: string) => enviar<void>("/forget", {projectId, id}),
 };

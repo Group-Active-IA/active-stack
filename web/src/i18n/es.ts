@@ -327,7 +327,7 @@ export const es = {
   "preferencias.error": "No se pudieron leer o guardar las preferencias de la GUI.",
   "preferencias.cargando": "Cargando preferencias",
 
-  "cerrarSesion.confirmar": "Cerrar y olvidar",
+  "cerrarSesion.confirmar": "Olvidar",
   "cerrarSesion.detalle": "Se detendrá el proceso y se eliminará el historial de esta sesión del panel.",
 
   "documentos.files": "Archivos",
@@ -574,6 +574,10 @@ export const es = {
   "sesiones.agente": "Agente detectado",
   "sesiones.iniciar": "Abrir terminal",
   "sesiones.cerrar": (nombre: string) => `Cerrar sesión ${nombre}`,
+  "sesiones.detener": (nombre: string) => `Detener sesión ${nombre}`,
+  "sesiones.olvidar": (nombre: string) => `Olvidar sesión ${nombre}`,
+  "detenerSesion.confirmar": "Detener",
+  "detenerSesion.detalle": "Se detendrá el proceso. La sesión queda a la vista como terminada, con su salida, hasta que la olvides.",
   "sesiones.vacio": "Todavía no hay sesiones abiertas.",
   "sesiones.activos": "Sesiones del proyecto",
   "sesiones.terminal": "Agente en terminal",
