@@ -14,7 +14,7 @@ import type { ClaveTexto } from "../i18n/es";
 import { Aviso, Boton, Campo, EstadoCarga, Insignia } from "../ui";
 import { Icono } from "../ui/Icono";
 import { ConfirmarCierreSesion } from "./ConfirmarCierreSesion";
-import { ErrorCarpetaCompartida, terminalAPI, type CarpetaTrabajo, type DirectorioSesion, type EntregaSesion, type UnidadTrabajo, type SesionTerminal } from "./terminalApi";
+import { ErrorCarpetaCompartida, terminalAPI, type CarpetaTrabajo, type DirectorioSesion, type EntregaSesion, type TamanoTerminal, type UnidadTrabajo, type SesionTerminal } from "./terminalApi";
 import { SeleccionCarpeta } from "./SeleccionCarpeta";
 import { medirTerminal, TerminalMedicion, TerminalViewport } from "./TerminalViewport";
 import estilos from "./SesionesTerminal.module.css";
@@ -300,7 +300,9 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
     if (ocupado) return;
     setOcupado(true); setError(false);
     try {
-      const size = await medirTerminal(medida.current);
+      // Sin formulario abierto no hay nodo para medir: se usa el tamaño por defecto y la
+      // terminal se ajusta sola al mostrarse.
+      const size = await medirTerminal(medida.current).catch(() => ({} as Partial<TamanoTerminal>));
       const nueva = await terminalAPI.reanudar(proyecto, s.id, size);
       setLista(actuales => (actuales ?? []).filter(x => x.id !== s.id));
       setVisitadas(anteriores => new Set([...anteriores].filter(id => id !== s.id)));

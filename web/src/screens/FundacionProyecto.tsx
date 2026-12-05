@@ -188,7 +188,6 @@ export function FundacionProyecto({ proyecto, enviar = fetch }: { proyecto: Proy
   return <div className={estilos.marco}>
     {pedido?.launchable && <TerminalMedicion nodo={medida} />}
     <div className={estilos.fundacion}>
-    <IdentidadProyecto proyecto={proyecto} />
     <div className={estilos.encabezado}>
       <div>
         <h2>{t("fundacion.fases")}</h2>

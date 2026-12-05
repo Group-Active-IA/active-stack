@@ -4,10 +4,11 @@ import { ProveedorIdioma } from "../i18n/idioma";
 import { SesionesTerminal } from "./SesionesTerminal";
 import type { SesionTerminal } from "./terminalApi";
 
+const { medir } = vi.hoisted(() => ({ medir: vi.fn(async () => ({columns: 74, rows: 29})) }));
 vi.mock("./TerminalViewport", () => ({
   TerminalViewport: ({sesion}: {sesion: SesionTerminal}) => <div data-testid={`pty-${sesion.id}`}>PTY</div>,
   TerminalMedicion: () => null,
-  medirTerminal: async () => ({columns: 74, rows: 29}),
+  medirTerminal: medir,
 }));
 
 Object.defineProperties(HTMLDialogElement.prototype, {
@@ -303,4 +304,18 @@ it("muestra el nivel de permisos instalado de una terminal, con BYPASS en tono d
   render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
   expect(await screen.findByText("BYPASS: sin pedir aprobación")).toBeDefined();
   expect(screen.getByText(/según la instalación/)).toBeDefined();
+});
+
+it("reanuda aunque no haya terminal que medir (sin formulario abierto) y deja que el backend use su tamaño", async () => {
+  medir.mockRejectedValueOnce(new Error("Terminal viewport unavailable"));
+  const vieja = {...sesion, id:"vieja", agent:"claude", agentName:"Claude Code", running:false, agentSessionId:"11111111-2222-4333-8444-555555555555", seq:1};
+  const fetcher = vi.fn(async (route: string, _?: RequestInit) => route.endsWith("/resume")
+    ? Response.json({...vieja, id:"nueva", running:true}) : Response.json({...vista, sessions:[vieja]}));
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  fireEvent.click(await screen.findByRole("button", {name:"Reanudar la conversación de esta sesión"}));
+  expect((await screen.findAllByText("Activa")).length).toBeGreaterThan(0);
+  const llamada = fetcher.mock.calls.find(([ruta]) => String(ruta).endsWith("/resume"))!;
+  expect(JSON.parse(String(llamada[1]?.body))).toEqual({projectId:"project", id:"vieja"});
+  expect(screen.queryByText("No se pudo completar la operación de terminal.")).toBeNull();
 });
