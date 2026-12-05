@@ -119,6 +119,7 @@ type conversation struct {
 	provider  string
 	effort    string
 	override  string
+	modelSel  string
 	turn      string
 	active    bool
 	closing   bool
@@ -142,6 +143,34 @@ func (c *conversation) Details() drivers.SessionDetails {
 	defer c.mu.Unlock()
 	return drivers.SessionDetails{Provider: c.provider, Model: c.modelName, Effort: c.effort}
 }
+
+// Configure changes the model or effort for the following turns of the open
+// thread. The manager has already checked the pair against the live catalog.
+func (c *conversation) Configure(ctx context.Context, selection drivers.ModelSelection) error {
+	if !selection.Valid() || (selection.Model == "" && selection.Effort == "") {
+		return drivers.ErrInvalid
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.closing || c.ctx.Err() != nil {
+		return drivers.ErrClosed
+	}
+	if c.active {
+		return drivers.ErrPending
+	}
+	if selection.Model != "" {
+		c.modelSel, c.modelName = selection.Model, selection.Model
+	}
+	if selection.Effort != "" {
+		c.override, c.effort = selection.Effort, selection.Effort
+	}
+	return nil
+}
+
+var _ drivers.ConfigurableSession = (*conversation)(nil)
 
 func (c *conversation) Close() error {
 	c.stop()

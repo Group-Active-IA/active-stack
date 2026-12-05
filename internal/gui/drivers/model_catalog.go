@@ -26,10 +26,7 @@ type ModelSelection struct {
 }
 
 func (s ModelSelection) Valid() bool {
-	if s.Model == "" {
-		return s.Effort == ""
-	}
-	return validOptionID(s.Model) && (s.Effort == "" || validOptionID(s.Effort))
+	return (s.Model == "" || validOptionID(s.Model)) && (s.Effort == "" || validOptionID(s.Effort))
 }
 
 func validOptionID(value string) bool {

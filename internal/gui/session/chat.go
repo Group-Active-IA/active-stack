@@ -168,6 +168,10 @@ type modelChatStarter interface {
 	StartWithModel(context.Context, drivers.SessionSpec, string) (drivers.Session, error)
 }
 
+type selectionChatStarter interface {
+	StartWithSelection(context.Context, drivers.SessionSpec, drivers.ModelSelection) (drivers.Session, error)
+}
+
 func (m *Manager) startChat(request context.Context, project, agent string, choice DirectoryChoice, allowShared bool, item *WorkItem, selection drivers.ModelSelection) (*chat, error) {
 	workItem, err := item.validated()
 	if err != nil {
@@ -188,7 +192,7 @@ func (m *Manager) startChat(request context.Context, project, agent string, choi
 	id := hex.EncodeToString(random[:])
 	life, cancel := context.WithCancel(context.Background())
 	reservation := chatReservation{directory: root.Name(), cancel: cancel, done: make(chan struct{})}
-	driver, err := m.reserveChat(id, agent, choice, allowShared, selection.Model != "", &reservation)
+	driver, err := m.reserveChat(id, agent, choice, allowShared, selection != (drivers.ModelSelection{}), &reservation)
 	if err != nil {
 		cancel()
 		return nil, err
@@ -216,9 +220,9 @@ func (m *Manager) startChat(request context.Context, project, agent string, choi
 	if model == "" {
 		model = m.preferences.Model(agent)
 	}
-	catalog, supportsSelection := driver.(drivers.ModelCatalogDriver)
-	if selection.Model != "" && supportsSelection {
-		session, err = catalog.StartWithSelection(life, spec, selection)
+	starter, supportsSelection := driver.(selectionChatStarter)
+	if selection != (drivers.ModelSelection{}) && supportsSelection {
+		session, err = starter.StartWithSelection(life, spec, selection)
 	} else if model != "" && supportsModel {
 		session, err = configurable.StartWithModel(life, spec, model)
 	} else {
@@ -276,7 +280,7 @@ func (m *Manager) reserveChat(id, agent string, choice DirectoryChoice, allowSha
 	}
 	if wantsModel {
 		_, supportsModel := driver.(modelChatStarter)
-		_, supportsSelection := driver.(drivers.ModelCatalogDriver)
+		_, supportsSelection := driver.(selectionChatStarter)
 		if !supportsModel && !supportsSelection {
 			return nil, errInvalidModel
 		}

@@ -17,6 +17,7 @@ type input struct {
 	Mode             string          `json:"mode"`
 	WorkItem         *WorkItem       `json:"workItem"`
 	Model            string          `json:"model"`
+	Effort           string          `json:"effort"`
 	DirectoryChoice  DirectoryChoice `json:"directoryChoice"`
 	AllowShared      bool            `json:"allowShared"`
 	ShareClaudeQuota bool            `json:"shareClaudeQuota"`
@@ -59,11 +60,18 @@ func (m *Manager) ServeTerminals(w http.ResponseWriter, r *http.Request) {
 				models[program.ID] = options
 			}
 		}
+		efforts := make(map[string][]string)
+		for _, program := range programs {
+			if options := preferences.Efforts(program.ID); len(options) != 0 {
+				efforts[program.ID] = options
+			}
+		}
 		defaults := m.launchDefaults()
 		_, claudeQuotaCapture := m.claudeQuotaProgram()
 		writeReply(w, struct {
 			Programs           []Program                       `json:"programs"`
 			Models             map[string][]string             `json:"models,omitempty"`
+			Efforts            map[string][]string             `json:"efforts,omitempty"`
 			DefaultAgent       string                          `json:"defaultAgent,omitempty"`
 			DefaultModel       string                          `json:"defaultModel,omitempty"`
 			Sessions           []Session                       `json:"sessions"`
@@ -75,7 +83,7 @@ func (m *Manager) ServeTerminals(w http.ResponseWriter, r *http.Request) {
 			ChatDrivers        map[string]drivers.Capabilities `json:"chatDrivers"`
 			PermissionTiers    map[string]string               `json:"permissionTiers,omitempty"`
 		}{
-			Programs: programs, Models: models, DefaultAgent: defaults.Agent, DefaultModel: defaults.Model,
+			Programs: programs, Models: models, Efforts: efforts, DefaultAgent: defaults.Agent, DefaultModel: defaults.Model,
 			Sessions: m.List(id), ChatSessions: m.listChats(id), Supported: terminalSupported(),
 			CaptureEnabled: m.store != nil && m.store.Enabled(id), Workspace: workspace, ChatDrivers: m.listChatDrivers(),
 			ClaudeQuotaCapture: claudeQuotaCapture, PermissionTiers: m.installedTiers(),
@@ -85,7 +93,8 @@ func (m *Manager) ServeTerminals(w http.ResponseWriter, r *http.Request) {
 		if choice == "" {
 			choice = DirectoryCurrent
 		}
-		session, err := m.start(request.ProjectID, request.Agent, request.Mode, nil, choice, request.AllowShared, request.Size, request.WorkItem, request.Model, request.ShareClaudeQuota)
+		session, err := m.start(request.ProjectID, request.Agent, request.Mode, nil, choice, request.AllowShared, request.Size, request.WorkItem, request.Model, request.ShareClaudeQuota,
+			func(o *startOptions) { o.effort = request.Effort })
 		writeReply(w, session, err)
 	case "GET /api/v1/sessions/output":
 		offset, err := strconv.ParseUint(r.URL.Query().Get("offset"), 10, 64)
@@ -109,7 +118,7 @@ func (m *Manager) ServeTerminals(w http.ResponseWriter, r *http.Request) {
 	case "POST /api/v1/sessions/link":
 		writeReply(w, nil, m.link(request.ProjectID, request.ID, request.WorkItem))
 	case "POST /api/v1/sessions/resume":
-		session, err := m.Resume(request.ProjectID, request.ID, request.Size)
+		session, err := m.Resume(request.ProjectID, request.ID, request.Size, drivers.ModelSelection{Model: request.Model, Effort: request.Effort})
 		writeReply(w, session, err)
 	case "POST /api/v1/sessions/stop":
 		writeReply(w, nil, m.StopIn(request.ProjectID, request.ID))

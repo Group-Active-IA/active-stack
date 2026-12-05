@@ -58,6 +58,7 @@ type Session struct {
 	AgentName string   `json:"agentName"`
 	Mode      string   `json:"mode,omitempty"`
 	Model     string   `json:"model,omitempty"`
+	Effort    string   `json:"effort,omitempty"`
 	Branch    string   `json:"branch,omitempty"`
 	Isolated  bool     `json:"isolated,omitempty"`
 	Running   bool     `json:"running"`
@@ -120,11 +121,14 @@ type Manager struct {
 	closed          bool
 	workspacePolicy workspacePolicy
 	startProcess    func(string, []string, string, uint16, uint16) (process, error)
+	// hasConversation says whether Claude saved the conversation of this id, so a
+	// relaunch has something to resume. Tests replace it.
+	hasConversation func(string) bool
 }
 
 func NewManager(resolver projectResolver, programs []Program, store ...*ContentStore) *Manager {
 	home, _ := os.UserHomeDir()
-	m := &Manager{startProcess: startTerminal, workspacePolicy: workspacePolicy{home}, resolver: resolver, programs: make(map[string]Program), sessions: make(map[string]*active)}
+	m := &Manager{startProcess: startTerminal, hasConversation: claudeConversationSaved, workspacePolicy: workspacePolicy{home}, resolver: resolver, programs: make(map[string]Program), sessions: make(map[string]*active)}
 	m.quotaRead = make(chan struct{}, 1)
 	m.modelReads = make(chan struct{}, 2)
 	m.chats = make(map[string]*chat)
@@ -254,6 +258,10 @@ func (m *Manager) StartIn(projectID, agent, mode string, choice DirectoryChoice,
 	return m.start(projectID, agent, mode, nil, choice, allowShared, Size{}, nil, "", false)
 }
 
+func validSessionEffort(agent, effort string) bool {
+	return effort == "" || slices.Contains(preferences.Efforts(agent), effort)
+}
+
 func validSessionModel(agent, model string) bool {
 	return model == "" || slices.Contains(preferences.Models(agent), model)
 }
@@ -268,7 +276,7 @@ func (m *Manager) start(projectID, agent, mode string, args []string, choice Dir
 	if size == (Size{}) {
 		size = Size{Columns: 100, Rows: 28}
 	}
-	if !ok || !modeAllowed || !validSessionModel(agent, model) || !size.valid() ||
+	if !ok || !modeAllowed || !validSessionModel(agent, model) || !validSessionEffort(agent, option.effort) || !size.valid() ||
 		(choice != DirectoryCurrent && choice != DirectoryIsolated) {
 		return Session{}, ErrInvalid
 	}
@@ -341,6 +349,9 @@ func (m *Manager) start(projectID, agent, mode string, args []string, choice Dir
 		if model != "" {
 			args = []string{"--model", model}
 		}
+		if option.effort != "" {
+			args = append(args, "--effort", option.effort)
+		}
 	}
 	agentSessionID := ""
 	if agent == claudeAgentID && program.Bin != "" {
@@ -375,7 +386,7 @@ func (m *Manager) start(projectID, agent, mode string, args []string, choice Dir
 	info := Session{
 		StartedAt: time.Now().UnixMilli(), Seq: m.seqs[projectID],
 		ID: id, ProjectID: projectID, Directory: directory, Agent: agent, AgentName: program.Name,
-		Mode: mode, Model: model, Running: true, Branch: branch, Isolated: tree != nil, WorkItem: workItem,
+		Mode: mode, Model: model, Effort: option.effort, Running: true, Branch: branch, Isolated: tree != nil, WorkItem: workItem,
 		AgentSessionID: agentSessionID,
 	}
 	if resumed != nil {

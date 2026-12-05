@@ -223,3 +223,16 @@ printf '%s\n' '{"type":"result","subtype":"success"}'
 		})
 	}
 }
+
+func TestNoticeWithTextContentDoesNotBreakTheProtocol(t *testing.T) {
+	var event wireEvent
+	line := `{"type":"user","message":{"role":"user","content":"<local-command-stdout>Set model to opus</local-command-stdout>"}}`
+	if err := json.Unmarshal([]byte(line), &event); err != nil || event.Type != "user" {
+		t.Fatalf("a text notice must decode, got %v / %+v", err, event)
+	}
+	s, state, _ := fixture(t)
+	state.turn = false
+	if !state.decode(s, event) {
+		t.Fatal("the notice closed the conversation")
+	}
+}

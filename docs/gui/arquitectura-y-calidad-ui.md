@@ -169,3 +169,22 @@ Cambios de tokens aplicados: `--as-size-touch` 44→28 px, `--as-size-control-co
 **Spike con el binario real (Claude Code 2.1.335).** Con los flags exactos del chat (`--setting-sources ""`, `--disable-slash-commands`, `--tools ""`, `--no-session-persistence`), un `CLAUDE.md` con una regla centinela en la carpeta **no se obedece**: queda confirmada la causa. Con `--append-system-prompt-file <archivo>` y los mismos flags, la regla centinela **sí se obedece**. Se descartó `--setting-sources project`, que ampliaría la superficie a reglas de permisos y hooks del proyecto.
 
 **Decisión (aprobada por el responsable).** La GUI lee `CLAUDE.md` de la carpeta **de la sesión** con `os.Root` (sin seguir enlaces simbólicos, tope 64 KiB, recorte en límite de carácter), lo copia a un archivo 0600 en un directorio temporal propio y lo pasa con `--append-system-prompt-file`; el directorio se borra al terminar el chat. El contenido del repo pasa a ser instrucción de confianza: por eso solo se hace con el chat de Claude, se declara en «Qué datos recibe» y el chat sigue sin settings, hooks ni MCP. Los `@imports` de `CLAUDE.md` no se resuelven. La interfaz muestra «Reglas del proyecto: CLAUDE.md · N KB · en uso» o «Sin CLAUDE.md». **Pendiente (TBD):** un «Ver» de solo lectura del contenido enviado; Codex lee `AGENTS.md` por su cuenta y no se probó.
+
+## 16. Cambiar modelo y esfuerzo con la sesión abierta (2026-12-05)
+
+**Problema.** El modelo y el esfuerzo solo se elegían al crear la sesión y después se mostraban como texto. El chat de Claude ni siquiera pasaba `--effort`, y la terminal mostraba el modelo del arranque aunque la persona lo cambiara con `/model`.
+
+**Referencia (probada con el binario real, Claude Code 2.1.335).** La referencia es el propio Claude Code, que cambia de modelo a mitad de una conversación con `/model` y acepta `--effort low|medium|high|xhigh|max`. No se hizo búsqueda web: se probaron dos alternativas con el binario.
+
+| Alternativa | Resultado |
+|---|---|
+| A. Pedidos de control por stream-json: `set_model` y `apply_flag_settings {effortLevel}` | Responden `success` y el cambio vale desde el turno siguiente, **sin perder la conversación**. Se verificó: Haiku → Opus en el mismo proceso, y la respuesta anterior seguía en el historial. `set_effort` no existe (`unsupported_request`). |
+| B. Reiniciar el proceso con `--resume <id> --model --effort` | Funciona y conserva la memoria de la conversación, pero corta el turno en curso y exige que ya exista una conversación guardada (`No conversation found` si no se escribió nada). |
+
+**Decisión.** Chat: A (en caliente). Terminal de Claude: B, porque no hay canal de control; el reinicio se rechaza **antes de detener la pestaña** si no hay conversación guardada, para no perderla. El modelo y el esfuerzo del chat se muestran solo después de que el CLI confirmó el cambio; en la terminal el modelo se rotula «Modelo al iniciar», porque `/model` dentro de la terminal no se puede observar.
+
+**Hallazgo al verificar.** Tras un `set_model` el CLI emite un aviso `{"type":"user","message":{"content":"<local-command-stdout>Set model to …"}}` con `content` como **texto**, no lista. El decodificador lo tomaba por protocolo roto y cerraba el chat («El agente no pudo completar la respuesta»). Ahora un `content` de texto se lee como vacío. Hay prueba.
+
+**Codex.** El modelo y el esfuerzo se aplican en el siguiente `turn/start` del mismo hilo; la GUI los valida contra el catálogo vivo y rechaza un esfuerzo sin modelo. Si hay un turno en curso, responde «ocupado».
+
+**Pendiente (TBD).** Los chats de OpenCode/ACP no cambian en caliente (no implementan `ConfigurableSession`); el control no se ofrece. No se probó Codex en vivo.

@@ -3,6 +3,7 @@ package session
 import (
 	"crypto/rand"
 	"fmt"
+	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -11,7 +12,10 @@ import (
 
 type startOption func(*startOptions)
 
-type startOptions struct{ resume *resumeSpec }
+type startOptions struct {
+	resume *resumeSpec
+	effort string
+}
 
 type resumeSpec struct {
 	record    Session
@@ -78,9 +82,30 @@ func (m *Manager) resumeDirectory(projectID string, record Session) (string, err
 // Resume relaunches a stopped Claude terminal with the same conversation
 // (claude --resume), in the same folder. The old tab is replaced and keeps its
 // number. It does not keep any process alive across GUI restarts.
-func (m *Manager) Resume(projectID, id string, size Size) (Session, error) {
-	if !historyID(projectID) || !historyID(id) {
+//
+// With a model or effort it changes them on the way: the conversation is the
+// same, the process is new. A tab still running is stopped first for that.
+func (m *Manager) Resume(projectID, id string, size Size, change drivers.ModelSelection) (Session, error) {
+	if !historyID(projectID) || !historyID(id) || !change.Valid() {
 		return Session{}, ErrInvalid
+	}
+	if live := m.get(id); live != nil && change != (drivers.ModelSelection{}) {
+		current, found := m.record(projectID, id)
+		if !found {
+			return Session{}, ErrNotFound
+		}
+		// Check everything before stopping: a refusal must not cost the open tab. A
+		// conversation Claude has not saved yet (nothing written) cannot be resumed.
+		if current.Agent != claudeAgentID || !agentSessionPattern.MatchString(current.AgentSessionID) ||
+			!validSessionModel(current.Agent, change.Model) || !validSessionEffort(current.Agent, change.Effort) {
+			return Session{}, ErrInvalid
+		}
+		if !m.hasConversation(current.AgentSessionID) {
+			return Session{}, ErrBusy
+		}
+		if err := m.Stop(id); err != nil {
+			return Session{}, err
+		}
 	}
 	record, found := m.record(projectID, id)
 	if !found {
@@ -100,9 +125,21 @@ func (m *Manager) Resume(projectID, id string, size Size) (Session, error) {
 	if err != nil {
 		return Session{}, err
 	}
+	if change.Model != "" {
+		record.Model = change.Model
+	}
+	if change.Effort != "" {
+		record.Effort = change.Effort
+	}
+	if !validSessionModel(record.Agent, record.Model) || !validSessionEffort(record.Agent, record.Effort) {
+		return Session{}, ErrInvalid
+	}
 	args := []string{"--resume", record.AgentSessionID}
-	if record.Model != "" && validSessionModel(record.Agent, record.Model) {
+	if record.Model != "" {
 		args = slices.Concat(args, []string{"--model", record.Model})
+	}
+	if record.Effort != "" {
+		args = slices.Concat(args, []string{"--effort", record.Effort})
 	}
 	item := record.WorkItem
 	var workItem *WorkItem
@@ -110,11 +147,28 @@ func (m *Manager) Resume(projectID, id string, size Size) (Session, error) {
 		workItem = &item
 	}
 	started, err := m.start(projectID, record.Agent, record.Mode, args, DirectoryCurrent, false, size, workItem, record.Model, false,
-		func(o *startOptions) { o.resume = &resumeSpec{record: record, directory: directory} })
+		func(o *startOptions) {
+			o.resume = &resumeSpec{record: record, directory: directory}
+			o.effort = record.Effort
+		})
 	if err != nil {
 		return Session{}, err
 	}
 	// The conversation now lives in the new process: drop the stopped copy.
 	_ = m.forget(projectID, id)
 	return started, nil
+}
+
+// claudeConversationSaved looks for the conversation file Claude keeps under
+// its own folder. Only the validated id is used to build the pattern.
+func claudeConversationSaved(id string) bool {
+	if !agentSessionPattern.MatchString(id) {
+		return false
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return false
+	}
+	found, err := filepath.Glob(filepath.Join(home, ".claude", "projects", "*", id+".jsonl"))
+	return err == nil && len(found) > 0
 }

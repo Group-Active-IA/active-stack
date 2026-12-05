@@ -29,6 +29,7 @@ export interface SesionTerminal {
   mode?: ModoTrabajo | "foundation";
   workItem?: UnidadTrabajo;
   model?: string;
+  effort?: string;
   running: boolean;
   branch?: string;
   isolated?: boolean;
@@ -41,6 +42,7 @@ interface VistaTerminal {
   defaultAgent?: string;
   defaultModel?: string;
   models?: Record<string, string[]>;
+  efforts?: Record<string, string[]>;
   captureEnabled: boolean;
   claudeQuotaCapture?: boolean;
   programs: {id: string; name: string}[];
@@ -77,9 +79,9 @@ export const terminalAPI = {
   listar: (projectId: string, signal: AbortSignal) =>
     pedir<VistaTerminal>(`?${new URLSearchParams({projectId})}`, {signal}),
   abrir: (projectId: string, agent: string, workItem: UnidadTrabajo | undefined, size: TamanoTerminal,
-    {directoryChoice, allowShared, model, shareClaudeQuota}: {
-      directoryChoice?: DirectorioSesion; allowShared?: boolean; model?: string; shareClaudeQuota?: true;
-    }) => enviar<SesionTerminal>("", {projectId, agent, workItem, model, directoryChoice, allowShared, ...size, shareClaudeQuota}),
+    {directoryChoice, allowShared, model, effort, shareClaudeQuota}: {
+      directoryChoice?: DirectorioSesion; allowShared?: boolean; model?: string; effort?: string; shareClaudeQuota?: true;
+    }) => enviar<SesionTerminal>("", {projectId, agent, workItem, model, effort, directoryChoice, allowShared, ...size, shareClaudeQuota}),
   salida: (projectId: string, id: string, offset: number, signal: AbortSignal) =>
     pedir<Salida>(`/output?${new URLSearchParams({projectId,id,offset:String(offset)})}`, {signal}),
   escribir: (id: string, data: string, signal: AbortSignal) => enviar<void>("/input", {id,data}, signal),
@@ -90,8 +92,8 @@ export const terminalAPI = {
   entrega: (projectId: string, id: string, signal: AbortSignal) =>
     pedir<EntregaSesion>(`/delivery?${new URLSearchParams({projectId,id})}`, {signal}),
   vincular: (projectId: string, id: string, workItem: UnidadTrabajo) => enviar<void>("/link", {projectId, id, workItem}),
-  reanudar: (projectId: string, id: string, size: Partial<TamanoTerminal>) =>
-    enviar<SesionTerminal>("/resume", {projectId, id, ...size}),
+  reanudar: (projectId: string, id: string, size: Partial<TamanoTerminal>, cambio?: {model?: string; effort?: string}) =>
+    enviar<SesionTerminal>("/resume", {projectId, id, ...size, ...cambio}),
   detener: (projectId: string, id: string) => enviar<void>("/stop", {projectId,id}),
   cerrar: (projectId: string, id: string) => enviar<void>("/forget", {projectId,id}).catch(error => {
     if (!(error instanceof ErrorSesionAusente)) throw error;

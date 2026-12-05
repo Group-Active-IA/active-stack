@@ -20,16 +20,37 @@ type wireEvent struct {
 		Tool    string          `json:"tool_name"`
 		Input   json.RawMessage `json:"input"`
 	} `json:"request"`
+	Response struct {
+		Subtype   string `json:"subtype"`
+		RequestID string `json:"request_id"`
+	} `json:"response"`
 	Message struct {
-		Content []struct {
-			Type string `json:"type"`
-			Text string `json:"text"`
-		} `json:"content"`
+		Content contentParts `json:"content"`
 	} `json:"message"`
 	Usage *struct {
 		Input  *int64 `json:"input_tokens"`
 		Output *int64 `json:"output_tokens"`
 	} `json:"usage"`
+}
+
+type contentPart struct {
+	Type string `json:"type"`
+	Text string `json:"text"`
+}
+
+// contentParts accepts what the CLI sends as "content": a list of parts, or a
+// plain string. The string form carries the CLI's own notices (for example
+// "Set model to …" echoed after a live change) and holds nothing to show, so it
+// is read as empty instead of being mistaken for a broken protocol.
+type contentParts []contentPart
+
+func (c *contentParts) UnmarshalJSON(data []byte) error {
+	var parts []contentPart
+	if json.Unmarshal(data, &parts) != nil {
+		parts = nil
+	}
+	*c = parts
+	return nil
 }
 
 type protocolState struct {
@@ -120,6 +141,8 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 		}
 	case "control_request":
 		return p.permission(s, e)
+	case "control_response":
+		s.answered(e)
 	case "result":
 		if !p.turn || p.pending != nil {
 			return false
