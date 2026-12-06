@@ -94,16 +94,20 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 				err = c.session.Send(r.Context(), drivers.Message{Text: input.Text})
 			case "/api/v1/chat/decision":
 				err = c.decide(r.Context(), input.RequestID, input.Decision)
+			case "/api/v1/chat/config":
+				err = m.configureChat(r.Context(), c, drivers.ModelSelection{Model: input.Model, Effort: input.Effort})
 			case "/api/v1/chat/interrupt":
 				err = c.session.Interrupt(r.Context())
-			case "/api/v1/chat/close":
+			case "/api/v1/chat/stop":
+				err = m.haltChat(c)
+			case "/api/v1/chat/close", "/api/v1/chat/forget":
 				err = m.stopChat(c)
 			default:
 				err = ErrNotFound
 			}
 		}
 		switch {
-		case errors.Is(err, drivers.ErrInvalid):
+		case errors.Is(err, drivers.ErrInvalid), errors.Is(err, errInvalidModel):
 			err = ErrInvalid
 		case errors.Is(err, drivers.ErrClosed):
 			err = ErrNotFound

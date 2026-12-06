@@ -37,8 +37,12 @@ it("shows driver-reported model details without keying chat on the name of the a
   const datos = within(await screen.findByRole("region", {name:"Qué datos recibe el agente"}));
   expect(datos.getByText("fixture-provider")).toBeDefined();
   expect(datos.getByText("/project/effective")).toBeDefined();
+  expect(datos.getByText("fixture-model")).toBeDefined();
+  // El aviso de permisos amplios es un indicador permanente de la franja, no un texto escondido en una pestaña.
+  expect(within(screen.getByLabelText("Contexto de la sesión")).getByText("Amplios, sin pedir aprobación")).toBeDefined();
   fireEvent.click(screen.getByRole("tab", {name:"Detalles"}));
-  expect(within(screen.getByRole("tabpanel", {name:"Detalles"})).getByText("fixture-model")).toBeDefined();
+  // Proveedor, modelo y carpeta están en «Qué datos recibe»: el panel no los repite.
+  expect(within(screen.getByRole("tabpanel", {name:"Detalles"})).queryByText("fixture-model")).toBeNull();
   expect(screen.getByText("ACP 1")).toBeDefined();
   expect(fetcher).toHaveBeenCalledWith("/api/v1/chat/start", expect.objectContaining({
     method:"POST", body:JSON.stringify({projectId:"project",agent:"unfamiliar",directoryChoice:"current",allowShared:false}),
@@ -102,7 +106,7 @@ it("explains a driver startup rejection without displaying raw driver text", asy
   expect(screen.queryByText("raw driver stderr")).toBeNull();
 });
 
-it("asks before explicitly closing a live chat", async () => {
+it("asks before stopping a live chat and again before forgetting it", async () => {
   const showModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "showModal");
   const close = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "close");
   Object.defineProperties(HTMLDialogElement.prototype, {
@@ -114,19 +118,25 @@ it("asks before explicitly closing a live chat", async () => {
       if (route.startsWith("/api/v1/sessions?")) return Response.json({
         supported:true, programs:[{id:"codex",name:"Codex"}], chatDrivers:{codex:perfil}, sessions:[],
       });
-      if (route.endsWith("/close")) return new Response(null, {status:204});
+      if (route.endsWith("/stop") || route.endsWith("/forget")) return new Response(null, {status:204});
       return Response.json({id:"chat", running:true, events:[], dropped:false});
     });
     vi.stubGlobal("fetch", fetcher);
     await selectChat();
     await screen.findByLabelText("Mensaje");
-    fireEvent.click(screen.getByRole("button", {name:"Cerrar sesión Codex · Chat · 1"}));
+    fireEvent.click(screen.getByRole("button", {name:"Detener sesión Codex · Chat · 1"}));
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", {name:"Cancelar"}));
-    expect(fetcher.mock.calls.some(([route]) => route.endsWith("/close"))).toBe(false);
-    fireEvent.click(screen.getByRole("button", {name:"Cerrar sesión Codex · Chat · 1"}));
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", {name:"Cerrar y olvidar"}));
+    expect(fetcher.mock.calls.some(([route]) => route.endsWith("/stop"))).toBe(false);
+    fireEvent.click(screen.getByRole("button", {name:"Detener sesión Codex · Chat · 1"}));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", {name:"Detener"}));
+    fireEvent.click(await screen.findByRole("button", {name:"Olvidar sesión Codex · Chat · 1"}));
+    expect(fetcher).toHaveBeenCalledWith("/api/v1/chat/stop", expect.objectContaining({
+      method:"POST", body:JSON.stringify({projectId:"project", id:"chat"}),
+    }));
+    fireEvent.click(screen.getByRole("button", {name:"Olvidar sesión Codex · Chat · 1"}));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", {name:"Olvidar"}));
     await waitFor(() => expect(screen.queryByLabelText("Mensaje")).toBeNull());
-    expect(fetcher).toHaveBeenCalledWith("/api/v1/chat/close", expect.objectContaining({
+    expect(fetcher).toHaveBeenCalledWith("/api/v1/chat/forget", expect.objectContaining({
       method:"POST", body:JSON.stringify({projectId:"project", id:"chat"}),
     }));
   } finally {
@@ -177,9 +187,9 @@ it("queries the Codex catalog and applies a listed model and its effort only to 
   fireEvent.click(screen.getByRole("tab", {name:"Detalles"}));
   expect(screen.getByText("Esfuerzo actual")).toBeDefined();
   const details = within(screen.getByRole("tabpanel", {name:"Detalles"}));
-  expect(details.getByText("Modelo actual")).toBeDefined();
-  expect(details.getByText("effective-model")).toBeDefined();
-  expect(screen.getByText("Alto")).toBeDefined();
+  expect(details.queryByText("effective-model")).toBeNull();
+  expect(screen.getAllByText("effective-model").length).toBeGreaterThan(0);
+  expect(details.getByText("Alto")).toBeDefined();
   expect(fetcher).toHaveBeenCalledWith("/api/v1/chat/start", expect.objectContaining({
     method:"POST", body: JSON.stringify({
       projectId:"project", agent:"codex", directoryChoice:"current", allowShared:false, model:"catalog-b", effort:"high",

@@ -2,12 +2,13 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Form
 import { rutaProyecto } from "../shell/rutas";
 import { useIdioma, type Traducir } from "../i18n/idioma";
 import type { ClaveTexto } from "../i18n/es";
-import { Aviso, Boton, Campo, EnlaceAccion, EstadoCarga, EstadoVacio, Insignia, Segmentado, type Tono } from "../ui";
+import { Aviso, Boton, BotonIcono, Campo, EnlaceAccion, EstadoCarga, EstadoVacio, Insignia, Segmentado, type Tono } from "../ui";
 import {
   crearApiProyectos, ProyectoError,
   type AltaProyecto, type Directorio, type GitProyecto, type InspeccionProyecto, type OrigenProyecto,
   type Proyecto, type ProyectoTablero, type TableroProyectos,
 } from "./proyectosApi";
+import { ConfirmarCierreSesion } from "./ConfirmarCierreSesion";
 import estilos from "./RegistroProyectos.module.css";
 
 const origenes = ["open", "create", "clone"] as const;
@@ -317,7 +318,7 @@ function EstadoFundacion({ proyecto, texto }: { proyecto: ProyectoTablero; texto
   }
 }
 
-function FichaProyecto({ proyecto, texto }: { proyecto: ProyectoTablero; texto: Traducir }) {
+function FichaProyecto({ proyecto, texto, alQuitar }: { proyecto: ProyectoTablero; texto: Traducir; alQuitar: (proyecto: ProyectoTablero) => void }) {
   const agentes = new Map<string, { nombre: string; sesiones: number }>();
   for (const sesion of proyecto.sessions) {
     const existente = agentes.get(sesion.agent);
@@ -331,6 +332,7 @@ function FichaProyecto({ proyecto, texto }: { proyecto: ProyectoTablero; texto: 
       <div className={estilos.estadosFicha}>
         {proyecto.team && <Insignia tono="info">{texto("registro.filter.team")}</Insignia>}
         <EstadoFundacion proyecto={proyecto} texto={texto} />
+        <BotonIcono icono="cerrar" etiqueta={texto("registro.quitar", proyecto.name)} onClick={() => alQuitar(proyecto)} />
       </div>
     </div>
     <p className={estilos.ruta}>{proyecto.path}</p>
@@ -354,6 +356,8 @@ export function ListaProyectos({ enviar }: { enviar?: typeof fetch }) {
   const [error, cambiarError] = useState(false);
   const [intento, cambiarIntento] = useState(0);
   const [altaAbierta, cambiarAltaAbierta] = useState(false);
+  const [quitando, cambiarQuitando] = useState<ProyectoTablero>();
+  const [falloQuitar, cambiarFalloQuitar] = useState(false);
   const enlaceAlta = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
     const controller = new AbortController();
@@ -392,6 +396,14 @@ export function ListaProyectos({ enviar }: { enviar?: typeof fetch }) {
         cambiarAltaAbierta(true);
       }}>{texto("registro.addAction")}</EnlaceAccion>
     </div>
+    {falloQuitar && <Aviso tono="error">{texto("registro.quitarError")}</Aviso>}
+    {quitando && <ConfirmarCierreSesion titulo={texto("registro.quitar", quitando.name)} detalle={texto("registro.quitarDetalle")}
+      etiqueta={texto("registro.quitarConfirmar")} cancelar={() => cambiarQuitando(undefined)} confirmar={() => {
+        const proyecto = quitando;
+        cambiarQuitando(undefined);
+        cambiarFalloQuitar(false);
+        void api.quitar(proyecto.id).then(() => cambiarIntento(n => n + 1), () => cambiarFalloQuitar(true));
+      }} />}
     {altaAbierta && <RegistroProyectos enviar={enviar} alCerrarModal={() => {
       cambiarAltaAbierta(false);
       enlaceAlta.current?.focus();
@@ -415,7 +427,7 @@ export function ListaProyectos({ enviar }: { enviar?: typeof fetch }) {
               opciones={filtros.map(valor => ({ valor, contenido: texto(`registro.filter.${valor}`) }))} />
           </div>
           {resultados.length > 0 ? <ul className={estilos.lista}>
-            {resultados.map(proyecto => <FichaProyecto key={proyecto.id} proyecto={proyecto} texto={texto} />)}
+            {resultados.map(proyecto => <FichaProyecto key={proyecto.id} proyecto={proyecto} texto={texto} alQuitar={cambiarQuitando} />)}
           </ul> : <EstadoVacio titulo={proyectos.length ? texto("registro.noMatch") : texto("registro.emptyList")} />}
         </section>
         <aside className={estilos.pendientes}>

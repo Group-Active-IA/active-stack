@@ -1,6 +1,6 @@
 import { cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { TerminalViewport } from "./TerminalViewport";
+import { TerminalViewport, vaciarSalidaGuardada, vaciarSalidaGuardadaDe } from "./TerminalViewport";
 import { terminalAPI } from "./terminalApi";
 
 const { terminalOptions, escribir } = vi.hoisted(() => ({ terminalOptions: vi.fn(), escribir: vi.fn() }));
@@ -23,6 +23,7 @@ vi.mock("./terminalApi", () => ({
 
 afterEach(() => {
   cleanup();
+  vaciarSalidaGuardada();
   vi.clearAllMocks();
   vi.unstubAllGlobals();
   document.documentElement.style.removeProperty("--as-color-surface-subtle");
@@ -78,4 +79,45 @@ it("measures terminal cells after loading the packaged font and uses the design 
     if (previousFonts) Object.defineProperty(document, "fonts", previousFonts);
     else Reflect.deleteProperty(document, "fonts");
   }
+});
+
+it("repinta lo ya recibido de una vez al volver a la sesión y sigue desde su offset", async () => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  const salida = vi.mocked(terminalAPI.salida);
+  salida.mockResolvedValueOnce({data: btoa("Hola"), offset: 4, running: true, dropped: false})
+    .mockResolvedValue({data: "", offset: 4, running: true, dropped: false});
+  const sesion = {id: "terminal", projectId: "project", directory: "/fixture", agent: "codex", agentName: "Codex", mode: "ODD" as const, running: true};
+  const vista = () => <TerminalViewport sesion={sesion} etiqueta="Terminal" reintento={0} alParar={vi.fn()}
+    alError={vi.fn()} alConectar={vi.fn()} alPerderSalida={vi.fn()}/>;
+  const primera = render(vista());
+  await waitFor(() => expect(escribir).toHaveBeenCalledTimes(1));
+  primera.unmount();
+  salida.mockClear();
+  escribir.mockClear();
+  render(vista());
+  await waitFor(() => expect(salida).toHaveBeenCalled());
+  expect(salida.mock.calls[0]?.[2]).toBe(4);
+  expect(escribir).toHaveBeenCalledTimes(1);
+  expect(new TextDecoder().decode(escribir.mock.calls[0]?.[0])).toBe("Hola");
+});
+
+it("no repinta un historial borrado: vaciar la copia de un proyecto vuelve a pedir desde el principio", async () => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  const salida = vi.mocked(terminalAPI.salida);
+  salida.mockResolvedValueOnce({data: btoa("Hola"), offset: 4, running: false, dropped: false})
+    .mockResolvedValue({data: "", offset: 0, running: false, dropped: false});
+  const sesion = {id: "archivada", projectId: "project", directory: "/fixture", agent: "codex", agentName: "Codex", mode: "ODD" as const, running: false};
+  const vista = () => <TerminalViewport sesion={sesion} etiqueta="Terminal" reintento={0} alParar={vi.fn()}
+    alError={vi.fn()} alConectar={vi.fn()} alPerderSalida={vi.fn()}/>;
+  const primera = render(vista());
+  await waitFor(() => expect(escribir).toHaveBeenCalledTimes(1));
+  primera.unmount();
+  vaciarSalidaGuardadaDe("otro");
+  vaciarSalidaGuardadaDe("project");
+  salida.mockClear();
+  escribir.mockClear();
+  render(vista());
+  await waitFor(() => expect(salida).toHaveBeenCalled());
+  expect(salida.mock.calls[0]?.[2]).toBe(0);
+  expect(escribir).not.toHaveBeenCalled();
 });

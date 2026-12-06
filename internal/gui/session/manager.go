@@ -2,6 +2,7 @@
 package session
 
 import (
+	"cmp"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -12,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/Group-Active-IA/active-stack/internal/consumption"
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
@@ -49,18 +51,29 @@ type process interface {
 }
 
 type Session struct {
-	ID        string   `json:"id"`
-	ProjectID string   `json:"projectId"`
-	Directory string   `json:"directory"`
-	Agent     string   `json:"agent"`
-	AgentName string   `json:"agentName"`
-	Mode      string   `json:"mode,omitempty"`
-	Model     string   `json:"model,omitempty"`
-	Branch    string   `json:"branch,omitempty"`
-	Isolated  bool     `json:"isolated,omitempty"`
-	Running   bool     `json:"running"`
-	Archived  bool     `json:"archived"`
-	WorkItem  WorkItem `json:"workItem,omitzero"`
+	ID        string `json:"id"`
+	ProjectID string `json:"projectId"`
+	Directory string `json:"directory"`
+	Agent     string `json:"agent"`
+	AgentName string `json:"agentName"`
+	Mode      string `json:"mode,omitempty"`
+	Model     string `json:"model,omitempty"`
+	Effort    string `json:"effort,omitempty"`
+	Branch    string `json:"branch,omitempty"`
+	Isolated  bool   `json:"isolated,omitempty"`
+	// WorktreeID names the managed worktree this session works in. It stays the
+	// same when the conversation is relaunched under a new session id.
+	WorktreeID string   `json:"worktreeId,omitempty"`
+	Running    bool     `json:"running"`
+	Archived   bool     `json:"archived"`
+	WorkItem   WorkItem `json:"workItem,omitzero"`
+	// AgentSessionID is the agent's own conversation id (Claude terminals only). It
+	// is not a credential: it lets the same conversation be resumed later.
+	AgentSessionID string `json:"agentSessionId,omitempty"`
+	// StartedAt (unix ms) and Seq (1-based, per project, never reused while the
+	// GUI runs) give tabs a stable order and name.
+	StartedAt int64 `json:"startedAt,omitempty"`
+	Seq       int   `json:"seq,omitempty"`
 }
 
 type Output struct {
@@ -107,14 +120,18 @@ type Manager struct {
 	claudeQuotaExe  string
 	claudeQuotaHome string
 	claudeQuota     *claudeQuotaStore
+	seqs            map[string]int
 	closed          bool
 	workspacePolicy workspacePolicy
 	startProcess    func(string, []string, string, uint16, uint16) (process, error)
+	// hasConversation says whether Claude saved the conversation of this id, so a
+	// relaunch has something to resume. Tests replace it.
+	hasConversation func(string) bool
 }
 
 func NewManager(resolver projectResolver, programs []Program, store ...*ContentStore) *Manager {
 	home, _ := os.UserHomeDir()
-	m := &Manager{startProcess: startTerminal, workspacePolicy: workspacePolicy{home}, resolver: resolver, programs: make(map[string]Program), sessions: make(map[string]*active)}
+	m := &Manager{startProcess: startTerminal, hasConversation: claudeConversationSaved, workspacePolicy: workspacePolicy{home}, resolver: resolver, programs: make(map[string]Program), sessions: make(map[string]*active)}
 	m.quotaRead = make(chan struct{}, 1)
 	m.modelReads = make(chan struct{}, 2)
 	m.chats = make(map[string]*chat)
@@ -193,7 +210,12 @@ func (m *Manager) List(projectID string) []Session {
 			}
 		}
 	}
-	slices.SortFunc(out, func(a, b Session) int { return strings.Compare(a.ID, b.ID) })
+	slices.SortFunc(out, func(a, b Session) int {
+		if a.StartedAt != b.StartedAt {
+			return cmp.Compare(a.StartedAt, b.StartedAt)
+		}
+		return strings.Compare(a.ID, b.ID)
+	})
 	return out
 }
 
@@ -239,17 +261,25 @@ func (m *Manager) StartIn(projectID, agent, mode string, choice DirectoryChoice,
 	return m.start(projectID, agent, mode, nil, choice, allowShared, Size{}, nil, "", false)
 }
 
+func validSessionEffort(agent, effort string) bool {
+	return effort == "" || slices.Contains(preferences.Efforts(agent), effort)
+}
+
 func validSessionModel(agent, model string) bool {
 	return model == "" || slices.Contains(preferences.Models(agent), model)
 }
 
-func (m *Manager) start(projectID, agent, mode string, args []string, choice DirectoryChoice, allowShared bool, size Size, item *WorkItem, model string, shareClaudeQuota bool) (Session, error) {
+func (m *Manager) start(projectID, agent, mode string, args []string, choice DirectoryChoice, allowShared bool, size Size, item *WorkItem, model string, shareClaudeQuota bool, opts ...startOption) (Session, error) {
+	var option startOptions
+	for _, apply := range opts {
+		apply(&option)
+	}
 	program, ok := m.programs[agent]
 	modeAllowed := mode == "" || mode == "SDD" || mode == "ODD" || (mode == ModeFoundation && len(args) != 0)
 	if size == (Size{}) {
 		size = Size{Columns: 100, Rows: 28}
 	}
-	if !ok || !modeAllowed || !validSessionModel(agent, model) || !size.valid() ||
+	if !ok || !modeAllowed || !validSessionModel(agent, model) || !validSessionEffort(agent, option.effort) || !size.valid() ||
 		(choice != DirectoryCurrent && choice != DirectoryIsolated) {
 		return Session{}, ErrInvalid
 	}
@@ -281,7 +311,11 @@ func (m *Manager) start(projectID, agent, mode string, args []string, choice Dir
 		return Session{}, ErrBusy
 	}
 	directory := root.Name()
-	if choice == DirectoryCurrent && !allowShared && m.countInDirectory(directory) != 0 {
+	resumed := option.resume
+	if resumed != nil {
+		directory = resumed.directory
+	}
+	if choice == DirectoryCurrent && !allowShared && (resumed == nil || !resumed.record.Isolated) && m.countInDirectory(directory) != 0 {
 		return Session{}, ErrSharedDirectory
 	}
 	var quotaSettings string
@@ -300,7 +334,9 @@ func (m *Manager) start(projectID, agent, mode string, args []string, choice Dir
 	}
 	var tree *ownedWorktree
 	var branch string
-	if choice == DirectoryIsolated {
+	if resumed != nil {
+		branch = resumed.record.Branch
+	} else if choice == DirectoryIsolated {
 		tree, err = m.workspacePolicy.create(directory, id)
 		if err != nil {
 			return Session{}, ErrUnavailable
@@ -316,6 +352,19 @@ func (m *Manager) start(projectID, agent, mode string, args []string, choice Dir
 		if model != "" {
 			args = []string{"--model", model}
 		}
+		if option.effort != "" {
+			args = append(args, "--effort", option.effort)
+		}
+	}
+	agentSessionID := ""
+	if agent == claudeAgentID && program.Bin != "" {
+		if resumed != nil {
+			agentSessionID = resumed.record.AgentSessionID
+		} else if agentSessionID, err = newUUID(); err != nil {
+			return Session{}, ErrUnavailable
+		} else {
+			args = append(args, "--session-id", agentSessionID)
+		}
 	}
 	if shareClaudeQuota {
 		args = append(args, "--settings", quotaSettings)
@@ -325,9 +374,34 @@ func (m *Manager) start(projectID, agent, mode string, args []string, choice Dir
 		return Session{}, ErrUnavailable
 	}
 	started = true
+	if m.seqs == nil {
+		m.seqs = make(map[string]int)
+	}
+	if _, seeded := m.seqs[projectID]; !seeded && m.store != nil {
+		// Records from earlier runs keep their number; new sessions continue after them.
+		for _, previous := range m.store.List(projectID) {
+			m.seqs[projectID] = max(m.seqs[projectID], previous.Seq)
+		}
+	}
+	if resumed == nil {
+		m.seqs[projectID]++
+	}
 	info := Session{
+		StartedAt: time.Now().UnixMilli(), Seq: m.seqs[projectID],
 		ID: id, ProjectID: projectID, Directory: directory, Agent: agent, AgentName: program.Name,
-		Mode: mode, Model: model, Running: true, Branch: branch, Isolated: tree != nil, WorkItem: workItem,
+		Mode: mode, Model: model, Effort: option.effort, Running: true, Branch: branch, Isolated: tree != nil, WorkItem: workItem,
+		AgentSessionID: agentSessionID,
+	}
+	if tree != nil {
+		info.WorktreeID = id
+	}
+	if resumed != nil {
+		info.Isolated = resumed.record.Isolated
+		info.WorktreeID = resumed.record.WorktreeID
+		if info.Isolated && info.WorktreeID == "" {
+			info.WorktreeID = resumed.record.ID // records from before this field
+		}
+		info.Seq, info.StartedAt = resumed.record.Seq, resumed.record.StartedAt
 	}
 	if m.store != nil {
 		_ = m.store.Record(info)
@@ -458,10 +532,20 @@ func (m *Manager) Stop(id string) error {
 	}
 	_ = s.proc.Close()
 	<-s.done
-	m.mu.Lock()
-	delete(m.sessions, id)
-	m.mu.Unlock()
 	return nil
+}
+
+// StopIn ends the process of a project's session but keeps it listed (as not
+// running) until it is forgotten, so its output stays readable.
+func (m *Manager) StopIn(projectID, id string) error {
+	if !historyID(projectID) || !historyID(id) {
+		return ErrInvalid
+	}
+	s := m.get(id)
+	if s == nil || s.info.ProjectID != projectID {
+		return ErrNotFound
+	}
+	return m.Stop(id)
 }
 
 // Close terminates all processes, including when the GUI server shuts down

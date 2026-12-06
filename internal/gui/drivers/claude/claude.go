@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"slices"
+	"sync"
 	"strings"
 	"time"
 
@@ -96,7 +97,15 @@ func (d Driver) Start(ctx context.Context, spec drivers.SessionSpec) (drivers.Se
 }
 
 func (d Driver) StartWithModel(ctx context.Context, spec drivers.SessionSpec, model string) (drivers.Session, error) {
-	if model != "" && !slices.Contains(preferences.Models(string(d.Agent())), model) {
+	return d.StartWithSelection(ctx, spec, drivers.ModelSelection{Model: model})
+}
+
+// StartWithSelection starts the chat with a model alias and an effort level,
+// both optional and checked against the lists the CLI accepts.
+func (d Driver) StartWithSelection(ctx context.Context, spec drivers.SessionSpec, selection drivers.ModelSelection) (drivers.Session, error) {
+	model := selection.Model
+	if !selection.Valid() || (model != "" && !slices.Contains(preferences.Models(string(d.Agent())), model)) ||
+		(selection.Effort != "" && !slices.Contains(preferences.Efforts(string(d.Agent())), selection.Effort)) {
 		return nil, drivers.ErrInvalid
 	}
 	info, err := os.Stat(spec.Directory)
@@ -110,7 +119,14 @@ func (d Driver) StartWithModel(ctx context.Context, spec drivers.SessionSpec, mo
 	ctx, cancel := context.WithCancel(ctx)
 	home, _ := os.UserHomeDir()
 	personalDeny, read := readDenyRules(home, spec.Directory)
-	cmd := exec.CommandContext(ctx, path, arguments(d.edit, model, personalDeny, read)...)
+	args := arguments(d.edit, model, personalDeny, read)
+	if selection.Effort != "" {
+		args = append(args, "--effort", selection.Effort)
+	}
+	if spec.RulesFile != "" {
+		args = append(args, "--append-system-prompt-file", spec.RulesFile)
+	}
+	cmd := exec.CommandContext(ctx, path, args...)
 	cmd.Dir = spec.Directory
 	cmd.Env = subscriptionEnv()
 	if d.verifySubscription {
@@ -155,6 +171,7 @@ func (d Driver) StartWithModel(ctx context.Context, spec drivers.SessionSpec, mo
 		ctx: ctx, cancel: cancel, events: make(chan drivers.Event, 128), requests: make(chan action),
 		done: make(chan struct{}), output: make(chan wireEvent), write: make(chan any, 16),
 		edit: d.edit, directory: spec.Directory, approvalTTL: time.Minute,
+		model: model, effort: selection.Effort, waiters: make(map[string]chan error),
 	}
 	go s.read(out)
 	go s.writeTo(in)
@@ -173,6 +190,14 @@ type conversation struct {
 	edit        bool
 	directory   string
 	approvalTTL time.Duration
+
+	// configMu guards what the chat currently uses and the pending
+	// confirmations of live changes; the CLI answers them on its output.
+	configMu sync.Mutex
+	model    string
+	effort   string
+	waiters  map[string]chan error
+	changes  int
 }
 
 type action struct {
@@ -327,6 +352,8 @@ func (s *conversation) run(cmd *exec.Cmd) {
 
 var _ drivers.AgentDriver = Driver{}
 var _ drivers.Session = (*conversation)(nil)
+var _ drivers.ConfigurableSession = (*conversation)(nil)
+var _ drivers.DescribedSession = (*conversation)(nil)
 
 // Keep the official sign-in profile while filtering API credential and endpoint overrides.
 func subscriptionEnv() []string {

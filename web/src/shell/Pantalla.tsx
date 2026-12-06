@@ -13,6 +13,7 @@ import { ModelosFase } from "../screens/ModelosFase";
 import { OperacionesMaquina } from "../screens/OperacionesMaquina";
 import { ListaProyectos, RegistroProyectos } from "../screens/RegistroProyectos";
 import { SesionesTerminal } from "../screens/SesionesTerminal";
+import { FundacionResumen } from "../screens/FundacionResumen";
 import { Trabajo } from "../screens/Trabajo";
 import { UsoAgentes } from "../screens/UsoAgentes";
 import { VerificacionMaquina } from "../screens/VerificacionMaquina";
@@ -53,7 +54,7 @@ function pantallaProyecto(ruta: string, proyecto: Proyecto, actual: string) {
       };
       const chat = destino("chat");
       const ficha = destino("ficha");
-      return <SesionesTerminal key={`${id}:${chat ?? ""}:${ficha ?? ""}`} projectId={id} chatId={chat} fichaId={ficha} />;
+      return <SesionesTerminal key={`${id}:${chat ?? ""}:${ficha ?? ""}`} projectId={id} chatId={chat} fichaId={ficha} contexto={<FundacionResumen projectId={id} />} />;
     }
     case "fundacion":
       return <FundacionProyecto key={id} proyecto={proyecto} />;

@@ -28,6 +28,7 @@ flowchart LR
 1. [La propuesta](propuesta.md): objetivo, arquitectura, fases, pantallas y decisiones abiertas. [propuesta.html](propuesta.html) es la misma versión para leer en el navegador.
 2. [Las reglas de trabajo](../reglas-para-trabajar-en-la-ui.md): ramas, pull requests, revisión e integración.
 3. [La ficha GUI-00](../../knowledge-base/entrega/GUI-00.md): lo que falta decidir.
+4. [Arquitectura y calidad de la interfaz](arquitectura-y-calidad-ui.md): arneses como módulos independientes en Sesiones y reglas de interacción. Se lee antes de implementar un módulo de Sesiones.
 
 Las decisiones D1 a D16 se aprobaron en [GUI-00](../../knowledge-base/entrega/GUI-00.md#decisiones-aprobadas). Donde la propuesta diga otra cosa, valen las reglas y GUI-00.
 

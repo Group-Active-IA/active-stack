@@ -230,6 +230,16 @@ func (r *ProjectRegistry) ServeRegisteredProject(w http.ResponseWriter, req *htt
 	writeProjectReply(w, http.StatusOK, Project{ID: id, Name: filepath.Base(folder), Path: folder}, nil)
 }
 
+// ServeProjectRemove unregisters a project (POST, not DELETE, like the rest of
+// the panel's writes). Only the registry record is removed.
+func (r *ProjectRegistry) ServeProjectRemove(w http.ResponseWriter, req *http.Request) {
+	if err := r.Remove(req.PathValue("id")); err != nil {
+		writeProjectReply(w, http.StatusOK, nil, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func writeProjectReply(w http.ResponseWriter, status int, payload any, err error) {
 	if err != nil {
 		var code string
@@ -238,6 +248,8 @@ func writeProjectReply(w http.ResponseWriter, status int, payload any, err error
 			status, code = http.StatusBadRequest, "invalid"
 		case errors.Is(err, ErrProjectUnavailable):
 			status, code = http.StatusNotFound, "unavailable"
+		case errors.Is(err, ErrProjectBlocked):
+			status, code = http.StatusConflict, "blocked"
 		case errors.Is(err, ErrProjectExists):
 			status, code = http.StatusConflict, "exists"
 		case errors.Is(err, ErrProjectGit):

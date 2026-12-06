@@ -1,6 +1,6 @@
 .boton {
   --boton-fondo: var(--as-color-surface);
-  --boton-borde: var(--as-color-control-border);
+  --boton-borde: var(--as-color-line-strong);
   --boton-texto: var(--as-color-text);
   --boton-hover: var(--as-color-surface-subtle);
   --boton-activo: var(--as-color-surface-sunken);
@@ -19,7 +19,7 @@
   text-align: center;
   overflow-wrap: anywhere;
   cursor: pointer;
-  transition: background-color var(--as-motion-fast) var(--as-motion-ease);
+  transition: background-color var(--as-motion-fast) var(--as-motion-ease), border-color var(--as-motion-fast) var(--as-motion-ease);
 }
 
 .md {
@@ -98,13 +98,6 @@
 
 .boton:where(:not(:disabled, [aria-disabled="true"])):active {
   background-color: var(--boton-activo);
-  border-color: currentColor;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .boton:where(:not(:disabled, [aria-disabled="true"], :focus-visible)):active {
-    transform: translateY(1px);
-  }
 }
 
 .boton:is(:disabled, [aria-disabled="true"]:not([aria-busy="true"])) {
@@ -119,13 +112,6 @@
 .icono {
   display: inline-flex;
   flex: none;
-}
-
-@media (pointer: coarse) {
-  .sm:not(.enlace) {
-    min-height: var(--as-size-touch);
-    min-width: var(--as-size-touch);
-  }
 }
 
 @media (forced-colors: active) {

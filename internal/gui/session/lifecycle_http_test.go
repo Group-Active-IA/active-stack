@@ -108,3 +108,58 @@ func TestCloseForgetsLiveAndArchivedSessions(t *testing.T) {
 		t.Fatalf("forgotten output: %v", err)
 	}
 }
+
+func TestStopKeepsSessionListedAndForgetRemovesIt(t *testing.T) {
+	m, project := terminalLifecycleFixture(t, nil)
+	m.startProcess = func(string, []string, string, uint16, uint16) (process, error) {
+		return &workspaceProcess{closed: make(chan struct{})}, nil
+	}
+	first, err := m.Start(project, "fixture", "ODD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := m.StartIn(project, "fixture", "ODD", DirectoryCurrent, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.Seq != 1 || second.Seq != 2 || first.StartedAt == 0 {
+		t.Fatalf("seq/startedAt = %d/%d/%d", first.Seq, second.Seq, first.StartedAt)
+	}
+	sessionPost(t, m, "/api/v1/sessions/stop", map[string]any{"projectId": project, "id": first.ID}, http.StatusNoContent)
+	list := m.List(project)
+	if len(list) != 2 || list[0].ID != first.ID || list[0].Running {
+		t.Fatalf("stop must keep the session listed as stopped, in order: %+v", list)
+	}
+	sessionPost(t, m, "/api/v1/sessions/forget", map[string]any{"projectId": project, "id": first.ID}, http.StatusNoContent)
+	if list := m.List(project); len(list) != 1 || list[0].ID != second.ID || list[0].Seq != 2 {
+		t.Fatalf("forget must remove only that session: %+v", list)
+	}
+}
+
+func TestSeqContinuesAfterRecordsFromEarlierRuns(t *testing.T) {
+	store := NewContentStore(t.TempDir())
+	m, project := terminalLifecycleFixture(t, store)
+	m.startProcess = func(string, []string, string, uint16, uint16) (process, error) {
+		return &workspaceProcess{closed: make(chan struct{})}, nil
+	}
+	old := Session{ID: strings.Repeat("a", 32), ProjectID: project, StartedAt: 1, Seq: 4}
+	if err := store.Record(old); err != nil {
+		t.Fatal(err)
+	}
+	// A record written before startedAt/seq existed must still load.
+	legacy := Session{ID: strings.Repeat("d", 32), ProjectID: project}
+	if err := store.Record(legacy); err != nil {
+		t.Fatal(err)
+	}
+	fresh, err := m.Start(project, "fixture", "ODD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fresh.Seq != 5 {
+		t.Fatalf("seq = %d, want 5", fresh.Seq)
+	}
+	list := m.List(project)
+	if len(list) != 3 || list[len(list)-1].ID != fresh.ID || !list[0].Archived || list[0].Running {
+		t.Fatalf("unexpected list: %+v", list)
+	}
+}

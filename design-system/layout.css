@@ -1,8 +1,8 @@
-/* Dimensiones compartidas de la interfaz, expresadas sobre la revisión 3. */
+/* Dimensiones compartidas de la interfaz, expresadas sobre la revisión 4. «touch» es la altura estándar de un control de escritorio (28 px); «compact», la reducida (24 px). */
 :root {
   --as-size-icon: 1rem;
-  --as-size-touch: 2.75rem;
-  --as-size-control-compact: 2.25rem;
+  --as-size-touch: 1.75rem;
+  --as-size-control-compact: 1.5rem;
   --as-size-badge: 1.25rem;
   --as-text-input-mobile: 1rem;
   --as-weight-semibold: 600;

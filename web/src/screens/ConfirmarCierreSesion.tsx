@@ -3,8 +3,10 @@ import { useIdioma } from "../i18n/idioma";
 import { Boton } from "../ui";
 import estilos from "./SesionesTerminal.module.css";
 
-export function ConfirmarCierreSesion({ titulo, cancelar, confirmar }: {
+export function ConfirmarCierreSesion({ titulo, detalle, etiqueta, cancelar, confirmar }: {
   titulo: string;
+  detalle: string;
+  etiqueta: string;
   cancelar: () => void;
   confirmar: () => void;
 }) {
@@ -24,10 +26,10 @@ export function ConfirmarCierreSesion({ titulo, cancelar, confirmar }: {
   return <dialog ref={dialogo} className={estilos.cierre} aria-labelledby={id} aria-describedby={id + "-detalle"}
     onCancel={evento => { evento.preventDefault(); cerrar(cancelar); }}>
     <h2 id={id}>{titulo}</h2>
-    <p id={id + "-detalle"}>{t("cerrarSesion.detalle")}</p>
+    <p id={id + "-detalle"}>{detalle}</p>
     <div className={estilos.accionesCierre}>
       <Boton autoFocus onClick={() => cerrar(cancelar)}>{t("accion.cancelar")}</Boton>
-      <Boton variante="peligro" onClick={() => cerrar(confirmar)}>{t("cerrarSesion.confirmar")}</Boton>
+      <Boton variante="peligro" onClick={() => cerrar(confirmar)}>{etiqueta}</Boton>
     </div>
   </dialog>;
 }

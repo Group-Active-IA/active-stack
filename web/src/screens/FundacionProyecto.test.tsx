@@ -27,11 +27,14 @@ const proyecto = { id: "demo", name: "Proyecto de ejemplo", path: "/proyectos/de
 const plan = {
   status: "available", version: 5, step: "team-mode",
   phases: [
-    {id:"team-mode",status:"in_progress",action:"team",required:true,skill:"active-orchestrator",
-      purpose:"Define the team",requirements:"Local roadmap",variants:["new","reuse"]},
-    {id:"memory-policy",status:"deferred",action:"memory"},
-    {id:"roadmap",status:"pending",action:null},
+    {id:"team-mode",status:"in_progress",display:"in_progress",requestable:true,action:"team",required:true,skill:"active-orchestrator",
+      purpose:"Define the team",requirements:"Local roadmap",variants:["new","reuse"],variant:"new",
+      artifacts:[{path:".active-stack/team.json",present:false}],blockedBy:[]},
+    {id:"memory-policy",status:"deferred",display:"skipped",requestable:true,action:"memory",blockedBy:[],artifacts:[]},
+    {id:"roadmap",status:"pending",display:"missing",action:null,requestable:false,blockedBy:[],artifacts:[]},
+    {id:"agents",status:"pending",display:"blocked",action:"rules",requestable:false,blockedBy:["kb","roadmap"],artifacts:[]},
   ],
+  route:"foundation", progress:{requiredPresent:1,requiredTotal:4,optionalPresent:0,optionalTotal:6},
   agents: [
     {id:"codex",name:"Codex",launchable:true},
     {id:"antigravity",name:"Antigravity",launchable:false},
@@ -45,18 +48,25 @@ describe("Fundación", () => {
       .mockResolvedValueOnce(Response.json({command:"$active-orchestrator team",launchable:true}))
       .mockResolvedValueOnce(Response.json({command:"$active-orchestrator team",launchable:true,session:{id:"session-id"}}));
     render(<ProveedorIdioma inicial="es"><FundacionProyecto proyecto={proyecto} enviar={pedir}/></ProveedorIdioma>);
-    expect(await screen.findByText("En curso")).toBeDefined();
-    expect(screen.getByText("Diferida")).toBeDefined();
+    expect((await screen.findAllByText("En curso")).length).toBeGreaterThan(0);
+    expect(screen.getByText("Omitida")).toBeDefined();
+    expect(screen.getByText("1 de 4 obligatorias")).toBeDefined();
     const equipo = screen.getByRole("region", {name:"Modo de equipo"});
-    expect(within(equipo).getByText("Define the team")).toBeDefined();
-    expect(within(equipo).getByText("Local roadmap")).toBeDefined();
+    expect(within(equipo).getByText(/Define el equipo y el reparto/)).toBeDefined();
+    expect(within(equipo).getByText("Necesita el roadmap.")).toBeDefined();
+    expect(within(equipo).getByLabelText("Archivos de la fase").textContent).toContain(".active-stack/team.json");
+    expect(within(equipo).getByText("falta")).toBeDefined();
     expect(within(equipo).getByText("Obligatoria")).toBeDefined();
     expect(within(equipo).getByText("active-orchestrator")).toBeDefined();
     expect(within(equipo).getByText("reuse")).toBeDefined();
     const roadmap = screen.getByRole("region", {name:"Roadmap"});
     expect(within(roadmap).queryByRole("button")).toBeNull();
     expect(within(roadmap).getByText(/no tiene un pedido individual/)).toBeDefined();
-    fireEvent.click(within(equipo).getByRole("button", {name:"Revisar pedido"}));
+    const agentes = screen.getByRole("region", {name:"Instrucciones de agentes"});
+    expect(within(agentes).getByText("Bloqueada")).toBeDefined();
+    expect(within(agentes).getByText("Necesita primero: Base de conocimiento, Roadmap")).toBeDefined();
+    expect((within(agentes).getByRole("button", {name:"Pedir esta fase"}) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(within(equipo).getByRole("button", {name:"Retomar"}));
     expect(await screen.findByText("$active-orchestrator team")).toBeDefined();
     const pedido = within(screen.getByRole("dialog"));
     expect(pedido.getByText(proyecto.name)).toBeDefined();
@@ -66,6 +76,7 @@ describe("Fundación", () => {
     fireEvent.click(screen.getByRole("button", {name:"Abrir terminal"}));
     await vi.waitFor(() => expect(location.hash).toBe("#/proyectos/demo/sesiones"));
     expect(sessionStorage.getItem("active-stack.terminal-selection.demo")).toBe("session-id");
+    expect(sessionStorage.getItem("active-stack.fundacion.pedidos.demo")).toBe('{"team-mode":"session-id"}');
     expect(JSON.parse(pedir.mock.calls[2]?.[1]?.body)).toEqual({ phase:"team-mode",agent:"codex",confirmed:true,columns:74,rows:29 });
   });
 
@@ -75,11 +86,25 @@ describe("Fundación", () => {
     render(<ProveedorIdioma inicial="es"><FundacionProyecto proyecto={proyecto} enviar={pedir}/></ProveedorIdioma>);
     fireEvent.change(await screen.findByLabelText("Agente para las fases"),{target:{value:"antigravity"}});
     const memoria = screen.getByRole("region", {name:"Política de memoria"});
-    fireEvent.click(within(memoria).getByRole("button",{name:"Revisar pedido"}));
+    fireEvent.click(within(memoria).getByRole("button",{name:"Pedir igual"}));
     expect(await screen.findByText("/active-orchestrator:team")).toBeDefined();
     expect(screen.queryByRole("button",{name:"Abrir terminal"})).toBeNull();
     fireEvent.click(screen.getByRole("button",{name:"Volver"}));
     expect(pedir).toHaveBeenCalledTimes(2);
     expect(JSON.parse(pedir.mock.calls[1]?.[1]?.body)).toEqual({ phase:"memory-policy",agent:"antigravity",confirmed:false });
+  });
+
+  it("sin fundación registrada ofrece ruta directa y montar, sin acciones por fase", async () => {
+    const pedir = vi.fn().mockResolvedValueOnce(Response.json({
+      status:"unavailable", route:"none", agents:plan.agents,
+      phases:[{id:"kb",status:"unrecorded",display:"missing",action:"kb",required:true,requestable:false,blockedBy:[],artifacts:[]}],
+    })).mockResolvedValueOnce(Response.json({command:"$active-orchestrator init",launchable:true}));
+    render(<ProveedorIdioma inicial="es"><FundacionProyecto proyecto={proyecto} enviar={pedir}/></ProveedorIdioma>);
+    expect((await screen.findAllByText("Sin fundación registrada")).length).toBeGreaterThan(0);
+    expect(screen.getByText("Ruta directa")).toBeDefined();
+    expect(within(screen.getByRole("region", {name:"Base de conocimiento"})).queryByRole("button")).toBeNull();
+    fireEvent.click(screen.getByRole("button", {name:"Pedir montar la fundación"}));
+    expect(await screen.findByText("$active-orchestrator init")).toBeDefined();
+    expect(JSON.parse(pedir.mock.calls[1]?.[1]?.body)).toEqual({ phase:"init",agent:"codex",confirmed:false });
   });
 });

@@ -145,6 +145,7 @@ El método completo está en las [reglas](docs/reglas-para-trabajar-en-la-ui.md)
 - La rama de integración es `main-UI`; cada cambio usa una rama `uiNN-descripcion-UI` y un PR con al menos una aprobación de otra persona.
 - **No se escribe código de producto de la UI** hasta que se cierre la ficha [GUI-00](knowledge-base/entrega/GUI-00.md).
 - Antes del primer cambio visual se define la política de sistema de diseño en GUI-00.
+- **Sesiones y arneses:** cada arnés es un módulo independiente y desacoplado (registro, contrato, capas y reglas de calidad de interacción) según [arquitectura y calidad de la UI](docs/gui/arquitectura-y-calidad-ui.md). Se lee antes de implementar cualquier módulo de Sesiones. **Cada módulo se resuelve con una referencia profesional investigada y probada (VS Code u otra herramienta real), y se registra allí; no se improvisa.**
 
 Reglas técnicas propuestas, a confirmar en GUI-00:
 

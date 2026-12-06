@@ -15,10 +15,12 @@ export interface ControlPanelSesion {
   enfocarAccion: () => void;
 }
 
-export function PanelSesion({ sesion, acciones, detalles, ref }: {
+export function PanelSesion({ sesion, acciones, detalles, sinIdentidad, ref }: {
   sesion: DatosSesion;
   acciones?: ReactNode;
   detalles?: readonly { etiqueta: string; valor?: string }[];
+  /** La vista ya muestra el agente y la carpeta (p. ej. en «Qué datos recibe»): no se repiten. */
+  sinIdentidad?: boolean;
   ref?: Ref<ControlPanelSesion>;
 }) {
   const { t } = useIdioma();
@@ -32,13 +34,12 @@ export function PanelSesion({ sesion, acciones, detalles, ref }: {
     },
   }), []);
 
-  const modo = sesion.workItem?.mode ?? sesion.mode;
+  // Rama, ficha y modo viven en la franja de contexto: un dato, un lugar.
   const campos = [
-    { etiqueta: t("panelSesion.agente"), valor: sesion.agentName },
-    { etiqueta: t("panelSesion.carpeta"), valor: sesion.directory },
-    { etiqueta: t("comun.rama"), valor: sesion.branch },
-    { etiqueta: t("panelSesion.ficha"), valor: sesion.workItem ? `${sesion.workItem.id} · ${sesion.workItem.title}` : undefined },
-    { etiqueta: t("panelSesion.modo"), valor: modo === "foundation" ? t("panelSesion.fundacion") : modo === "SDD" || modo === "ODD" ? modo : undefined },
+    ...(sinIdentidad ? [] : [
+      { etiqueta: t("panelSesion.agente"), valor: sesion.agentName },
+      { etiqueta: t("panelSesion.carpeta"), valor: sesion.directory },
+    ]),
     ...(detalles ?? []),
   ];
 

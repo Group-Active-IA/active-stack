@@ -80,7 +80,8 @@ it("opens the existing approval in Action from Details and sends only one decisi
   const action = screen.getByRole("tab", {name: "Acción"});
   const details = screen.getByRole("tab", {name: "Detalles"});
   fireEvent.click(details);
-  expect(within(screen.getByRole("tabpanel", {name: "Detalles"})).getByText("feature/work")).toBeDefined();
+  // La rama vive en la franja de contexto; el panel de detalles no la repite.
+  expect(within(screen.getByRole("tabpanel", {name: "Detalles"})).queryByText("feature/work")).toBeNull();
   expect(screen.queryByRole("button", {name: "Aprobar"})).toBeNull();
 
   fireEvent.click(review);
@@ -96,7 +97,10 @@ it("opens the existing approval in Action from Details and sends only one decisi
   expect(fetcher.mock.calls.filter(([route]) => route.endsWith("/decision"))).toHaveLength(1);
 });
 
-it("keeps the conversation reduced while an approval is pending so the decision stays reachable", async () => {
+it("keeps the session panel in view while an approval is pending, even if it was hidden", async () => {
+  localStorage.setItem("active-stack.grilla.chat.project", JSON.stringify({
+    layout: [{i: "conversacion", x: 0, y: 0, w: 8, h: 14}, {i: "sesion", x: 8, y: 0, w: 4, h: 14}], ocultos: ["sesion"],
+  }));
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({
     events: [], running: true, dropped: false,
     pending: {id: "review", operation: "edit", path: "work.md", before: "Antes", after: "Después",
@@ -109,8 +113,21 @@ it("keeps the conversation reduced while an approval is pending so the decision 
     onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
 
   await screen.findByRole("button", {name: "Revisar permiso pendiente"});
-  const ampliar = screen.getByRole("button", {name: "Ampliar conversación"});
-  fireEvent.click(ampliar);
-  // The side panel holding Approve/Reject is hidden while expanded, so expansion must not stick.
-  expect(screen.getByRole("button", {name: "Ampliar conversación"}).getAttribute("aria-expanded")).toBe("false");
+  expect(await screen.findByRole("region", {name: "Información de la sesión"})).toBeDefined();
+  expect(screen.queryByRole("button", {name: "Ocultar Información de la sesión"})).toBeNull();
+});
+
+it.each([
+  { rules: {file: "CLAUDE.md", present: true, bytes: 12288}, texto: "CLAUDE.md · 12 KB · en uso (se envía al proveedor)" },
+  { rules: {file: "CLAUDE.md", present: true, bytes: 65536, truncated: true}, texto: /recortado al tope/ },
+  { rules: {file: "CLAUDE.md", present: false}, texto: "Sin CLAUDE.md en esta carpeta" },
+])("dice si las reglas del proyecto llegan al agente ($texto)", async ({rules, texto}) => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({events: [], running: true, dropped: false, rules})));
+  render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+    perfil={{chat: true, approvals: true, diff: true}}
+    sesion={{kind: "chat", id: "chat", projectId: "project", agent: "claude", agentName: "Claude Code",
+      directory: "/project", running: true}}
+    onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+  const datos = await screen.findByRole("region", {name: "Qué datos recibe el agente"});
+  expect(await within(datos).findByText(texto)).toBeDefined();
 });

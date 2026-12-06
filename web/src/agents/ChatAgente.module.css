@@ -1,73 +1,23 @@
-.columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) fit-content(28rem);
-  align-items: start;
-  gap: var(--as-space-4);
-}
-
-.columns[hidden] { display: none; }
-.expanded { grid-template-columns: minmax(0, 1fr); }
-
-.expanded .panel {
-  /* «Ampliar conversación» crece hacia arriba y a los costados, no solo a lo
-     ancho, pero como máximo el 80% del ancho de la ventana, centrada: sale
-     del flujo de la grilla para no depender del margen reservado para la
-     cabecera de la página por encima del panel. Con los cuatro lados de
-     `inset` fijados en porcentaje, el alto y el ancho quedan determinados por
-     la ventana (no por el contenido), así que la fila `1fr` de `.messages`
-     sigue acotada y desplazable. El margen superior es menor que el inferior
-     a pedido: queda pegada arriba en vez de centrada verticalmente. */
-  position: fixed;
-  inset: 5% 10% 10% 10%;
-  height: auto;
-  /* Red de seguridad: si el compositor (con «Qué datos recibe el agente»
-     abierto, su estado inicial) necesita más alto que el que deja una
-     ventana baja, que se pueda llegar a él con scroll del panel entero en
-     vez de que se corte sin forma de alcanzarlo. En el uso normal esto no se
-     nota porque `.messages` ya se encarga de su propio scroll interno. */
-  overflow-y: auto;
-}
-
-.expanded > aside {
-  /* El panel lateral sigue montado (conserva su `ref` y estado) pero no debe
-     asomar por los costados de la conversación ampliada, que ahora ocupa
-     menos del 100% del ancho. */
-  visibility: hidden;
-}
-
 .panel {
-  display: grid;
-  grid-template-rows: auto 1fr auto;
+  display: flex;
+  flex-direction: column;
   gap: var(--as-space-3);
   min-width: 0;
-  /* Cabecera + compositor + aviso de datos + márgenes; la conversación toma
-     siempre el resto del alto de ventana disponible. Medido en la app real. */
-  --chat-chrome: 240px;
-  height: calc(100vh - var(--chat-chrome));
-  height: calc(100dvh - var(--chat-chrome));
+  /* El alto lo da el bloque de la grilla; la conversación toma lo que sobra. */
+  height: 100%;
   padding: var(--as-space-4);
-  border: 1px solid var(--as-color-line);
-  border-radius: var(--as-radius-lg);
-  background: var(--as-color-surface);
   overflow-wrap: anywhere;
 }
 
 .panel h2, .panel > p { margin: 0; }
-.heading {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--as-space-1) var(--as-space-2);
-}
-
 .meta { color: var(--as-color-text-muted); font-size: var(--as-text-sm); }
 
 .messages {
   display: flex;
   flex-direction: column;
   align-items: start;
-  gap: var(--as-space-3);
+  gap: 0;
+  flex: 1 1 0;
   min-height: 0;
   overflow: auto;
   scrollbar-gutter: stable;
@@ -76,20 +26,24 @@
 
 .empty { margin: auto; padding: var(--as-space-3); color: var(--as-color-text-muted); }
 
+/* El texto del agente va sin caja; solo el del usuario lleva un fondo suave.
+   Entre turnos hay más aire que dentro de un mismo turno. */
 .message {
   min-width: 0;
-  max-width: min(100%, 65ch);
-  padding: var(--as-space-2) var(--as-space-3);
-  border: 1px solid var(--as-color-line);
-  border-radius: var(--as-radius-md);
-  background: var(--as-color-surface);
+  max-width: min(100%, 72ch);
+  margin-block-start: var(--as-space-4);
+  padding: var(--as-space-1) 0;
   font-size: var(--as-text-md);
-  line-height: 1.5;
+  line-height: var(--as-leading-body);
   overflow-wrap: anywhere;
 }
+.message:first-child { margin-block-start: 0; }
+.seguido { margin-block-start: var(--as-space-1); }
 
 .user {
   align-self: end;
+  padding: var(--as-space-2) var(--as-space-3);
+  border-radius: var(--as-radius-md);
   background: var(--as-color-accent-soft);
 }
 
@@ -116,10 +70,20 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--as-space-2);
-  align-items: center;
+  align-items: end;
 }
-.composer .input { block-size: var(--as-size-touch); resize: none; line-height: 1.5; }
-.composer .send { min-height: var(--as-size-touch); }
+/* Crece de a una línea hasta un tope y luego desplaza. */
+.composer .input {
+  field-sizing: content;
+  min-block-size: var(--as-size-touch);
+  max-block-size: calc(var(--as-space-7) * 3);
+  resize: none;
+  line-height: var(--as-leading-body);
+}
+/* Modelo y esfuerzo junto al cuadro de texto, como en los chats de uso diario. */
+.barra { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--as-space-2); }
+.barra select.selector { inline-size: auto; max-inline-size: 100%; min-inline-size: 0; }
+.composer .send { min-height: var(--as-size-touch); align-self: end; }
 .composer p, .pending { grid-column: 1 / -1; margin: 0; }
 
 .datos {
@@ -127,15 +91,15 @@
   grid-column: 1 / -1;
   gap: var(--as-space-1);
   min-width: 0;
-  padding: var(--as-space-3);
-  border: 1px solid var(--as-color-line);
+  padding: var(--as-space-2) var(--as-space-3);
   border-radius: var(--as-radius-md);
   background: var(--as-color-surface-subtle);
   font-size: var(--as-text-sm);
 }
 
 .datos h3, .datos dl, .datos dd { margin: 0; }
-.datos h3 { font-size: var(--as-text-md); }
+.datos h3 { font-size: var(--as-text-sm); font-weight: var(--as-weight-medium); }
+.datos p { margin: 0; color: var(--as-color-text-muted); }
 .datosCabecera { display: flex; justify-content: space-between; align-items: center; gap: var(--as-space-2); }
 .datosMostrar { grid-column: 1 / -1; justify-self: start; }
 .datos dl {
@@ -150,14 +114,3 @@
 .datos .carpeta { flex-basis: 100%; }
 
 .actions { display: flex; flex-wrap: wrap; gap: var(--as-space-2); }
-
-@media (--as-movil) {
-  .columns { grid-template-columns: minmax(0, 1fr); }
-  .panel {
-    /* La cabecera apilada (menú, idioma, migas, pestañas de sesión) ocupa más
-       arriba del panel que en escritorio. Medido en la app real. */
-    --chat-chrome: 320px;
-    padding: var(--as-space-3);
-  }
-  .composer .input { font-size: var(--as-text-input-mobile); }
-}

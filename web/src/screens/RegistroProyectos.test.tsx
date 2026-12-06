@@ -178,6 +178,26 @@ describe("registro de proyectos", () => {
     await vi.waitFor(() => expect(location.hash).toBe("#/proyectos/id/resumen"));
   });
 
+  it("quita un proyecto del panel solo tras confirmar y vuelve a leer la lista", async () => {
+    const tablero = { installedAgents: 0, projects: [
+      { id: "id", name: "demo", path: "/home/demo", available: true, team: false,
+        git: { available: false }, foundation: { status: "missing", complete: false }, sessions: [] },
+    ] };
+    const enviar = vi.fn()
+      .mockResolvedValueOnce(Response.json(tablero))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(Response.json({ installedAgents: 0, projects: [] }));
+    render(<ProveedorIdioma inicial="es"><ListaProyectos enviar={enviar} /></ProveedorIdioma>);
+    fireEvent.click(await screen.findByRole("button", { name: "Quitar el proyecto demo del panel" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancelar" }));
+    expect(enviar).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Quitar el proyecto demo del panel" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Quitar del panel" }));
+    await vi.waitFor(() => expect(screen.queryByRole("link", { name: "demo" })).toBeNull());
+    expect(enviar.mock.calls[1]?.[0]).toBe("/api/v1/projects/id/remove");
+    expect(enviar.mock.calls[1]?.[1]?.method).toBe("POST");
+  });
+
   it("abre el alta desde el tablero y al cerrar con Escape vuelve al disparador y conserva la búsqueda", async () => {
     const enviar = vi.fn().mockResolvedValue(Response.json({ installedAgents: 0, projects: [] }));
     render(<ProveedorIdioma inicial="es"><ListaProyectos enviar={enviar} /></ProveedorIdioma>);

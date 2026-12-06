@@ -117,5 +117,7 @@ export function crearApiProyectos(enviar: typeof fetch = fetch) {
       post<InspeccionProyecto>("/inspect", {selection}, {signal}),
     revocarSeleccion: (selection: string) => post<void>("/native-directory/revoke", {selection}, {keepalive:true}),
     agregar: (proyecto: AltaProyecto) => post<Proyecto>("", proyecto),
+    // Quita solo el registro del panel: la carpeta del proyecto no se toca.
+    quitar: (id: string) => post<void>(`/${encodeURIComponent(id)}/remove`, {}),
   };
 }

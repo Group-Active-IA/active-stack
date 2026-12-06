@@ -157,6 +157,30 @@ func loadProject(store, id string) (Project, error) {
 	return project, nil
 }
 
+// Remove unregisters a project. It deletes only the registry record in the
+// profile; the project folder and its files are never touched.
+func (r *ProjectRegistry) Remove(id string) error {
+	if !validProjectID(id) {
+		return ErrProjectInput
+	}
+	store, err := r.store()
+	if err != nil {
+		return ErrProjectUnavailable
+	}
+	file := filepath.Join(store, id+".json")
+	info, err := os.Lstat(file)
+	if errors.Is(err, os.ErrNotExist) {
+		return ErrProjectUnavailable
+	}
+	if err != nil || !info.Mode().IsRegular() {
+		return ErrProjectUnavailable
+	}
+	if err := os.Remove(file); err != nil {
+		return ErrProjectUnavailable
+	}
+	return nil
+}
+
 // OpenProject returns a filesystem root that prevents reads from escaping the
 // registered directory. A replaced folder symlink does not grant a new root.
 func (r *ProjectRegistry) OpenProject(id string) (*os.Root, error) {

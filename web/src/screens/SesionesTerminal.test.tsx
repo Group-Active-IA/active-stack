@@ -4,10 +4,11 @@ import { ProveedorIdioma } from "../i18n/idioma";
 import { SesionesTerminal } from "./SesionesTerminal";
 import type { SesionTerminal } from "./terminalApi";
 
+const { medir } = vi.hoisted(() => ({ medir: vi.fn(async () => ({columns: 74, rows: 29})) }));
 vi.mock("./TerminalViewport", () => ({
   TerminalViewport: ({sesion}: {sesion: SesionTerminal}) => <div data-testid={`pty-${sesion.id}`}>PTY</div>,
   TerminalMedicion: () => null,
-  medirTerminal: async () => ({columns: 74, rows: 29}),
+  medirTerminal: medir,
 }));
 
 Object.defineProperties(HTMLDialogElement.prototype, {
@@ -103,7 +104,7 @@ it.each([false, true])("requires explicit Claude terminal quota consent (%s)", a
   });
 });
 
-it("closes four sessions, confirms only the live session, and selects the nearest active tab", async () => {
+it("stops a live session without removing it, then forgets stopped ones after confirming", async () => {
   const fetcher = vi.fn(async (route: string) => route.includes("?") ? Response.json({...vista,sessions:[
     {...sesion,id:"past",agentName:"Past",running:false,archived:true},
     {...sesion,id:"terminal",agentName:"Middle",mode:"SDD"},
@@ -118,24 +119,33 @@ it("closes four sessions, confirms only the live session, and selects the neares
   fireEvent.click(screen.getByRole("button", {name:"Middle · 2"}));
   expect(screen.getByTestId("pty-terminal")).toBe(instancia);
 
-  fireEvent.click(screen.getByRole("button", {name:"Cerrar sesión Middle · 2"}));
+  fireEvent.click(screen.getByRole("button", {name:"Detener sesión Middle · 2"}));
   expect(screen.getByRole("dialog")).toBeDefined();
   fireEvent.click(screen.getByRole("button", {name:"Cancelar"}));
-  expect(fetcher.mock.calls.some(([url]) => url.endsWith("/close"))).toBe(false);
-  fireEvent.click(screen.getByRole("button", {name:"Cerrar sesión Middle · 2"}));
-  fireEvent.click(screen.getByRole("button", {name:"Cerrar y olvidar"}));
-  expect((await screen.findByRole("button", {name:"Nearby · 3"})).getAttribute("aria-pressed")).toBe("true");
+  expect(fetcher.mock.calls.some(([url]) => url.endsWith("/stop"))).toBe(false);
+  fireEvent.click(screen.getByRole("button", {name:"Detener sesión Middle · 2"}));
+  fireEvent.click(screen.getByRole("button", {name:"Detener"}));
+  expect(await screen.findByRole("button", {name:"Olvidar sesión Middle · 2"})).toBeDefined();
+  expect(screen.getByRole("button", {name:"Middle · 2"}).getAttribute("aria-pressed")).toBe("true");
 
-  fireEvent.click(screen.getByRole("button", {name:"Cerrar sesión Past · 1"}));
-  expect((await screen.findByRole("button", {name:"Nearby · 2"})).getAttribute("aria-pressed")).toBe("true");
-  fireEvent.click(screen.getByRole("button", {name:"Cerrar sesión Finished · 1"}));
-  fireEvent.click(await screen.findByRole("button", {name:"Cerrar sesión Nearby · 1"}));
-  fireEvent.click(screen.getByRole("button", {name:"Cerrar y olvidar"}));
+  for (const nombre of ["Past · 1", "Finished · 2"]) {
+    fireEvent.click(screen.getByRole("button", {name:`Olvidar sesión ${nombre}`}));
+    fireEvent.click(screen.getByRole("button", {name:"Olvidar"}));
+    await waitFor(() => expect(screen.queryByRole("button", {name:nombre})).toBeNull());
+  }
+  fireEvent.click(screen.getByRole("button", {name:"Olvidar sesión Middle · 1"}));
+  fireEvent.click(screen.getByRole("button", {name:"Olvidar"}));
+  expect((await screen.findByRole("button", {name:"Nearby · 1"})).getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(screen.getByRole("button", {name:"Detener sesión Nearby · 1"}));
+  fireEvent.click(screen.getByRole("button", {name:"Detener"}));
+  fireEvent.click(await screen.findByRole("button", {name:"Olvidar sesión Nearby · 1"}));
+  fireEvent.click(screen.getByRole("button", {name:"Olvidar"}));
   expect(await screen.findByText("Todavía no hay sesiones abiertas.")).toBeDefined();
-  expect(fetcher.mock.calls.filter(([url]) => url.endsWith("/close"))).toHaveLength(4);
+  expect(fetcher.mock.calls.filter(([url]) => url.endsWith("/stop"))).toHaveLength(2);
+  expect(fetcher.mock.calls.filter(([url]) => url.endsWith("/forget"))).toHaveLength(4);
 });
 
-it("skips confirmation when a background process has exited and clears tabs already removed elsewhere", async () => {
+it("confirms forgetting even when a background process had exited, and clears tabs already removed elsewhere", async () => {
   const fetcher = vi.fn().mockResolvedValueOnce(Response.json({...vista,sessions:[
     {...sesion,id:"first",agentName:"First"},
     {...sesion,id:"other",agentName:"Other"},
@@ -143,26 +153,42 @@ it("skips confirmation when a background process has exited and clears tabs alre
     .mockResolvedValueOnce(new Response(null,{status:404}));
   vi.stubGlobal("fetch", fetcher);
   render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
-  fireEvent.click(await screen.findByRole("button", {name:"Cerrar sesión Other · 2"}));
+  fireEvent.click(await screen.findByRole("button", {name:"Detener sesión Other · 2"}));
+  fireEvent.click(await screen.findByRole("button", {name:"Olvidar"}));
   await waitFor(() => expect(screen.queryByRole("button", {name:"Other · 2"})).toBeNull());
-  expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.getByRole("button", {name:"First · 1"}).getAttribute("aria-pressed")).toBe("true");
 });
 
-it("checks which nearby tabs are still active before moving the selection", async () => {
+it("checks which nearby tabs are still active before moving the selection after forgetting", async () => {
   const nearby = {...sesion,id:"nearby",agentName:"Nearby"};
   const active = {...sesion,id:"active",agentName:"Active"};
   const fetcher = vi.fn().mockResolvedValueOnce(Response.json({...vista,sessions:[sesion,nearby,active]}))
     .mockResolvedValueOnce(new Response(null,{status:204}))
+    .mockResolvedValueOnce(new Response(null,{status:204}))
     .mockResolvedValueOnce(Response.json({...vista,sessions:[{...nearby,running:false},active]}));
   vi.stubGlobal("fetch", fetcher);
   render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
-  fireEvent.click(await screen.findByRole("button", {name:"Cerrar sesión Codex · 1"}));
-  fireEvent.click(screen.getByRole("button", {name:"Cerrar y olvidar"}));
+  fireEvent.click(await screen.findByRole("button", {name:"Detener sesión Codex · 1"}));
+  fireEvent.click(screen.getByRole("button", {name:"Detener"}));
+  fireEvent.click(await screen.findByRole("button", {name:"Olvidar sesión Codex · 1"}));
+  fireEvent.click(screen.getByRole("button", {name:"Olvidar"}));
   expect((await screen.findByRole("button", {name:"Active · 2"})).getAttribute("aria-pressed")).toBe("true");
 });
 
-it("warns about a shared folder and confirms an isolated worktree without changing the original", async () => {
+it("shows the context strip and does not repeat the project folder when the session runs in it", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json({
+    ...vista, workspace:{directory:"/fixture", branch:"main", shared:1, createAllowed:true},
+    sessions:[{...sesion, directory:"/fixture", branch:"main"}],
+  })));
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  const contexto = await screen.findByLabelText("Contexto de la sesión");
+  expect(contexto.textContent).toContain("Rama" + "main");
+  expect(contexto.textContent).toContain("Carpeta del proyecto");
+  expect(contexto.textContent).toContain("Modo de trabajoODD");
+  expect(screen.queryByText((_, nodo) => nodo?.tagName === "P" && nodo.textContent?.startsWith("Carpeta") === true)).toBeNull();
+});
+
+it("abre en un worktree separado, sin pedir elegir, cuando la carpeta ya tiene una sesión", async () => {
   const fetcher = vi.fn().mockResolvedValueOnce(Response.json({
     ...vista, workspace:{directory:"/fixture", branch:"main", shared:1, createAllowed:true},
   })).mockResolvedValueOnce(Response.json({
@@ -171,14 +197,12 @@ it("warns about a shared folder and confirms an isolated worktree without changi
   vi.stubGlobal("fetch", fetcher);
   render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
   fireEvent.click(await screen.findByRole("button", {name:"Nueva sesión"}));
-  expect(screen.getByText("La carpeta actual ya tiene una sesión abierta.")).toBeDefined();
-  expect((screen.getByRole("radio", {name:"Crear un worktree separado"}) as HTMLInputElement).checked).toBe(true);
-  fireEvent.click(screen.getByRole("button", {name:"Revisar y continuar"}));
-  expect(screen.getByRole("dialog")).toBeDefined();
-  expect(screen.getByText("El worktree y la rama se conservan al cerrar la sesión.")).toBeDefined();
+  expect(screen.getByText(/ya tiene una sesión: esta se abrirá en un worktree separado/)).toBeDefined();
+  expect(screen.queryByRole("button", {name:"Revisar y continuar"})).toBeNull();
   expect(fetcher).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByRole("button", {name:"Abrir sesión"}));
-  expect(await screen.findByText(/\/worktrees\/fixture · active-stack\/gui-fixture/)).toBeDefined();
+  fireEvent.click(screen.getByRole("button", {name:"Abrir terminal"}));
+  expect((await screen.findAllByText("/worktrees/fixture")).length).toBeGreaterThan(0);
+  expect(screen.getByLabelText("Contexto de la sesión").textContent).toContain("active-stack/gui-fixture");
   expect(fetcher).toHaveBeenCalledWith("/api/v1/sessions", expect.objectContaining({
     method:"POST", body:JSON.stringify({
       projectId:"project", agent:"codex", directoryChoice:"isolated", allowShared:false, columns:74, rows:29,
@@ -186,16 +210,26 @@ it("warns about a shared folder and confirms an isolated worktree without changi
   }));
 });
 
-it("confirma la carpeta actual sin anunciar un worktree", async () => {
+it("abre en la carpeta del proyecto cuando está libre y deja elegir el worktree en «Más opciones»", async () => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json({
     ...vista, workspace:{directory:"/fixture", branch:"main", shared:0, createAllowed:true},
   })));
   render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
   fireEvent.click(await screen.findByRole("button", {name:"Nueva sesión"}));
-  fireEvent.click(screen.getByRole("radio", {name:"Usar la carpeta actual"}));
-  fireEvent.click(screen.getByRole("button", {name:"Revisar y continuar"}));
-  expect(screen.getByText("La sesión se abre en la carpeta del proyecto.")).toBeDefined();
-  expect(screen.queryByText("El worktree y la rama se conservan al cerrar la sesión.")).toBeNull();
+  expect((screen.getByRole("radio", {name:"Usar la carpeta actual"}) as HTMLInputElement).checked).toBe(true);
+  expect(screen.queryByText(/se abrirá en un worktree separado/)).toBeNull();
+  fireEvent.click(screen.getByRole("radio", {name:"Crear un worktree separado"}));
+  expect(screen.getByText(/Se abrirá en un worktree separado/)).toBeDefined();
+});
+
+it("sin git y con la carpeta ocupada, la confirmación a mano se conserva", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json({
+    ...vista, workspace:{directory:"/fixture", branch:"", shared:1, createAllowed:false},
+  })));
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  fireEvent.click(await screen.findByRole("button", {name:"Nueva sesión"}));
+  expect(screen.getByRole("button", {name:"Revisar y continuar"})).toBeDefined();
+  expect(screen.getByText("La carpeta actual ya tiene una sesión abierta.")).toBeDefined();
 });
 
 it("preserves last selected terminal on a fresh mount and defaults recording to off", async () => {
@@ -207,7 +241,7 @@ it("preserves last selected terminal on a fresh mount and defaults recording to 
   vi.stubGlobal("fetch",fetcher);
   const componente = render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
   expect((await screen.findByRole("button",{name:"Later · 2"})).getAttribute("aria-pressed")).toBe("true");
-  expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
+  expect(((await screen.findByRole("checkbox")) as HTMLInputElement).checked).toBe(false);
   componente.unmount();
   render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
   expect((await screen.findByRole("button",{name:"Later · 2"})).getAttribute("aria-pressed")).toBe("true");
@@ -227,4 +261,61 @@ it("writes opt-in only in response to user action", async () => {
   expect(fetcher).toHaveBeenCalledWith("/api/v1/sessions/content",expect.objectContaining({
     method:"POST",body:JSON.stringify({projectId:"project",enabled:true}),
   }));
+});
+
+it("muestra el modo observado del handoff con su fuente, y avisa si todavía no se decidió", async () => {
+  const fetcher = vi.fn(async (route: string) => {
+    if (route.includes("/delivery")) return Response.json({mode:"SDD", source:"handoff", handoffPath:"knowledge-base/entrega/R-07.md"});
+    return Response.json({...vista, sessions:[{...sesion, workItem:{id:"R-07", title:"Algo"}}]});
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  expect(await screen.findByText("SDD")).toBeDefined();
+  expect(screen.getByText(/confirmado en knowledge-base\/entrega\/R-07.md/)).toBeDefined();
+  expect(fetcher.mock.calls.some(([url]) => String(url).includes("/delivery?"))).toBe(true);
+});
+
+it("sin modo confirmado dice que se decide durante el trabajo", async () => {
+  vi.stubGlobal("fetch", vi.fn(async (route: string) => route.includes("/delivery") ? Response.json({})
+    : Response.json({...vista, sessions:[{...sesion, mode:undefined, workItem:{id:"R-08", title:"Otro"}}]})));
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  expect(await screen.findByText("Se decide durante el trabajo (active-delivery)")).toBeDefined();
+});
+
+it("reanuda una conversación de Claude detenida y reemplaza su pestaña", async () => {
+  const vieja = {...sesion, id:"vieja", agent:"claude", agentName:"Claude Code", running:false, agentSessionId:"11111111-2222-4333-8444-555555555555", seq:3};
+  const nueva = {...vieja, id:"nueva", running:true};
+  const fetcher = vi.fn(async (route: string, _opciones?: RequestInit) => {
+    if (route.endsWith("/resume")) return Response.json(nueva);
+    return Response.json({...vista, sessions:[vieja]});
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  fireEvent.click(await screen.findByRole("button", {name:"Reanudar la conversación de esta sesión"}));
+  expect(await screen.findByRole("button", {name:"Claude Code · 3"})).toBeDefined();
+  expect(screen.queryByRole("button", {name:"Reanudar la conversación de esta sesión"})).toBeNull();
+  const llamada = fetcher.mock.calls.find(([ruta]) => String(ruta).endsWith("/resume"))!;
+  expect(JSON.parse(String(llamada[1]?.body))).toMatchObject({projectId:"project", id:"vieja"});
+  expect(screen.getAllByRole("button", {name:/^Claude Code · 3$/})).toHaveLength(1);
+});
+
+it("muestra el nivel de permisos instalado de una terminal, con BYPASS en tono de peligro y su fuente", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({...vista, permissionTiers:{codex:"bypass"}, sessions:[sesion]})));
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  expect(await screen.findByText("BYPASS: sin pedir aprobación")).toBeDefined();
+  expect(screen.getByText(/según la instalación/)).toBeDefined();
+});
+
+it("reanuda aunque no haya terminal que medir (sin formulario abierto) y deja que el backend use su tamaño", async () => {
+  medir.mockRejectedValueOnce(new Error("Terminal viewport unavailable"));
+  const vieja = {...sesion, id:"vieja", agent:"claude", agentName:"Claude Code", running:false, agentSessionId:"11111111-2222-4333-8444-555555555555", seq:1};
+  const fetcher = vi.fn(async (route: string, _?: RequestInit) => route.endsWith("/resume")
+    ? Response.json({...vieja, id:"nueva", running:true}) : Response.json({...vista, sessions:[vieja]}));
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  fireEvent.click(await screen.findByRole("button", {name:"Reanudar la conversación de esta sesión"}));
+  expect((await screen.findAllByText("Activa")).length).toBeGreaterThan(0);
+  const llamada = fetcher.mock.calls.find(([ruta]) => String(ruta).endsWith("/resume"))!;
+  expect(JSON.parse(String(llamada[1]?.body))).toEqual({projectId:"project", id:"vieja"});
+  expect(screen.queryByText("No se pudo completar la operación de terminal.")).toBeNull();
 });

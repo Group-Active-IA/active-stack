@@ -1,8 +1,8 @@
 # Sistema de diseño de Active Stack
 
 Mode: system-only
-Revision: 3
-Approval: approved (2026-12-02, por el usuario)
+Revision: 4
+Approval: approved (2026-12-04, por el usuario)
 
 Base visual de la interfaz de Active Stack. La usa el frontend de `web/`. Desde el 2026-12-02 los cambios visuales no requieren mockup por pantalla: se guían por el sistema de diseño, las reglas de estructura y un contrato corto por pantalla.
 
@@ -10,6 +10,7 @@ Las skills de diseño (Impeccable, emil-design-eng) proponen; este sistema decid
 
 ## Historial
 
+- Revisión 4 (2026-12-04, densidad de escritorio): la interfaz es solo para computadoras, así que los controles dejan la medida táctil. `--as-size-touch` pasa de 44 a 28 px y `--as-size-control-compact` de 36 a 24 px; los botones secundarios usan el borde tenue (`line-strong`), no se desplazan al presionarse y ya no hay regla para puntero táctil. El chat muestra el texto del agente sin caja, con más aire entre turnos que dentro de un turno y el autor solo cuando cambia; el cuadro de texto crece hasta un tope. Colores, tipografía y radios no cambian. Reglas completas en `docs/gui/arquitectura-y-calidad-ui.md`. Las capturas de `previews/` son de la revisión 3 y se renuevan (TBD).
 - Pulido de G12 (2026-12-03): el catálogo muestra tonos neutros, avisos con ícono, tabla, diálogo y la navegación móvil actual. Los controles comparten las medidas con nombre de `layout.css`. El estado en curso usa puntos cuando se pide reducir el movimiento. Los colores y escalas aprobados de `tokens.css` siguen en la revisión 3.
 - Revisión 3 (2026-12-02, G4): monograma «AS» sin chip, barra móvil con alto definido por su contenido, jerarquía 26/15/13 px, borde de control con contraste de al menos 3:1, foco de 2 px, variantes y estados de botón y campos comunes. La revisión 2 fue la base aprobada. Se renovaron las cinco capturas del catálogo y se volvieron a renderizar a ambos tamaños las 22 referencias HTML archivadas que consumen tokens o logo. Los originales archivados se conservan por Q10–Q11.
 - Política (2026-12-02): el modo pasa de `system-and-mockups` a `system-only` por pedido explícito de Juan Cruz. No cambia ningún valor visual, así que `Revision:` y `Approval:` se mantienen. Los mockups ya aprobados quedan como referencia de tono y estructura, no como especificación píxel a píxel. Motivo: definir un mockup por pestaña antes de implementar limita lo que aparece durante el desarrollo. Detalle en `docs/gui/auditoria-ui-2026-12-02.md`, sección 6.

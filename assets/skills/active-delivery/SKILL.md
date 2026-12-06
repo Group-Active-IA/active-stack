@@ -84,6 +84,8 @@ an existing change instead of duplicating it.
    update the single handoff at `knowledge-base/entrega/<id>.md` with the
    [handoff reference](references/handoff.md). Reuse the roadmap ID or agree on
    a stable local ID if none exists. Confirm the identity if several records match.
+   Record the confirmed delivery mode on its own `- **Modo:** ODD | SDD` line: the
+   GUI reads that exact line to show the mode of the work.
 2. To resume, read the handoff for that ID. Inspect the current Git worktree and
    compare it with the recorded base, paths and verification. Preserve existing
    user edits and test evidence. Re-run checks when relevant inputs or files have

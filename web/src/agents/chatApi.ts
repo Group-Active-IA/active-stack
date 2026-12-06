@@ -25,6 +25,8 @@ export interface ModeloCodex {
   efforts: {id: string; description?: string}[];
   defaultEffort?: string;
 }
+export interface ReglasChat { file: string; present: boolean; bytes?: number; truncated?: boolean }
+
 interface Frame {
   id: string;
   events: EventoChat[];
@@ -34,7 +36,12 @@ interface Frame {
   busy?: boolean;
   hasMore?: boolean;
   details?: DetallesChat;
+  rules?: ReglasChat;
   session?: Omit<SesionChat, "kind">;
+}
+
+export class ErrorCambioChat extends Error {
+  constructor(readonly ocupado: boolean) { super(ocupado ? "busy" : "invalid"); }
 }
 
 export class ErrorInicioChat extends Error {
@@ -50,6 +57,7 @@ async function pedir<T>(route: string, init?: RequestInit): Promise<T> {
       const reason = data?.code === "unavailable" ? data.reason : data?.code;
       throw new ErrorInicioChat(typeof reason === "string" ? reason : response.status === 409 ? "conflict" : "agent_start");
     }
+    if (route === "/config") throw new ErrorCambioChat(response.status === 409);
     throw new Error("Chat unavailable");
   }
   if (response.status === 204) return undefined as T;
@@ -74,5 +82,8 @@ export const chatAPI = {
   interrumpir: (projectId: string, id: string) => enviar<void>("/interrupt", {projectId, id}),
   decidir: (projectId: string, id: string, requestId: string, decision: "allow" | "deny") =>
     enviar<void>("/decision", {projectId, id, requestId, decision}),
-  cerrar: (projectId: string, id: string) => enviar<void>("/close", {projectId, id}),
+  configurar: (projectId: string, id: string, cambio: {model?: string; effort?: string}) =>
+    enviar<void>("/config", {projectId, id, ...cambio}),
+  detener: (projectId: string, id: string) => enviar<void>("/stop", {projectId, id}),
+  cerrar: (projectId: string, id: string) => enviar<void>("/forget", {projectId, id}),
 };

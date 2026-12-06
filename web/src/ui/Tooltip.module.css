@@ -1,0 +1,16 @@
+.raiz { display: inline-flex; }
+
+.globo {
+  position: fixed;
+  z-index: 1000;
+  max-width: calc(var(--as-space-7) * 5);
+  margin-block-start: var(--as-space-1);
+  padding: var(--as-space-1) var(--as-space-2);
+  transform: translateX(-50%);
+  border-radius: var(--as-radius-sm);
+  background: var(--as-color-text);
+  color: var(--as-color-surface);
+  font-size: var(--as-text-sm);
+  line-height: var(--as-leading-tight);
+  pointer-events: auto;
+}

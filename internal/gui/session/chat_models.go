@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
+	"github.com/Group-Active-IA/active-stack/internal/gui/preferences"
 	"github.com/Group-Active-IA/active-stack/internal/model"
 )
 
@@ -62,10 +63,13 @@ func (m *Manager) validateChatModel(ctx context.Context, agent string, selection
 		return errInvalidModel
 	}
 	if agent != string(model.AgentCodex) {
-		if selection.Effort != "" || !validSessionModel(agent, selection.Model) {
+		if !validSessionModel(agent, selection.Model) || (selection.Effort != "" && !slices.Contains(preferences.Efforts(agent), selection.Effort)) {
 			return errInvalidModel
 		}
 		return nil
+	}
+	if selection.Model == "" {
+		return errInvalidModel // a Codex effort belongs to a model of the catalog
 	}
 	catalog := m.chatModelCatalog(agent)
 	if catalog == nil {
@@ -85,4 +89,20 @@ func (m *Manager) validateChatModel(ctx context.Context, agent string, selection
 		}
 	}
 	return errInvalidModel
+}
+
+// configureChat changes the model or effort of an open chat. Only drivers that
+// can do it keep the history say yes; for the others nothing changes.
+func (m *Manager) configureChat(ctx context.Context, c *chat, selection drivers.ModelSelection) error {
+	live, ok := c.session.(drivers.ConfigurableSession)
+	if !ok {
+		return drivers.ErrUnsupported
+	}
+	if selection == (drivers.ModelSelection{}) {
+		return errInvalidModel
+	}
+	if err := m.validateChatModel(ctx, c.agent, selection); err != nil {
+		return err
+	}
+	return live.Configure(ctx, selection)
 }

@@ -54,6 +54,8 @@ type Capabilities struct {
 
 type SessionSpec struct {
 	Directory string
+	// RulesFile is an optional file whose text is appended to the system prompt.
+	RulesFile string
 }
 
 type Message struct {

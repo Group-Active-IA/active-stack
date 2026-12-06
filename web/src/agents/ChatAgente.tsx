@@ -1,12 +1,14 @@
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { EstadoDecision, PermisoPendiente, PermisosAmplios, type DecisionCambio, type SolicitudCambio } from "../generic/chat/PermisoPendiente";
+import { EstadoDecision, PermisoPendiente, type DecisionCambio, type SolicitudCambio } from "../generic/chat/PermisoPendiente";
 import { useIdioma } from "../i18n/idioma";
 import { etiquetaEsfuerzo } from "./modelosCodex";
+import { SelectorModeloChat, type OpcionesModeloChat } from "./SelectorModeloChat";
 import { PanelSesion, type ControlPanelSesion } from "../screens/PanelSesion";
+import { GrillaBloques } from "../grilla/GrillaBloques";
 import { Aviso, Boton, Campo, EstadoCarga, Icono } from "../ui";
-import { chatAPI, type DetallesChat, type EventoChat, type PerfilChat, type SesionChat } from "./chatApi";
+import { chatAPI, type DetallesChat, type EventoChat, type PerfilChat, type ReglasChat, type SesionChat } from "./chatApi";
 import styles from "./ChatAgente.module.css";
 
 const componentesMarkdown: Components = {
@@ -16,8 +18,9 @@ const componentesMarkdown: Components = {
     : <span>{children}</span>,
 };
 
-export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage, onSendInitial, onStop}: {
+export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initialMessage, onSendInitial, onStop}: {
   sesion: SesionChat;
+  opciones?: OpcionesModeloChat;
   perfil?: PerfilChat;
   visible: boolean;
   suspendida: boolean;
@@ -48,14 +51,11 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
   const [error, setError] = useState<"error" | "errorEnvio" | "errorInterrupcion">();
   const [dropped, setDropped] = useState(false);
   const [details, setDetails] = useState<DetallesChat>();
-  const [ampliada, setAmpliada] = useState(false);
+  const [reglas, setReglas] = useState<ReglasChat>();
   const [datosVisible, setDatosVisible] = useState(true);
   const canEdit = perfil?.approvals && perfil.diff;
   const revisarPermiso = canEdit && !desconectado && approval;
   const parar = useEffectEvent(onStop);
-  // El panel lateral (con Aprobar y Rechazar) queda oculto mientras la conversación está ampliada:
-  // con un permiso pendiente se reduce para que la decisión siga a la vista.
-  useEffect(() => { if (ampliada && revisarPermiso) setAmpliada(false); }, [ampliada, revisarPermiso]);
 
   useEffect(() => {
     if (!visible || suspendida || completa.current) return;
@@ -82,6 +82,7 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
         if (next.busy !== undefined) setBusy(next.busy);
         setApproval(next.pending);
         setDetails(next.details);
+        setReglas(next.rules);
         if (next.dropped) setDropped(true);
         setDesconectado(false);
         if (next.hasMore) timer = setTimeout(() => void poll(), 0);
@@ -106,7 +107,7 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
 
   useLayoutEffect(() => {
     if (visible && seguir.current && log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [events, visible, ampliada]);
+  }, [events, visible]);
 
   async function send() {
     if (sending || busy || !message.trim() || !sesion.running || desconectado || !loaded) return;
@@ -121,13 +122,9 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
     finally { setSending(false); }
   }
 
-  return <div className={`${styles.columns} ${ampliada ? styles.expanded : ""}`} hidden={!visible}>
-    <section className={styles.panel}>
-      <header className={styles.heading}>
-        <h2>{t("chat.conversacion")}</h2>
-        <Boton variante="fantasma" tamano="sm" aria-expanded={ampliada} aria-controls={logId}
-          onClick={() => setAmpliada(!ampliada)}>{ampliada ? t("chat.reducir") : t("chat.ampliar")}</Boton>
-      </header>
+  const textoReglas = !reglas ? undefined : !reglas.present ? t("chat.reglasSin")
+    : t(reglas.truncated ? "chat.reglasRecortadas" : "chat.reglasEnUso", reglas.file, String(Math.max(1, Math.round((reglas.bytes ?? 0) / 1024))));
+  const conversacion = <section className={styles.panel}>
       {!loaded && !desconectado && <EstadoCarga etiqueta={t("chat.carga")} />}
       {desconectado && <div className={styles.actions}>
         <Aviso tono="error">{t("chat.desconectado")}</Aviso>
@@ -141,10 +138,11 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
           seguir.current = area.scrollHeight - area.scrollTop - area.clientHeight < 32;
         }}>
         {loaded && events.length === 0 && <p className={styles.empty}>{t("chat.vacio")}</p>}
-        {events.map(event => {
+        {events.map((event, indice) => {
           const user = event.type === "user.message";
-          return <div key={event.sequence} className={`${styles.message} ${user ? styles.user : ""}`}>
-            <strong className={styles.author}>{user ? t("chat.usuario") : agentName}</strong>
+          const seguido = indice > 0 && events[indice - 1].type === event.type;
+          return <div key={event.sequence} className={`${styles.message} ${user ? styles.user : ""} ${seguido ? styles.seguido : ""}`}>
+            {!seguido && <strong className={styles.author}>{user ? t("chat.usuario") : agentName}</strong>}
             {user ? <p className={styles.literal}>{event.text}</p>
               : <Markdown skipHtml remarkPlugins={[remarkGfm]} components={componentesMarkdown}>{event.text}</Markdown>}
           </div>;
@@ -163,6 +161,7 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
             <div><dt>{t("panelSesion.agente")}</dt><dd>{agentName}</dd></div>
             <div><dt>{t("chat.proveedor")}</dt><dd>{details?.provider || t("chat.proveedorSinInformar")}</dd></div>
             {details?.model && <div><dt>{t("chat.modelo")}</dt><dd>{details.model}</dd></div>}
+            {textoReglas && <div><dt>{t("chat.reglas")}</dt><dd>{textoReglas}</dd></div>}
             <div className={styles.carpeta}><dt>{t("panelSesion.carpeta")}</dt><dd>{sesion.directory}</dd></div>
           </dl>
           <p id={datosEnvioId}>{t("chat.datosEnvio")}</p>
@@ -181,25 +180,36 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
           onClick={() => void chatAPI.interrumpir(projectId, id).catch(() => setError("errorInterrupcion"))}>{t("chat.detener")}</Boton>
           : <Boton className={styles.send} type="submit" variante="primario" enCurso={sending}
             disabled={desconectado || !message.trim()}>{t("chat.envio")}</Boton>}
+        <SelectorModeloChat projectId={projectId} id={id} agente={sesion.agent} detalles={details} opciones={opciones} bloqueado={desconectado} />
         <p className={styles.meta} id={ayudaId}>{t("chat.teclado")}</p>
         {revisarPermiso ? <div className={styles.pending}>
           <Boton variante="enlace" tamano="sm" onClick={() => panel.current?.enfocarAccion()}>{t("chat.permiso")}</Boton>
         </div> : busy && <p role="status" className={styles.meta}>{t("chat.esperando")}</p>}
       </form>}
-    </section>
-    <PanelSesion sesion={sesion} ref={panel} detalles={[
-      {etiqueta: t("chat.proveedor"), valor: details?.provider},
-      {etiqueta: t("chat.modelo"), valor: details?.model},
+    </section>;
+  const detallesSesion = <PanelSesion sesion={sesion} ref={panel} sinIdentidad detalles={[
+      // El proveedor y el modelo ya están en «Qué datos recibe»; si se cierra ese aviso, se muestran acá.
+      {etiqueta: t("chat.proveedor"), valor: datosVisible ? undefined : details?.provider},
+      {etiqueta: t("chat.modelo"), valor: datosVisible ? undefined : details?.model},
+      {etiqueta: t("chat.reglas"), valor: datosVisible ? undefined : textoReglas},
       {etiqueta: t("chat.esfuerzo"), valor: details?.effort ? etiquetaEsfuerzo(idioma, details.effort) : undefined},
       {etiqueta: t("chat.protocolo"), valor: details?.protocol},
     ]} acciones={<>
-      {perfil?.broadPermissions && <PermisosAmplios />}
       {revisarPermiso && <PermisoPendiente key={approval.id} solicitud={approval}
         decidir={(requestId, decision) => chatAPI.decidir(projectId, id, requestId, decision)} />}
       {resultado && <EstadoDecision resultado={resultado} />}
       {loaded && !desconectado && canEdit && !approval && !resultado && <p>{t("chat.sinPermiso")}</p>}
       {perfil?.authProvider && <p>{t("chat.cuenta", perfil.authProvider)}</p>}
       {!canEdit && <p>{t("chat.lectura")}</p>}
-    </>} />
+    </>} />;
+
+  // La conversación nunca se oculta (perdería su estado); el panel de la sesión sí,
+  // salvo con un permiso pendiente: la decisión tiene que seguir a la vista.
+  return <div hidden={!visible}>
+    <GrillaBloques clave={`active-stack.grilla.chat.${projectId}`} bloques={[
+      { id: "conversacion", titulo: t("chat.conversacion"), contenido: conversacion, ancho: 8 },
+      { id: "sesion", titulo: t("panelSesion.panel"), contenido: detallesSesion, ancho: 4,
+        ocultable: true, siempreVisible: Boolean(revisarPermiso) },
+    ]} />
   </div>;
 }

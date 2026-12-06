@@ -251,3 +251,17 @@ func TestReadPermissionRequestIsDeniedWithoutApproval(t *testing.T) {
 		t.Fatal("a Read request raised an approval")
 	}
 }
+
+func TestRulesFileIsAppendedOnlyThroughTheDedicatedFlag(t *testing.T) {
+	args := arguments(true, "", nil, true)
+	for _, arg := range args {
+		if arg == "--append-system-prompt-file" {
+			t.Fatal("rules flag must be added by Start, only when a file exists")
+		}
+	}
+	for _, flag := range []string{"--setting-sources", "--disable-slash-commands", "--strict-mcp-config"} {
+		if !slices.Contains(args, flag) {
+			t.Fatalf("isolation flag %s must stay", flag)
+		}
+	}
+}

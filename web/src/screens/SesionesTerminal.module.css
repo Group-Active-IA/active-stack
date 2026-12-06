@@ -12,20 +12,32 @@
 }
 
 .pestana {
+  --pestana-max: 28rem;
   display: inline-flex;
-  max-width: 100%;
+  max-width: min(100%, var(--pestana-max));
+  border: 1px solid var(--as-color-control-border);
+  border-radius: var(--as-radius-md);
+  background: var(--as-color-surface);
+}
+
+.pestana:has(> button[aria-pressed="true"]) {
+  border-color: var(--as-color-accent);
+  background: var(--as-color-accent-soft);
 }
 
 .pestana > button {
   min-height: var(--as-size-touch);
   overflow-wrap: anywhere;
+  border: 0;
 }
 
 .pestana > button:first-child {
   min-width: 0;
+  flex: 1 1 auto;
+  justify-content: flex-start;
+  text-align: start;
   border-start-end-radius: 0;
   border-end-end-radius: 0;
-  border-inline-end: 0;
 }
 
 .pestana > button:last-child {
@@ -35,11 +47,12 @@
   padding-inline: var(--as-space-2);
   border-start-start-radius: 0;
   border-end-start-radius: 0;
+  border-inline-start: 1px solid var(--as-color-line);
 }
 
 .pestana > button[aria-pressed="true"] {
-  background: var(--as-color-surface-sunken);
-  color: var(--as-color-text);
+  background: var(--as-color-accent-soft);
+  color: var(--as-color-accent-deep);
 }
 
 .estadoSesion {
@@ -123,6 +136,10 @@
 
 /* xterm halves the default foreground for ANSI dim text. Use the readable
    muted token for the default color and keep explicitly colored cells. */
+/* dentro de un bloque la terminal ocupa todo el alto disponible */
+.bloqueTerminal { display: flex; flex-direction: column; gap: var(--as-space-2); height: 100%; padding: var(--as-space-2); }
+.bloqueTerminal .terminal { flex: 1; height: auto; min-height: 0; }
+
 .terminal :global(.xterm-rows .xterm-dim:not([class*="xterm-fg-"], [style*="color:"])) {
   color: var(--as-color-text-muted);
 }
@@ -157,3 +174,29 @@
   align-content: start;
   gap: var(--as-space-4);
 }
+
+.franja {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--as-space-2) var(--as-space-6);
+  margin: 0;
+  padding: var(--as-space-3) var(--as-space-4);
+  border: 1px solid var(--as-color-line);
+  border-radius: var(--as-radius-md);
+  background: var(--as-color-surface);
+}
+
+.franja > div { min-width: 0; }
+.franja dt { color: var(--as-color-text-muted); font-size: var(--as-text-sm); }
+.secundarioFranja { color: var(--as-color-text-muted); font-weight: var(--as-weight-regular); }
+.franja dd { margin: 0; overflow-wrap: anywhere; font-weight: var(--as-weight-medium); }
+
+/* Nueva sesión: lo habitual en una fila; lo demás, plegado. */
+.nuevaFila { display: flex; flex-wrap: wrap; gap: var(--as-space-3); align-items: end; }
+.opciones { width: 100%; }
+.opciones > summary { cursor: pointer; color: var(--as-color-text-muted); font-size: var(--as-text-sm); }
+.opciones > summary:hover { color: var(--as-color-text); }
+.opcionesCuerpo { display: flex; flex-wrap: wrap; gap: var(--as-space-3); align-items: end; margin-block-start: var(--as-space-2); }
+.dondeTrabajar { display: grid; gap: var(--as-space-1); margin: 0; padding: 0; border: 0; }
+.dondeTrabajar legend { padding: 0; color: var(--as-color-text-muted); font-size: var(--as-text-sm); }
+.dondeTrabajar label { display: flex; align-items: center; gap: var(--as-space-2); }

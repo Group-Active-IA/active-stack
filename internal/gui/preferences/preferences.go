@@ -50,6 +50,14 @@ func Models(agent string) []string {
 	return []string{}
 }
 
+// Efforts lists the reasoning levels the official Claude CLI accepts for --effort.
+func Efforts(agent string) []string {
+	if agent == "claude" {
+		return []string{"low", "medium", "high", "xhigh", "max"}
+	}
+	return []string{}
+}
+
 func (s *Store) validate(values Values) error {
 	if (values.Agent != "" && !slices.Contains(s.agents, values.Agent)) ||
 		(values.Model != "" && !slices.Contains(Models(values.Agent), values.Model)) {

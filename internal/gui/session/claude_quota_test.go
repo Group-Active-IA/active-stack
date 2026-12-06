@@ -202,13 +202,14 @@ func TestClaudeQuotaHTTPOptInPreservesTerminalModel(t *testing.T) {
 		t.Fatal("opt-in was passed to another agent")
 	}
 	regular := start(`{"projectId":"project","agent":"claude","model":"opus"}`, http.StatusOK)
-	if !slices.Equal(launchArgs, []string{"--model", "opus"}) || m.claudeQuota != nil {
+	if !slices.Equal(withoutSessionID(launchArgs), []string{"--model", "opus"}) || m.claudeQuota != nil {
 		t.Fatalf("unsolicited capture args: %v", launchArgs)
 	}
 	if err := m.Stop(regular.ID); err != nil {
 		t.Fatal(err)
 	}
 	shared := start(`{"projectId":"project","agent":"claude","model":"opus","shareClaudeQuota":true}`, http.StatusOK)
+	launchArgs = withoutSessionID(launchArgs)
 	if shared.Model != "opus" || len(launchArgs) != 4 || !slices.Equal(launchArgs[:3], []string{"--model", "opus", "--settings"}) {
 		t.Fatalf("opt-in launch: %+v %v", shared, launchArgs)
 	}
