@@ -34,6 +34,10 @@ export function TerminalMedicion({nodo}: {nodo: Ref<HTMLDivElement>}) {
 const TOPE_SALIDA_GUARDADA = 1 << 20;
 const salidaGuardada = new Map<string, {partes: Uint8Array[]; bytes: number; offset: number}>();
 export function vaciarSalidaGuardada() { salidaGuardada.clear(); }
+// Tras borrar el historial de un proyecto, lo que quedó guardado ya no existe en el servidor.
+export function vaciarSalidaGuardadaDe(projectId: string) {
+  for (const clave of [...salidaGuardada.keys()]) if (clave.startsWith(`${projectId}:`)) salidaGuardada.delete(clave);
+}
 
 export async function medirTerminal(nodo: HTMLDivElement | null): Promise<TamanoTerminal> {
   const {Terminal, FitAddon} = await cargarTerminal();

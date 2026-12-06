@@ -69,7 +69,16 @@ func (m *Manager) resumeDirectory(projectID string, record Session) (string, err
 	if err != nil {
 		return "", ErrUnavailable
 	}
-	owned := filepath.Join(base, record.ID)
+	// The worktree belongs to the first session that created it, not to the
+	// id of each relaunch.
+	key := record.WorktreeID
+	if key == "" {
+		key = record.ID
+	}
+	if !historyID(key) {
+		return "", ErrUnavailable
+	}
+	owned := filepath.Join(base, key)
 	if filepath.Clean(record.Directory) != filepath.Clean(owned) {
 		return "", ErrUnavailable
 	}

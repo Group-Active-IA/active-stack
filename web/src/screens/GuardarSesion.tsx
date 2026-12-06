@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useIdioma } from "../i18n/idioma";
 import { Aviso, Boton } from "../ui";
+import { vaciarSalidaGuardadaDe } from "./TerminalViewport";
 import { terminalAPI } from "./terminalApi";
 import estilos from "./SesionesTerminal.module.css";
 
@@ -17,7 +18,10 @@ export function GuardarSesion({projectId, activo, alCambiar}: {
     if (ocupado) return;
     setOcupado(true); setError(false); setBorrada(false);
     try {
-      if (borrar) await terminalAPI.borrar(projectId);
+      if (borrar) {
+        await terminalAPI.borrar(projectId);
+        vaciarSalidaGuardadaDe(projectId);
+      }
       else await terminalAPI.guardar(projectId,activar);
       alCambiar(activar,borrar);
       setBorrada(borrar);

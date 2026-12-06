@@ -51,19 +51,22 @@ type process interface {
 }
 
 type Session struct {
-	ID        string   `json:"id"`
-	ProjectID string   `json:"projectId"`
-	Directory string   `json:"directory"`
-	Agent     string   `json:"agent"`
-	AgentName string   `json:"agentName"`
-	Mode      string   `json:"mode,omitempty"`
-	Model     string   `json:"model,omitempty"`
-	Effort    string   `json:"effort,omitempty"`
-	Branch    string   `json:"branch,omitempty"`
-	Isolated  bool     `json:"isolated,omitempty"`
-	Running   bool     `json:"running"`
-	Archived  bool     `json:"archived"`
-	WorkItem  WorkItem `json:"workItem,omitzero"`
+	ID        string `json:"id"`
+	ProjectID string `json:"projectId"`
+	Directory string `json:"directory"`
+	Agent     string `json:"agent"`
+	AgentName string `json:"agentName"`
+	Mode      string `json:"mode,omitempty"`
+	Model     string `json:"model,omitempty"`
+	Effort    string `json:"effort,omitempty"`
+	Branch    string `json:"branch,omitempty"`
+	Isolated  bool   `json:"isolated,omitempty"`
+	// WorktreeID names the managed worktree this session works in. It stays the
+	// same when the conversation is relaunched under a new session id.
+	WorktreeID string   `json:"worktreeId,omitempty"`
+	Running    bool     `json:"running"`
+	Archived   bool     `json:"archived"`
+	WorkItem   WorkItem `json:"workItem,omitzero"`
 	// AgentSessionID is the agent's own conversation id (Claude terminals only). It
 	// is not a credential: it lets the same conversation be resumed later.
 	AgentSessionID string `json:"agentSessionId,omitempty"`
@@ -389,8 +392,15 @@ func (m *Manager) start(projectID, agent, mode string, args []string, choice Dir
 		Mode: mode, Model: model, Effort: option.effort, Running: true, Branch: branch, Isolated: tree != nil, WorkItem: workItem,
 		AgentSessionID: agentSessionID,
 	}
+	if tree != nil {
+		info.WorktreeID = id
+	}
 	if resumed != nil {
 		info.Isolated = resumed.record.Isolated
+		info.WorktreeID = resumed.record.WorktreeID
+		if info.Isolated && info.WorktreeID == "" {
+			info.WorktreeID = resumed.record.ID // records from before this field
+		}
 		info.Seq, info.StartedAt = resumed.record.Seq, resumed.record.StartedAt
 	}
 	if m.store != nil {

@@ -3,6 +3,7 @@ package session
 import (
 	"net/http"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -120,5 +121,29 @@ func TestOpenClaudeTerminalChangesModelAndEffortByRelaunchingTheSameConversation
 	}
 	if len(running) != 1 || running[0].Model != "sonnet" || running[0].Effort != "max" || running[0].Seq != first.Seq {
 		t.Fatalf("tabs after the change: %+v", running)
+	}
+}
+
+func TestIsolatedTerminalCanBeResumedTwiceInARow(t *testing.T) {
+	m, project := terminalLifecycleFixture(t, nil)
+	base, err := m.workspacePolicy.storage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := Session{ID: strings.Repeat("b", 32), Isolated: true, Directory: filepath.Join(base, strings.Repeat("b", 32))}
+	if err := os.MkdirAll(first.Directory, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(first.Directory) })
+	// First relaunch: new session id, same worktree.
+	second := Session{ID: strings.Repeat("c", 32), Isolated: true, Directory: first.Directory, WorktreeID: first.ID}
+	for _, record := range []Session{first, second} {
+		if dir, err := m.resumeDirectory(project, record); err != nil || dir != first.Directory {
+			t.Fatalf("%+v: dir %q, err %v", record, dir, err)
+		}
+	}
+	// A record may not borrow the worktree of another session.
+	if _, err := m.resumeDirectory(project, Session{ID: strings.Repeat("d", 32), Isolated: true, Directory: first.Directory}); err == nil {
+		t.Fatal("a session without that worktree identity must be refused")
 	}
 }
