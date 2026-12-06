@@ -80,6 +80,9 @@
   resize: none;
   line-height: var(--as-leading-body);
 }
+/* Modelo y esfuerzo junto al cuadro de texto, como en los chats de uso diario. */
+.barra { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--as-space-2); }
+.barra select.selector { inline-size: auto; max-inline-size: 100%; min-inline-size: 0; }
 .composer .send { min-height: var(--as-size-touch); align-self: end; }
 .composer p, .pending { grid-column: 1 / -1; margin: 0; }
 

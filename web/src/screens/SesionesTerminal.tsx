@@ -216,9 +216,8 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
     !["agent_missing", "busy", "project_unavailable", "shared_directory", "workspace_unavailable"].includes(falloChat.razon);
   const puedePreparar = Boolean(problemaPendiente && !sesionFicha && soportado && programas.length);
   // El chat de Claude y el de Codex cambian en caliente; la terminal de Claude, reiniciando su conversación.
-  const puedeCambiarModelo = (s: Sesion) => s.kind === "chat"
-    ? (s.agent === "claude" || s.agent === "codex") && Boolean(perfiles[s.agent]?.chat)
-    : s.agent === "claude" && Boolean(s.agentSessionId);
+  // Los chats lo hacen junto a su cuadro de texto; acá queda la terminal, que no tiene uno.
+  const puedeCambiarModelo = (s: Sesion) => s.kind !== "chat" && s.agent === "claude" && Boolean(s.agentSessionId);
   const modelosDelAgente = agente === "codex" ? [] : modelos[agente] ?? [];
   const esfuerzosDelAgente = agente === "codex" ? [] : esfuerzos[agente] ?? [];
   const modeloCodex = catalogoCodex.resultado?.modelos?.find(item => item.id === modelo);
@@ -508,13 +507,10 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
           <Boton tamano="sm" disabled={ocupado} title={t("sesiones.reanudarAyuda")} aria-label={t("sesiones.reanudarAccion")}
             onClick={() => void reanudar(seleccionada)}>{t("sesiones.reanudarBoton")}</Boton>
         </dd></div>}
-      {seleccionada.running && puedeCambiarModelo(seleccionada) && <div><dt>{t("sesiones.modelo")}</dt><dd>
-        <CambiarModelo key={seleccionada.id} proyecto={proyecto} agente={seleccionada.agent} terminal={seleccionada.kind !== "chat"}
-          modelos={seleccionada.agent === "codex" ? [] : modelos[seleccionada.agent] ?? []} esfuerzos={seleccionada.agent === "codex" ? [] : esfuerzos[seleccionada.agent] ?? []}
-          aplicar={async cambio => {
-            if (seleccionada.kind === "chat") await chatAPI.configurar(proyecto, seleccionada.id, cambio);
-            else await reanudar(seleccionada, cambio);
-          }} />
+      {seleccionada.kind !== "chat" && seleccionada.running && puedeCambiarModelo(seleccionada) && <div><dt>{t("sesiones.modelo")}</dt><dd>
+        <CambiarModelo key={seleccionada.id} proyecto={proyecto} agente={seleccionada.agent} terminal
+          modelos={modelos[seleccionada.agent] ?? []} esfuerzos={esfuerzos[seleccionada.agent] ?? []}
+          aplicar={cambio => reanudar(seleccionada, cambio)} />
       </dd></div>}
       <div><dt>{t("contexto.rama")}</dt><dd>{seleccionada.branch ?? t("contexto.sinDato")}</dd></div>
       {seleccionada.workItem && <div><dt>{t("panelSesion.ficha")}</dt><dd>{seleccionada.workItem.id} · {seleccionada.workItem.title}</dd></div>}
@@ -533,6 +529,7 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
     {seleccionada?.directory && seleccionada.directory !== workspace?.directory &&
       <p className={estilos.rutaSesion}>{t("sesiones.carpeta")} <strong>{seleccionada.directory}</strong></p>}
     {lista.map(s => s.kind === "chat" && visitadas.has(s.id) && <ChatAgente key={s.id} sesion={s} perfil={perfiles[s.agent]}
+      opciones={{modelos: modelos[s.agent] ?? [], esfuerzos: esfuerzos[s.agent] ?? []}}
       visible={s.id === actual} suspendida={s.id === cerrandoId}
       initialMessage={borradorObjetivo?.id === s.id ? borradorObjetivo.texto : undefined} onSendInitial={() => {
         if (borradorObjetivo?.ficha) {

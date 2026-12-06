@@ -38,39 +38,47 @@ async function abrirChat() {
   fireEvent.click(await screen.findByText("Más opciones"));
   fireEvent.change(screen.getByLabelText("Esfuerzo"), {target:{value:"high"}});
   fireEvent.click(screen.getByRole("button", {name:"Abrir chat"}));
-  await screen.findByText("Cambiar modelo o esfuerzo");
+  await screen.findByLabelText("Modelo");
 }
+
+const cuerpo = (fetcher: ReturnType<typeof servidor>, ruta: string) => {
+  const llamada = fetcher.mock.calls.find(([route]) => String(route).includes(ruta));
+  return JSON.parse((llamada?.[1] as RequestInit).body as string);
+};
 
 it("starts a Claude chat with the effort the person picked", async () => {
   const fetcher = servidor();
   await abrirChat();
-  const inicio = fetcher.mock.calls.find(([route]) => String(route).includes("/chat/start"));
-  expect(JSON.parse((inicio?.[1] as RequestInit).body as string)).toMatchObject({agent:"claude", effort:"high"});
+  expect(cuerpo(fetcher, "/chat/start")).toMatchObject({agent:"claude", effort:"high"});
 });
 
-it("changes the model and the effort of the open chat without starting another one", async () => {
+it("puts the model and the effort next to the message box and applies each pick at once", async () => {
   const fetcher = servidor();
   await abrirChat();
-  fireEvent.click(screen.getByText("Cambiar modelo o esfuerzo"));
-  const aplicar = screen.getByRole("button", {name:"Aplicar"});
-  expect((aplicar as HTMLButtonElement).disabled).toBe(true);
-  const [modelo, esfuerzo] = screen.getAllByRole("combobox").slice(-2);
+  const modelo = screen.getByLabelText("Modelo") as HTMLSelectElement;
+  const esfuerzo = screen.getByLabelText("Esfuerzo") as HTMLSelectElement;
+  expect(modelo.value).toBe("opus");
+  expect(esfuerzo.value).toBe("low");
+  expect(modelo.closest("form")?.contains(screen.getByRole("textbox", {name:"Mensaje"}))).toBe(true);
   fireEvent.change(modelo, {target:{value:"sonnet"}});
+  await waitFor(() => expect(cuerpo(fetcher, "/chat/config")).toEqual({projectId:"project", id:"chat", model:"sonnet"}));
   fireEvent.change(esfuerzo, {target:{value:"max"}});
-  fireEvent.click(aplicar);
-  await screen.findByText("Cambio aplicado.");
-  const cambio = fetcher.mock.calls.find(([route]) => String(route).includes("/chat/config"));
-  expect(JSON.parse((cambio?.[1] as RequestInit).body as string)).toEqual({projectId:"project", id:"chat", model:"sonnet", effort:"max"});
+  await waitFor(() => expect(fetcher.mock.calls.filter(([route]) => String(route).includes("/chat/config"))).toHaveLength(2));
+  expect(JSON.parse((fetcher.mock.calls.filter(([route]) => String(route).includes("/chat/config"))[1][1] as RequestInit).body as string))
+    .toEqual({projectId:"project", id:"chat", effort:"max"});
   expect(fetcher.mock.calls.filter(([route]) => String(route).includes("/chat/start"))).toHaveLength(1);
 });
 
-it("says so when the agent refuses and keeps the controls usable", async () => {
+it("does not repeat the picker in the context strip for a chat", async () => {
+  servidor();
+  await abrirChat();
+  expect(screen.queryByText("Cambiar modelo o esfuerzo")).toBeNull();
+});
+
+it("says so when the agent is busy and keeps the shown value", async () => {
   servidor(new Response(null, {status:409}));
   await abrirChat();
-  fireEvent.click(screen.getByText("Cambiar modelo o esfuerzo"));
-  const [modelo] = screen.getAllByRole("combobox").slice(-2);
-  fireEvent.change(modelo, {target:{value:"sonnet"}});
-  fireEvent.click(screen.getByRole("button", {name:"Aplicar"}));
+  fireEvent.change(screen.getByLabelText("Modelo"), {target:{value:"sonnet"}});
   await screen.findByText("El agente está respondiendo. Probá cuando termine.");
-  await waitFor(() => expect((screen.getByRole("button", {name:"Aplicar"}) as HTMLButtonElement).disabled).toBe(false));
+  expect((screen.getByLabelText("Modelo") as HTMLSelectElement).value).toBe("opus");
 });

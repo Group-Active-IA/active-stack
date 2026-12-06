@@ -206,6 +206,8 @@ export const es = {
   "chat.datosCerrar": "Ocultar qué datos recibe el agente",
   "chat.datosMostrar": "Qué datos recibe el agente",
   "chat.proveedorSinInformar": "No informado por el agente",
+  "chat.selectorModelo": "Modelo",
+  "chat.selectorEsfuerzo": "Esfuerzo",
   "chat.modelo": "Modelo actual",
   "chat.esfuerzo": "Esfuerzo actual",
   "chat.protocolo": "Protocolo",

@@ -188,8 +188,8 @@ it("queries the Codex catalog and applies a listed model and its effort only to 
   expect(screen.getByText("Esfuerzo actual")).toBeDefined();
   const details = within(screen.getByRole("tabpanel", {name:"Detalles"}));
   expect(details.queryByText("effective-model")).toBeNull();
-  expect(screen.getByText("effective-model")).toBeDefined();
-  expect(screen.getByText("Alto")).toBeDefined();
+  expect(screen.getAllByText("effective-model").length).toBeGreaterThan(0);
+  expect(details.getByText("Alto")).toBeDefined();
   expect(fetcher).toHaveBeenCalledWith("/api/v1/chat/start", expect.objectContaining({
     method:"POST", body: JSON.stringify({
       projectId:"project", agent:"codex", directoryChoice:"current", allowShared:false, model:"catalog-b", effort:"high",

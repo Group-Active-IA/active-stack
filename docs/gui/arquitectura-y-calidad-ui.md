@@ -187,4 +187,6 @@ Cambios de tokens aplicados: `--as-size-touch` 44→28 px, `--as-size-control-co
 
 **Codex.** El modelo y el esfuerzo se aplican en el siguiente `turn/start` del mismo hilo; la GUI los valida contra el catálogo vivo y rechaza un esfuerzo sin modelo. Si hay un turno en curso, responde «ocupado».
 
+**Dónde va el control (corrección del mismo día).** La primera versión lo puso en la franja de contexto, lejos de donde se escribe, y no parecía un chat. La referencia que señaló el responsable (ChatGPT, Claude Code, OpenCode) es poner todo lo del chat **junto al cuadro de texto**. Decisión: el chat muestra el modelo y el esfuerzo como dos selectores compactos justo debajo del cuadro de texto; cada elección vale desde el próximo mensaje, sin botón «Aplicar», y si falla vuelve al valor anterior con un aviso. El catálogo de Codex se pide recién cuando la persona toca un selector, para no abrir un proceso por cada chat. La terminal, que no tiene cuadro de texto, conserva el control en la franja con su confirmación. No se hizo búsqueda web: la referencia es la que indicó el responsable.
+
 **Pendiente (TBD).** Los chats de OpenCode/ACP no cambian en caliente (no implementan `ConfigurableSession`); el control no se ofrece. No se probó Codex en vivo.

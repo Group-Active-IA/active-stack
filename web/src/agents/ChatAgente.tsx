@@ -4,6 +4,7 @@ import remarkGfm from "remark-gfm";
 import { EstadoDecision, PermisoPendiente, type DecisionCambio, type SolicitudCambio } from "../generic/chat/PermisoPendiente";
 import { useIdioma } from "../i18n/idioma";
 import { etiquetaEsfuerzo } from "./modelosCodex";
+import { SelectorModeloChat, type OpcionesModeloChat } from "./SelectorModeloChat";
 import { PanelSesion, type ControlPanelSesion } from "../screens/PanelSesion";
 import { GrillaBloques } from "../grilla/GrillaBloques";
 import { Aviso, Boton, Campo, EstadoCarga, Icono } from "../ui";
@@ -17,8 +18,9 @@ const componentesMarkdown: Components = {
     : <span>{children}</span>,
 };
 
-export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage, onSendInitial, onStop}: {
+export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initialMessage, onSendInitial, onStop}: {
   sesion: SesionChat;
+  opciones?: OpcionesModeloChat;
   perfil?: PerfilChat;
   visible: boolean;
   suspendida: boolean;
@@ -178,6 +180,7 @@ export function ChatAgente({sesion, perfil, visible, suspendida, initialMessage,
           onClick={() => void chatAPI.interrumpir(projectId, id).catch(() => setError("errorInterrupcion"))}>{t("chat.detener")}</Boton>
           : <Boton className={styles.send} type="submit" variante="primario" enCurso={sending}
             disabled={desconectado || !message.trim()}>{t("chat.envio")}</Boton>}
+        <SelectorModeloChat projectId={projectId} id={id} agente={sesion.agent} detalles={details} opciones={opciones} bloqueado={desconectado} />
         <p className={styles.meta} id={ayudaId}>{t("chat.teclado")}</p>
         {revisarPermiso ? <div className={styles.pending}>
           <Boton variante="enlace" tamano="sm" onClick={() => panel.current?.enfocarAccion()}>{t("chat.permiso")}</Boton>

@@ -208,6 +208,8 @@ export const en: Diccionario = {
   "chat.datosCerrar": "Hide what data the agent receives",
   "chat.datosMostrar": "What data does the agent receive?",
   "chat.proveedorSinInformar": "Not reported by the agent",
+  "chat.selectorModelo": "Model",
+  "chat.selectorEsfuerzo": "Effort",
   "chat.modelo": "Current model",
   "chat.esfuerzo": "Current effort",
   "chat.protocolo": "Protocol",
