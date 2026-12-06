@@ -79,8 +79,8 @@ Las cinco más grandes están en negrita: Skill tup-campus-navigator (60.699 B),
 | 16 | Skill postgresql-optimization | skill | 11.368 | terceros @222eba62 |
 | 17 | Skill api-security-best-practices | skill | 11.267 | terceros @560b762c |
 | 18 | Skill monorepo-scaffold | skill | 10.079 | terceros @782565f7 |
-| 19 | Skill ws-frontend-subscription | skill | 9.677 | terceros @782565f7 |
-| 20 | Skill active-delivery | skill | 9.585 | embebida |
+| 19 | Skill active-delivery | skill | 9.727 | embebida |
+| 20 | Skill ws-frontend-subscription | skill | 9.677 | terceros @782565f7 |
 | 21 | Skill test-driven-development | skill | 9.578 | terceros @22f0b463 |
 | 22 | Skill kb-creator | skill | 9.575 | terceros @0f73e9b8 |
 | 23 | Skill systematic-debugging | skill | 9.530 | terceros @22f0b463 |
