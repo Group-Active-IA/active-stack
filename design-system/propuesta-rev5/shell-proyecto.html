@@ -12,7 +12,7 @@
 .top .r1{display:flex;align-items:center;gap:var(--as-space-3)}.top h1{font-size:var(--as-text-xl);margin:0}
 .chip{display:inline-flex;gap:var(--as-space-1);align-items:center;padding:.1rem var(--as-space-2);border-radius:var(--as-radius-pill);background:var(--as-color-accent-soft);color:var(--as-color-accent-deep);font-size:var(--as-text-sm)}
 .chip.ok{background:var(--as-color-ok-bg);color:var(--as-color-ok-strong)}.chip.warn{background:var(--as-color-warn-bg);color:var(--as-color-warn)}
-.sp{margin-inline-start:auto}.top .r2{display:flex;gap:var(--as-space-2);margin-top:var(--as-space-2);color:var(--as-color-text-muted);font-size:var(--as-text-sm);flex-wrap:wrap}
+.sp{margin-inline-start:auto}.ic{vertical-align:-3px;flex:none}.pt{width:.5rem;height:.5rem;border-radius:50%;background:var(--as-color-ok-dot);display:inline-block}.perm-sel{cursor:pointer;border:1px solid var(--as-color-accent-line)}.menu{position:absolute;left:43rem;bottom:5.5rem;background:var(--as-color-surface);border:1px solid var(--as-color-line-strong);border-radius:var(--as-radius-lg);box-shadow:var(--as-shadow-pop);padding:var(--as-space-2);width:19rem}.menu div{padding:var(--as-space-2) var(--as-space-3);border-radius:var(--as-radius-md)}.menu small{display:block;color:var(--as-color-text-muted)}.menu .sel{background:var(--as-color-accent-soft)}.top .r2{display:flex;gap:var(--as-space-2);margin-top:var(--as-space-2);color:var(--as-color-text-muted);font-size:var(--as-text-sm);flex-wrap:wrap}
 .det{display:none}body.detallado .det{display:inline-flex}
 button{font:inherit;border:1px solid var(--as-color-control-border);background:var(--as-color-surface);border-radius:var(--as-radius-md);padding:.25rem var(--as-space-3);min-height:2rem}
 button[aria-pressed=true]{background:var(--as-color-accent);color:var(--as-color-on-accent);border-color:var(--as-color-accent)}
@@ -36,12 +36,12 @@ button[aria-pressed=true]{background:var(--as-color-accent);color:var(--as-color
 .insp ul{list-style:none;padding:0;margin:0;font-family:var(--as-font-mono);font-size:var(--as-text-sm)}.insp li{padding:var(--as-space-1) 0;border-bottom:1px solid var(--as-color-line)}
 .aviso{max-width:46rem;margin:0 auto var(--as-space-3);width:100%;background:var(--as-color-info-bg);color:var(--as-color-info);border-radius:var(--as-radius-md);padding:var(--as-space-2) var(--as-space-3)}
 body:not(.detallado) .app{grid-template-columns:3.5rem 12rem 1fr}body:not(.detallado) .top{grid-column:2/4}
-@media (max-width:900px){.app{display:flex;flex-direction:column;height:auto;min-height:100vh}.top .r1{flex-wrap:wrap}.chat{flex:1}.marca,.fases,.insp{display:none!important}.top{grid-column:1}.chat{padding:var(--as-space-3)}.top .r2{display:none}}
+@media (max-width:900px){.menu{display:none}.app{display:flex;flex-direction:column;height:auto;min-height:100vh}.top .r1{flex-wrap:wrap}.chat{flex:1}.marca,.fases,.insp{display:none!important}.top{grid-column:1}.chat{padding:var(--as-space-3)}.top .r2{display:none}}
 </style></head>
 <body><div class="app">
 <nav class="marca" aria-label="Secciones"><i class="on"></i><i></i><i></i><i></i><i></i><i></i></nav>
 <header class="top">
- <div class="r1"><h1>mi-clinica</h1><span class="chip ok">● Trabajando</span><span class="chip warn">Necesita tu atención · 1</span>
+ <div class="r1"><h1>mi-clinica</h1><span class="chip ok"><span class="pt"></span>Trabajando</span><span class="chip warn">Necesita tu atención · 1</span>
   <span class="sp"><button id="m" aria-pressed="false">Calmo</button> <button id="d" aria-pressed="false">Detallado</button></span></div>
  <div class="r2"><span>Carpeta: C:\proyectos\mi-clinica</span><span class="chip">Chat</span><span class="chip det">rama: ui-agenda</span><span class="chip det">Modelo: Sonnet</span><span class="chip det">Contexto 42%</span><span class="chip det">23 000 tokens</span></div>
 </header>
@@ -52,15 +52,16 @@ body:not(.detallado) .app{grid-template-columns:3.5rem 12rem 1fr}body:not(.detal
  <div class="aviso" role="status">Se omitió una parte de la respuesta del agente que no se pudo leer. La conversación sigue funcionando.</div>
  <div class="msgs">
   <div class="u">Armame la pantalla de turnos del consultorio.</div>
-  <div class="card"><span class="llano">📄 Leyó el archivo de turnos</span><code>Read · src/turnos.tsx</code></div>
+  <div class="card"><span class="llano"><svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg> Leyó el archivo de turnos</span><code>Read · src/turnos.tsx</code></div>
   <div class="a">Listo el borrador. La pantalla muestra los turnos del día y permite marcar cada uno como atendido.</div>
-  <div class="card"><span class="llano">✏️ Va a modificar «turnos.tsx»</span><code>Edit · src/turnos.tsx</code></div>
+  <div class="card"><span class="llano"><svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg> Va a modificar «turnos.tsx»</span><code>Edit · src/turnos.tsx</code></div>
   <div class="diff">- const dias = 5<br>+ const dias = 7</div>
   <div class="perm"><strong>Necesita tu permiso</strong><br>Quiere cambiar el archivo «turnos.tsx». <button>Ver el cambio</button> <button aria-pressed="true">Permitir</button> <button>Rechazar</button></div>
  </div>
  <div class="comp"><p>Escribí tu mensaje · <kbd>Enter</kbd> envía · <kbd>/</kbd> comandos · arrastrá archivos acá</p>
-  <div class="fila"><span class="chip">+ Adjuntar</span><span class="chip">Modelo: Sonnet</span><span class="chip">Permisos: pedir siempre</span><span class="sp"><button aria-pressed="true">Enviar</button></span></div></div>
+  <div class="fila"><span class="chip"><svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.5l-8.5 8.5a5 5 0 0 1-7-7L14 5.5a3.4 3.4 0 0 1 5 5L10.5 19a1.8 1.8 0 0 1-2.5-2.5L15.5 9"/></svg> Adjuntar</span><span class="chip">Modelo: Sonnet</span><span class="chip perm-sel" tabindex="0" role="button" aria-haspopup="menu"><svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg> Pedir permiso para editar <svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span><span class="sp"><button aria-pressed="true">Enviar</button></span></div></div>
 </main>
+<div class="menu" role="menu" aria-label="Permisos del chat"><div role="menuitemradio" class="sel"><strong>Pedir permiso para editar</strong><small>Te muestro el cambio y vos decidís. Recomendado.</small></div><div role="menuitemradio"><strong>Solo leer</strong><small>El agente no puede cambiar nada.</small></div><div role="menuitemradio"><strong>Permitir ediciones</strong><small>Edita sin preguntar. Pide confirmación antes de activarlo.</small></div></div>
 <aside class="insp" aria-label="Inspector"><h2>Inspector</h2>
  <div class="tabs"><span>Cambios</span><span>Todo</span><span>Agentes</span><span>Jobs</span><span>Revisión</span><span>Sesión</span></div>
  <ul><li>M src/turnos.tsx</li><li>A src/turnos.test.tsx</li><li>M package.json</li></ul></aside>
