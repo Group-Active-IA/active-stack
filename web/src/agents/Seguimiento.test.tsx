@@ -16,9 +16,19 @@ it("muestra las tareas del agente con su estado y el costo como estimado", () =>
 
 it("dice por qué falta el dato en lugar de inventarlo", () => {
   montar(<Seguimiento agente="codex" />);
-  expect(screen.getAllByText("Este agente no informa este dato.").length).toBe(2);
+  expect(screen.getAllByText("Este agente no informa este dato.").length).toBe(3);
   cleanup();
   montar(<Seguimiento agente="claude" />);
   expect(screen.getByText("El agente todavía no armó una lista de tareas.")).toBeDefined();
   expect(screen.getByText("Se informa al terminar el primer turno.")).toBeDefined();
+});
+
+it("lista los trabajos en segundo plano y avisa cuando no hay ninguno", () => {
+  montar(<Seguimiento agente="claude" trabajos={[{id: "a", kind: "command", description: "Corre las pruebas"}, {id: "b", kind: "agent"}]} />);
+  expect(screen.getByText("Corre las pruebas")).toBeDefined();
+  expect(screen.getByText("Subagente")).toBeDefined();
+  expect(screen.getByText("Sin descripción")).toBeDefined();
+  cleanup();
+  montar(<Seguimiento agente="claude" trabajos={[]} />);
+  expect(screen.getByText("No hay nada corriendo en segundo plano.")).toBeDefined();
 });

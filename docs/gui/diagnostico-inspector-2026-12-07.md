@@ -21,3 +21,11 @@ Regla: no se muestra ningún dato sin fuente real; si falta, se dice por qué.
 3. Subagentes y trabajos en segundo plano quedan fuera hasta que se decida abrir esas herramientas.
 
 Codex y OpenCode: no se verificó qué datos de costo o pendientes informan; ver `datos-por-agente-2026-12-07.md`.
+
+## Actualización: implementado y probado con Claude 2.1.335
+- La versión instalada ya no tiene `TodoWrite`: la lista de tareas pasa por `TaskCreate`/`TaskUpdate`. El driver arma la lista con los resultados reales de esas herramientas.
+- Los trabajos en segundo plano llegan en el evento `background_tasks_changed` (comandos con `run_in_background` y subagentes).
+- Se habilitaron `Bash`, `Task` (subagentes), `Monitor` y `TaskStop`, por decisión del responsable: la interfaz es un intermediario y no debe quitarle al agente lo que Claude Code ya hace. Cada uso se muestra con su comando antes de ejecutarse, según el modo de permisos (comandos de solo lectura como `echo` Claude los permite sin preguntar, igual que en su CLI).
+- «Solo leer» sigue denegando todo lo que no sea una pregunta, incluido Bash.
+- Prueba opt-in contra el CLI real: `ACTIVE_STACK_LIVE=1 go test ./internal/gui/drivers/claude -run Live`.
+- Riesgo asumido: con Bash, las reglas personales que niegan leer archivos secretos no alcanzan a todo lo que un comando puede leer.

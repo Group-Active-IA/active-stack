@@ -62,3 +62,10 @@ it("la herramienta MCP muestra su nombre y sus parámetros antes de permitirla",
   fireEvent.click(screen.getByRole("button", {name: "Aprobar"}));
   await vi.waitFor(() => expect(decidir).toHaveBeenCalledWith("m1", "allow"));
 });
+
+it("un comando de Bash se muestra como comando, no como JSON", () => {
+  montar(<HerramientaPendiente solicitud={{kind: "tool", id: "b1", tool: "Bash", input: '{"command":"npm test","description":"Corre las pruebas"}', expiresAt: vence()}} decidir={async () => {}} />);
+  expect(screen.getByText("El agente quiere ejecutar un comando")).toBeDefined();
+  expect(screen.getByText("npm test")).toBeDefined();
+  expect(screen.getByText("Corre las pruebas")).toBeDefined();
+});

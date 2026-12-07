@@ -141,16 +141,31 @@ export function HerramientaPendiente({solicitud, decidir}: {
     try { await decidir(solicitud.id, decision); } catch { setFallo(true); }
   }
 
+  const clase = solicitud.tool === "Bash" ? "comando" : solicitud.tool === "Task" ? "subagente" : "mcp";
   let parametros = solicitud.input ?? "";
-  try { if (parametros) parametros = JSON.stringify(JSON.parse(parametros), null, 2); } catch { /* se muestra tal cual */ }
+  let descripcion = "";
+  try {
+    if (parametros) {
+      const datos = JSON.parse(parametros) as Record<string, unknown>;
+      // Para un comando se muestra el comando mismo, que es lo que la persona tiene que revisar.
+      if (clase === "comando" && typeof datos.command === "string") {
+        parametros = datos.command;
+        if (typeof datos.description === "string") descripcion = datos.description;
+      } else if (clase === "subagente" && typeof datos.prompt === "string") {
+        parametros = datos.prompt;
+        if (typeof datos.description === "string") descripcion = datos.description;
+      } else parametros = JSON.stringify(datos, null, 2);
+    }
+  } catch { /* se muestra tal cual */ }
   return <section className={styles.permiso} aria-labelledby={titulo}>
-    <h3 id={titulo}>{t("herramienta.titulo")}</h3>
-    <p className={styles.destino}><code>{solicitud.tool}</code></p>
+    <h3 id={titulo}>{t(`herramienta.titulo.${clase}`)}</h3>
+    {clase === "mcp" && <p className={styles.destino}><code>{solicitud.tool}</code></p>}
+    {descripcion && <p>{descripcion}</p>}
     <figure className={styles.cambio}>
-      <figcaption>{t("herramienta.parametros")}</figcaption>
+      <figcaption>{t(`herramienta.parametros.${clase}`)}</figcaption>
       <pre className={styles.diff} tabIndex={0}>{parametros || t("herramienta.sinParametros")}</pre>
     </figure>
-    <p>{t("herramienta.informativo")}</p>
+    <p>{t(`herramienta.informativo.${clase}`)}</p>
     {vencida && <EstadoDecision resultado={{reason: "expired", decision: "deny"}} />}
     {fallo && <EstadoDecision resultado={{reason: "deliveryFailed"}} />}
     <div className={styles.acciones}>
