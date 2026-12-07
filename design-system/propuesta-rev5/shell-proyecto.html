@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Propuesta rev. 5 · Shell de proyecto (borrador, sin aprobar)</title>
+<link rel="stylesheet" href="../tokens.css">
+<style>
+*{box-sizing:border-box}body{margin:0;font:var(--as-text-md)/1.5 var(--as-font-sans);background:var(--as-color-bg);color:var(--as-color-text)}
+.app{display:grid;grid-template-columns:3.5rem 12rem 1fr 19rem;grid-template-rows:auto 1fr;height:100vh}
+.marca{grid-row:1/3;background:var(--as-color-side-bg);display:flex;flex-direction:column;align-items:center;gap:var(--as-space-3);padding:var(--as-space-3)}
+.marca i{width:2rem;height:2rem;border-radius:var(--as-radius-md);background:var(--as-color-side-raised);display:block}
+.marca i.on{background:var(--as-color-accent)}
+.top{grid-column:2/5;background:var(--as-color-surface);border-bottom:1px solid var(--as-color-line);padding:var(--as-space-3) var(--as-space-4)}
+.top .r1{display:flex;align-items:center;gap:var(--as-space-3)}.top h1{font-size:var(--as-text-xl);margin:0}
+.chip{display:inline-flex;gap:var(--as-space-1);align-items:center;padding:.1rem var(--as-space-2);border-radius:var(--as-radius-pill);background:var(--as-color-accent-soft);color:var(--as-color-accent-deep);font-size:var(--as-text-sm)}
+.chip.ok{background:var(--as-color-ok-bg);color:var(--as-color-ok-strong)}.chip.warn{background:var(--as-color-warn-bg);color:var(--as-color-warn)}
+.sp{margin-inline-start:auto}.top .r2{display:flex;gap:var(--as-space-2);margin-top:var(--as-space-2);color:var(--as-color-text-muted);font-size:var(--as-text-sm);flex-wrap:wrap}
+.det{display:none}body.detallado .det{display:inline-flex}
+button{font:inherit;border:1px solid var(--as-color-control-border);background:var(--as-color-surface);border-radius:var(--as-radius-md);padding:.25rem var(--as-space-3);min-height:2rem}
+button[aria-pressed=true]{background:var(--as-color-accent);color:var(--as-color-on-accent);border-color:var(--as-color-accent)}
+.fases{background:var(--as-color-surface-subtle);border-right:1px solid var(--as-color-line);padding:var(--as-space-4)}
+.fases h2,.insp h2{font-size:var(--as-text-sm);text-transform:uppercase;letter-spacing:.04em;color:var(--as-color-text-muted);margin:0 0 var(--as-space-3)}
+.fase{display:flex;gap:var(--as-space-2);padding:var(--as-space-2);border-radius:var(--as-radius-md);margin-bottom:var(--as-space-1)}
+.fase b{width:1.25rem;height:1.25rem;border-radius:50%;border:2px solid var(--as-color-line-strong);flex:none;margin-top:.1rem}
+.fase.hecha b{background:var(--as-color-ok-dot);border-color:var(--as-color-ok-dot)}.fase.ahora{background:var(--as-color-accent-soft)}.fase.ahora b{border-color:var(--as-color-accent)}
+.chat{display:flex;flex-direction:column;min-width:0;padding:var(--as-space-4) var(--as-space-5)}
+.msgs{flex:1;overflow:auto;display:flex;flex-direction:column;gap:var(--as-space-3);max-width:46rem;width:100%;margin:0 auto}
+.u{align-self:flex-end;background:var(--as-color-accent);color:var(--as-color-on-accent);padding:var(--as-space-2) var(--as-space-4);border-radius:var(--as-radius-lg)}
+.a{background:var(--as-color-surface);border:1px solid var(--as-color-line);border-radius:var(--as-radius-lg);padding:var(--as-space-3) var(--as-space-4);box-shadow:var(--as-shadow-card)}
+.card{display:flex;gap:var(--as-space-2);align-items:center;color:var(--as-color-text-muted);font-size:var(--as-text-sm);padding-inline:var(--as-space-2)}
+.card code{display:none;font-family:var(--as-font-mono)}body.detallado .card code{display:inline}body.detallado .card .llano{display:none}
+.diff{display:none;font-family:var(--as-font-mono);font-size:var(--as-text-sm);background:var(--as-color-surface-sunken);border-radius:var(--as-radius-md);padding:var(--as-space-2)}body.detallado .diff{display:block}
+.perm{border:1px solid var(--as-color-warn-dot);background:var(--as-color-warn-bg);border-radius:var(--as-radius-lg);padding:var(--as-space-3) var(--as-space-4)}
+.comp{max-width:46rem;width:100%;margin:var(--as-space-3) auto 0;background:var(--as-color-surface);border:1px solid var(--as-color-line-strong);border-radius:var(--as-radius-lg);padding:var(--as-space-3)}
+.comp p{margin:0 0 var(--as-space-2);color:var(--as-color-text-muted)}.comp .fila{display:flex;gap:var(--as-space-2);align-items:center}
+.insp{background:var(--as-color-surface);border-left:1px solid var(--as-color-line);padding:var(--as-space-4);display:none}body.detallado .insp{display:block}
+.tabs{display:flex;flex-wrap:wrap;gap:var(--as-space-1);margin-bottom:var(--as-space-3)}.tabs span{padding:.1rem var(--as-space-2);border-radius:var(--as-radius-pill);background:var(--as-color-surface-sunken);font-size:var(--as-text-sm)}.tabs span:first-child{background:var(--as-color-accent);color:var(--as-color-on-accent)}
+.insp ul{list-style:none;padding:0;margin:0;font-family:var(--as-font-mono);font-size:var(--as-text-sm)}.insp li{padding:var(--as-space-1) 0;border-bottom:1px solid var(--as-color-line)}
+.aviso{max-width:46rem;margin:0 auto var(--as-space-3);width:100%;background:var(--as-color-info-bg);color:var(--as-color-info);border-radius:var(--as-radius-md);padding:var(--as-space-2) var(--as-space-3)}
+body:not(.detallado) .app{grid-template-columns:3.5rem 12rem 1fr}body:not(.detallado) .top{grid-column:2/4}
+@media (max-width:900px){.app{display:flex;flex-direction:column;height:auto;min-height:100vh}.top .r1{flex-wrap:wrap}.chat{flex:1}.marca,.fases,.insp{display:none!important}.top{grid-column:1}.chat{padding:var(--as-space-3)}.top .r2{display:none}}
+</style></head>
+<body><div class="app">
+<nav class="marca" aria-label="Secciones"><i class="on"></i><i></i><i></i><i></i><i></i><i></i></nav>
+<header class="top">
+ <div class="r1"><h1>mi-clinica</h1><span class="chip ok">● Trabajando</span><span class="chip warn">Necesita tu atención · 1</span>
+  <span class="sp"><button id="m" aria-pressed="false">Calmo</button> <button id="d" aria-pressed="false">Detallado</button></span></div>
+ <div class="r2"><span>Carpeta: C:\proyectos\mi-clinica</span><span class="chip">Chat</span><span class="chip det">rama: ui-agenda</span><span class="chip det">Modelo: Sonnet</span><span class="chip det">Contexto 42%</span><span class="chip det">23 000 tokens</span></div>
+</header>
+<aside class="fases" aria-label="Recorrido"><h2>Recorrido</h2>
+ <div class="fase hecha"><b></b><span>Idea y datos</span></div><div class="fase hecha"><b></b><span>Plan</span></div>
+ <div class="fase ahora"><b></b><span><strong>Pantallas</strong><br><small>Estás acá</small></span></div><div class="fase"><b></b><span>Pruebas</span></div><div class="fase"><b></b><span>Entrega</span></div></aside>
+<main class="chat">
+ <div class="aviso" role="status">Se omitió una parte de la respuesta del agente que no se pudo leer. La conversación sigue funcionando.</div>
+ <div class="msgs">
+  <div class="u">Armame la pantalla de turnos del consultorio.</div>
+  <div class="card"><span class="llano">📄 Leyó el archivo de turnos</span><code>Read · src/turnos.tsx</code></div>
+  <div class="a">Listo el borrador. La pantalla muestra los turnos del día y permite marcar cada uno como atendido.</div>
+  <div class="card"><span class="llano">✏️ Va a modificar «turnos.tsx»</span><code>Edit · src/turnos.tsx</code></div>
+  <div class="diff">- const dias = 5<br>+ const dias = 7</div>
+  <div class="perm"><strong>Necesita tu permiso</strong><br>Quiere cambiar el archivo «turnos.tsx». <button>Ver el cambio</button> <button aria-pressed="true">Permitir</button> <button>Rechazar</button></div>
+ </div>
+ <div class="comp"><p>Escribí tu mensaje · <kbd>Enter</kbd> envía · <kbd>/</kbd> comandos · arrastrá archivos acá</p>
+  <div class="fila"><span class="chip">+ Adjuntar</span><span class="chip">Modelo: Sonnet</span><span class="chip">Permisos: pedir siempre</span><span class="sp"><button aria-pressed="true">Enviar</button></span></div></div>
+</main>
+<aside class="insp" aria-label="Inspector"><h2>Inspector</h2>
+ <div class="tabs"><span>Cambios</span><span>Todo</span><span>Agentes</span><span>Jobs</span><span>Revisión</span><span>Sesión</span></div>
+ <ul><li>M src/turnos.tsx</li><li>A src/turnos.test.tsx</li><li>M package.json</li></ul></aside>
+</div>
+<script>
+const b=document.body,m=document.getElementById('m'),d=document.getElementById('d');
+function set(x){b.classList.toggle('detallado',x);m.setAttribute('aria-pressed',!x);d.setAttribute('aria-pressed',x)}
+m.onclick=()=>set(false);d.onclick=()=>set(location.hash=='#detallado'||false);d.onclick=()=>{set(true)};
+set(location.hash==='#detallado');
+</script></body></html>
