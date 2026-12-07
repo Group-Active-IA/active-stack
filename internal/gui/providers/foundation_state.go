@@ -171,11 +171,13 @@ func (f *Foundation) applyFoundationState(root *os.Root, view *FoundationView, i
 	for _, phase := range view.Phases {
 		known[phase.ID] = true
 	}
+	// Until a plan exists nothing is "outside the plan": that label only makes sense once the orchestrator recorded one.
+	hasPlan := len(inPlan) != 0 || len(records) != 0
 	for i := range view.Phases {
 		phase := &view.Phases[i]
 		record := records[phase.ID]
 		phase.Variant = record.Variant
-		phase.Planned = phase.Required || inPlan[phase.ID] || phase.Status != "unrecorded"
+		phase.Planned = !hasPlan || phase.Required || inPlan[phase.ID] || phase.Status != "unrecorded"
 		phase.Artifacts = defaultArtifacts(root, phase.ID)
 		if len(record.Outputs) != 0 {
 			phase.Artifacts = recordedArtifacts(root, record.Outputs)

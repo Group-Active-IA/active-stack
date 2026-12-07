@@ -181,3 +181,16 @@ func TestFoundationSeparatesReusedDeferredAndPlanned(t *testing.T) {
 		t.Fatalf("required phases are always planned: %+v", kb)
 	}
 }
+
+func TestFoundationWithoutAPlanLeavesNothingOutsideIt(t *testing.T) {
+	service, id, _, _ := foundationFixture(t, `{"version":5}`)
+	view, err := service.View(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, phase := range view.Phases {
+		if !phase.Planned {
+			t.Fatalf("no plan recorded, yet %s is marked outside it", phase.ID)
+		}
+	}
+}
