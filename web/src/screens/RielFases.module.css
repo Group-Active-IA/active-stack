@@ -1,23 +1,50 @@
+/* El recorrido va en un solo bloque: fundación primero; al completarse, se compacta y sigue el desarrollo. */
 .riel {
-  --ancho-riel: 13rem;
+  --ancho-riel: 15rem;
   flex: none;
   inline-size: var(--ancho-riel);
-  padding-inline-end: var(--as-space-3);
-  border-inline-end: 1px solid var(--as-color-line);
+  align-self: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: var(--as-space-3);
+  padding: var(--as-space-3);
+  border: 1px solid var(--as-color-line);
+  border-radius: var(--as-radius-lg);
+  background: var(--as-color-surface);
 }
-.riel ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--as-space-1); }
-.riel li {
-  display: flex; flex-direction: column; align-items: flex-start; gap: var(--as-space-1);
-  padding: var(--as-space-2); border-radius: var(--as-radius-md); font-size: var(--as-text-sm);
+.titulo { margin: 0; font-size: var(--as-text-sm); color: var(--as-color-text-muted); }
+.resumen { margin: 0; font-size: var(--as-text-sm); color: var(--as-color-text-secondary); }
+.fases { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.fases li { position: relative; display: flex; gap: var(--as-space-2); padding: var(--as-space-2); border-radius: var(--as-radius-md); font-size: var(--as-text-sm); }
+.fases li[aria-current="step"] { background: var(--as-color-accent-soft); }
+/* Línea que une una fase con la siguiente. */
+.fases li:not(:last-child)::before {
+  content: ""; position: absolute; inset-inline-start: calc(var(--as-space-2) + var(--as-space-3));
+  inset-block: calc(var(--as-space-2) + var(--as-space-5)) calc(var(--as-space-5) * -1);
+  border-inline-start: 2px solid var(--as-color-line);
 }
-.riel li[aria-current="step"] { background: var(--as-color-accent-soft); }
-.riel a { display: inline-flex; align-items: center; gap: var(--as-space-2); color: inherit; text-decoration: none; }
-.riel a:hover { text-decoration: underline; }
-.numero {
-  display: inline-grid; place-items: center; inline-size: var(--as-space-5); block-size: var(--as-space-5);
-  border-radius: 50%; background: var(--as-color-surface-sunken); color: var(--as-color-text-secondary);
+.marca {
+  flex: none; display: inline-grid; place-items: center; inline-size: var(--as-space-5); block-size: var(--as-space-5);
+  border-radius: 50%; background: var(--as-color-surface-sunken); color: var(--as-color-text-secondary); z-index: 1;
 }
+.fases li[data-estado="present"] .marca { background: var(--as-color-ok-bg); color: var(--as-color-ok-strong); }
+.fases li[aria-current="step"] .marca { background: var(--as-color-accent); color: var(--as-color-on-accent); }
+.contenido { display: flex; flex-direction: column; align-items: flex-start; gap: var(--as-space-1); min-inline-size: 0; }
+.contenido a { color: inherit; font-weight: var(--as-weight-medium); text-decoration: none; }
+.contenido a:hover { text-decoration: underline; }
+.contenido p { margin: 0; color: var(--as-color-text-muted); }
+.completada { display: flex; gap: var(--as-space-2); align-items: flex-start; padding: var(--as-space-2) var(--as-space-3); border-radius: var(--as-radius-md); background: var(--as-color-ok-bg); color: var(--as-color-ok-strong); }
+.completada p { margin: 0; font-size: var(--as-text-sm); }
+.iconoOk { flex: none; }
+.ver { align-self: flex-start; }
+.desarrollo { display: flex; flex-direction: column; gap: var(--as-space-2); padding-block-start: var(--as-space-3); border-block-start: 1px solid var(--as-color-line); font-size: var(--as-text-sm); }
+.desarrollo h3, .desarrollo p { margin: 0; }
+.desarrollo p { color: var(--as-color-text-secondary); }
+.modos, .opsx { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--as-space-2); }
+.modos li { display: flex; gap: var(--as-space-1); align-items: baseline; padding: var(--as-space-1) var(--as-space-2); border-radius: var(--as-radius-pill); background: var(--as-color-accent-soft); color: var(--as-color-accent-deep); }
+.opsx { flex-direction: column; gap: var(--as-space-1); counter-reset: paso; }
+.opsx li { counter-increment: paso; color: var(--as-color-text-secondary); }
+.opsx li::before { content: counter(paso) ". "; color: var(--as-color-text-muted); }
 @media (--as-movil) {
-  .riel { inline-size: 100%; padding: 0 0 var(--as-space-3); border-inline-end: 0; border-block-end: 1px solid var(--as-color-line); }
-  .riel ol { flex-direction: row; flex-wrap: wrap; }
+  .riel { inline-size: 100%; }
 }

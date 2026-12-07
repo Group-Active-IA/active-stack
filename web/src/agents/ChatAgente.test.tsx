@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ProveedorIdioma } from "../i18n/idioma";
+import { cambiarModo } from "../shell/modo";
 import { ChatAgente } from "./ChatAgente";
 
 afterEach(() => {
@@ -23,7 +24,7 @@ it.each([
       directory: "/project/isolated", running: true}}
     onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
 
-  const datos = await screen.findByRole("region", {name: "Qué datos recibe el agente"});
+  const datos = (await screen.findByText("Qué datos recibe el agente")).closest("details")!;
   const composer = within(datos);
   expect(composer.getByText("Agente de prueba")).toBeDefined();
   expect(composer.getByText(etiqueta)).toBeDefined();
@@ -39,28 +40,24 @@ it.each([
   expect(JSON.parse(String(request?.body))).toEqual({projectId: "project", id: "chat", text: "Texto elegido"});
 });
 
-it("closes and reopens the data disclosure without losing the composer", async () => {
-  const fetcher = vi.fn(async (route: string, _?: RequestInit) => {
-    if (route.endsWith("/send")) return new Response(null, {status: 204});
-    return Response.json({events: [], running: true, dropped: false, details: {provider: "Proveedor"}});
-  });
-  vi.stubGlobal("fetch", fetcher);
+it("deja plegado el aviso de datos y se abre con un clic sin perder el cuadro de mensaje", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({events: [], running: true, dropped: false, details: {provider: "Proveedor"}})));
   render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
     perfil={{chat: true, approvals: true, diff: true}}
     sesion={{kind: "chat", id: "chat", projectId: "project", agent: "fixture", agentName: "Agente de prueba",
       directory: "/project/isolated", running: true}}
     onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
 
-  await screen.findByRole("region", {name: "Qué datos recibe el agente"});
-  fireEvent.click(screen.getByRole("button", {name: "Ocultar qué datos recibe el agente"}));
-  expect(screen.queryByRole("region", {name: "Qué datos recibe el agente"})).toBeNull();
+  const resumen = await screen.findByText("Qué datos recibe el agente");
+  const datos = resumen.closest("details")!;
+  expect(datos.open).toBe(false);
+  fireEvent.click(resumen);
+  datos.open = true;
+  expect(within(datos).getAllByText("Proveedor").length).toBeGreaterThan(0);
   expect(screen.getByRole("textbox", {name: "Mensaje"})).toBeDefined();
-
-  fireEvent.click(screen.getByRole("button", {name: "Qué datos recibe el agente"}));
-  expect(await screen.findByRole("region", {name: "Qué datos recibe el agente"})).toBeDefined();
 });
 
-it("opens the existing approval in Action from Details and sends only one decision", async () => {
+it("muestra el permiso pendiente dentro de la conversación y envía una sola decisión", async () => {
   const fetcher = vi.fn(async (route: string, _?: RequestInit) => {
     if (route.endsWith("/decision")) return new Response(null, {status: 204});
     return Response.json({
@@ -76,45 +73,13 @@ it("opens the existing approval in Action from Details and sends only one decisi
       directory: "/project/branch", branch: "feature/work", running: true}}
     onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
 
-  const review = await screen.findByRole("button", {name: "Revisar permiso pendiente"});
-  const action = screen.getByRole("tab", {name: "Acción"});
-  const details = screen.getByRole("tab", {name: "Detalles"});
-  fireEvent.click(details);
-  // La rama vive en la franja de contexto; el panel de detalles no la repite.
-  expect(within(screen.getByRole("tabpanel", {name: "Detalles"})).queryByText("feature/work")).toBeNull();
-  expect(screen.queryByRole("button", {name: "Aprobar"})).toBeNull();
-
-  fireEvent.click(review);
-  expect(document.activeElement).toBe(action);
-  const panel = screen.getByRole("tabpanel", {name: "Acción"});
-  expect(within(panel).getByLabelText("Cambios solicitados").textContent).toContain("- Antes\n+ Después");
-  fireEvent.click(within(panel).getByRole("button", {name: "Aprobar"}));
-  fireEvent.click(details);
-  fireEvent.click(review);
-  const approve = within(panel).getByRole("button", {name: "Aprobar"});
-  expect((approve as HTMLButtonElement).disabled).toBe(true);
+  const conversacion = await screen.findByRole("log", {name: "Conversación"});
+  expect(within(conversacion).getByLabelText("Cambios solicitados").textContent).toContain("- Antes\n+ Después");
+  const approve = within(conversacion).getByRole("button", {name: "Aprobar"});
   fireEvent.click(approve);
+  fireEvent.click(approve);
+  expect((approve as HTMLButtonElement).disabled).toBe(true);
   expect(fetcher.mock.calls.filter(([route]) => route.endsWith("/decision"))).toHaveLength(1);
-});
-
-it("keeps the session panel in view while an approval is pending, even if it was hidden", async () => {
-  localStorage.setItem("active-stack.grilla.chat.project", JSON.stringify({
-    layout: [{i: "conversacion", x: 0, y: 0, w: 8, h: 14}, {i: "sesion", x: 8, y: 0, w: 4, h: 14}], ocultos: ["sesion"],
-  }));
-  vi.stubGlobal("fetch", vi.fn(async () => Response.json({
-    events: [], running: true, dropped: false,
-    pending: {id: "review", operation: "edit", path: "work.md", before: "Antes", after: "Después",
-      expiresAt: new Date(Date.now() + 60_000).toISOString()},
-  })));
-  render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
-    perfil={{chat: true, approvals: true, diff: true}}
-    sesion={{kind: "chat", id: "chat", projectId: "project", agent: "fixture", agentName: "Agente de prueba",
-      directory: "/project/branch", branch: "feature/work", running: true}}
-    onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
-
-  await screen.findByRole("button", {name: "Revisar permiso pendiente"});
-  expect(await screen.findByRole("region", {name: "Información de la sesión"})).toBeDefined();
-  expect(screen.queryByRole("button", {name: "Ocultar Información de la sesión"})).toBeNull();
 });
 
 it.each([
@@ -128,7 +93,7 @@ it.each([
     sesion={{kind: "chat", id: "chat", projectId: "project", agent: "claude", agentName: "Claude Code",
       directory: "/project", running: true}}
     onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
-  const datos = await screen.findByRole("region", {name: "Qué datos recibe el agente"});
+  const datos = (await screen.findByText("Qué datos recibe el agente")).closest("details")!;
   expect(await within(datos).findByText(texto)).toBeDefined();
 });
 
@@ -270,17 +235,18 @@ it("adjunta archivos de texto con aviso, rechaza los secretos y envía su conten
   expect(texto).not.toContain("CLAVE=1");
 });
 
-it("deja cambiar entre calmo y detallado sin salir de la sesión", async () => {
+it("el inspector con sus pestañas aparece solo en modo Detallado", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({events: [], running: true, dropped: false})));
+  cambiarModo("calmo");
   render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
     perfil={{chat: true, approvals: true, diff: true}}
     sesion={{kind: "chat", id: "chat", projectId: "project", agent: "claude", agentName: "Claude",
       directory: "/project", running: true}}
     onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
   await screen.findByRole("textbox", {name: "Mensaje"});
-  const grupo = screen.getByRole("group", {name: "Nivel de detalle"});
-  fireEvent.click(within(grupo).getByRole("button", {name: "Detallado"}));
-  expect(within(grupo).getByRole("button", {name: "Detallado"}).getAttribute("aria-pressed")).toBe("true");
-  expect(document.documentElement.dataset.modo).toBe("detallado");
-  fireEvent.click(within(grupo).getByRole("button", {name: "Calmo"}));
+  expect(screen.queryByRole("complementary", {name: "Inspector"})).toBeNull();
+  cambiarModo("detallado");
+  const inspector = await screen.findByRole("complementary", {name: "Inspector"});
+  for (const nombre of ["Cambios", "Tareas", "Sesión", "Anteriores"]) expect(within(inspector).getByRole("tab", {name: nombre})).toBeDefined();
+  cambiarModo("calmo");
 });

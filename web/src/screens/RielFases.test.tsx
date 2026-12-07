@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ProveedorIdioma } from "../i18n/idioma";
 import { RielFases } from "./RielFases";
@@ -30,4 +30,32 @@ it("no aparece si no se puede leer", async () => {
   montar({}, false);
   await new Promise(r => setTimeout(r, 30));
   expect(screen.queryByRole("navigation")).toBeNull();
+});
+
+const todas = (display: string) => ["discovery", "kb", "roadmap"].map(id => ({id, display}));
+
+it("con la fundación completa se compacta en «Fundación completada» y muestra cómo sigue el desarrollo", async () => {
+  montar({status: "available", phases: todas("present")});
+  const riel = await screen.findByRole("navigation", {name: "Recorrido del proyecto"});
+  expect(within(riel).getByText("Fundación completada")).toBeDefined();
+  expect(within(riel).getByText("ODD")).toBeDefined();
+  expect(within(riel).getByText("SDD")).toBeDefined();
+  expect(within(riel).getByRole("list", {name: "Pasos de OPSX"}).querySelectorAll("li")).toHaveLength(5);
+  const ver = within(riel).getByRole("button", {name: "Ver las fases"});
+  expect(ver.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(ver);
+  expect(within(riel).getByRole("button", {name: "Ocultar las fases"}).getAttribute("aria-expanded")).toBe("true");
+});
+
+it("mientras se arma, cada fase dice qué hace y el resumen cuenta cuántas están listas", async () => {
+  montar({status: "available", phases: [{id: "discovery", display: "present"}, {id: "kb", display: "in_progress"}]});
+  const riel = await screen.findByRole("navigation", {name: "Recorrido del proyecto"});
+  expect(within(riel).getByText(/1 de 2 fases listas/)).toBeDefined();
+  expect(within(riel).getByText("Armar la base de conocimiento del proyecto.")).toBeDefined();
+  expect(within(riel).queryByText("Fundación completada")).toBeNull();
+});
+
+it("con una fase omitida a propósito la fundación cuenta como completa", async () => {
+  montar({status: "available", phases: [{id: "discovery", display: "present"}, {id: "kb", display: "skipped"}]});
+  expect(await screen.findByText("Fundación completada")).toBeDefined();
 });

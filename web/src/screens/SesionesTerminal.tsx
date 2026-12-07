@@ -198,6 +198,7 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
 
   if (!lista) return <EstadoCarga etiqueta={t("sesiones.carga")} />;
   const seleccionada = lista.find(s => s.id === actual);
+  const sesionTerminal = seleccionada?.kind === "chat" ? undefined : seleccionada;
   const observada = entrega && entrega.clave === claveEntrega ? entrega.datos : undefined;
   const modoSesion = observada?.mode ?? (seleccionada ? (seleccionada.workItem?.mode ?? (seleccionada.kind === "chat" ? undefined : seleccionada.mode)) : undefined);
   const fuenteModo = observada?.mode && observada.source ? (observada.source === "handoff" && observada.handoffPath
@@ -499,32 +500,38 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
         <Boton onClick={() => {setDesdeObjetivo(false); setMostrando(false);}} disabled={ocupado}>{t("accion.cancelar")}</Boton>
       </div>
     </form>}
-    {seleccionada && <dl className={estilos.franja} aria-label={t("contexto.etiqueta")}>
+    {seleccionada?.kind === "chat" && <ul className={estilos.etiquetas} aria-label={t("contexto.etiqueta")}>
+      <li><Insignia tono={seleccionada.running ? "ok" : "neutro"}>{seleccionada.running ? t("sesiones.activa") : t("sesiones.terminada")}</Insignia></li>
+      <li><Insignia tono="neutro">{t("contexto.rama")}: {seleccionada.branch ?? t("contexto.sinDato")}</Insignia></li>
+      <li><Insignia tono="neutro">{seleccionada.isolated ? t("contexto.espacioWorktree") : t("contexto.espacioProyecto")}</Insignia></li>
+      {seleccionada.workItem && <li><Insignia tono="info">{seleccionada.workItem.id} · {seleccionada.workItem.title}</Insignia></li>}
+      {modoSesion && <li><Insignia tono="info">{modoSesion === "foundation" ? t("panelSesion.fundacion") : modoSesion}</Insignia></li>}
+      {perfiles[seleccionada.agent]?.broadPermissions && <li><Insignia tono="atencion">{t("contexto.permisosAmplios")}</Insignia></li>}
+    </ul>}
+    {sesionTerminal && <dl className={estilos.franja} aria-label={t("contexto.etiqueta")}>
       {contexto}
-      <div><dt>{t("contexto.estado")}</dt><dd>{seleccionada.running ? t("sesiones.activa") : t("sesiones.terminada")}</dd></div>
-      {seleccionada.kind !== "chat" && !seleccionada.running && seleccionada.agent === "claude" && seleccionada.agentSessionId &&
+      <div><dt>{t("contexto.estado")}</dt><dd>{sesionTerminal.running ? t("sesiones.activa") : t("sesiones.terminada")}</dd></div>
+      {!sesionTerminal.running && sesionTerminal.agent === "claude" && sesionTerminal.agentSessionId &&
         <div><dt>{t("sesiones.reanudar")}</dt><dd>
           <Boton tamano="sm" disabled={ocupado} title={t("sesiones.reanudarAyuda")} aria-label={t("sesiones.reanudarAccion")}
-            onClick={() => void reanudar(seleccionada)}>{t("sesiones.reanudarBoton")}</Boton>
+            onClick={() => void reanudar(sesionTerminal)}>{t("sesiones.reanudarBoton")}</Boton>
         </dd></div>}
-      {seleccionada.kind !== "chat" && seleccionada.running && puedeCambiarModelo(seleccionada) && <div><dt>{t("sesiones.modelo")}</dt><dd>
-        <CambiarModelo key={seleccionada.id} proyecto={proyecto} agente={seleccionada.agent} terminal
-          modelos={modelos[seleccionada.agent] ?? []} esfuerzos={esfuerzos[seleccionada.agent] ?? []}
-          aplicar={cambio => reanudar(seleccionada, cambio)} />
+      {sesionTerminal.running && puedeCambiarModelo(sesionTerminal) && <div><dt>{t("sesiones.modelo")}</dt><dd>
+        <CambiarModelo key={sesionTerminal.id} proyecto={proyecto} agente={sesionTerminal.agent} terminal
+          modelos={modelos[sesionTerminal.agent] ?? []} esfuerzos={esfuerzos[sesionTerminal.agent] ?? []}
+          aplicar={cambio => reanudar(sesionTerminal, cambio)} />
       </dd></div>}
-      <div><dt>{t("contexto.rama")}</dt><dd>{seleccionada.branch ?? t("contexto.sinDato")}</dd></div>
-      {seleccionada.workItem && <div><dt>{t("panelSesion.ficha")}</dt><dd>{seleccionada.workItem.id} · {seleccionada.workItem.title}</dd></div>}
+      <div><dt>{t("contexto.rama")}</dt><dd>{sesionTerminal.branch ?? t("contexto.sinDato")}</dd></div>
+      {sesionTerminal.workItem && <div><dt>{t("panelSesion.ficha")}</dt><dd>{sesionTerminal.workItem.id} · {sesionTerminal.workItem.title}</dd></div>}
       {modoSesion && <div><dt>{t("panelSesion.modo")}</dt><dd>{modoSesion === "foundation" ? t("panelSesion.fundacion") : modoSesion}{fuenteModo && <span className={estilos.secundarioFranja}> · {fuenteModo}</span>}</dd></div>}
-      {!modoSesion && seleccionada.workItem && <div><dt>{t("panelSesion.modo")}</dt><dd>{t("modo.sinDecidir")}</dd></div>}
-      {seleccionada.kind === "chat" && perfiles[seleccionada.agent]?.broadPermissions &&
-        <div><dt>{t("contexto.permisos")}</dt><dd><Insignia tono="atencion">{t("contexto.permisosAmplios")}</Insignia></dd></div>}
-      {seleccionada.kind !== "chat" && niveles[seleccionada.agent] && <div><dt>{t("contexto.permisos")}</dt><dd>
-        <Insignia tono={niveles[seleccionada.agent] === "bypass" ? "error" : "neutro"}>{t(
-          niveles[seleccionada.agent] === "bypass" ? "contexto.nivel.bypass"
-            : niveles[seleccionada.agent] === "estricto" ? "contexto.nivel.estricto" : "contexto.nivel.balanceado")}</Insignia>
+      {!modoSesion && sesionTerminal.workItem && <div><dt>{t("panelSesion.modo")}</dt><dd>{t("modo.sinDecidir")}</dd></div>}
+      {niveles[sesionTerminal.agent] && <div><dt>{t("contexto.permisos")}</dt><dd>
+        <Insignia tono={niveles[sesionTerminal.agent] === "bypass" ? "error" : "neutro"}>{t(
+          niveles[sesionTerminal.agent] === "bypass" ? "contexto.nivel.bypass"
+            : niveles[sesionTerminal.agent] === "estricto" ? "contexto.nivel.estricto" : "contexto.nivel.balanceado")}</Insignia>
         <span className={estilos.secundarioFranja}> · {t("contexto.nivelFuente")}</span>
       </dd></div>}
-      <div><dt>{t("contexto.espacio")}</dt><dd>{seleccionada.isolated ? t("contexto.espacioWorktree") : t("contexto.espacioProyecto")}</dd></div>
+      <div><dt>{t("contexto.espacio")}</dt><dd>{sesionTerminal.isolated ? t("contexto.espacioWorktree") : t("contexto.espacioProyecto")}</dd></div>
     </dl>}
     {seleccionada?.directory && seleccionada.directory !== workspace?.directory &&
       <p className={estilos.rutaSesion}>{t("sesiones.carpeta")} <strong>{seleccionada.directory}</strong></p>}

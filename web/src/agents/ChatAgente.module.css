@@ -1,11 +1,38 @@
+/* Conversación a lo ancho, con el inspector a la derecha solo en Detallado. */
+.chat {
+  --ancho-lectura: 46rem;
+  --ancho-inspector: 22rem;
+  display: flex;
+  gap: var(--as-space-4);
+  min-width: 0;
+  --alto-chat: calc(100dvh - 22rem);
+  height: var(--alto-chat);
+  min-height: calc(var(--as-space-7) * 8);
+}
+.principal { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.inspector {
+  flex: none;
+  inline-size: min(100%, var(--ancho-inspector));
+  overflow: auto;
+  padding: var(--as-space-4);
+  border: 1px solid var(--as-color-line);
+  border-radius: var(--as-radius-lg);
+  background: var(--as-color-surface);
+}
+.detallesSesion { margin: 0; display: grid; gap: var(--as-space-2); font-size: var(--as-text-sm); }
+.detallesSesion dt { color: var(--as-color-text-muted); }
+.detallesSesion dd { margin: 0; overflow-wrap: anywhere; }
+@media (--as-movil) { .chat { flex-direction: column; height: auto; } .inspector { inline-size: 100%; } }
+
 .panel {
+  flex: 1 1 0;
   display: flex;
   flex-direction: column;
   gap: var(--as-space-3);
   min-width: 0;
   /* El alto lo da el bloque de la grilla; la conversación toma lo que sobra. */
-  height: 100%;
-  padding: var(--as-space-4);
+  min-height: 0;
+  padding: 0;
   overflow-wrap: anywhere;
 }
 
@@ -15,7 +42,6 @@
 .messages {
   display: flex;
   flex-direction: column;
-  align-items: start;
   gap: 0;
   flex: 1 1 0;
   min-height: 0;
@@ -24,6 +50,8 @@
   padding: var(--as-space-2);
 }
 
+/* Columna de lectura centrada, como en los chats de uso diario. */
+.columna { inline-size: 100%; max-inline-size: var(--ancho-lectura); margin-inline: auto; display: flex; flex-direction: column; align-items: start; }
 .empty { margin: auto; padding: var(--as-space-3); color: var(--as-color-text-muted); }
 
 /* El texto del agente va sin caja; solo el del usuario lleva un fondo suave.
@@ -67,11 +95,21 @@
 .message :is(th, td) { border: 1px solid var(--as-color-line); padding: var(--as-space-2); text-align: start; }
 
 .composer {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  inline-size: 100%;
+  max-inline-size: var(--ancho-lectura);
+  margin-inline: auto;
+  position: relative;
+  display: flex;
+  flex-direction: column;
   gap: var(--as-space-2);
-  align-items: end;
+  padding: var(--as-space-3);
+  border: 1px solid var(--as-color-line-strong);
+  border-radius: var(--as-radius-lg);
+  background: var(--as-color-surface);
 }
+/* Adjuntar, modelo, permisos y Enviar en una sola línea. */
+.fila { display: flex; flex-wrap: wrap; align-items: center; gap: var(--as-space-2); }
+.fila .send { margin-inline-start: auto; }
 /* Crece de a una línea hasta un tope y luego desplaza. */
 .composer .input {
   field-sizing: content;
@@ -84,24 +122,19 @@
 .barra { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--as-space-2); }
 .barra select.selector { inline-size: auto; max-inline-size: 100%; min-inline-size: 0; }
 .composer .send { min-height: var(--as-size-touch); align-self: end; }
-.composer p, .pending { grid-column: 1 / -1; margin: 0; }
+.composer p, .pending { margin: 0; }
 
+/* El aviso de qué datos recibe el agente queda plegado en una línea y se abre con un clic. */
 .datos {
-  display: grid;
-  grid-column: 1 / -1;
-  gap: var(--as-space-1);
   min-width: 0;
-  padding: var(--as-space-2) var(--as-space-3);
-  border-radius: var(--as-radius-md);
-  background: var(--as-color-surface-subtle);
   font-size: var(--as-text-sm);
+  color: var(--as-color-text-muted);
 }
+.datos summary { cursor: pointer; }
+.datos[open] { padding: var(--as-space-2) var(--as-space-3); border-radius: var(--as-radius-md); background: var(--as-color-surface-subtle); }
 
-.datos h3, .datos dl, .datos dd { margin: 0; }
-.datos h3 { font-size: var(--as-text-sm); font-weight: var(--as-weight-medium); }
+.datos dl, .datos dd { margin: 0; }
 .datos p { margin: 0; color: var(--as-color-text-muted); }
-.datosCabecera { display: flex; justify-content: space-between; align-items: center; gap: var(--as-space-2); }
-.datosMostrar { grid-column: 1 / -1; justify-self: start; }
 .datos dl {
   display: flex;
   flex-wrap: wrap;

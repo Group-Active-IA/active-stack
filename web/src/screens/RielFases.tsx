@@ -1,19 +1,32 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { fetchAPI } from "../generic/api";
 import { esClaveTexto, useIdioma } from "../i18n/idioma";
-import { Insignia } from "../ui";
+import type { ClaveTexto } from "../i18n/es";
+import { Boton, Icono, Insignia } from "../ui";
 import type { Tono } from "../ui";
 import estilos from "./RielFases.module.css";
 
 interface Fase { id: string; display?: string; required?: boolean }
 interface Vista { status: string; phases?: Fase[] }
+interface Ficha { mode?: string }
 
 const TONO: Record<string, Tono> = { present: "ok", failed: "error", blocked: "atencion", unsupported: "atencion", in_progress: "info" };
+// Una fase está resuelta si está hecha o se decidió omitirla a propósito.
+const resuelta = (fase: Fase) => fase.display === "present" || fase.display === "skipped";
+const PASOS_OPSX = ["explore", "propose", "apply", "verify", "archive"] as const;
 
-/** Recorrido de la fundación del proyecto. Solo aparece si el proyecto usa Fundación. */
+/**
+ * Recorrido del proyecto, englobado en un solo bloque. Mientras la fundación se arma, muestra
+ * cada fase con lo que hace; al terminarla se compacta en «Fundación completada» y deja a la vista
+ * cómo sigue el desarrollo: ODD o SDD por trabajo, con los pasos de OPSX.
+ * Solo aparece si el proyecto usa Fundación.
+ */
 export function RielFases({ projectId, enviar = fetch }: { projectId: string; enviar?: typeof fetch }) {
   const { t } = useIdioma();
+  const idDetalle = useId();
   const [vista, guardar] = useState<Vista | null>(null);
+  const [fichas, guardarFichas] = useState<Ficha[]>();
+  const [abierto, setAbierto] = useState(false);
 
   useEffect(() => {
     const control = new AbortController();
@@ -30,20 +43,77 @@ export function RielFases({ projectId, enviar = fetch }: { projectId: string; en
     return () => control.abort();
   }, [projectId, enviar]);
 
-  if (vista?.status !== "available" || !vista.phases?.length) return null;
-  return <nav aria-label={t("riel.titulo")} className={estilos.riel}>
-    <ol>
-      {vista.phases.map((fase, i) => {
-        const clave = `fundacion.phases.${fase.id}`;
-        const estado = `fundacion.display.${fase.display ?? "unknown"}`;
-        return <li key={fase.id} aria-current={fase.display === "in_progress" ? "step" : undefined}>
-          <a href={`#/proyectos/${encodeURIComponent(projectId)}/fundacion`}>
-            <span className={estilos.numero} aria-hidden="true">{i + 1}</span>
-            <span>{esClaveTexto(clave) ? t(clave) : fase.id}</span>
-          </a>
+  const fases = vista?.status === "available" ? vista.phases ?? [] : [];
+  const completa = fases.length > 0 && fases.every(resuelta);
+
+  // Con la fundación completa se cuentan los trabajos por modo, si el proyecto los tiene en su roadmap.
+  useEffect(() => {
+    if (!completa) return;
+    const control = new AbortController();
+    void (async () => {
+      try {
+        const r = await fetchAPI(`/api/v1/projects/work?${new URLSearchParams({ id: projectId })}`, { signal: control.signal }, enviar);
+        if (!r.ok) return;
+        const cuerpo = await r.json() as { identity?: { fichas?: Ficha[] } };
+        if (!control.signal.aborted) guardarFichas(cuerpo.identity?.fichas);
+      } catch { /* sin roadmap legible: se explica cómo se elige el modo */ }
+    })();
+    return () => control.abort();
+  }, [completa, projectId, enviar]);
+
+  if (!fases.length) return null;
+  const hechas = fases.filter(resuelta).length;
+  const actual = fases.findIndex(f => f.display === "in_progress");
+  const odd = fichas?.filter(f => f.mode === "ODD").length ?? 0;
+  const sdd = fichas?.filter(f => f.mode === "SDD").length ?? 0;
+  const sinModo = (fichas?.length ?? 0) - odd - sdd;
+
+  const lista = <ol className={estilos.fases}>
+    {fases.map((fase, i) => {
+      const clave = `fundacion.phases.${fase.id}`;
+      const estado = `fundacion.display.${fase.display ?? "unknown"}`;
+      const descripcion = `riel.desc.${fase.id}`;
+      return <li key={fase.id} data-estado={fase.display ?? "unknown"} aria-current={i === actual ? "step" : undefined}>
+        <span className={estilos.marca} aria-hidden="true">{resuelta(fase) ? <Icono nombre="correcto" /> : i + 1}</span>
+        <div className={estilos.contenido}>
+          <a href={`#/proyectos/${encodeURIComponent(projectId)}/fundacion`}>{esClaveTexto(clave) ? t(clave) : fase.id}</a>
+          {esClaveTexto(descripcion) && <p>{t(descripcion)}</p>}
           <Insignia tono={TONO[fase.display ?? ""] ?? "neutro"}>{esClaveTexto(estado) ? t(estado) : t("fundacion.states.unknown")}</Insignia>
-        </li>;
-      })}
-    </ol>
+        </div>
+      </li>;
+    })}
+  </ol>;
+
+  return <nav aria-label={t("riel.titulo")} className={estilos.riel}>
+    <h2 className={estilos.titulo}>{t("riel.titulo")}</h2>
+    {completa ? <>
+      <div className={estilos.completada} role="status">
+        <Icono nombre="correcto" clase={estilos.iconoOk} />
+        <div>
+          <strong>{t("riel.completada")}</strong>
+          <p>{t("riel.completadaDetalle", String(hechas))}</p>
+        </div>
+      </div>
+      <Boton variante="enlace" tamano="sm" className={estilos.ver} aria-expanded={abierto} aria-controls={idDetalle} onClick={() => setAbierto(v => !v)}>
+        {t(abierto ? "riel.ocultarFases" : "riel.verFases")}
+      </Boton>
+      <div id={idDetalle} hidden={!abierto}>{lista}</div>
+      <section className={estilos.desarrollo} aria-labelledby={`${idDetalle}-d`}>
+        <h3 id={`${idDetalle}-d`}>{t("riel.desarrollo")}</h3>
+        <p>{t("riel.desarrolloTexto")}</p>
+        <ul className={estilos.modos}>
+          <li><strong>ODD</strong>{fichas ? <span>{t("riel.trabajos", String(odd))}</span> : null}</li>
+          <li><strong>SDD</strong>{fichas ? <span>{t("riel.trabajos", String(sdd))}</span> : null}</li>
+          {fichas && sinModo > 0 && <li><strong>{t("riel.sinModo")}</strong><span>{t("riel.trabajos", String(sinModo))}</span></li>}
+        </ul>
+        <ol className={estilos.opsx} aria-label={t("riel.opsx")}>
+          {PASOS_OPSX.map(paso => <li key={paso}>{t(`riel.opsx.${paso}` as ClaveTexto)}</li>)}
+        </ol>
+        <a href={`#/proyectos/${encodeURIComponent(projectId)}/trabajo`}>{t("riel.verTrabajo")}</a>
+      </section>
+    </> : <>
+      <p className={estilos.resumen}>{t("riel.resumen", String(hechas), String(fases.length))}</p>
+      {lista}
+    </>}
   </nav>;
 }

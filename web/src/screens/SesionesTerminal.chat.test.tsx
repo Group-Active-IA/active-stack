@@ -1,3 +1,4 @@
+import { cambiarModo } from "../shell/modo";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ProveedorIdioma } from "../i18n/idioma";
@@ -34,16 +35,17 @@ it("shows driver-reported model details without keying chat on the name of the a
   });
   vi.stubGlobal("fetch", fetcher);
   await selectChat();
-  const datos = within(await screen.findByRole("region", {name:"Qué datos recibe el agente"}));
+  const datos = within((await screen.findByText("Qué datos recibe el agente")).closest("details")!);
   expect(datos.getByText("fixture-provider")).toBeDefined();
   expect(datos.getByText("/project/effective")).toBeDefined();
   expect(datos.getByText("fixture-model")).toBeDefined();
   // El aviso de permisos amplios es un indicador permanente de la franja, no un texto escondido en una pestaña.
   expect(within(screen.getByLabelText("Contexto de la sesión")).getByText("Amplios, sin pedir aprobación")).toBeDefined();
-  fireEvent.click(screen.getByRole("tab", {name:"Detalles"}));
-  // Proveedor, modelo y carpeta están en «Qué datos recibe»: el panel no los repite.
-  expect(within(screen.getByRole("tabpanel", {name:"Detalles"})).queryByText("fixture-model")).toBeNull();
+  // El protocolo se ve en la pestaña «Sesión» del inspector, que existe en modo Detallado.
+  cambiarModo("detallado");
+  fireEvent.click(await screen.findByRole("tab", {name:"Sesión"}));
   expect(screen.getByText("ACP 1")).toBeDefined();
+  cambiarModo("calmo");
   expect(fetcher).toHaveBeenCalledWith("/api/v1/chat/start", expect.objectContaining({
     method:"POST", body:JSON.stringify({projectId:"project",agent:"unfamiliar",directoryChoice:"current",allowShared:false}),
   }));
@@ -184,12 +186,12 @@ it("queries the Codex catalog and applies a listed model and its effort only to 
   fireEvent.change(effort, {target:{value:"high"}});
   fireEvent.click(screen.getByRole("button", {name:"Abrir chat"}));
   await screen.findByLabelText("Mensaje");
-  fireEvent.click(screen.getByRole("tab", {name:"Detalles"}));
+  cambiarModo("detallado");
+  fireEvent.click(await screen.findByRole("tab", {name:"Sesión"}));
   expect(screen.getByText("Esfuerzo actual")).toBeDefined();
-  const details = within(screen.getByRole("tabpanel", {name:"Detalles"}));
-  expect(details.queryByText("effective-model")).toBeNull();
   expect(screen.getAllByText("effective-model").length).toBeGreaterThan(0);
-  expect(details.getByText("Alto")).toBeDefined();
+  expect(within(screen.getByRole("tabpanel", {name:"Sesión"})).getByText("Alto")).toBeDefined();
+  cambiarModo("calmo");
   expect(fetcher).toHaveBeenCalledWith("/api/v1/chat/start", expect.objectContaining({
     method:"POST", body: JSON.stringify({
       projectId:"project", agent:"codex", directoryChoice:"current", allowShared:false, model:"catalog-b", effort:"high",
