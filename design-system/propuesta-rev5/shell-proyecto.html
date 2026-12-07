@@ -2,6 +2,7 @@
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Propuesta rev. 5 · Shell de proyecto (borrador, sin aprobar)</title>
 <link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../tokens-oscuro.css">
 <style>
 *{box-sizing:border-box}body{margin:0;font:var(--as-text-md)/1.5 var(--as-font-sans);background:var(--as-color-bg);color:var(--as-color-text)}
 .app{display:grid;grid-template-columns:3.5rem 12rem 1fr 19rem;grid-template-rows:auto 1fr;height:100vh}
@@ -12,7 +13,7 @@
 .top .r1{display:flex;align-items:center;gap:var(--as-space-3)}.top h1{font-size:var(--as-text-xl);margin:0}
 .chip{display:inline-flex;gap:var(--as-space-1);align-items:center;padding:.1rem var(--as-space-2);border-radius:var(--as-radius-pill);background:var(--as-color-accent-soft);color:var(--as-color-accent-deep);font-size:var(--as-text-sm)}
 .chip.ok{background:var(--as-color-ok-bg);color:var(--as-color-ok-strong)}.chip.warn{background:var(--as-color-warn-bg);color:var(--as-color-warn)}
-.sp{margin-inline-start:auto}.ic{vertical-align:-3px;flex:none}.pt{width:.5rem;height:.5rem;border-radius:50%;background:var(--as-color-ok-dot);display:inline-block}.perm-sel{cursor:pointer;border:1px solid var(--as-color-accent-line)}.menu{position:absolute;left:43rem;bottom:5.5rem;background:var(--as-color-surface);border:1px solid var(--as-color-line-strong);border-radius:var(--as-radius-lg);box-shadow:var(--as-shadow-pop);padding:var(--as-space-2);width:19rem}.menu div{padding:var(--as-space-2) var(--as-space-3);border-radius:var(--as-radius-md)}.menu small{display:block;color:var(--as-color-text-muted)}.menu .sel{background:var(--as-color-accent-soft)}.top .r2{display:flex;gap:var(--as-space-2);margin-top:var(--as-space-2);color:var(--as-color-text-muted);font-size:var(--as-text-sm);flex-wrap:wrap}
+.sp{margin-inline-start:auto}.ic{vertical-align:-3px;flex:none}.pt{width:.5rem;height:.5rem;border-radius:50%;background:var(--as-color-ok-dot);display:inline-block}.perm-sel{cursor:pointer;border:1px solid var(--as-color-accent-line)}.menu{position:absolute;left:43rem;bottom:5.5rem;background:var(--as-color-surface);border:1px solid var(--as-color-line-strong);border-radius:var(--as-radius-lg);box-shadow:var(--as-shadow-pop);padding:var(--as-space-2);width:19rem}.menu div{padding:var(--as-space-2) var(--as-space-3);border-radius:var(--as-radius-md)}.menu small{display:block;color:var(--as-color-text-muted)}.menu .nota{padding:var(--as-space-2) var(--as-space-3)}.menu.cmd{left:30rem;width:22rem;display:none}.menu.cmd .gr{padding:var(--as-space-1) var(--as-space-3);text-transform:uppercase;letter-spacing:.04em}.menu.cmd span{float:right;color:var(--as-color-text-muted);font-size:var(--as-text-sm)}body.vcmd .menu.cmd{display:block}body.vcmd #mp{display:none}.menu .sel{background:var(--as-color-accent-soft)}.top .r2{display:flex;gap:var(--as-space-2);margin-top:var(--as-space-2);color:var(--as-color-text-muted);font-size:var(--as-text-sm);flex-wrap:wrap}
 .det{display:none}body.detallado .det{display:inline-flex}
 button{font:inherit;border:1px solid var(--as-color-control-border);background:var(--as-color-surface);border-radius:var(--as-radius-md);padding:.25rem var(--as-space-3);min-height:2rem}
 button[aria-pressed=true]{background:var(--as-color-accent);color:var(--as-color-on-accent);border-color:var(--as-color-accent)}
@@ -59,9 +60,20 @@ body:not(.detallado) .app{grid-template-columns:3.5rem 12rem 1fr}body:not(.detal
   <div class="perm"><strong>Necesita tu permiso</strong><br>Quiere cambiar el archivo «turnos.tsx». <button>Ver el cambio</button> <button aria-pressed="true">Permitir</button> <button>Rechazar</button></div>
  </div>
  <div class="comp"><p>Escribí tu mensaje · <kbd>Enter</kbd> envía · <kbd>/</kbd> comandos · arrastrá archivos acá</p>
-  <div class="fila"><span class="chip"><svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.5l-8.5 8.5a5 5 0 0 1-7-7L14 5.5a3.4 3.4 0 0 1 5 5L10.5 19a1.8 1.8 0 0 1-2.5-2.5L15.5 9"/></svg> Adjuntar</span><span class="chip">Modelo: Sonnet</span><span class="chip perm-sel" tabindex="0" role="button" aria-haspopup="menu"><svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg> Pedir permiso para editar <svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span><span class="sp"><button aria-pressed="true">Enviar</button></span></div></div>
+  <div class="fila"><span class="chip"><svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.5l-8.5 8.5a5 5 0 0 1-7-7L14 5.5a3.4 3.4 0 0 1 5 5L10.5 19a1.8 1.8 0 0 1-2.5-2.5L15.5 9"/></svg> Adjuntar</span><span class="chip">Modelo: Sonnet</span><span class="chip perm-sel" tabindex="0" role="button" aria-haspopup="menu"><svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg> Manual <svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span><span class="sp"><button aria-pressed="true">Enviar</button></span></div></div>
 </main>
-<div class="menu" role="menu" aria-label="Permisos del chat"><div role="menuitemradio" class="sel"><strong>Pedir permiso para editar</strong><small>Te muestro el cambio y vos decidís. Recomendado.</small></div><div role="menuitemradio"><strong>Solo leer</strong><small>El agente no puede cambiar nada.</small></div><div role="menuitemradio"><strong>Permitir ediciones</strong><small>Edita sin preguntar. Pide confirmación antes de activarlo.</small></div></div>
+<div class="menu" id="mp" role="menu" aria-label="Permisos del chat">
+ <div role="menuitemradio" class="sel"><strong>Manual</strong><small>Te muestro cada cambio y vos decidís.</small></div>
+ <div role="menuitemradio"><strong>Planificación</strong><small>Solo analiza y propone; no cambia archivos.</small></div>
+ <div role="menuitemradio"><strong>Aceptar ediciones</strong><small>Edita archivos sin preguntar.</small></div>
+ <div role="menuitemradio"><strong>Automático</strong><small>El agente decide cuándo pedirte permiso.</small></div>
+ <div role="menuitemradio"><strong>Omitir permisos</strong><small>No pregunta nada. Pide confirmación antes de activarlo.</small></div>
+ <small class="nota">Estos son los modos reales de Claude. Cada agente muestra los suyos.</small></div>
+<div class="menu cmd" id="mc" role="listbox" aria-label="Comandos disponibles">
+ <small class="gr">Active Stack</small>
+ <div class="sel">/sdd-orchestrator <span>Skill</span></div><div>/opsx:propose <span>Comando</span></div><div>/active-ui <span>Skill</span></div>
+ <small class="gr">Otros</small>
+ <div>/compact <span>Comando</span></div><div>/clear <span>Comando</span></div><div>/code-review <span>Skill</span></div></div>
 <aside class="insp" aria-label="Inspector"><h2>Inspector</h2>
  <div class="tabs"><span>Cambios</span><span>Todo</span><span>Agentes</span><span>Jobs</span><span>Revisión</span><span>Sesión</span></div>
  <ul><li>M src/turnos.tsx</li><li>A src/turnos.test.tsx</li><li>M package.json</li></ul></aside>
@@ -70,5 +82,5 @@ body:not(.detallado) .app{grid-template-columns:3.5rem 12rem 1fr}body:not(.detal
 const b=document.body,m=document.getElementById('m'),d=document.getElementById('d');
 function set(x){b.classList.toggle('detallado',x);m.setAttribute('aria-pressed',!x);d.setAttribute('aria-pressed',x)}
 m.onclick=()=>set(false);d.onclick=()=>set(location.hash=='#detallado'||false);d.onclick=()=>{set(true)};
-set(location.hash==='#detallado');
+set(location.hash.includes('detallado'));if(location.hash.includes('oscuro'))document.documentElement.dataset.tema='oscuro';if(location.hash.includes('comandos'))document.body.classList.add('vcmd');
 </script></body></html>
