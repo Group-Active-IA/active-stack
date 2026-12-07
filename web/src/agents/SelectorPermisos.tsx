@@ -6,7 +6,7 @@ import { chatAPI, type NivelPermiso } from "./chatApi";
 import estilos from "./ChatAgente.module.css";
 
 // Estos modos dejan al agente actuar sin preguntar: piden confirmación cada vez.
-const PELIGROSOS: readonly NivelPermiso[] = ["bypassPermissions"];
+const PELIGROSOS: readonly NivelPermiso[] = ["bypassPermissions", "danger-full-access"];
 
 /** Permisos del chat. Ofrece solo lo que el agente declara: sus modos propios, o pedir permiso y solo leer. */
 export function SelectorPermisos({projectId, id, niveles, actual, bloqueado, alFallar, alCambiar}: {

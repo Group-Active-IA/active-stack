@@ -8,7 +8,9 @@ import (
 )
 
 // dangerousMode needs an explicit confirmation from the person every time.
-func dangerousMode(mode string) bool { return mode == "bypassPermissions" }
+func dangerousMode(mode string) bool {
+	return mode == "bypassPermissions" || mode == "danger-full-access"
+}
 
 // setPermissions applies the level the person picked. An agent that declares
 // its own permission modes (Claude) gets exactly those, switched live through

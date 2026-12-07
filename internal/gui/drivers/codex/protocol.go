@@ -41,6 +41,7 @@ func (c *conversation) Send(ctx context.Context, msg drivers.Message) error {
 	clear(c.seen)
 	thread := c.thread
 	effort, chosen := c.override, c.modelSel
+	mode := c.mode
 	c.emit(drivers.Event{Type: "user.message", Text: msg.Text})
 	c.emit(drivers.Event{Type: "turn.started"})
 	c.mu.Unlock()
@@ -54,6 +55,9 @@ func (c *conversation) Send(ctx context.Context, msg drivers.Message) error {
 	}
 	if chosen != "" {
 		params["model"] = chosen
+	}
+	if policy, ok := modePolicies[mode]; ok {
+		params["approvalPolicy"], params["sandboxPolicy"] = policy.approval, map[string]any{"type": policy.sandbox}
 	}
 	var started struct{ Turn struct{ ID string } }
 	if err := c.request(ctx, "turn/start", params, &started); err != nil || started.Turn.ID == "" {
