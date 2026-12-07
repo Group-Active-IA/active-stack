@@ -93,7 +93,8 @@ func safeRelative(p string) bool {
 	return clean == strings.TrimSuffix(p, "/") && clean != "." && !strings.HasPrefix(clean, "../") && clean != ".."
 }
 
-var kbFile = regexp.MustCompile(`^(0[1-9]|10)-.+\.md$`)
+// kb-creator names the ten files with an underscore (01_vision…); a hyphen is accepted too.
+var kbFile = regexp.MustCompile(`^(0[1-9]|10)[-_].+\.md$`)
 
 func defaultArtifacts(root *os.Root, id string) []FoundationArtifact {
 	file := func(p string) FoundationArtifact {

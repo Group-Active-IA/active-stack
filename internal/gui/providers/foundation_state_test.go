@@ -194,3 +194,14 @@ func TestFoundationWithoutAPlanLeavesNothingOutsideIt(t *testing.T) {
 		}
 	}
 }
+
+func TestFoundationCountsKnowledgeBaseFilesNamedWithAnUnderscore(t *testing.T) {
+	service, id, state, _ := foundationFixture(t, `{"version":5,"foundation":{"version":1,"order":["kb"],"phases":{"kb":{"status":"done"}}}}`)
+	for _, n := range []string{"01", "02", "03", "04", "05", "06", "07", "08", "09", "10"} {
+		writeProjectFile(t, state, "knowledge-base/"+n+"_vision_y_objetivos.md", "x")
+	}
+	view, _ := service.View(id)
+	if kb := phaseByID(t, view, "kb"); kb.Display != "present" || kb.Drift {
+		t.Fatalf("kb files named like kb-creator writes them must count: %+v", kb)
+	}
+}
