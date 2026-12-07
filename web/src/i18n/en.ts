@@ -257,6 +257,8 @@ export const en: Diccionario = {
   "cambios.renamed": "Renamed",
   "cambios.untracked": "New, untracked",
   "cambios.conflict": "Conflict",
+  "sesiones.actividad.working": "Working",
+  "sesiones.actividad.blocked": "Waiting for you",
   "chat.perdidos": "Part of the earlier conversation is no longer available.",
   "chat.permiso": "Review pending permission",
   "chat.vacio": "There are no messages yet.",

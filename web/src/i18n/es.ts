@@ -255,6 +255,8 @@ export const es = {
   "cambios.renamed": "Renombrado",
   "cambios.untracked": "Nuevo sin seguimiento",
   "cambios.conflict": "En conflicto",
+  "sesiones.actividad.working": "Trabajando",
+  "sesiones.actividad.blocked": "Espera tu decisión",
   "chat.perdidos": "Parte del historial anterior ya no está disponible.",
   "chat.permiso": "Revisar permiso pendiente",
   "chat.vacio": "Todavía no hay mensajes.",

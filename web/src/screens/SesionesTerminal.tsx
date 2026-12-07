@@ -397,7 +397,7 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
     <div ref={pestanas} role="group" aria-label={t("sesiones.activos")} className={estilos.sesiones}>
       {lista.map((s, i) => {
         const nombre = [s.workItem?.id, s.agentName, s.kind === "chat" ? t("sesiones.chat") : undefined, s.kind !== "chat" && s.seq ? s.seq : i+1].filter(Boolean).join(" · ");
-        const estado = s.running ? t("sesiones.activa") : s.kind !== "chat" && s.archived ? t("sesiones.archivada") : t("sesiones.terminada");
+        const estado = s.running ? (s.kind === "chat" && (s.activity === "working" || s.activity === "blocked") ? t(`sesiones.actividad.${s.activity}`) : t("sesiones.activa")) : s.kind !== "chat" && s.archived ? t("sesiones.archivada") : t("sesiones.terminada");
         const idEstado = `estado-sesion-${s.id}`;
         return <div className={estilos.pestana} key={s.id}>
           <Boton aria-pressed={s.id === actual} aria-label={nombre} aria-describedby={idEstado}

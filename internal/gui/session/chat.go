@@ -63,15 +63,17 @@ func chatTextSize(event drivers.Event) int {
 }
 
 type chatSession struct {
-	ID        string   `json:"id"`
-	ProjectID string   `json:"projectId"`
-	Directory string   `json:"directory"`
-	Agent     string   `json:"agent"`
-	AgentName string   `json:"agentName"`
-	Branch    string   `json:"branch,omitempty"`
-	Isolated  bool     `json:"isolated,omitempty"`
-	Running   bool     `json:"running"`
-	WorkItem  WorkItem `json:"workItem,omitzero"`
+	ID        string `json:"id"`
+	ProjectID string `json:"projectId"`
+	Directory string `json:"directory"`
+	Agent     string `json:"agent"`
+	AgentName string `json:"agentName"`
+	Branch    string `json:"branch,omitempty"`
+	Isolated  bool   `json:"isolated,omitempty"`
+	Running   bool   `json:"running"`
+	// Activity is working, blocked (waiting for the person) or idle. Empty when closed.
+	Activity string   `json:"activity,omitempty"`
+	WorkItem WorkItem `json:"workItem,omitzero"`
 }
 
 type chatOutput struct {
@@ -86,7 +88,8 @@ type chatOutput struct {
 	Details *drivers.SessionDetails `json:"details,omitempty"`
 	Rules   *ChatRules              `json:"rules,omitempty"`
 	// ReadOnly reports the permission level the person chose in this chat.
-	ReadOnly bool `json:"readOnly"`
+	ReadOnly bool   `json:"readOnly"`
+	Activity string `json:"activity,omitempty"`
 	// PermissionLevels lists what this chat's agent lets the person choose.
 	// Empty means the agent cannot edit, so there is nothing to choose.
 	PermissionLevels []string `json:"permissionLevels,omitempty"`
@@ -130,7 +133,9 @@ func (m *Manager) listChats(project string) []chatSession {
 			continue
 		}
 		c.mu.Lock()
-		out = append(out, c.metadata(c.running))
+		meta := c.metadata(c.running)
+		meta.Activity = c.activity()
+		out = append(out, meta)
 		c.mu.Unlock()
 	}
 	slices.SortFunc(out, func(a, b chatSession) int { return strings.Compare(a.ID, b.ID) })
@@ -435,7 +440,7 @@ func (c *chat) output(after uint64) (chatOutput, error) {
 		}
 	}
 	return chatOutput{ID: c.id, Events: append([]chatEvent{}, c.events[offset:end]...),
-		Pending: c.pending, Running: c.running, Busy: c.busy, HasMore: end < uint64(len(c.events)), Dropped: dropped, Details: details, Rules: c.rules, ReadOnly: c.readOnly, PermissionLevels: c.permissionLevels()}, nil
+		Pending: c.pending, Running: c.running, Busy: c.busy, HasMore: end < uint64(len(c.events)), Dropped: dropped, Details: details, Rules: c.rules, ReadOnly: c.readOnly, Activity: c.activity(), PermissionLevels: c.permissionLevels()}, nil
 }
 
 // haltChat ends the chat's process but keeps it listed (not running).

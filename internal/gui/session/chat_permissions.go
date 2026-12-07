@@ -42,3 +42,18 @@ func (c *chat) permissionLevels() []string {
 	}
 	return nil
 }
+
+// activity summarises what the chat is doing. The caller holds c.mu.
+// "blocked" means the agent waits for a decision only the person can give.
+func (c *chat) activity() string {
+	switch {
+	case !c.running:
+		return ""
+	case c.pending != nil:
+		return "blocked"
+	case c.busy:
+		return "working"
+	default:
+		return "idle"
+	}
+}

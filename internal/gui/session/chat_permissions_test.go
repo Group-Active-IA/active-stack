@@ -52,3 +52,21 @@ func TestPermissionLevelsDependOnTheAgent(t *testing.T) {
 		t.Fatalf("conversation-only agent = %v", got)
 	}
 }
+
+func TestActivityReflectsWhoIsWaitingForWhom(t *testing.T) {
+	cases := []struct {
+		name string
+		chat *chat
+		want string
+	}{
+		{"closed", &chat{}, ""},
+		{"idle", &chat{running: true}, "idle"},
+		{"working", &chat{running: true, busy: true}, "working"},
+		{"blocked", &chat{running: true, busy: true, pending: &pendingChatApproval{}}, "blocked"},
+	}
+	for _, tc := range cases {
+		if got := tc.chat.activity(); got != tc.want {
+			t.Fatalf("%s = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
