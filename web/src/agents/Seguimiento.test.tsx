@@ -1,0 +1,24 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, expect, it } from "vitest";
+import { ProveedorIdioma } from "../i18n/idioma";
+import { Seguimiento } from "./Seguimiento";
+
+afterEach(cleanup);
+const montar = (ui: React.ReactElement) => render(<ProveedorIdioma inicial="es">{ui}</ProveedorIdioma>);
+
+it("muestra las tareas del agente con su estado y el costo como estimado", () => {
+  montar(<Seguimiento agente="claude" costo={0.0421} tareas={[{text: "Leer el contrato", status: "completed"}, {text: "Redactar", status: "in_progress"}]} />);
+  expect(screen.getByText("Leer el contrato")).toBeDefined();
+  expect(screen.getByText("En curso")).toBeDefined();
+  expect(screen.getByText(/0,04|0\.04/)).toBeDefined();
+  expect(screen.getByText(/no es un cobro/)).toBeDefined();
+});
+
+it("dice por qué falta el dato en lugar de inventarlo", () => {
+  montar(<Seguimiento agente="codex" />);
+  expect(screen.getAllByText("Este agente no informa este dato.").length).toBe(2);
+  cleanup();
+  montar(<Seguimiento agente="claude" />);
+  expect(screen.getByText("El agente todavía no armó una lista de tareas.")).toBeDefined();
+  expect(screen.getByText("Se informa al terminar el primer turno.")).toBeDefined();
+});

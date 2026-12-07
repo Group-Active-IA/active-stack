@@ -47,6 +47,9 @@ export interface ComandoChat { name: string; kind: "skill" | "command"; stack: b
 
 export type NivelPermiso = string;
 
+/** Una línea de la lista de tareas del propio agente. */
+export interface TareaChat { text: string; status: "pending" | "in_progress" | "completed"; }
+
 interface Frame {
   id: string;
   events: EventoChat[];
@@ -59,6 +62,8 @@ interface Frame {
   rules?: ReglasChat;
   readOnly?: boolean;
   permissionMode?: string;
+  todos?: TareaChat[];
+  costUsd?: number;
   commands?: ComandoChat[];
   permissionLevels?: NivelPermiso[];
   session?: Omit<SesionChat, "kind">;

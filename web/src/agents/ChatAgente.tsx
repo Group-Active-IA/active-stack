@@ -12,12 +12,13 @@ import { comandosFiltrados, MenuComandos } from "./MenuComandos";
 import { conAdjuntos, leerAdjunto, type Adjunto, type MotivoRechazo } from "./adjuntos";
 import { SelectorPermisos } from "./SelectorPermisos";
 import { Aviso, Boton, Campo, EstadoCarga, Icono } from "../ui";
-import { chatAPI, type ComandoChat, type NivelPermiso, type SolicitudPendiente, type DetallesChat, type EventoChat, type PerfilChat, type ReglasChat, type SesionChat } from "./chatApi";
+import { chatAPI, type ComandoChat, type NivelPermiso, type SolicitudPendiente, type DetallesChat, type EventoChat, type PerfilChat, type ReglasChat, type SesionChat, type TareaChat } from "./chatApi";
 import { useModo } from "../shell/modo";
 import { SelectorModo } from "../shell/SelectorModo";
 import type { ClaveTexto } from "../i18n/es";
 import { Transcripciones } from "./Transcripciones";
 import { CambiosChat } from "./CambiosChat";
+import { Seguimiento } from "./Seguimiento";
 import { TarjetaSegura } from "./TarjetaSegura";
 import styles from "./ChatAgente.module.css";
 
@@ -84,6 +85,8 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const [ilegibles, setIlegibles] = useState(false);
   const [details, setDetails] = useState<DetallesChat>();
   const [reglas, setReglas] = useState<ReglasChat>();
+  const [tareas, setTareas] = useState<TareaChat[]>();
+  const [costo, setCosto] = useState<number>();
   const [datosVisible, setDatosVisible] = useState(true);
   const canEdit = perfil?.approvals && perfil.diff;
   const revisarPermiso = canEdit && !desconectado && approval;
@@ -132,6 +135,8 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
         setApproval(next.pending);
         setDetails(next.details);
         setReglas(next.rules);
+        setTareas(next.todos);
+        setCosto(next.costUsd);
         if (next.dropped) setDropped(true);
         setDesconectado(false);
         if (next.hasMore) timer = setTimeout(() => void poll(), 0);
@@ -366,7 +371,9 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
       { id: "conversacion", titulo: t("chat.conversacion"), contenido: conversacion, ancho: 8 },
       { id: "sesion", titulo: t("panelSesion.panel"), contenido: detallesSesion, ancho: 4,
         ocultable: true, siempreVisible: Boolean(revisarPermiso) },
-      ...(modo === "detallado" ? [{ id: "cambios", titulo: t("cambios.titulo"), ancho: 4, ocultable: true,
+      ...(modo === "detallado" ? [{ id: "seguimiento", titulo: t("seguimiento.titulo"), ancho: 4, ocultable: true,
+        contenido: <Seguimiento agente={sesion.agent} tareas={tareas} costo={costo} /> },
+        { id: "cambios", titulo: t("cambios.titulo"), ancho: 4, ocultable: true,
         contenido: <CambiosChat projectId={projectId} id={id} trabajando={busy} /> },
         ...(sesion.agent === "claude" ? [{ id: "transcripciones", titulo: t("transcripciones.titulo"), ancho: 4, ocultable: true,
           contenido: <Transcripciones projectId={projectId} /> }] : [])] : []),
