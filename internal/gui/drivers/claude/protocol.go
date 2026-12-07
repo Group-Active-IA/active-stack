@@ -82,6 +82,8 @@ type approval struct {
 	id      string
 	input   json.RawMessage
 	expires time.Time
+	// questions is set when the agent asked the person something.
+	questions []drivers.Question
 }
 
 func controlResponse(id string, decision drivers.Decision, input json.RawMessage) any {
@@ -97,9 +99,23 @@ func controlResponse(id string, decision drivers.Decision, input json.RawMessage
 }
 
 func (p *protocolState) resolve(s *conversation, d drivers.Decision) error {
+	return p.resolveWith(s, d, nil)
+}
+
+// resolveWith answers the pending request. For a question, answers are the
+// person's replies keyed by question text, merged into the original input.
+func (p *protocolState) resolveWith(s *conversation, d drivers.Decision, answers map[string]string) error {
 	a := p.pending
 	p.pending = nil
-	if err := s.enqueue(controlResponse(a.id, d, a.input)); err != nil {
+	input := a.input
+	if d == drivers.Allow && a.questions != nil {
+		merged, err := json.Marshal(map[string]any{"questions": a.questions, "answers": answers})
+		if err != nil {
+			return drivers.ErrInvalid
+		}
+		input = merged
+	}
+	if err := s.enqueue(controlResponse(a.id, d, input)); err != nil {
 		return err
 	}
 	s.emit(drivers.Event{Type: "approval.resolved", RequestID: a.id, Decision: d})
@@ -120,6 +136,15 @@ func (p *protocolState) handle(s *conversation, a action) error {
 		p.expire(s)
 		if p.pending == nil || a.requestID != p.pending.id {
 			return drivers.ErrRequestGone
+		}
+		if a.answers != nil {
+			if p.pending.questions == nil || !validAnswers(p.pending.questions, a.answers) {
+				return drivers.ErrInvalid
+			}
+			return p.resolveWith(s, drivers.Allow, a.answers)
+		}
+		if p.pending.questions != nil && a.decision == drivers.Allow {
+			return drivers.ErrInvalid // a question is answered, not approved
 		}
 		return p.resolve(s, a.decision)
 	}
@@ -208,13 +233,24 @@ func (p *protocolState) permission(s *conversation, e wireEvent) bool {
 	if !ok || p.pending != nil {
 		return s.enqueue(controlResponse(e.RequestID, drivers.Deny, nil)) == nil
 	}
-	p.pending = &approval{e.RequestID, e.Request.Input, time.Now().Add(s.approvalTTL)}
+	p.pending = &approval{id: e.RequestID, input: e.Request.Input, expires: time.Now().Add(s.approvalTTL), questions: request.Questions}
+	if request.Kind == drivers.KindQuestion {
+		p.pending.expires = time.Now().Add(s.approvalTTL * drivers.QuestionTTLFactor)
+	}
 	return s.emit(drivers.Event{Type: "approval.requested", Approval: &request})
 }
 
 func reviewableApproval(dir string, e wireEvent) (drivers.Approval, bool) {
 	if e.Request.Subtype != "can_use_tool" || len(e.Request.Input) > 32<<10 {
 		return drivers.Approval{}, false
+	}
+	switch tool := e.Request.Tool; {
+	case tool == "AskUserQuestion":
+		return questionApproval(e)
+	case strings.HasPrefix(tool, "mcp__"):
+		// Only tools of the MCP servers the person has configured; a Read or any
+		// built-in tool outside the profile is still refused below.
+		return toolApproval(e)
 	}
 	var input struct {
 		Path       string `json:"file_path"`

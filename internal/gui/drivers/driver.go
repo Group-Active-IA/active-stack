@@ -107,7 +107,43 @@ const (
 	EditFile   FileOperation = "edit"
 )
 
+// Approval kinds. An empty kind is a file change (Before/After diff).
+const (
+	KindFile     = ""
+	KindQuestion = "question"
+	KindTool     = "tool"
+)
+
+// QuestionTTLFactor stretches the approval time limit for questions: a person
+// needs longer to answer than to accept a diff.
+const QuestionTTLFactor = 13
+
+// Question is one multiple-choice question the agent asks the person.
+type Question struct {
+	Question    string           `json:"question"`
+	Header      string           `json:"header,omitempty"`
+	MultiSelect bool             `json:"multiSelect,omitempty"`
+	Options     []QuestionOption `json:"options"`
+}
+
+type QuestionOption struct {
+	Label       string `json:"label"`
+	Description string `json:"description,omitempty"`
+}
+
+// AnswerSession is implemented by sessions that can pass the person's answers
+// to a question back to the agent.
+type AnswerSession interface {
+	Answer(ctx context.Context, id string, answers map[string]string) error
+}
+
 type Approval struct {
+	// Kind is KindFile (default), KindQuestion or KindTool.
+	Kind string `json:"kind,omitempty"`
+	// Questions is set for KindQuestion.
+	Questions []Question `json:"questions,omitempty"`
+	// Input is the tool's parameters, as compact JSON, for KindTool.
+	Input     string        `json:"input,omitempty"`
 	ID        string        `json:"id"`
 	Operation FileOperation `json:"operation"`
 	Tool      string        `json:"tool"`

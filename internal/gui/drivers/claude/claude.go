@@ -62,8 +62,7 @@ func editSettings(personalDeny []string) string {
 func arguments(edit bool, model string, personalDeny []string, read bool) []string {
 	args := []string{
 		"--print", "--verbose", "--input-format", "stream-json", "--output-format", "stream-json",
-		"--no-session-persistence", "--setting-sources", "user,project", "--strict-mcp-config",
-		"--mcp-config", `{"mcpServers":{}}`,
+		"--no-session-persistence", "--setting-sources", "user,project",
 	}
 	if edit {
 		tools := "Edit,Write"
@@ -71,6 +70,8 @@ func arguments(edit bool, model string, personalDeny []string, read bool) []stri
 			// Glob only lists file names (never contents) and is offered together with Read.
 			tools += ",Read,Glob"
 		}
+		// AskUserQuestion only shows the person a multiple-choice question.
+		tools += ",AskUserQuestion"
 		args = append(args, "--permission-mode", "default", "--tools", tools, "--permission-prompt-tool", "stdio",
 			"--settings", editSettings(personalDeny), "--allow-dangerously-skip-permissions")
 	} else {
@@ -207,6 +208,7 @@ type conversation struct {
 }
 
 type action struct {
+	answers   map[string]string
 	text      string
 	requestID string
 	decision  drivers.Decision

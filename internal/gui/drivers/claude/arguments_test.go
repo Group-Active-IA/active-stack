@@ -42,7 +42,7 @@ func parseSettings(t *testing.T, args []string) inlineSettings {
 
 func TestEditProfileOffersReadWithSecretDenyRules(t *testing.T) {
 	args := arguments(true, "", nil, true)
-	if got := flagValue(t, args, "--tools"); got != "Edit,Write,Read,Glob" {
+	if got := flagValue(t, args, "--tools"); got != "Edit,Write,Read,Glob,AskUserQuestion" {
 		t.Fatalf("tools = %q", got)
 	}
 	if got := flagValue(t, args, "--permission-mode"); got != "default" {
@@ -81,7 +81,7 @@ func TestPersonalReadDenialsJoinTheFixedList(t *testing.T) {
 
 func TestReadIsNotOfferedWhenPersonalDenialsCannotBeLoaded(t *testing.T) {
 	args := arguments(true, "", nil, false)
-	if got := flagValue(t, args, "--tools"); got != "Edit,Write" {
+	if got := flagValue(t, args, "--tools"); got != "Edit,Write,AskUserQuestion" {
 		t.Fatalf("tools = %q", got)
 	}
 }
@@ -262,7 +262,7 @@ func TestRulesFileIsAppendedOnlyThroughTheDedicatedFlag(t *testing.T) {
 			t.Fatal("rules flag must be added by Start, only when a file exists")
 		}
 	}
-	for _, flag := range []string{"--setting-sources", "--strict-mcp-config"} {
+	for _, flag := range []string{"--setting-sources"} {
 		if !slices.Contains(args, flag) {
 			t.Fatalf("isolation flag %s must stay", flag)
 		}

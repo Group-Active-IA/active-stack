@@ -81,7 +81,7 @@ func (c *conversation) Decide(ctx context.Context, id string, decision drivers.D
 	}
 	if decision == drivers.Allow {
 		preview, ok := reviewableChange(c.dir, p.change, p.id)
-		if !ok || preview != p.preview {
+		if !ok || !sameFileApproval(preview, p.preview) {
 			_ = c.resolve(drivers.Deny)
 			return drivers.ErrRequestGone
 		}
@@ -287,3 +287,8 @@ func (c *conversation) handleRequest(msg rpcMessage, n notification) {
 
 // maxReply is the largest agent reply kept whole; a longer one is cut with an ellipsis.
 const maxReply = 256 << 10
+
+// sameFileApproval compares the parts of a file approval the person reviewed.
+func sameFileApproval(a, b drivers.Approval) bool {
+	return a.ID == b.ID && a.Operation == b.Operation && a.Tool == b.Tool && a.Path == b.Path && a.Before == b.Before && a.After == b.After
+}

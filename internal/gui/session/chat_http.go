@@ -11,19 +11,20 @@ import (
 )
 
 type chatInput struct {
-	Project     string           `json:"projectId"`
-	Agent       string           `json:"agent"`
-	Directory   DirectoryChoice  `json:"directoryChoice"`
-	AllowShared bool             `json:"allowShared"`
-	WorkItem    *WorkItem        `json:"workItem"`
-	Model       string           `json:"model"`
-	Effort      string           `json:"effort"`
-	ID          string           `json:"id"`
-	Text        string           `json:"text"`
-	RequestID   string           `json:"requestId"`
-	Decision    drivers.Decision `json:"decision"`
-	Level       string           `json:"level"`
-	Confirm     bool             `json:"confirm"`
+	Project     string            `json:"projectId"`
+	Agent       string            `json:"agent"`
+	Directory   DirectoryChoice   `json:"directoryChoice"`
+	AllowShared bool              `json:"allowShared"`
+	WorkItem    *WorkItem         `json:"workItem"`
+	Model       string            `json:"model"`
+	Effort      string            `json:"effort"`
+	ID          string            `json:"id"`
+	Text        string            `json:"text"`
+	RequestID   string            `json:"requestId"`
+	Decision    drivers.Decision  `json:"decision"`
+	Level       string            `json:"level"`
+	Confirm     bool              `json:"confirm"`
+	Answers     map[string]string `json:"answers"`
 }
 
 // ServeChat is exposed by the authenticated loopback router only.
@@ -112,7 +113,11 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 			case "/api/v1/chat/send":
 				err = c.session.Send(r.Context(), drivers.Message{Text: input.Text})
 			case "/api/v1/chat/decision":
-				err = c.decide(r.Context(), input.RequestID, input.Decision)
+				if len(input.Answers) > 0 {
+					err = c.answer(r.Context(), input.RequestID, input.Answers)
+				} else {
+					err = c.decide(r.Context(), input.RequestID, input.Decision)
+				}
 			case "/api/v1/chat/config":
 				err = m.configureChat(r.Context(), c, drivers.ModelSelection{Model: input.Model, Effort: input.Effort})
 			case "/api/v1/chat/permissions":
