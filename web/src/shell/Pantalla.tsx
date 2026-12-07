@@ -13,6 +13,7 @@ import { ModelosFase } from "../screens/ModelosFase";
 import { OperacionesMaquina } from "../screens/OperacionesMaquina";
 import { ListaProyectos, RegistroProyectos } from "../screens/RegistroProyectos";
 import { SesionesTerminal } from "../screens/SesionesTerminal";
+import { RielFases } from "../screens/RielFases";
 import { FundacionResumen } from "../screens/FundacionResumen";
 import { Trabajo } from "../screens/Trabajo";
 import { UsoAgentes } from "../screens/UsoAgentes";
@@ -98,6 +99,7 @@ export function Pantalla({ actual, ruta, contexto }: { actual: string; ruta?: Ru
       <h1 ref={titulo} tabIndex={-1}>{nombrePantalla}</h1>
       {proyecto && <p className={estilos.carpeta + " " + identidad.carpeta}>{proyecto.path}</p>}
     </header>
+    {proyecto && (ruta.ruta === "resumen" || ruta.ruta === "sesiones") && <RielFases key={proyecto.id} projectId={proyecto.id} />}
     {proyecto ? pantallaProyecto(ruta.ruta, proyecto, actual) : <ProyectoPendiente {...contexto} />}
   </>;
 

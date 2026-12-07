@@ -276,6 +276,7 @@ export const en: Diccionario = {
   "tema.etiqueta": "Theme",
   "tema.claro": "Light",
   "tema.oscuro": "Dark",
+  "riel.titulo": "Project journey",
   "chat.perdidos": "Part of the earlier conversation is no longer available.",
   "chat.permiso": "Review pending permission",
   "chat.vacio": "There are no messages yet.",

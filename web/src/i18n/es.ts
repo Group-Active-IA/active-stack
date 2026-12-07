@@ -274,6 +274,7 @@ export const es = {
   "tema.etiqueta": "Tema",
   "tema.claro": "Claro",
   "tema.oscuro": "Oscuro",
+  "riel.titulo": "Recorrido del proyecto",
   "chat.perdidos": "Parte del historial anterior ya no está disponible.",
   "chat.permiso": "Revisar permiso pendiente",
   "chat.vacio": "Todavía no hay mensajes.",
