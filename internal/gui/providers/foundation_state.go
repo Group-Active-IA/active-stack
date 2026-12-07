@@ -175,6 +175,7 @@ func (f *Foundation) applyFoundationState(root *os.Root, view *FoundationView, i
 		phase := &view.Phases[i]
 		record := records[phase.ID]
 		phase.Variant = record.Variant
+		phase.Planned = phase.Required || inPlan[phase.ID] || phase.Status != "unrecorded"
 		phase.Artifacts = defaultArtifacts(root, phase.ID)
 		if len(record.Outputs) != 0 {
 			phase.Artifacts = recordedArtifacts(root, record.Outputs)

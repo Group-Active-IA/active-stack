@@ -6,13 +6,14 @@ import { Boton, Icono, Insignia } from "../ui";
 import type { Tono } from "../ui";
 import estilos from "./RielFases.module.css";
 
-interface Fase { id: string; display?: string; required?: boolean }
+interface Fase { id: string; display?: string; required?: boolean; planned?: boolean }
 interface Vista { status: string; phases?: Fase[] }
 interface Ficha { mode?: string }
 
 const TONO: Record<string, Tono> = { present: "ok", failed: "error", blocked: "atencion", unsupported: "atencion", in_progress: "info" };
-// Una fase está resuelta si está hecha o se decidió omitirla a propósito.
-const resuelta = (fase: Fase) => fase.display === "present" || fase.display === "skipped";
+// Una fase está resuelta si está hecha, o si es opcional y se decidió omitirla a propósito.
+// Las fases centrales (obligatorias) no se resuelven omitiéndolas.
+const resuelta = (fase: Fase) => fase.display === "present" || (fase.display === "skipped" && fase.required === false);
 const PASOS_OPSX = ["explore", "propose", "apply", "verify", "archive"] as const;
 
 /**
@@ -43,7 +44,10 @@ export function RielFases({ projectId, enviar = fetch }: { projectId: string; en
     return () => control.abort();
   }, [projectId, enviar]);
 
-  const fases = vista?.status === "available" ? vista.phases ?? [] : [];
+  const todas = vista?.status === "available" ? vista.phases ?? [] : [];
+  // El plan es a medida: las opcionales que el plan deja afuera no cuentan ni bloquean el cierre.
+  const fases = todas.filter(f => f.planned !== false);
+  const fuera = todas.length - fases.length;
   const completa = fases.length > 0 && fases.every(resuelta);
 
   // Con la fundación completa se cuentan los trabajos por modo, si el proyecto los tiene en su roadmap.
@@ -115,6 +119,7 @@ export function RielFases({ projectId, enviar = fetch }: { projectId: string; en
     </> : <>
       <p className={estilos.resumen}>{t("riel.resumen", String(hechas), String(fases.length))}</p>
       {lista}
+      {fuera > 0 && <p className={estilos.opcional}>{t("riel.fueraDelPlan", String(fuera))}</p>}
     </>}
   </nav>;
 }

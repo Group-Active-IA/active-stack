@@ -55,9 +55,34 @@ it("mientras se arma, cada fase dice qué hace y el resumen cuenta cuántas est�
   expect(within(riel).queryByText("Fundación completada")).toBeNull();
 });
 
-it("con una fase omitida a propósito la fundación cuenta como completa", async () => {
-  montar({status: "available", phases: [{id: "discovery", display: "present"}, {id: "kb", display: "skipped"}]});
+it("con una fase opcional omitida a propósito la fundación cuenta como completa", async () => {
+  montar({status: "available", phases: [{id: "kb", display: "present", required: true}, {id: "discovery", display: "skipped", required: false}]});
   expect(await screen.findByText("Fundación completada")).toBeDefined();
+});
+
+it("una fase central omitida no completa la fundación", async () => {
+  montar({status: "available", phases: [{id: "kb", display: "skipped", required: true}]});
+  await screen.findByRole("navigation", {name: "Recorrido del proyecto"});
+  expect(screen.queryByText("Fundación completada")).toBeNull();
+});
+
+it("las opcionales fuera del plan no bloquean el cierre y se avisa cuántas son", async () => {
+  montar({status: "available", phases: [
+    {id: "kb", display: "present", required: true, planned: true},
+    {id: "find-skill", display: "missing", required: false, planned: false},
+    {id: "registry", display: "missing", required: false, planned: false},
+  ]});
+  expect(await screen.findByText("Fundación completada")).toBeDefined();
+});
+
+it("mientras se arma, cuenta solo las fases del plan y avisa las que quedaron afuera", async () => {
+  montar({status: "available", phases: [
+    {id: "kb", display: "in_progress", required: true, planned: true},
+    {id: "find-skill", display: "missing", required: false, planned: false},
+  ]});
+  const riel = await screen.findByRole("navigation", {name: "Recorrido del proyecto"});
+  expect(within(riel).getByText("Fundación: 0 de 1 fases listas. Se arma en este orden.")).toBeDefined();
+  expect(within(riel).getByText(/1 fase opcional quedó fuera del plan/)).toBeDefined();
 });
 
 it("avisa qué fases son opcionales y cuenta las omitidas como resueltas", async () => {

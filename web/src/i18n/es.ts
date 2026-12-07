@@ -248,6 +248,7 @@ export const es = {
   "chat.chipEsfuerzo": "Esfuerzo",
   "chat.chipModelo": "Modelo",
   "riel.opcional": "Opcional: se puede omitir.",
+  "riel.fueraDelPlan": (n: string) => `${n} ${n === "1" ? "fase opcional quedó" : "fases opcionales quedaron"} fuera del plan. Se pueden sumar después.`,
   "chat.placeholderMaqueta": "Escribí tu mensaje · Enter envía · / comandos · arrastrá archivos acá",
   "chat.permisos.nota": "Estos son los modos reales del agente. Cada agente muestra los suyos.",
   "chat.permisos.desc.manual": "Te muestro cada cambio y vos decidís.",
