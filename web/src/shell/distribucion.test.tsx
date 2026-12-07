@@ -13,11 +13,18 @@ afterEach(() => {
 });
 
 describe("distribución", () => {
-  it("tiene un solo main, una navegación con nombre y el selector de idioma", () => {
+  it("tiene un solo main, una navegación con nombre y las preferencias en un solo botón", () => {
     render(<App />);
     expect(screen.getAllByRole("main")).toHaveLength(1);
     expect(screen.getByRole("navigation", { name: "Navegación principal" })).toBeDefined();
-    expect(screen.getByRole("group", { name: "Idioma" })).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Preferencias" }));
+    const preferencias = within(screen.getByRole("dialog", { name: "Preferencias" }));
+    expect(preferencias.getByRole("group", { name: "Idioma" })).toBeDefined();
+    expect(preferencias.getByRole("group", { name: "Tema" })).toBeDefined();
+    expect(preferencias.getByRole("group", { name: "Nivel de detalle" })).toBeDefined();
+    fireEvent.keyDown(preferencias.getByRole("group", { name: "Idioma" }), { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Preferencias" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Preferencias" }));
     expect(screen.getByText("Solo en esta máquina")).toBeDefined();
     expect(screen.getByText("Active Stack")).toBeDefined();
     expect(screen.getByText("Panel local")).toBeDefined();

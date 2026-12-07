@@ -67,8 +67,10 @@
   display: none;
 }
 
+.preferencias { margin-top: auto; }
+
 .local {
-  margin-top: auto;
+  margin-top: 0;
   font-size: var(--as-text-sm);
   color: var(--as-color-side-muted);
   display: grid;
@@ -90,10 +92,6 @@
   height: var(--as-space-2);
   border-radius: var(--as-radius-pill);
   background: var(--as-color-ok-dot);
-}
-
-.idioma {
-  --as-focus-gap: var(--as-color-surface);
 }
 
 .principal {
@@ -136,9 +134,13 @@
     justify-content: center;
   }
 
-  .compacta .idioma [role="group"] {
-    flex-direction: column;
-    padding-inline: var(--as-space-1);
+  .compacta .preferencias [data-texto-pref] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 
@@ -159,11 +161,6 @@
   .lateral > .menu {
     display: inline-flex;
     margin-inline-start: auto;
-  }
-
-  .idioma button {
-    min-width: var(--as-size-touch);
-    min-height: var(--as-size-touch);
   }
 
   .cabeceraLateral > .controlBarra {

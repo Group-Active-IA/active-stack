@@ -9,9 +9,7 @@ import estilos from "./Distribucion.module.css";
 import { NOMBRE_MARCA } from "./marca";
 import { PaletaComandos } from "./PaletaComandos";
 import { Navegacion } from "./Navegacion";
-import { SelectorIdioma } from "./SelectorIdioma";
-import { SelectorModo } from "./SelectorModo";
-import { SelectorTema } from "./SelectorTema";
+import { PreferenciasMenu } from "./PreferenciasMenu";
 
 export function Distribucion({ actual, ruta, proyecto, children }: { actual: string; ruta?: Ruta; proyecto: Proyecto | null; children: ReactNode }) {
   const { t } = useIdioma();
@@ -70,12 +68,8 @@ export function Distribucion({ actual, ruta, proyecto, children }: { actual: str
         >
           {t("nav.menu")}
         </Boton>
-        <div className={estilos.idioma}>
-          <SelectorIdioma />
-          {!proyecto && <SelectorModo />}
-          <SelectorTema />
-        </div>
         <Navegacion actual={ruta} proyecto={proyecto} id={idNav} abierta={abierto} compacta={compacta} alSeleccionar={seleccionarRuta} />
+        <div className={estilos.preferencias}><PreferenciasMenu /></div>
         <div className={estilos.local} title={t("nav.local")}>
           <span className={estilos.punto} aria-hidden="true" />
           <span className={estilos.textoLocal}>{t("nav.local")}</span>

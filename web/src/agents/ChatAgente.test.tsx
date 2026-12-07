@@ -269,3 +269,18 @@ it("adjunta archivos de texto con aviso, rechaza los secretos y envía su conten
   expect(texto).toContain("contenido del plan");
   expect(texto).not.toContain("CLAVE=1");
 });
+
+it("deja cambiar entre calmo y detallado sin salir de la sesión", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({events: [], running: true, dropped: false})));
+  render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+    perfil={{chat: true, approvals: true, diff: true}}
+    sesion={{kind: "chat", id: "chat", projectId: "project", agent: "claude", agentName: "Claude",
+      directory: "/project", running: true}}
+    onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+  await screen.findByRole("textbox", {name: "Mensaje"});
+  const grupo = screen.getByRole("group", {name: "Nivel de detalle"});
+  fireEvent.click(within(grupo).getByRole("button", {name: "Detallado"}));
+  expect(within(grupo).getByRole("button", {name: "Detallado"}).getAttribute("aria-pressed")).toBe("true");
+  expect(document.documentElement.dataset.modo).toBe("detallado");
+  fireEvent.click(within(grupo).getByRole("button", {name: "Calmo"}));
+});

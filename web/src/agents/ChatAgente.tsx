@@ -13,6 +13,7 @@ import { SelectorPermisos } from "./SelectorPermisos";
 import { Aviso, Boton, Campo, EstadoCarga, Icono } from "../ui";
 import { chatAPI, type ComandoChat, type NivelPermiso, type DetallesChat, type EventoChat, type PerfilChat, type ReglasChat, type SesionChat } from "./chatApi";
 import { useModo } from "../shell/modo";
+import { SelectorModo } from "../shell/SelectorModo";
 import type { ClaveTexto } from "../i18n/es";
 import { Transcripciones } from "./Transcripciones";
 import { CambiosChat } from "./CambiosChat";
@@ -326,6 +327,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
             disabled={desconectado || !message.trim()}>{t("chat.envio")}</Boton>}
         {niveles.length > 1 && <SelectorPermisos projectId={projectId} id={id} niveles={niveles} actual={nivelActual}
           bloqueado={desconectado} alCambiar={setNivelActual} alFallar={() => setError("errorPermisos")} />}
+        <SelectorModo />
         <SelectorModeloChat projectId={projectId} id={id} agente={sesion.agent} detalles={details} opciones={opciones} bloqueado={desconectado} />
         <p className={styles.meta} id={ayudaId}>{t("chat.teclado")}</p>
         {revisarPermiso ? <div className={styles.pending}>
