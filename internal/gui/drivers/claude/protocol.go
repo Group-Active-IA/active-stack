@@ -28,8 +28,10 @@ type wireEvent struct {
 		Content contentParts `json:"content"`
 	} `json:"message"`
 	Usage *struct {
-		Input  *int64 `json:"input_tokens"`
-		Output *int64 `json:"output_tokens"`
+		Input      *int64 `json:"input_tokens"`
+		Output     *int64 `json:"output_tokens"`
+		CacheRead  *int64 `json:"cache_read_input_tokens"`
+		CacheWrite *int64 `json:"cache_creation_input_tokens"`
 	} `json:"usage"`
 }
 
@@ -176,6 +178,7 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 		if e.Usage != nil {
 			s.emit(drivers.Event{Type: "usage.reported", Usage: &drivers.Usage{
 				InputTokens: e.Usage.Input, OutputTokens: e.Usage.Output,
+				CachedInputTokens: e.Usage.CacheRead, CacheWriteInputTokens: e.Usage.CacheWrite,
 			}})
 		}
 		if e.IsError || e.Subtype != "success" {

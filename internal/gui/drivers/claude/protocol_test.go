@@ -253,3 +253,17 @@ func TestAssistantToolAndThinkingPartsBecomeContentFreeEvents(t *testing.T) {
 		t.Fatalf("events = %+v %+v", think, tool)
 	}
 }
+
+func TestResultUsageCarriesCacheTokensWhenTheCLISendsThem(t *testing.T) {
+	s := &conversation{events: make(chan drivers.Event, 8), cancel: func() {}}
+	p := protocolState{seen: map[string]bool{}, turn: true}
+	var e wireEvent
+	if err := json.Unmarshal([]byte(`{"type":"result","subtype":"success","usage":{"input_tokens":3,"output_tokens":4,"cache_read_input_tokens":100}}`), &e); err != nil {
+		t.Fatal(err)
+	}
+	p.decode(s, e)
+	usage := (<-s.events).Usage
+	if usage == nil || usage.CachedInputTokens == nil || *usage.CachedInputTokens != 100 || usage.CacheWriteInputTokens != nil {
+		t.Fatalf("usage = %+v", usage)
+	}
+}

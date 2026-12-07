@@ -6,7 +6,7 @@ Solo lo verificado en el código del driver. «No informado» = el driver no lo 
 |---|---|---|---|---|
 | Mensajes usuario / agente | sí | sí | sí | `user.message`, `assistant.completed` |
 | Tokens de entrada y salida | sí (si el CLI los envía) | sí | no informado | `usage.reported` (`protocol.go`) |
-| Tokens en caché | no informado | sí | no informado | `Usage.CachedInputTokens` |
+| Tokens en caché | sí (si el CLI los envía) | sí | no informado | `Usage.CachedInputTokens` |
 | Modelo y esfuerzo | sí (selección) | sí | no informado | `DetallesChat` |
 | Herramienta usada y archivo | sí | no informado | no informado | `tool.used` |
 | Razonamiento (solo que ocurrió) | sí | no informado | no informado | `thinking` |
