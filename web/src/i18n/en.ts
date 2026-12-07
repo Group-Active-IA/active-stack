@@ -264,6 +264,8 @@ export const en: Diccionario = {
   "chat.tier.balanceado": "Balanced: allows safe actions, asks for the rest",
   "chat.tier.bypass": "No prompts",
   "chat.sinPdf": "For the agent to read PDFs, poppler-utils (the pdftoppm tool) must be installed. Without it, a PDF may fail.",
+  "chat.cola": "Queued messages",
+  "chat.colaQuitar": "Remove from queue",
   "chat.perdidos": "Part of the earlier conversation is no longer available.",
   "chat.permiso": "Review pending permission",
   "chat.vacio": "There are no messages yet.",

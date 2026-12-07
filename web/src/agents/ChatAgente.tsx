@@ -16,6 +16,8 @@ import { CambiosChat } from "./CambiosChat";
 import { TarjetaSegura } from "./TarjetaSegura";
 import styles from "./ChatAgente.module.css";
 
+const MAX_COLA = 5;
+
 const componentesMarkdown: Components = {
   img: ({alt}) => <span>{alt}</span>,
   a: ({href, children}) => href && /^https?:\/\//i.test(href)
@@ -49,6 +51,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const [approval, setApproval] = useState<SolicitudCambio>();
   const [resultado, setResultado] = useState<DecisionCambio>();
   const modo = useModo();
+  const [cola, setCola] = useState<string[]>([]);
   const [instalado, setInstalado] = useState<string>();
   const [sinPdf, setSinPdf] = useState(false);
   const [niveles, setNiveles] = useState<NivelPermiso[]>([]);
@@ -138,18 +141,38 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
     if (visible && seguir.current && log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [events, visible]);
 
-  async function send() {
-    if (sending || busy || !message.trim() || !sesion.running || desconectado || !loaded) return;
+  async function enviarTexto(texto: string) {
     setSending(true);
     setError(undefined);
     try {
-      await chatAPI.enviar(projectId, id, message);
+      await chatAPI.enviar(projectId, id, texto);
       seguir.current = true;
-      setMessage(current => current === message ? "" : current);
+      setMessage(current => current === texto ? "" : current);
       if (initialMessage) onSendInitial();
-    } catch { setError("errorEnvio"); }
-    finally { setSending(false); }
+    } catch {
+      setError("errorEnvio");
+      setMessage(current => current || texto);
+    } finally { setSending(false); }
   }
+
+  function send() {
+    if (sending || !message.trim() || !sesion.running || desconectado || !loaded) return;
+    // Con el agente trabajando, el mensaje espera su turno en vez de perderse.
+    if (busy) {
+      if (cola.length < MAX_COLA) setCola(actual => [...actual, message]);
+      setMessage("");
+      return;
+    }
+    void enviarTexto(message);
+  }
+
+  useEffect(() => {
+    if (busy || sending || !cola.length || !loaded || !sesion.running || desconectado) return;
+    const [siguiente, ...resto] = cola;
+    setCola(resto);
+    void enviarTexto(siguiente);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [busy, sending, cola, loaded, desconectado, sesion.running]);
 
   const textoReglas = !reglas ? undefined : !reglas.present ? t("chat.reglasSin")
     : t(reglas.truncated ? "chat.reglasRecortadas" : "chat.reglasEnUso", reglas.file, String(Math.max(1, Math.round((reglas.bytes ?? 0) / 1024))));
@@ -191,7 +214,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
         </div>}
       </div>
       {loaded && !sesion.running && <p className={styles.meta} role="status">{t("chat.terminado")}</p>}
-      {loaded && sesion.running && <form className={styles.composer} onSubmit={event => {event.preventDefault(); void send();}}>
+      {loaded && sesion.running && <form className={styles.composer} onSubmit={event => {event.preventDefault(); send();}}>
         {datosVisible ? <section className={styles.datos} aria-labelledby={datosTituloId}>
           <header className={styles.datosCabecera}>
             <h3 id={datosTituloId}>{t("chat.datosTitulo")}</h3>
@@ -215,9 +238,17 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
           onKeyDown={event => {
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
               event.preventDefault();
-              void send();
+              send();
             }
           }} />
+        {cola.length > 0 && <ul className={styles.cola} aria-label={t("chat.cola")}>
+          {cola.map((texto, i) => <li key={i}>
+            <span>{texto}</span>
+            <Boton variante="fantasma" tamano="sm" icono={<Icono nombre="cerrar" />}
+              aria-label={t("chat.colaQuitar")} title={t("chat.colaQuitar")}
+              onClick={() => setCola(actual => actual.filter((_, j) => j !== i))} />
+          </li>)}
+        </ul>}
         {busy ? <Boton className={styles.send} disabled={desconectado}
           onClick={() => void chatAPI.interrumpir(projectId, id).catch(() => setError("errorInterrupcion"))}>{t("chat.detener")}</Boton>
           : <Boton className={styles.send} type="submit" variante="primario" enCurso={sending}

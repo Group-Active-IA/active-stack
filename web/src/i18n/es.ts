@@ -262,6 +262,8 @@ export const es = {
   "chat.tier.balanceado": "Balanceado: permite lo seguro y pide el resto",
   "chat.tier.bypass": "Sin pedir permisos",
   "chat.sinPdf": "Para que el agente lea PDF hace falta instalar poppler-utils (herramienta pdftoppm). Sin eso, un PDF puede fallar.",
+  "chat.cola": "Mensajes en espera",
+  "chat.colaQuitar": "Quitar de la espera",
   "chat.perdidos": "Parte del historial anterior ya no está disponible.",
   "chat.permiso": "Revisar permiso pendiente",
   "chat.vacio": "Todavía no hay mensajes.",

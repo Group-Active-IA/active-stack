@@ -156,3 +156,30 @@ it.each([
   const [, request] = fetcher.mock.calls.find(([route]) => route.endsWith("/permissions"))!;
   expect(JSON.parse(String(request?.body))).toEqual({projectId: "project", id: "chat", level: "read"});
 });
+
+it("guarda en una cola lo que se escribe mientras el agente trabaja y lo envía al terminar", async () => {
+  let ocupado = true;
+  const fetcher = vi.fn(async (route: string, _?: RequestInit) => {
+    if (route.endsWith("/send")) return new Response(null, {status: 204});
+    return Response.json({events: [], running: true, dropped: false, busy: ocupado});
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+    perfil={{chat: true, approvals: true, diff: true}}
+    sesion={{kind: "chat", id: "chat", projectId: "project", agent: "fixture", agentName: "Agente de prueba",
+      directory: "/project/isolated", running: true}}
+    onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+
+  const caja = await screen.findByRole("textbox", {name: "Mensaje"});
+  await screen.findByRole("button", {name: "Interrumpir"});
+  fireEvent.change(caja, {target: {value: "Después de esto"}});
+  fireEvent.keyDown(caja, {key: "Enter"});
+  const cola = await screen.findByRole("list", {name: "Mensajes en espera"});
+  expect(within(cola).getByText("Después de esto")).toBeDefined();
+  expect(fetcher.mock.calls.some(([route]) => route.endsWith("/send"))).toBe(false);
+
+  ocupado = false;
+  await vi.waitFor(() => expect(fetcher.mock.calls.some(([route]) => route.endsWith("/send"))).toBe(true), {timeout: 5000});
+  const [, request] = fetcher.mock.calls.find(([route]) => route.endsWith("/send"))!;
+  expect(JSON.parse(String(request?.body)).text).toBe("Después de esto");
+});
