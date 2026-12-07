@@ -299,6 +299,8 @@ export const es = {
   "adjuntos.rechazo.total": (n: string) => `Con «${n}» se pasa del máximo de 48 KB en total.`,
   "adjuntos.rechazo.cantidad": () => `Solo se pueden adjuntar 5 archivos.`,
   "adjuntos.rechazo.ilegible": (n: string) => `No se pudo leer «${n}».`,
+  "proyecto.trabajando": "Trabajando",
+  "proyecto.atencion": (n: string) => `Necesita tu atención · ${n}`,
   "chat.perdidos": "Parte del historial anterior ya no está disponible.",
   "chat.permiso": "Revisar permiso pendiente",
   "chat.vacio": "Todavía no hay mensajes.",

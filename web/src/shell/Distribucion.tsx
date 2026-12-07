@@ -72,7 +72,7 @@ export function Distribucion({ actual, ruta, proyecto, children }: { actual: str
         </Boton>
         <div className={estilos.idioma}>
           <SelectorIdioma />
-          <SelectorModo />
+          {!proyecto && <SelectorModo />}
           <SelectorTema />
         </div>
         <Navegacion actual={ruta} proyecto={proyecto} id={idNav} abierta={abierto} compacta={compacta} alSeleccionar={seleccionarRuta} />

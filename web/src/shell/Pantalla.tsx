@@ -14,12 +14,14 @@ import { OperacionesMaquina } from "../screens/OperacionesMaquina";
 import { ListaProyectos, RegistroProyectos } from "../screens/RegistroProyectos";
 import { SesionesTerminal } from "../screens/SesionesTerminal";
 import { RielFases } from "../screens/RielFases";
+import { useActividadProyecto } from "../screens/useActividadProyecto";
+import { SelectorModo } from "./SelectorModo";
 import { FundacionResumen } from "../screens/FundacionResumen";
 import { Trabajo } from "../screens/Trabajo";
 import { UsoAgentes } from "../screens/UsoAgentes";
 import { VerificacionMaquina } from "../screens/VerificacionMaquina";
 import type { Proyecto } from "../screens/proyectosApi";
-import { Aviso, Boton, EstadoCarga } from "../ui";
+import { Aviso, Boton, EstadoCarga, Insignia } from "../ui";
 import { NOMBRE_MARCA } from "./marca";
 import { NavegacionMaquina } from "./NavegacionMaquina";
 import estilos from "./Pantalla.module.css";
@@ -69,6 +71,7 @@ export function Pantalla({ actual, ruta, contexto }: { actual: string; ruta?: Ru
   const titulo = useRef<HTMLHeadingElement>(null);
   const anterior = useRef(actual);
   const proyecto = contexto.proyecto;
+  const actividad = useActividadProyecto(proyecto?.id);
   const nombrePantalla = ruta ? t(ruta.texto) : t("pantalla.noEncontrada.titulo");
 
   // El foco cambia con la ruta, salvo en la primera carga para conservar el primer Tab.
@@ -96,11 +99,20 @@ export function Pantalla({ actual, ruta, contexto }: { actual: string; ruta?: Ru
           <li>{ruta.ruta === "resumen" ? proyecto.name : <a href={"#/" + rutaProyecto(proyecto.id, "resumen")}>{proyecto.name}</a>}</li>
         </ol>
       </nav>}
-      <h1 ref={titulo} tabIndex={-1}>{nombrePantalla}</h1>
+      <div className={estilos.fila1}>
+        <h1 ref={titulo} tabIndex={-1}>{nombrePantalla}</h1>
+        {proyecto && actividad.trabajando > 0 && <Insignia tono="ok">{t("proyecto.trabajando")}</Insignia>}
+        {proyecto && actividad.esperando > 0 && <Insignia tono="atencion">{t("proyecto.atencion", String(actividad.esperando))}</Insignia>}
+        {proyecto && <span className={estilos.modo}><SelectorModo /></span>}
+      </div>
       {proyecto && <p className={estilos.carpeta + " " + identidad.carpeta}>{proyecto.path}</p>}
     </header>
-    {proyecto && (ruta.ruta === "resumen" || ruta.ruta === "sesiones") && <RielFases key={proyecto.id} projectId={proyecto.id} />}
-    {proyecto ? pantallaProyecto(ruta.ruta, proyecto, actual) : <ProyectoPendiente {...contexto} />}
+    <div className={estilos.cuerpo}>
+      {proyecto && (ruta.ruta === "resumen" || ruta.ruta === "sesiones") && <RielFases key={proyecto.id} projectId={proyecto.id} />}
+      <div className={estilos.contenido}>
+        {proyecto ? pantallaProyecto(ruta.ruta, proyecto, actual) : <ProyectoPendiente {...contexto} />}
+      </div>
+    </div>
   </>;
 
   let contenido;

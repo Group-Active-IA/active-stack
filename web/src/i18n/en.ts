@@ -301,6 +301,8 @@ export const en: Diccionario = {
   "adjuntos.rechazo.total": (n: string) => `Adding “${n}” would exceed the 48 KB total.`,
   "adjuntos.rechazo.cantidad": () => `You can attach up to 5 files.`,
   "adjuntos.rechazo.ilegible": (n: string) => `“${n}” could not be read.`,
+  "proyecto.trabajando": "Working",
+  "proyecto.atencion": (n: string) => `Needs your attention · ${n}`,
   "chat.perdidos": "Part of the earlier conversation is no longer available.",
   "chat.permiso": "Review pending permission",
   "chat.vacio": "There are no messages yet.",
