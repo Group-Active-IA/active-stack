@@ -50,6 +50,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const [resultado, setResultado] = useState<DecisionCambio>();
   const modo = useModo();
   const [instalado, setInstalado] = useState<string>();
+  const [sinPdf, setSinPdf] = useState(false);
   const [niveles, setNiveles] = useState<NivelPermiso[]>([]);
   const [soloLectura, setSoloLectura] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -72,7 +73,10 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   useEffect(() => {
     const stop = new AbortController();
     chatAPI.instalacion(projectId, id, stop.signal)
-      .then(datos => setInstalado(datos.installed && datos.tier ? datos.tier : undefined))
+      .then(datos => {
+        setInstalado(datos.installed && datos.tier ? datos.tier : undefined);
+        setSinPdf(datos.pdfReader === false);
+      })
       .catch(() => {});
     return () => stop.abort();
   }, [projectId, id]);
@@ -244,6 +248,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
       {loaded && !desconectado && canEdit && !approval && !resultado && <p>{t("chat.sinPermiso")}</p>}
       {perfil?.authProvider && <p>{t("chat.cuenta", perfil.authProvider)}</p>}
       {!canEdit && <p>{t("chat.lectura")}</p>}
+      {sinPdf && sesion.agent === "claude" && <p>{t("chat.sinPdf")}</p>}
     </>} />;
 
   // La conversación nunca se oculta (perdería su estado); el panel de la sesión sí,

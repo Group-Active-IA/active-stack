@@ -101,7 +101,7 @@ export const chatAPI = {
   cambios: (projectId: string, id: string, signal: AbortSignal) =>
     pedir<CambiosChatDatos>(`/changes?${new URLSearchParams({projectId, id})}`, {signal}),
   instalacion: (projectId: string, id: string, signal: AbortSignal) =>
-    pedir<{installed: boolean; tier?: string}>(`/install?${new URLSearchParams({projectId, id})}`, {signal}),
+    pedir<{installed: boolean; tier?: string; pdfReader?: boolean}>(`/install?${new URLSearchParams({projectId, id})}`, {signal}),
   detener: (projectId: string, id: string) => enviar<void>("/stop", {projectId, id}),
   cerrar: (projectId: string, id: string) => enviar<void>("/forget", {projectId, id}),
 };
