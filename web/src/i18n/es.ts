@@ -225,6 +225,7 @@ export const es = {
   "chat.detener": "Interrumpir",
   "chat.formatoDesconocido": "Se omitió una parte de la respuesta del agente que no se pudo leer. La conversación sigue funcionando.",
   "chat.pasoNoMostrado": "Este paso no se pudo mostrar.",
+  "chat.escribiendo": "El agente está escribiendo",
   "chat.perdidos": "Parte del historial anterior ya no está disponible.",
   "chat.permiso": "Revisar permiso pendiente",
   "chat.vacio": "Todavía no hay mensajes.",

@@ -153,6 +153,9 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
             </TarjetaSegura>
           </div>;
         })}
+        {busy && events.at(-1)?.type !== "assistant.completed" && <div className={`${styles.message} ${styles.escribiendo}`} role="status" aria-label={t("chat.escribiendo")}>
+          <span /><span /><span />
+        </div>}
       </div>
       {loaded && !sesion.running && <p className={styles.meta} role="status">{t("chat.terminado")}</p>}
       {loaded && sesion.running && <form className={styles.composer} onSubmit={event => {event.preventDefault(); void send();}}>

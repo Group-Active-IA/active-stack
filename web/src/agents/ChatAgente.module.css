@@ -114,3 +114,13 @@
 .datos .carpeta { flex-basis: 100%; }
 
 .actions { display: flex; flex-wrap: wrap; gap: var(--as-space-2); }
+
+.escribiendo { display: flex; gap: var(--as-space-1); inline-size: fit-content; }
+.escribiendo span {
+  inline-size: 6px; block-size: 6px; border-radius: 50%; background: var(--as-color-line-strong);
+  animation: escribiendo 1.2s ease-in-out infinite;
+}
+.escribiendo span:nth-child(2) { animation-delay: .15s; }
+.escribiendo span:nth-child(3) { animation-delay: .3s; }
+@keyframes escribiendo { 0%, 80%, 100% { opacity: .3; } 40% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .escribiendo span { animation: none; opacity: .7; } }
