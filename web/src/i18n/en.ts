@@ -537,6 +537,8 @@ export const en: Diccionario = {
   "fundacion.detalles": "Requirements and variants",
   "fundacion.tituloPedido": "Agent request",
   "fundacion.terminal": "Open terminal",
+  "fundacion.chat": "Open in chat",
+  "fundacion.chatDetalle": "In the chat the agent's questions appear on screen and you answer them there.",
   "fundacion.copiar": "Copy request",
   "fundacion.copiado": "Request copied.",
   "fundacion.errorCopia": "Select the request to copy it.",

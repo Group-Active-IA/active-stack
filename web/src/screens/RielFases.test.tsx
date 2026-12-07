@@ -98,3 +98,11 @@ it("una fase reutilizada cuenta como lista y una central diferida no", async () 
   expect(within(riel).getByText("Diferida")).toBeDefined();
   expect(screen.queryByText("Fundación completada")).toBeNull();
 });
+
+it("la fase en curso pasa a «Pregunta pendiente» cuando un chat espera tu respuesta", async () => {
+  const enviar = vi.fn(async (url: RequestInfo | URL) => String(url).includes("/sessions")
+    ? Response.json({chatSessions: [{running: true, activity: "blocked"}]})
+    : Response.json({status: "available", phases: [{id: "visual-design", display: "in_progress", required: false, planned: true}]}));
+  render(<ProveedorIdioma inicial="es"><RielFases projectId="p" enviar={enviar as unknown as typeof fetch} /></ProveedorIdioma>);
+  expect(await screen.findByText("Pregunta pendiente")).toBeDefined();
+});

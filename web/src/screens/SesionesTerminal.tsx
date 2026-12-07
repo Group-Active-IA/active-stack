@@ -111,7 +111,7 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
   const catalogoCodex = useCatalogoCodex(mostrando && chatCodex ? projectId : undefined);
   const [arrancandoChat, setArrancandoChat] = useState(false);
   const [falloChat, setFalloChat] = useState<{solicitud: SolicitudSesion; razon: string; clave: ClaveErrorChat}>();
-  const [borradorObjetivo, setBorradorObjetivo] = useState<{id: string; texto: string; ficha?: string}>();
+  const [borradorObjetivo, setBorradorObjetivo] = useState<{id: string; texto: string; ficha?: string; auto?: boolean}>();
   const clave = `active-stack.terminal-selection.${projectId ?? ""}`;
   const [cierre, setCierre] = useState<{id: string; nombre: string; accion: "detener" | "olvidar"}>();
   const [cerrandoId, setCerrandoId] = useState("");
@@ -149,6 +149,15 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
       setPreferenciaModelo({agente:datos.defaultAgent, modelo:datos.defaultModel});
       const preferido = datos.programs.find(p => p.id === (objetivo?.agente || datos.defaultAgent));
       setAgente(preferido?.id ?? datos.programs[0]?.id ?? "");
+      // Una fase de la fundación abierta en chat deja su primer mensaje listo, confirmado por la persona.
+      const claveInicial = `active-stack.chat-inicial.${projectId}`;
+      try {
+        const inicial = JSON.parse(sessionStorage.getItem(claveInicial) ?? "null") as {id?: string; texto?: string} | null;
+        if (inicial?.id && inicial.texto && sesiones.some(item => item.kind === "chat" && item.id === inicial.id)) {
+          setBorradorObjetivo({id: inicial.id, texto: inicial.texto, auto: true});
+        }
+        sessionStorage.removeItem(claveInicial);
+      } catch { sessionStorage.removeItem(claveInicial); }
       const anterior = sessionStorage.getItem(clave);
       const enlazada = sesiones.find(item => item.kind === "chat" && item.id === chatId);
       seleccionar(enlazada?.id ?? sesiones.find(item => item.id === anterior)?.id ?? sesiones[0]?.id ?? "");
@@ -538,7 +547,8 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
     {lista.map(s => s.kind === "chat" && visitadas.has(s.id) && <ChatAgente key={s.id} sesion={s} perfil={perfiles[s.agent]}
       opciones={{modelos: modelos[s.agent] ?? [], esfuerzos: esfuerzos[s.agent] ?? []}}
       visible={s.id === actual} suspendida={s.id === cerrandoId}
-      initialMessage={borradorObjetivo?.id === s.id ? borradorObjetivo.texto : undefined} onSendInitial={() => {
+      initialMessage={borradorObjetivo?.id === s.id ? borradorObjetivo.texto : undefined}
+      enviarAlAbrir={borradorObjetivo?.id === s.id && borradorObjetivo.auto === true} onSendInitial={() => {
         if (borradorObjetivo?.ficha) {
           setFichaOmitida(borradorObjetivo.ficha);
           setDesdeObjetivo(false);

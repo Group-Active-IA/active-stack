@@ -535,6 +535,8 @@ export const es = {
   "fundacion.detalles": "Requisitos y variantes",
   "fundacion.tituloPedido": "Pedido al agente",
   "fundacion.terminal": "Abrir terminal",
+  "fundacion.chat": "Abrir en chat",
+  "fundacion.chatDetalle": "En el chat las preguntas del agente aparecen en pantalla y las respondés ahí.",
   "fundacion.copiar": "Copiar pedido",
   "fundacion.copiado": "Pedido copiado.",
   "fundacion.errorCopia": "Seleccioná el pedido para copiarlo.",

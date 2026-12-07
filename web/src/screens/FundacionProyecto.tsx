@@ -5,7 +5,8 @@ import { Aviso, Boton, Campo, EnlaceAccion, EstadoCarga, Insignia } from "../ui"
 import { rutaProyecto } from "../shell/rutas";
 import { IdentidadProyecto } from "./IdentidadProyecto";
 import type { Proyecto } from "./proyectosApi";
-import type { SesionTerminal, TamanoTerminal } from "./terminalApi";
+import { chatAPI, ErrorInicioChat, type PerfilChat } from "../agents/chatApi";
+import { terminalAPI, type SesionTerminal, type TamanoTerminal } from "./terminalApi";
 import { medirTerminal, TerminalMedicion } from "./TerminalViewport";
 import estilos from "./FundacionProyecto.module.css";
 
@@ -78,6 +79,8 @@ export function FundacionProyecto({ proyecto, enviar = fetch }: { proyecto: Proy
   const [error, guardarError] = useState(false);
   const [copia, guardarCopia] = useState<"ok" | "error">();
   const [faseOcupada, guardarFaseOcupada] = useState("");
+  const [perfilesChat, guardarPerfilesChat] = useState<Record<string, PerfilChat>>({});
+  const [falloChat, guardarFalloChat] = useState<string>();
   const [intento, reintentar] = useState(0);
   const modal = useRef<HTMLDialogElement>(null);
   const medida = useRef<HTMLDivElement>(null);
@@ -85,6 +88,15 @@ export function FundacionProyecto({ proyecto, enviar = fetch }: { proyecto: Proy
   const [pedidas, guardarPedidas] = useState<Record<string, string>>(() => {
     try { return JSON.parse(sessionStorage.getItem(claveRecordatorio) ?? "{}") as Record<string, string>; } catch { return {}; }
   });
+
+  useEffect(() => {
+    const control = new AbortController();
+    void terminalAPI.listar(project, control.signal).then(
+      datos => { if (!control.signal.aborted) guardarPerfilesChat(datos.chatDrivers ?? {}); },
+      () => { /* sin chat disponible: queda la terminal */ },
+    );
+    return () => control.abort();
+  }, [project]);
 
   const releer = useCallback(() => reintentar(n => n + 1), []);
   useEffect(() => {
@@ -133,6 +145,27 @@ export function FundacionProyecto({ proyecto, enviar = fetch }: { proyecto: Proy
     } finally {
       guardarOcupado(false);
       guardarFaseOcupada("");
+    }
+  }
+
+  async function abrirEnChat() {
+    if (!pedido || ocupado || !agente) return;
+    guardarOcupado(true);
+    guardarFalloChat(undefined);
+    try {
+      const { id } = await chatAPI.iniciar(project, agente, "current", false);
+      sessionStorage.setItem(`active-stack.chat-inicial.${project}`, JSON.stringify({ id, texto: pedido.command }));
+      const siguientes = { ...pedidas, [fase]: id };
+      guardarPedidas(siguientes);
+      sessionStorage.setItem(claveRecordatorio, JSON.stringify(siguientes));
+      modal.current?.close();
+      window.location.hash = "#/" + rutaProyecto(project, "sesiones") + "?chat=" + encodeURIComponent(id);
+    } catch (e) {
+      const razon = e instanceof ErrorInicioChat ? e.razon : "agent_start";
+      const clave = `sesiones.causasChat.${razon}`;
+      guardarFalloChat(esClaveTexto(clave) ? t(clave) : t("sesiones.causasChat.agent_start"));
+    } finally {
+      guardarOcupado(false);
     }
   }
 
@@ -286,12 +319,15 @@ export function FundacionProyecto({ proyecto, enviar = fetch }: { proyecto: Proy
       <p>{nombre(fase)}</p>
       <p className={estilos.comando}><code>{pedido?.command}</code></p>
       <p className={estilos.secundario}>{t("fundacion.sinEscribir")}</p>
+      {pedido?.launchable && perfilesChat[agente]?.chat && <p className={estilos.secundario}>{t("fundacion.chatDetalle")}</p>}
       {pedido && !pedido.launchable && <p>{t("fundacion.copyOnly")}</p>}
+      {falloChat && <Aviso tono="error">{falloChat}</Aviso>}
       {copia && <Aviso tono={copia}>{copia === "ok" ? t("fundacion.copiado") : t("fundacion.errorCopia")}</Aviso>}
       <div className={estilos.acciones}>
         <Boton onClick={() => modal.current?.close()} disabled={ocupado}>{t("accion.volver")}</Boton>
         <Boton onClick={() => void copiar()} disabled={ocupado}>{t("fundacion.copiar")}</Boton>
-        {pedido?.launchable && <Boton variante="primario" enCurso={ocupado} onClick={() => void pedir(fase, true)}>{t("fundacion.terminal")}</Boton>}
+        {pedido?.launchable && perfilesChat[agente]?.chat && <Boton variante="primario" enCurso={ocupado} onClick={() => void abrirEnChat()}>{t("fundacion.chat")}</Boton>}
+        {pedido?.launchable && <Boton variante={perfilesChat[agente]?.chat ? undefined : "primario"} enCurso={ocupado} onClick={() => void pedir(fase, true)}>{t("fundacion.terminal")}</Boton>}
       </div>
     </dialog>
     </div>

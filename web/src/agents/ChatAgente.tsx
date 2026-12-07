@@ -40,13 +40,15 @@ const componentesMarkdown: Components = {
     : <span>{children}</span>,
 };
 
-export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initialMessage, onSendInitial, onStop}: {
+export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initialMessage, enviarAlAbrir, onSendInitial, onStop}: {
   sesion: SesionChat;
   opciones?: OpcionesModeloChat;
   perfil?: PerfilChat;
   visible: boolean;
   suspendida: boolean;
   initialMessage?: string;
+  /** La persona ya confirmó el mensaje inicial (por ejemplo, abrir una fase de la fundación): se manda solo, una vez. */
+  enviarAlAbrir?: boolean;
   onSendInitial: () => void;
   onStop: () => void;
 }) {
@@ -195,6 +197,14 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
       setAdjuntos(actuales);
     }
   }
+
+  const [inicialEnviado, setInicialEnviado] = useState(false);
+  useEffect(() => {
+    if (!enviarAlAbrir || !initialMessage || inicialEnviado || !visible || !sesion.running || !loaded || desconectado || sending) return;
+    setInicialEnviado(true);
+    void enviarTexto(initialMessage);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enviarAlAbrir, initialMessage, inicialEnviado, visible, sesion.running, loaded, desconectado, sending]);
 
   function send() {
     if (sending || !message.trim() || !sesion.running || desconectado || !loaded) return;

@@ -29,6 +29,7 @@ export function RielFases({ projectId, enviar = fetch }: { projectId: string; en
   const [vista, guardar] = useState<Vista | null>(null);
   const [fichas, guardarFichas] = useState<Ficha[]>();
   const [abierto, setAbierto] = useState(false);
+  const [esperando, setEsperando] = useState(false);
 
   useEffect(() => {
     const control = new AbortController();
@@ -47,9 +48,29 @@ export function RielFases({ projectId, enviar = fetch }: { projectId: string; en
 
   const todas = vista?.status === "available" ? vista.phases ?? [] : [];
   // El plan es a medida: las opcionales que el plan deja afuera no cuentan ni bloquean el cierre.
-  const fases = todas.filter(f => f.planned !== false);
+  const fases = todas.filter(f => f.planned !== false).map(f => f.display === "in_progress" && esperando ? { ...f, display: "waiting" } : f);
+  const hayCurso = todas.some(f => f.display === "in_progress");
   const fuera = todas.length - fases.length;
   const completa = fases.length > 0 && fases.every(resuelta);
+
+  // Mientras una fase está en curso, se mira si algún chat del proyecto espera una respuesta de la persona.
+  useEffect(() => {
+    if (!hayCurso) { setEsperando(false); return; }
+    const control = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const mirar = async () => {
+      try {
+        const r = await fetchAPI(`/api/v1/sessions?${new URLSearchParams({ projectId })}`, { signal: control.signal }, enviar);
+        if (r.ok) {
+          const cuerpo = await r.json() as { chatSessions?: { running?: boolean; activity?: string }[] };
+          if (!control.signal.aborted) setEsperando(Boolean(cuerpo.chatSessions?.some(c => c.running && c.activity === "blocked")));
+        }
+      } catch { /* sin sesiones legibles: la fase sigue «En curso» */ }
+      if (!control.signal.aborted) timer = setTimeout(() => void mirar(), 4000);
+    };
+    void mirar();
+    return () => { control.abort(); clearTimeout(timer); };
+  }, [hayCurso, projectId, enviar]);
 
   // Con la fundación completa se cuentan los trabajos por modo, si el proyecto los tiene en su roadmap.
   useEffect(() => {
@@ -68,7 +89,7 @@ export function RielFases({ projectId, enviar = fetch }: { projectId: string; en
 
   if (!fases.length) return null;
   const hechas = fases.filter(resuelta).length;
-  const actual = fases.findIndex(f => f.display === "in_progress");
+  const actual = fases.findIndex(f => f.display === "in_progress" || f.display === "waiting");
   const odd = fichas?.filter(f => f.mode === "ODD").length ?? 0;
   const sdd = fichas?.filter(f => f.mode === "SDD").length ?? 0;
   const sinModo = (fichas?.length ?? 0) - odd - sdd;

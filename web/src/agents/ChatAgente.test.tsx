@@ -254,3 +254,22 @@ it("el inspector con sus pestañas aparece solo en modo Detallado", async () => 
   for (const nombre of ["Cambios", "Tareas", "Sesión", "Anteriores"]) expect(within(inspector).getByRole("tab", {name: nombre})).toBeDefined();
   cambiarModo("calmo");
 });
+
+it("manda solo, una vez, el mensaje inicial ya confirmado (fase de la fundación)", async () => {
+  const fetcher = vi.fn(async (route: string, _?: RequestInit) => {
+    if (route.endsWith("/send")) return new Response(null, {status: 204});
+    return Response.json({events: [], running: true, dropped: false});
+  });
+  vi.stubGlobal("fetch", fetcher);
+  const alEnviar = vi.fn();
+  render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false} initialMessage="/active-orchestrator kb" enviarAlAbrir
+    perfil={{chat: true, approvals: true, diff: true}}
+    sesion={{kind: "chat", id: "chat", projectId: "project", agent: "fixture", agentName: "Agente de prueba",
+      directory: "/project", running: true}}
+    onSendInitial={alEnviar} onStop={() => {}} /></ProveedorIdioma>);
+  await vi.waitFor(() => expect(fetcher.mock.calls.filter(([route]) => route.endsWith("/send"))).toHaveLength(1));
+  const [, request] = fetcher.mock.calls.find(([route]) => route.endsWith("/send"))!;
+  expect(JSON.parse(String(request?.body)).text).toBe("/active-orchestrator kb");
+  await vi.waitFor(() => expect(alEnviar).toHaveBeenCalledTimes(1));
+  expect(fetcher.mock.calls.filter(([route]) => route.endsWith("/send"))).toHaveLength(1);
+});
