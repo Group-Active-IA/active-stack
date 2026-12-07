@@ -88,7 +88,7 @@ export function Pantalla({ actual, ruta, contexto }: { actual: string; ruta?: Ru
   </>;
 
   if (ruta.grupo === "proyecto") return <>
-    <header>
+    <header className={estilos.encabezado}>
       {proyecto && <nav aria-label={t("proyecto.migas")}>
         <ol className={estilos.migas}>
           <li><a href="#/proyectos">{t("ruta.proyectos")}</a></li>
