@@ -61,3 +61,6 @@ El catálogo HTML portable usa la consulta CSS estándar de 48 rem. Los anchos i
 - Nombre mostrado: cambiar `BRAND_NAME` en `brand.js`.
 - Logo: reemplazar `assets/logo.svg` conservando la ruta y sincronizar `internal/gui/server/assets/favicon.svg`.
 - Colores, tipos y medidas: editar `tokens.css`. Al cambiar un valor compartido, subir `Revision:`, volver a `Approval: pending`, listar los mockups afectados y volver a renderizarlos.
+
+## Tema oscuro: borrador de la revisión 6 (2026-12-07)
+`tokens-oscuro.css` define el tema oscuro (solo color) y se activa con `data-tema="oscuro"`. **Approval: pending**: no reemplaza la revisión 4 hasta que Juan Cruz lo apruebe por escrito. El contraste de los pares de texto y fondo está comprobado en `web/src/styles/contrasteOscuro.test.ts`. Sin verificar visualmente: terminal (xterm) y grilla (dockview) pueden no seguir el tema.

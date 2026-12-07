@@ -1,0 +1,37 @@
+/* Tema oscuro (borrador, revisión 6 sin aprobar). Solo cambia color; el resto de los
+   tokens sale de tokens.css. La barra lateral ya es oscura y no se toca.
+   Se activa con data-tema="oscuro" en <html>. */
+:root[data-tema="oscuro"] {
+  color-scheme: dark;
+  --as-color-bg: #14161c;
+  --as-color-surface: #1c1f27;
+  --as-color-surface-subtle: #181b22;
+  --as-color-surface-sunken: #12141a;
+  --as-color-text: #eceef3;
+  --as-color-text-secondary: #c3c8d3;
+  --as-color-text-muted: #a3abb9;
+  --as-color-text-faint: #959eae;
+  --as-color-line: #2d323d;
+  --as-color-line-strong: #3b4351;
+  --as-color-control-border: #7d8798;
+
+  --as-color-accent: #9b86f7;
+  --as-color-accent-bright: #b3a2fa;
+  --as-color-accent-deep: #e6e0ff;
+  --as-color-accent-soft: #2a2250;
+  --as-color-accent-line: #43377f;
+  --as-color-on-accent: #12091f;
+
+  --as-color-ok: #5fd99d;
+  --as-color-ok-strong: #7ee6b1;
+  --as-color-ok-bg: #12301f;
+  --as-color-ok-bg-soft: #16382a;
+  --as-color-warn: #f0b955;
+  --as-color-warn-bg: #3a2a08;
+  --as-color-warn-bg-strong: #4a350c;
+  --as-color-danger: #ff9a85;
+  --as-color-danger-bg: #3d1a12;
+  --as-color-danger-bg-strong: #4d2218;
+  --as-color-info: #8db4ff;
+  --as-color-info-bg: #14284d;
+}
