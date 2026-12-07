@@ -78,6 +78,7 @@ export function RielFases({ projectId, enviar = fetch }: { projectId: string; en
         <div className={estilos.contenido}>
           <a href={`#/proyectos/${encodeURIComponent(projectId)}/fundacion`}>{esClaveTexto(clave) ? t(clave) : fase.id}</a>
           {esClaveTexto(descripcion) && <p>{t(descripcion)}</p>}
+          {fase.required === false && !resuelta(fase) && <p className={estilos.opcional}>{t("riel.opcional")}</p>}
           <Insignia tono={TONO[fase.display ?? ""] ?? "neutro"}>{esClaveTexto(estado) ? t(estado) : t("fundacion.states.unknown")}</Insignia>
         </div>
       </li>;

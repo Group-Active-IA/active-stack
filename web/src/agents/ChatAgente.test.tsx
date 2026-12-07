@@ -113,10 +113,11 @@ it.each([
     onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
 
   await screen.findByRole("textbox", {name: "Mensaje"});
-  const selector = visible ? await screen.findByRole("combobox", {name: "Permisos del chat"}) : screen.queryByRole("combobox", {name: "Permisos del chat"});
+  const selector = visible ? await screen.findByRole("button", {name: "Permisos del chat"}) : screen.queryByRole("button", {name: "Permisos del chat"});
   expect(Boolean(selector)).toBe(visible);
   if (!visible) return;
-  fireEvent.change(selector!, {target: {value: "read"}});
+  fireEvent.click(selector!);
+  fireEvent.click(screen.getByRole("menuitemradio", {name: /Solo leer/}));
   await vi.waitFor(() => expect(fetcher.mock.calls.some(([route]) => route.endsWith("/permissions"))).toBe(true));
   const [, request] = fetcher.mock.calls.find(([route]) => route.endsWith("/permissions"))!;
   expect(JSON.parse(String(request?.body))).toEqual({projectId: "project", id: "chat", level: "read", confirm: false});
@@ -135,11 +136,14 @@ it("ofrece los modos propios del agente y pide confirmar antes de omitir permiso
       directory: "/project", running: true}}
     onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
 
-  const selector = await screen.findByRole("combobox", {name: "Permisos del chat"});
-  expect(within(selector).getAllByRole("option").map(o => o.textContent)).toEqual([
-    "Manual (pedir permiso)", "Planificación (solo analiza)", "Aceptar ediciones", "Automático", "Omitir permisos"]);
+  const selector = await screen.findByRole("button", {name: "Permisos del chat"});
+  fireEvent.click(selector);
+  const menu = screen.getByRole("menu", {name: "Permisos del chat"});
+  expect(within(menu).getAllByRole("menuitemradio").map(o => o.querySelector("strong")?.textContent)).toEqual([
+    "Manual", "Planificación", "Aceptar ediciones", "Automático", "Omitir permisos"]);
+  expect(within(menu).getByText("Te muestro cada cambio y vos decidís.")).toBeDefined();
 
-  fireEvent.change(selector, {target: {value: "bypassPermissions"}});
+  fireEvent.click(within(menu).getByRole("menuitemradio", {name: /Omitir permisos/}));
   expect(fetcher.mock.calls.some(([route]) => route.endsWith("/permissions"))).toBe(false);
   fireEvent.click(await screen.findByRole("button", {name: "Activar"}));
   await vi.waitFor(() => expect(fetcher.mock.calls.some(([route]) => route.endsWith("/permissions"))).toBe(true));

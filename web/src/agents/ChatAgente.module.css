@@ -5,7 +5,7 @@
   display: flex;
   gap: var(--as-space-4);
   min-width: 0;
-  --alto-chat: calc(100dvh - 22rem);
+  --alto-chat: calc(100dvh - 17rem);
   height: var(--alto-chat);
   min-height: calc(var(--as-space-7) * 8);
 }
@@ -68,14 +68,27 @@
 .message:first-child { margin-block-start: 0; }
 .seguido { margin-block-start: var(--as-space-1); }
 
+/* Quien escribe: globo de acento a la derecha. Quien responde: tarjeta clara. */
 .user {
   align-self: end;
-  padding: var(--as-space-2) var(--as-space-3);
-  border-radius: var(--as-radius-md);
-  background: var(--as-color-accent-soft);
+  padding: var(--as-space-2) var(--as-space-4);
+  border-radius: var(--as-radius-lg);
+  background: var(--as-color-accent);
+  color: var(--as-color-on-accent);
+}
+.message:not(.user):not(.escribiendo) {
+  inline-size: 100%;
+  max-inline-size: none;
+  padding: var(--as-space-3) var(--as-space-4);
+  border: 1px solid var(--as-color-line);
+  border-radius: var(--as-radius-lg);
+  background: var(--as-color-surface);
+  box-shadow: var(--as-shadow-card);
 }
 
 .author { color: var(--as-color-text-secondary); font-size: var(--as-text-sm); }
+/* Queda para lectores de pantalla; a la vista, la conversación no repite quién habla. */
+.soloLectores { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .message > :last-child { margin-block-end: 0; }
 .message p, .message ul, .message ol, .message pre { margin-block: var(--as-space-1) var(--as-space-2); }
 .literal { white-space: pre-wrap; }
@@ -110,6 +123,45 @@
 /* Adjuntar, modelo, permisos y Enviar en una sola línea. */
 .fila { display: flex; flex-wrap: wrap; align-items: center; gap: var(--as-space-2); }
 .fila .send { margin-inline-start: auto; }
+
+/* Adjuntar, modelo, esfuerzo y permisos: etiquetas redondeadas, no controles de formulario. */
+.chip, .fila .chipBoton {
+  display: inline-flex; align-items: center; gap: var(--as-space-1);
+  min-block-size: var(--as-space-6); padding-inline: var(--as-space-3);
+  border: 1px solid var(--as-color-accent-line); border-radius: var(--as-radius-pill);
+  background: var(--as-color-accent-soft); color: var(--as-color-accent-deep);
+  font-size: var(--as-text-sm); font-weight: var(--as-weight-regular);
+}
+.chip select.selector {
+  inline-size: auto; min-inline-size: 0; min-block-size: 0; padding: 0; border: 0;
+  background: transparent; color: inherit; font: inherit; box-shadow: none; cursor: pointer;
+}
+.permisos { position: relative; }
+.menuPermisos {
+  position: absolute; inset-block-end: calc(100% + var(--as-space-2)); inset-inline-start: 0; z-index: 10;
+  --ancho-menu: 20rem;
+  inline-size: var(--ancho-menu); max-inline-size: 90vw;
+  display: flex; flex-direction: column; gap: var(--as-space-1); padding: var(--as-space-2);
+  border: 1px solid var(--as-color-line); border-radius: var(--as-radius-lg);
+  background: var(--as-color-surface); box-shadow: var(--as-shadow-card);
+}
+.opcionPermiso {
+  display: flex; flex-direction: column; align-items: flex-start; gap: var(--as-space-1); text-align: start;
+  padding: var(--as-space-2) var(--as-space-3); border: 0; border-radius: var(--as-radius-md);
+  background: transparent; color: inherit; font: inherit; cursor: pointer;
+}
+.opcionPermiso:hover, .opcionPermiso[aria-checked="true"] { background: var(--as-color-accent-soft); }
+.opcionPermiso small, .notaPermisos { color: var(--as-color-text-muted); }
+.notaPermisos { padding: var(--as-space-1) var(--as-space-3); }
+/* El cuadro de texto va sin borde propio: el borde es el de toda la caja. */
+.composer .input {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  padding-inline: 0;
+}
+.composer .input:focus-visible { outline: none; }
+.composer:focus-within { outline: 2px solid var(--as-color-accent); outline-offset: 2px; }
 /* Crece de a una línea hasta un tope y luego desplaza. */
 .composer .input {
   field-sizing: content;

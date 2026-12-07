@@ -48,3 +48,4 @@
 @media (--as-movil) {
   .riel { inline-size: 100%; }
 }
+.contenido .opcional { font-style: italic; }

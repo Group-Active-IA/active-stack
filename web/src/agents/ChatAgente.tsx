@@ -265,7 +265,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
             const user = event.type === "user.message";
             const seguido = indice > 0 && events[indice - 1].type === event.type;
             return <div key={event.sequence} className={`${styles.message} ${user ? styles.user : ""} ${seguido ? styles.seguido : ""}`}>
-              {!seguido && <strong className={styles.author}>{user ? t("chat.usuario") : agentName}</strong>}
+              {!seguido && <strong className={`${styles.author} ${styles.soloLectores}`}>{user ? t("chat.usuario") : agentName}</strong>}
               <TarjetaSegura aviso={t("chat.pasoNoMostrado")}>
                 {user ? <p className={styles.literal}>{event.text}</p>
                   : <Markdown skipHtml remarkPlugins={[remarkGfm]} components={componentesMarkdown}>{event.text}</Markdown>}
@@ -295,7 +295,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
               onClick={() => setCola(actual => actual.filter((_, j) => j !== i))} />
           </li>)}
         </ul>}
-        <Campo como="textarea" aria-label={t("chat.mensaje")} aria-describedby={`${datosEnvioId} ${ayudaId}`} placeholder={t("chat.placeholder")}
+        <Campo como="textarea" aria-label={t("chat.mensaje")} aria-describedby={`${datosEnvioId} ${ayudaId}`} placeholder={t("chat.placeholderMaqueta")}
           className={styles.input} value={message} rows={1} maxLength={16000}
           onChange={event => { setMessage(event.target.value); setIndiceMenu(0); setMenuCerrado(false); }}
           aria-controls={opcionesMenu.length ? idMenu : undefined} aria-expanded={opcionesMenu.length ? true : undefined}
@@ -330,7 +330,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
         <input ref={entrada} type="file" multiple hidden aria-label={t("adjuntos.elegir")}
           onChange={event => { if (event.target.files) void agregarArchivos(event.target.files); event.target.value = ""; }} />
         <div className={styles.fila}>
-          <Boton tamano="sm" icono={<Icono nombre="mas" />} disabled={desconectado} onClick={() => entrada.current?.click()}>{t("adjuntos.boton")}</Boton>
+          <Boton tamano="sm" className={styles.chipBoton} icono={<Icono nombre="clip" />} disabled={desconectado} onClick={() => entrada.current?.click()}>{t("adjuntos.boton")}</Boton>
           <SelectorModeloChat projectId={projectId} id={id} agente={sesion.agent} detalles={details} opciones={opciones} bloqueado={desconectado} />
           {niveles.length > 1 && <SelectorPermisos projectId={projectId} id={id} niveles={niveles} actual={nivelActual}
             bloqueado={desconectado} alCambiar={setNivelActual} alFallar={() => setError("errorPermisos")} />}
@@ -339,7 +339,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
             : <Boton className={styles.send} type="submit" variante="primario" enCurso={sending}
               disabled={desconectado || !message.trim()}>{t("chat.envio")}</Boton>}
         </div>
-        <p className={styles.meta} id={ayudaId}>{t("chat.teclado")}</p>
+        <p className={styles.soloLectores} id={ayudaId}>{t("chat.teclado")}</p>
         {busy && !revisarPermiso && <p role="status" className={styles.meta}>{t("chat.esperando")}</p>}
         <details className={styles.datos}>
           <summary id={datosTituloId}>{t("chat.datosTitulo")}</summary>

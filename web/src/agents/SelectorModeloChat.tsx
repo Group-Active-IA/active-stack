@@ -55,16 +55,22 @@ export function SelectorModeloChat({projectId, id, agente, detalles, opciones, b
   const modeloActual = detalles?.model ?? "";
   const hayActual = modelos.some(item => item.id === modeloActual);
   return <div className={estilos.barra}>
-    {modelos.length > 0 && <Campo como="select" aria-label={t("chat.selectorModelo")} className={estilos.selector}
-      value={modeloActual} disabled={bloquear} {...pedirCatalogo} onChange={e => elegirModelo(e.target.value)}>
-      {!hayActual && <option value="" disabled>{modeloActual || t("sesiones.predeterminado")}</option>}
-      {modelos.map(item => <option key={item.id} value={item.id}>{item.nombre}</option>)}
-    </Campo>}
-    {esfuerzos.length > 0 && <Campo como="select" aria-label={t("chat.selectorEsfuerzo")} className={estilos.selector}
-      value={detalles?.effort ?? ""} disabled={bloquear} {...pedirCatalogo} onChange={e => e.target.value && void aplicar({effort: e.target.value, model: codex ? modeloActual : undefined})}>
-      {!detalles?.effort && <option value="" disabled>{t("chat.selectorEsfuerzo")}</option>}
-      {esfuerzos.map(item => <option key={item} value={item}>{etiquetaEsfuerzo(idioma, item)}</option>)}
-    </Campo>}
+    {modelos.length > 0 && <span className={estilos.chip}>
+      <span aria-hidden="true">{t("chat.chipModelo")}:</span>
+      <Campo como="select" aria-label={t("chat.selectorModelo")} className={estilos.selector}
+        value={modeloActual} disabled={bloquear} {...pedirCatalogo} onChange={e => elegirModelo(e.target.value)}>
+        {!hayActual && <option value="" disabled>{modeloActual || t("sesiones.predeterminado")}</option>}
+        {modelos.map(item => <option key={item.id} value={item.id}>{item.nombre}</option>)}
+      </Campo>
+    </span>}
+    {esfuerzos.length > 0 && <span className={estilos.chip}>
+      <span aria-hidden="true">{t("chat.chipEsfuerzo")}:</span>
+      <Campo como="select" aria-label={t("chat.selectorEsfuerzo")} className={estilos.selector}
+        value={detalles?.effort ?? ""} disabled={bloquear} {...pedirCatalogo} onChange={e => e.target.value && void aplicar({effort: e.target.value, model: codex ? modeloActual : undefined})}>
+        {!detalles?.effort && <option value="" disabled>{t("sesiones.predeterminado")}</option>}
+        {esfuerzos.map(item => <option key={item} value={item}>{etiquetaEsfuerzo(idioma, item)}</option>)}
+      </Campo>
+    </span>}
     {fallo && <Aviso tono={fallo === "ocupado" ? "atencion" : "error"}>{t(fallo === "ocupado" ? "sesiones.cambio.ocupado" : "sesiones.cambio.error")}</Aviso>}
   </div>;
 }

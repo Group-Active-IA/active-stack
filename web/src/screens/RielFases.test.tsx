@@ -59,3 +59,9 @@ it("con una fase omitida a propósito la fundación cuenta como completa", async
   montar({status: "available", phases: [{id: "discovery", display: "present"}, {id: "kb", display: "skipped"}]});
   expect(await screen.findByText("Fundación completada")).toBeDefined();
 });
+
+it("avisa qué fases son opcionales y cuenta las omitidas como resueltas", async () => {
+  montar({status: "available", phases: [{id: "discovery", display: "present", required: true}, {id: "kb", display: "in_progress", required: true}, {id: "find-skill", display: "missing", required: false}]});
+  const riel = await screen.findByRole("navigation", {name: "Recorrido del proyecto"});
+  expect(within(riel).getAllByText("Opcional: se puede omitir.")).toHaveLength(1);
+});
