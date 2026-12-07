@@ -109,6 +109,10 @@ func (c *chat) trackApproval(a *drivers.Approval) (register, deny bool) {
 		return false, true
 	}
 	c.approvalsSeen[a.ID] = struct{}{}
+	if c.readOnly {
+		c.appendEvent(drivers.Event{Type: "approval.decision", RequestID: a.ID, Decision: drivers.Deny, Reason: "readOnly"})
+		return false, true
+	}
 	if !c.capabilities.Approvals || !c.capabilities.Diff || c.pending != nil || !validateApproval(c.directory, *a) {
 		return false, true
 	}

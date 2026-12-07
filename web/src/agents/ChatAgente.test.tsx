@@ -131,3 +131,28 @@ it.each([
   const datos = await screen.findByRole("region", {name: "Qué datos recibe el agente"});
   expect(await within(datos).findByText(texto)).toBeDefined();
 });
+
+it.each([
+  { niveles: ["ask", "read"], visible: true },
+  { niveles: undefined, visible: false },
+])("muestra los permisos solo si el agente los ofrece ($niveles)", async ({niveles, visible}) => {
+  const fetcher = vi.fn(async (route: string, _?: RequestInit) => {
+    if (route.endsWith("/permissions")) return new Response(null, {status: 204});
+    return Response.json({events: [], running: true, dropped: false, permissionLevels: niveles});
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+    perfil={{chat: true, approvals: true, diff: true}}
+    sesion={{kind: "chat", id: "chat", projectId: "project", agent: "fixture", agentName: "Agente de prueba",
+      directory: "/project/isolated", running: true}}
+    onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+
+  await screen.findByRole("textbox", {name: "Mensaje"});
+  const grupo = visible ? await screen.findByRole("group", {name: "Permisos del chat"}) : screen.queryByRole("group", {name: "Permisos del chat"});
+  expect(Boolean(grupo)).toBe(visible);
+  if (!visible) return;
+  fireEvent.click(within(grupo!).getByRole("button", {name: "Solo leer"}));
+  await vi.waitFor(() => expect(fetcher.mock.calls.some(([route]) => route.endsWith("/permissions"))).toBe(true));
+  const [, request] = fetcher.mock.calls.find(([route]) => route.endsWith("/permissions"))!;
+  expect(JSON.parse(String(request?.body))).toEqual({projectId: "project", id: "chat", level: "read"});
+});

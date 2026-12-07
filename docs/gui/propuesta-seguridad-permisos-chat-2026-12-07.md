@@ -1,6 +1,8 @@
 # Propuesta de seguridad: cambiar los permisos desde el chat (F6) `[revisar]` ALTO
 
-Estado: **pendiente de aprobación de Juan Cruz.** No hay código.
+Estado: **niveles 1 y 2 aprobados por Juan Cruz (2026-12-07) e implementados. El nivel 3 NO está aprobado y no existe: el servidor rechaza cualquier valor distinto de `ask` y `read`.**
+
+Los niveles dependen del agente: el servidor informa `permissionLevels` por chat y la interfaz muestra solo esos. Un agente que no puede mostrar diff no ofrece selector. «Solo leer» se aplica en el manager (rechaza cada pedido de edición sin mostrarlo), sin reiniciar el agente y sin perder el historial; solo vuelve el chat más estricto, nunca más permisivo que el perfil con el que arrancó.
 
 ## Qué se pide
 Un selector junto al cuadro de texto, como el de Claude, con tres niveles:

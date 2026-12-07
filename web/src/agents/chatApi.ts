@@ -27,6 +27,8 @@ export interface ModeloCodex {
 }
 export interface ReglasChat { file: string; present: boolean; bytes?: number; truncated?: boolean }
 
+export type NivelPermiso = "ask" | "read";
+
 interface Frame {
   id: string;
   events: EventoChat[];
@@ -37,6 +39,8 @@ interface Frame {
   hasMore?: boolean;
   details?: DetallesChat;
   rules?: ReglasChat;
+  readOnly?: boolean;
+  permissionLevels?: NivelPermiso[];
   session?: Omit<SesionChat, "kind">;
 }
 
@@ -84,6 +88,8 @@ export const chatAPI = {
     enviar<void>("/decision", {projectId, id, requestId, decision}),
   configurar: (projectId: string, id: string, cambio: {model?: string; effort?: string}) =>
     enviar<void>("/config", {projectId, id, ...cambio}),
+  permisos: (projectId: string, id: string, level: NivelPermiso) =>
+    enviar<void>("/permissions", {projectId, id, level}),
   detener: (projectId: string, id: string) => enviar<void>("/stop", {projectId, id}),
   cerrar: (projectId: string, id: string) => enviar<void>("/forget", {projectId, id}),
 };

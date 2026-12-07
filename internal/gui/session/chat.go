@@ -44,6 +44,9 @@ type chat struct {
 	done          chan struct{}
 	rules         *ChatRules
 	rulesDir      string
+	// readOnly refuses every edit request without showing it. Set from the chat
+	// permissions control; it only ever makes the chat stricter.
+	readOnly bool
 }
 
 type chatEvent struct {
@@ -82,6 +85,11 @@ type chatOutput struct {
 	Dropped bool                    `json:"dropped"`
 	Details *drivers.SessionDetails `json:"details,omitempty"`
 	Rules   *ChatRules              `json:"rules,omitempty"`
+	// ReadOnly reports the permission level the person chose in this chat.
+	ReadOnly bool `json:"readOnly"`
+	// PermissionLevels lists what this chat's agent lets the person choose.
+	// Empty means the agent cannot edit, so there is nothing to choose.
+	PermissionLevels []string `json:"permissionLevels,omitempty"`
 }
 
 // ConfigureClaudeChat uses the CLI program selected from the catalog.
@@ -427,7 +435,7 @@ func (c *chat) output(after uint64) (chatOutput, error) {
 		}
 	}
 	return chatOutput{ID: c.id, Events: append([]chatEvent{}, c.events[offset:end]...),
-		Pending: c.pending, Running: c.running, Busy: c.busy, HasMore: end < uint64(len(c.events)), Dropped: dropped, Details: details, Rules: c.rules}, nil
+		Pending: c.pending, Running: c.running, Busy: c.busy, HasMore: end < uint64(len(c.events)), Dropped: dropped, Details: details, Rules: c.rules, ReadOnly: c.readOnly, PermissionLevels: c.permissionLevels()}, nil
 }
 
 // haltChat ends the chat's process but keeps it listed (not running).

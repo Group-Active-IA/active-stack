@@ -7,8 +7,9 @@ import { etiquetaEsfuerzo } from "./modelosCodex";
 import { SelectorModeloChat, type OpcionesModeloChat } from "./SelectorModeloChat";
 import { PanelSesion, type ControlPanelSesion } from "../screens/PanelSesion";
 import { GrillaBloques } from "../grilla/GrillaBloques";
+import { Segmentado } from "../ui";
 import { Aviso, Boton, Campo, EstadoCarga, Icono } from "../ui";
-import { chatAPI, type DetallesChat, type EventoChat, type PerfilChat, type ReglasChat, type SesionChat } from "./chatApi";
+import { chatAPI, type NivelPermiso, type DetallesChat, type EventoChat, type PerfilChat, type ReglasChat, type SesionChat } from "./chatApi";
 import { useModo } from "../shell/modo";
 import type { ClaveTexto } from "../i18n/es";
 import { TarjetaSegura } from "./TarjetaSegura";
@@ -47,6 +48,8 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const [approval, setApproval] = useState<SolicitudCambio>();
   const [resultado, setResultado] = useState<DecisionCambio>();
   const modo = useModo();
+  const [niveles, setNiveles] = useState<NivelPermiso[]>([]);
+  const [soloLectura, setSoloLectura] = useState(false);
   const [busy, setBusy] = useState(false);
   // Sondeo rápido solo mientras el agente trabaja; en reposo, espaciado para no gastar CPU.
   const activo = useRef(false);
@@ -54,7 +57,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const [loaded, setLoaded] = useState(false);
   const [desconectado, setDesconectado] = useState(false);
   const [reintento, setReintento] = useState(0);
-  const [error, setError] = useState<"error" | "errorEnvio" | "errorInterrupcion">();
+  const [error, setError] = useState<"error" | "errorEnvio" | "errorInterrupcion" | "errorPermisos">();
   const [dropped, setDropped] = useState(false);
   const [ilegibles, setIlegibles] = useState(false);
   const [details, setDetails] = useState<DetallesChat>();
@@ -90,6 +93,8 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
         if (messages.length) setEvents(previous => [...previous, ...messages].slice(-1024));
         if (next.busy !== undefined) setBusy(next.busy);
         activo.current = next.busy ?? activo.current;
+        setNiveles(next.permissionLevels ?? []);
+        setSoloLectura(next.readOnly ?? false);
         setApproval(next.pending);
         setDetails(next.details);
         setReglas(next.rules);
@@ -203,6 +208,10 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
           onClick={() => void chatAPI.interrumpir(projectId, id).catch(() => setError("errorInterrupcion"))}>{t("chat.detener")}</Boton>
           : <Boton className={styles.send} type="submit" variante="primario" enCurso={sending}
             disabled={desconectado || !message.trim()}>{t("chat.envio")}</Boton>}
+        {niveles.length > 1 && <Segmentado<NivelPermiso> etiqueta={t("chat.permisos")} valor={soloLectura ? "read" : "ask"}
+          disabled={desconectado}
+          cambiar={nivel => void chatAPI.permisos(projectId, id, nivel).then(() => setSoloLectura(nivel === "read")).catch(() => setError("errorPermisos"))}
+          opciones={niveles.map(valor => ({valor, contenido: t(`chat.permisos.${valor}`)}))} />}
         <SelectorModeloChat projectId={projectId} id={id} agente={sesion.agent} detalles={details} opciones={opciones} bloqueado={desconectado} />
         <p className={styles.meta} id={ayudaId}>{t("chat.teclado")}</p>
         {revisarPermiso ? <div className={styles.pending}>
