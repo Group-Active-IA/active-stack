@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Group-Active-IA/active-stack/internal/gui/diag"
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers/claude"
 )
@@ -19,6 +20,9 @@ const (
 	maxChatEvents = 1024
 	maxChatText   = 4 << 20
 )
+
+// diagnostics receives only the kind of protocol problem, never its content.
+var diagnostics = diag.Default()
 
 type chat struct {
 	mu            sync.Mutex
@@ -334,6 +338,9 @@ func (m *Manager) watchChat(c *chat) {
 	}()
 events:
 	for event := range c.session.Events() {
+		if event.Type == "protocol.warning" {
+			diagnostics.Record(diag.Entry{Agent: c.agent, Kind: event.Type, Code: event.Text})
+		}
 		if event.Type == "usage.reported" && event.Usage != nil {
 			m.consumption.Observe(c.id, c.agent, event.Usage, time.Now())
 		}
