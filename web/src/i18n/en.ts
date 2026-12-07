@@ -323,7 +323,7 @@ export const en: Diccionario = {
   "riel.ocultarFases": "Hide the phases",
   "riel.desarrollo": "Development",
   "riel.desarrolloTexto": "Each piece of work is done with ODD or SDD. You choose when you start, with active-delivery.",
-  "riel.trabajos": (n: string) => `${n} items`,
+  "riel.trabajos": (n: string) => `${n} ${n === "1" ? "item" : "items"}`,
   "riel.sinModo": "No mode",
   "riel.opsx": "OPSX steps",
   "riel.opsx.explore": "Explore",

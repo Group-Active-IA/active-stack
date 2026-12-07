@@ -321,7 +321,7 @@ export const es = {
   "riel.ocultarFases": "Ocultar las fases",
   "riel.desarrollo": "Desarrollo",
   "riel.desarrolloTexto": "Cada trabajo se hace con ODD o con SDD. Se elige al empezar, con active-delivery.",
-  "riel.trabajos": (n: string) => `${n} trabajos`,
+  "riel.trabajos": (n: string) => `${n} ${n === "1" ? "trabajo" : "trabajos"}`,
   "riel.sinModo": "Sin modo",
   "riel.opsx": "Pasos de OPSX",
   "riel.opsx.explore": "Explorar",
