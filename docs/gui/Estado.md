@@ -4,7 +4,7 @@ Rama de trabajo de G14: `ui33-chat-layout-y-cierre-datos-UI` (y `ui32-ocultar-co
 
 ## Punto de reanudación actual (2026-12-07, rama `ui39-contrato-eventos-UI`)
 
-La rama tiene 62 commits locales sobre `main-UI` (`31c0287`), sin push ni PR. Todo lo de abajo está commiteado; nada se subió.
+La rama tiene 63 commits locales sobre `main-UI` (`31c0287`), sin push ni PR. Todo lo de abajo está commiteado; nada se subió.
 
 **Hecho y verificado en vivo con Claude real el 07/12:**
 - Chat rehecho según la maqueta rev. 5, inspector de siete pestañas (Cambios, Todo, Agentes, Jobs, Revisión, Sesión, Anteriores), recorrido de fases, encabezado de Detallado con modelo, tokens y costo cuando el agente los informa, entrega con el estado real de OpenSpec y política visual en Fundación.
@@ -18,7 +18,7 @@ La rama tiene 62 commits locales sobre `main-UI` (`31c0287`), sin push ni PR. To
 - Ver la primera pregunta del agente en «Abrir en chat»: Claude respondió «alcanzaste tu límite de 5 horas» (se reinicia a las 18:00, hora de Argentina). Repetir después.
 - Probar con Codex y OpenCode reales, y con una fundación completa en un proyecto nuevo.
 - Decisión de la persona responsable: aprobar el modo oscuro y la maqueta rev. 6; revisar el endpoint de Revisión (governance ALTO); prueba manual antes de cualquier push.
-- Antes del push: 60 de los 62 commits llevan una línea `Co-Authored-By` de la IA, contra la regla de `AGENTS.md` (sección 3). Hay que reescribirlos sin esa línea, con el OK de la persona responsable.
+- Coautoría: el 07/12 se reescribieron los commits de la rama para quitar la línea `Co-Authored-By` de la IA (regla de `AGENTS.md`, sección 3), con el OK de la persona responsable. El contenido quedó idéntico. Los SHA de arriba cambiaron; la rama local `backup/ui39-antes-de-reescribir` guarda la versión anterior y se puede borrar tras verificar.
 - Observaciones sin resolver: Revisión muestra el contenido de cualquier archivo seguido y modificado, también uno con secretos (la lista de Cambios solo muestra nombres); el diálogo «Pedir montar la fundación» dice «Se abrirá una terminal» aunque ofrece chat; la primera carga de Máquina tarda varios segundos.
 
 ## Objetivo
