@@ -87,6 +87,8 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 		}
 		data, err := c.output(after)
 		writeReply(w, data, err)
+	case "/api/v1/chat/transcripts":
+		m.ServeTranscripts(w, r)
 	case "/api/v1/chat/install":
 		c, err := m.getChat(r.URL.Query().Get("projectId"), r.URL.Query().Get("id"))
 		if err != nil {

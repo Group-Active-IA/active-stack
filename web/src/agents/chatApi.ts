@@ -35,6 +35,9 @@ export interface CambiosChatDatos {
   changes: {status: "added" | "modified" | "deleted" | "renamed" | "untracked" | "conflict"; path: string}[];
 }
 
+export interface TranscripcionResumen { id: string; modified: string; preview?: string }
+export interface TranscripcionVista { id: string; messages: {role: "user" | "assistant"; text: string}[]; truncated?: boolean }
+
 export type NivelPermiso = "ask" | "read";
 
 interface Frame {
@@ -102,6 +105,10 @@ export const chatAPI = {
     pedir<CambiosChatDatos>(`/changes?${new URLSearchParams({projectId, id})}`, {signal}),
   instalacion: (projectId: string, id: string, signal: AbortSignal) =>
     pedir<{installed: boolean; tier?: string; pdfReader?: boolean}>(`/install?${new URLSearchParams({projectId, id})}`, {signal}),
+  transcripciones: async (projectId: string, signal: AbortSignal) =>
+    (await pedir<{transcripts: TranscripcionResumen[]}>(`/transcripts?${new URLSearchParams({projectId})}`, {signal})).transcripts,
+  transcripcion: (projectId: string, id: string) =>
+    pedir<TranscripcionVista>(`/transcripts?${new URLSearchParams({projectId, id})}`),
   detener: (projectId: string, id: string) => enviar<void>("/stop", {projectId, id}),
   cerrar: (projectId: string, id: string) => enviar<void>("/forget", {projectId, id}),
 };

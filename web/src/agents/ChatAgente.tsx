@@ -12,6 +12,7 @@ import { Aviso, Boton, Campo, EstadoCarga, Icono } from "../ui";
 import { chatAPI, type NivelPermiso, type DetallesChat, type EventoChat, type PerfilChat, type ReglasChat, type SesionChat } from "./chatApi";
 import { useModo } from "../shell/modo";
 import type { ClaveTexto } from "../i18n/es";
+import { Transcripciones } from "./Transcripciones";
 import { CambiosChat } from "./CambiosChat";
 import { TarjetaSegura } from "./TarjetaSegura";
 import styles from "./ChatAgente.module.css";
@@ -290,7 +291,9 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
       { id: "sesion", titulo: t("panelSesion.panel"), contenido: detallesSesion, ancho: 4,
         ocultable: true, siempreVisible: Boolean(revisarPermiso) },
       ...(modo === "detallado" ? [{ id: "cambios", titulo: t("cambios.titulo"), ancho: 4, ocultable: true,
-        contenido: <CambiosChat projectId={projectId} id={id} trabajando={busy} /> }] : []),
+        contenido: <CambiosChat projectId={projectId} id={id} trabajando={busy} /> },
+        ...(sesion.agent === "claude" ? [{ id: "transcripciones", titulo: t("transcripciones.titulo"), ancho: 4, ocultable: true,
+          contenido: <Transcripciones projectId={projectId} /> }] : [])] : []),
     ]} />
   </div>;
 }
