@@ -226,6 +226,7 @@ export const en: Diccionario = {
   "chat.usuario": "You",
   "chat.detener": "Interrupt",
   "chat.formatoDesconocido": "A part of the agent output could not be read and was skipped. The conversation keeps working.",
+  "chat.pasoNoMostrado": "This step could not be displayed.",
   "chat.perdidos": "Part of the earlier conversation is no longer available.",
   "chat.permiso": "Review pending permission",
   "chat.vacio": "There are no messages yet.",

@@ -9,6 +9,7 @@ import { PanelSesion, type ControlPanelSesion } from "../screens/PanelSesion";
 import { GrillaBloques } from "../grilla/GrillaBloques";
 import { Aviso, Boton, Campo, EstadoCarga, Icono } from "../ui";
 import { chatAPI, type DetallesChat, type EventoChat, type PerfilChat, type ReglasChat, type SesionChat } from "./chatApi";
+import { TarjetaSegura } from "./TarjetaSegura";
 import styles from "./ChatAgente.module.css";
 
 const componentesMarkdown: Components = {
@@ -146,8 +147,10 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
           const seguido = indice > 0 && events[indice - 1].type === event.type;
           return <div key={event.sequence} className={`${styles.message} ${user ? styles.user : ""} ${seguido ? styles.seguido : ""}`}>
             {!seguido && <strong className={styles.author}>{user ? t("chat.usuario") : agentName}</strong>}
-            {user ? <p className={styles.literal}>{event.text}</p>
-              : <Markdown skipHtml remarkPlugins={[remarkGfm]} components={componentesMarkdown}>{event.text}</Markdown>}
+            <TarjetaSegura aviso={t("chat.pasoNoMostrado")}>
+              {user ? <p className={styles.literal}>{event.text}</p>
+                : <Markdown skipHtml remarkPlugins={[remarkGfm]} components={componentesMarkdown}>{event.text}</Markdown>}
+            </TarjetaSegura>
           </div>;
         })}
       </div>
