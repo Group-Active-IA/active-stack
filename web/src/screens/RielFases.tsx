@@ -10,10 +10,11 @@ interface Fase { id: string; display?: string; required?: boolean; planned?: boo
 interface Vista { status: string; phases?: Fase[] }
 interface Ficha { mode?: string }
 
-const TONO: Record<string, Tono> = { present: "ok", failed: "error", blocked: "atencion", unsupported: "atencion", in_progress: "info" };
+const TONO: Record<string, Tono> = { present: "ok", reused: "ok", waiting: "atencion", failed: "error", blocked: "atencion", unsupported: "atencion", in_progress: "info" };
 // Una fase está resuelta si está hecha, o si es opcional y se decidió omitirla a propósito.
 // Las fases centrales (obligatorias) no se resuelven omitiéndolas.
-const resuelta = (fase: Fase) => fase.display === "present" || (fase.display === "skipped" && fase.required === false);
+const resuelta = (fase: Fase) => fase.display === "present" || fase.display === "reused" ||
+  ((fase.display === "skipped" || fase.display === "deferred") && fase.required === false);
 const PASOS_OPSX = ["explore", "propose", "apply", "verify", "archive"] as const;
 
 /**

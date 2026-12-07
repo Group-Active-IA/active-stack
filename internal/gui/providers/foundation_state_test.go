@@ -159,3 +159,25 @@ func TestRegistryRemoveDeletesOnlyTheRecord(t *testing.T) {
 		t.Fatalf("second removal: %v", err)
 	}
 }
+
+func TestFoundationSeparatesReusedDeferredAndPlanned(t *testing.T) {
+	service, id, state, _ := foundationFixture(t, `{"version":5,"foundation":{"version":1,"order":["discovery","memory-policy"],"phases":{`+
+		`"discovery":{"status":"reused"},"memory-policy":{"status":"deferred"}}}}`)
+	writeProjectFile(t, state, "discovery/discovery.md", "x")
+	view, err := service.View(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := phaseByID(t, view, "discovery"); d.Display != "reused" || !d.Planned {
+		t.Fatalf("reused phase keeps its own display: %+v", d)
+	}
+	if m := phaseByID(t, view, "memory-policy"); m.Display != "deferred" || !m.Planned {
+		t.Fatalf("deferred phase keeps its own display: %+v", m)
+	}
+	if f := phaseByID(t, view, "find-skill"); f.Planned || f.Required {
+		t.Fatalf("optional phase outside the plan is not planned: %+v", f)
+	}
+	if kb := phaseByID(t, view, "kb"); !kb.Planned {
+		t.Fatalf("required phases are always planned: %+v", kb)
+	}
+}

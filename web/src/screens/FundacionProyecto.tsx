@@ -26,6 +26,7 @@ interface Fase {
   drift?: boolean;
   unrecorded?: boolean;
   requestable?: boolean;
+  planned?: boolean;
 }
 interface Cliente { id: string; name: string; launchable: boolean }
 interface Fundacion {
@@ -156,9 +157,9 @@ export function FundacionProyecto({ proyecto, enviar = fetch }: { proyecto: Proy
   }
   function tono(item: Fase) {
     switch (item.display) {
-      case "present": return "ok";
+      case "present": case "reused": return "ok";
       case "failed": return "error";
-      case "blocked": case "unsupported": return "atencion";
+      case "blocked": case "unsupported": case "waiting": return "atencion";
       case "in_progress": return "info";
       default: return "neutro";
     }
@@ -166,7 +167,7 @@ export function FundacionProyecto({ proyecto, enviar = fetch }: { proyecto: Proy
   function textoAccion(item: Fase) {
     if (item.display === "in_progress") return t("fundacion.retomar");
     if (item.display === "failed") return t("fundacion.reintentar");
-    if (item.display === "skipped") return t("fundacion.pedirIgual");
+    if (item.display === "skipped" || item.display === "deferred") return t("fundacion.pedirIgual");
     return t("fundacion.pedir");
   }
   function descripcion(item: Fase) {
@@ -228,6 +229,7 @@ export function FundacionProyecto({ proyecto, enviar = fetch }: { proyecto: Proy
       <span className={estilos.secundario}>{t("fundacion.opcionales", String(progreso.optionalPresent), String(progreso.optionalTotal))}</span>
     </div>}
     {error && <Aviso tono="error">{t("fundacion.error")}</Aviso>}
+    {!sinFundacion && <p className={estilos.secundario}>{t("fundacion.notaCentrales")}</p>}
     <ol className={`${estilos.fases} ${sinFundacion ? estilos.gris : ""}`}>
       {datos.phases.map((item, indice) => {
         const desc = descripcion(item);
@@ -238,7 +240,8 @@ export function FundacionProyecto({ proyecto, enviar = fetch }: { proyecto: Proy
           <div className={estilos.fila}>
             <h3 id={`fase-${item.id}`}><span className={estilos.numero} aria-hidden="true">{indice + 1}</span>{nombre(item.id)}</h3>
             <div className={estilos.insignias}>
-              <span className={estilos.secundario}>{item.required ? t("fundacion.requerida") : t("fundacion.opcional")}</span>
+              <span className={estilos.secundario}>{item.required ? t(item.id === "task-management" ? "fundacion.decisionObligatoria" : "fundacion.requerida") : t("fundacion.opcional")}</span>
+              {item.planned === false && <span className={estilos.secundario}>{t("fundacion.fueraDelPlan")}</span>}
               <Insignia tono={tono(item)}>{estado(item)}</Insignia>
             </div>
           </div>

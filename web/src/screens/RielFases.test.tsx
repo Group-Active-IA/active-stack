@@ -90,3 +90,11 @@ it("avisa qué fases son opcionales y cuenta las omitidas como resueltas", async
   const riel = await screen.findByRole("navigation", {name: "Recorrido del proyecto"});
   expect(within(riel).getAllByText("Opcional: se puede omitir.")).toHaveLength(1);
 });
+
+it("una fase reutilizada cuenta como lista y una central diferida no", async () => {
+  montar({status: "available", phases: [{id: "kb", display: "reused", required: true}, {id: "roadmap", display: "deferred", required: true}]});
+  const riel = await screen.findByRole("navigation", {name: "Recorrido del proyecto"});
+  expect(within(riel).getByText("Reutilizada")).toBeDefined();
+  expect(within(riel).getByText("Diferida")).toBeDefined();
+  expect(screen.queryByText("Fundación completada")).toBeNull();
+});
