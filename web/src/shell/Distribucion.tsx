@@ -11,12 +11,19 @@ import { PaletaComandos } from "./PaletaComandos";
 import { Navegacion } from "./Navegacion";
 import { PreferenciasMenu } from "./PreferenciasMenu";
 
+const CLAVE_BARRA = "active-stack.barra";
+
+/** La barra arranca plegada (solo íconos); la elección de la persona se recuerda. */
+function barraPlegadaGuardada(): boolean {
+  try { return localStorage.getItem(CLAVE_BARRA) !== "abierta"; } catch { return true; }
+}
+
 export function Distribucion({ actual, ruta, proyecto, children }: { actual: string; ruta?: Ruta; proyecto: Proyecto | null; children: ReactNode }) {
   const { t } = useIdioma();
   const idNav = useId();
   const menu = useRef<HTMLButtonElement>(null);
   const [abierto, setAbierto] = useState(false);
-  const [compacta, setCompacta] = useState(false);
+  const [compacta, setCompacta] = useState(barraPlegadaGuardada);
   const accionBarra = t(compacta ? "nav.expandir" : "nav.contraer");
 
   useEffect(() => {
@@ -55,7 +62,10 @@ export function Distribucion({ actual, ruta, proyecto, children }: { actual: str
             aria-expanded={!compacta}
             aria-controls={idNav}
             icono={<Icono nombre={compacta ? "expandirBarra" : "contraerBarra"} clase={estilos.iconoControl} />}
-            onClick={() => setCompacta(valor => !valor)}
+            onClick={() => setCompacta(valor => {
+              try { localStorage.setItem(CLAVE_BARRA, valor ? "abierta" : "plegada"); } catch { /* sin almacenamiento: vale solo en esta pestaña */ }
+              return !valor;
+            })}
           />
         </div>
         <Boton

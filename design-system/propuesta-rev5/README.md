@@ -32,4 +32,4 @@ Maqueta: [barra-iconos.html](barra-iconos.html). Se abre con un servidor local d
 - Preferencias y el estado «Solo en esta máquina» quedan abajo. En la barra plegada el estado es un punto.
 - Capturas: `barra-plegada-claro.png`, `barra-abierta-claro.png`, `barra-plegada-oscuro-foco.png`.
 
-No se aplicó a la interfaz real: falta tu aprobación.
+Aprobada por Juan Cruz (2026-12-07, en la conversación) y aplicada a la interfaz real: arranca plegada, el nombre sale al pasar el mouse o enfocar con el teclado, la sección activa lleva una marca de acento y la elección se recuerda (`active-stack.barra`). Capturas reales: `real-barra-plegada.png` y `real-barra-nombre.png`.

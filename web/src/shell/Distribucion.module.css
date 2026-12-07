@@ -5,6 +5,8 @@
 }
 
 .lateral {
+  position: relative;
+  z-index: 2;
   --as-focus-gap: var(--as-color-side-bg);
   background: var(--as-color-side-bg);
   color: var(--as-color-side-text);

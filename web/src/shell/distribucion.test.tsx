@@ -4,6 +4,7 @@ import { App } from "../App";
 import { violaciones } from "../ui/pruebas/axe";
 
 beforeEach(() => {
+  localStorage.clear();
   window.location.hash = "#/sesiones";
   vi.spyOn(navigator, "language", "get").mockReturnValue("es-AR");
 });
@@ -72,27 +73,33 @@ describe("distribución", () => {
     render(<App />);
     const nav = within(screen.getByRole("navigation", { name: "Navegación principal" }));
     for (const nombre of ["Proyectos", "Catálogo", "Esta máquina"]) {
-      expect(nav.getByRole("link", { name: nombre }).getAttribute("title")).toBe(nombre);
+      // Plegada, el nombre sale como globo al pasar el mouse o enfocar; no hace falta un title que lo duplique.
+      const enlace = nav.getByRole("link", { name: nombre });
+      expect(enlace.textContent).toBe(nombre);
+      expect(enlace.getAttribute("title")).toBeNull();
     }
   });
 
-  it("contrae y expande la barra sin perder foco ni la ubicación de máquina", () => {
+  it("arranca plegada, se expande sin perder foco ni la ubicación de máquina y recuerda la elección", () => {
     window.location.hash = "#/maquina/backups";
     render(<App />);
     const navegacion = screen.getByRole("navigation", { name: "Navegación principal" });
-    const control = screen.getByRole("button", { name: "Contraer barra lateral" });
+    const control = screen.getByRole("button", { name: "Expandir barra lateral" });
     const maquina = within(navegacion).getByRole("link", { name: "Esta máquina", current: "location" });
     expect(control.getAttribute("aria-controls")).toBe(navegacion.id);
-    expect(control.getAttribute("aria-expanded")).toBe("true");
-    control.focus();
-    fireEvent.click(control);
-    expect(screen.getByRole("button", { name: "Expandir barra lateral" })).toBe(control);
     expect(control.getAttribute("aria-expanded")).toBe("false");
-    expect(document.activeElement).toBe(control);
-    expect(within(navegacion).getByRole("link", { name: "Esta máquina", current: "location" })).toBe(maquina);
+    control.focus();
     fireEvent.click(control);
     expect(screen.getByRole("button", { name: "Contraer barra lateral" })).toBe(control);
     expect(control.getAttribute("aria-expanded")).toBe("true");
+    expect(document.activeElement).toBe(control);
+    expect(localStorage.getItem("active-stack.barra")).toBe("abierta");
+    expect(within(navegacion).getByRole("link", { name: "Esta máquina", current: "location" })).toBe(maquina);
+    cleanup();
+    render(<App />);
+    expect(screen.getByRole("button", { name: "Contraer barra lateral" }).getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Contraer barra lateral" }));
+    expect(localStorage.getItem("active-stack.barra")).toBe("plegada");
   });
 
   it("elegir la pantalla actual cierra el menú y le devuelve el foco", () => {
