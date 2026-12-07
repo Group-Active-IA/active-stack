@@ -23,7 +23,7 @@ type permission struct {
 
 func (c *conversation) Send(ctx context.Context, msg drivers.Message) error {
 	text := strings.TrimSpace(msg.Text)
-	if text == "" || strings.HasPrefix(text, "/") || len(text) > 16<<10 {
+	if text == "" || strings.HasPrefix(text, "/") || len(text) > 64<<10 {
 		return drivers.ErrInvalid
 	}
 	c.mu.Lock()
@@ -223,8 +223,8 @@ func (c *conversation) handleNotification(method string, n notification) {
 		}
 		if n.Item.Type == "agentMessage" && n.Item.Text != "" {
 			text := n.Item.Text
-			if len(text) > 32<<10 {
-				text = strings.ToValidUTF8(text[:32<<10], "") + "…"
+			if len(text) > maxReply {
+				text = strings.ToValidUTF8(text[:maxReply], "") + "…"
 			}
 			c.emit(drivers.Event{Type: "assistant.completed", Text: text})
 		}
@@ -284,3 +284,6 @@ func (c *conversation) handleRequest(msg rpcMessage, n notification) {
 		_ = c.queue(map[string]any{"id": msg.ID, "error": map[string]any{"code": -32601, "message": "Unsupported request"}})
 	}
 }
+
+// maxReply is the largest agent reply kept whole; a longer one is cut with an ellipsis.
+const maxReply = 256 << 10

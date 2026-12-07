@@ -132,8 +132,8 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 		for _, part := range e.Message.Content {
 			if part.Type == "text" && part.Text != "" {
 				text := part.Text
-				if len(text) > 32<<10 {
-					text = strings.ToValidUTF8(text[:32<<10], "") + "…"
+				if len(text) > maxReply {
+					text = strings.ToValidUTF8(text[:maxReply], "") + "…"
 				}
 				if !s.emit(drivers.Event{Type: "assistant.completed", Text: text}) {
 					return false
@@ -241,3 +241,6 @@ func reviewableApproval(dir string, e wireEvent) (drivers.Approval, bool) {
 	}
 	return result, true
 }
+
+// maxReply is the largest agent reply kept whole; a longer one is cut with an ellipsis.
+const maxReply = 256 << 10

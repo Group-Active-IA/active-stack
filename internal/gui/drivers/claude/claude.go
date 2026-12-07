@@ -18,7 +18,7 @@ import (
 	"github.com/Group-Active-IA/active-stack/internal/model"
 )
 
-const maxMessage = 16 << 10
+const maxMessage = 64 << 10
 
 // Driver defaults to conversation only. The edit verification profile is opt-in.
 type Driver struct {

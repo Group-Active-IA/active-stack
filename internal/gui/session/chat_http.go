@@ -28,7 +28,7 @@ type chatInput struct {
 func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 	var input chatInput
 	if r.Method == http.MethodPost {
-		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 32<<10))
+		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 160<<10))
 		decoder.DisallowUnknownFields()
 		if decoder.Decode(&input) != nil || decoder.Decode(new(any)) != io.EOF {
 			writeReply(w, nil, ErrInvalid)

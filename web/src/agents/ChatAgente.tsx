@@ -178,7 +178,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
         </section> : <Boton className={styles.datosMostrar} variante="enlace" tamano="sm"
           onClick={() => setDatosVisible(true)}>{t("chat.datosMostrar")}</Boton>}
         <Campo como="textarea" aria-label={t("chat.mensaje")} aria-describedby={datosVisible ? `${datosEnvioId} ${ayudaId}` : ayudaId} placeholder={t("chat.placeholder")}
-          className={styles.input} value={message} onChange={event => setMessage(event.target.value)} rows={1} maxLength={4096}
+          className={styles.input} value={message} onChange={event => setMessage(event.target.value)} rows={1} maxLength={16000}
           onKeyDown={event => {
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
               event.preventDefault();
