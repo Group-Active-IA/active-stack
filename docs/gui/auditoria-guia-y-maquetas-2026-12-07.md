@@ -2,6 +2,8 @@
 
 Fuentes: guía del equipo v0.9.1 (`active-stack-guia-equipo.vercel.app`, incompleta pero base de contrato), `internal/gui/providers/assets/phase-catalog.json`, `foundation_state.go`, `RielFases.tsx`, `FundacionProyecto.tsx` y las maquetas de `design-system/propuesta-rev5/`.
 
+> **Actualización 2026-12-07 (rama `ui39-contrato-eventos-UI`):** quedaron cerrados los estados «Diferida» y «Reutilizada», la pregunta pendiente con la fundación en chat, el encabezado de Detallado, el inspector de siete pestañas, la entrega con el estado real de OpenSpec y los traspasos de ODD, y la política visual. Siguen abiertos: la recomendación y confirmación de ODD o SDD, la promoción de ODD a SDD (la confirma el agente, no hay botón), la etiqueta de la tarea de seguimiento y la prueba con Codex y OpenCode. Detalle en `Estado.md`.
+
 Estado de cada hallazgo: **corregido** (en este commit), **abierto** (decisión o trabajo pendiente) o **no verificado**.
 
 ## A. Fundación: lo que dice la guía y lo que hace la GUI
