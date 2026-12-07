@@ -82,6 +82,7 @@ export function TerminalViewport({
     let terminal: Terminal | undefined;
     let adaptador: FitAddon | undefined;
     let observado: ResizeObserver | undefined;
+    let cambioTema: MutationObserver | undefined;
     let espera: number | undefined;
     let pausaAjuste: number | undefined;
     const claveSalida = `${sesion.projectId}:${sesion.id}`;
@@ -164,12 +165,10 @@ export function TerminalViewport({
       try {
         const {Terminal, FitAddon} = await cargarTerminal();
         if (signal.aborted || !nodo.current) return;
-        const tokens = getComputedStyle(document.documentElement);
-        const color = (nombre: string) => tokens.getPropertyValue(`--as-color-${nombre}`).trim();
-        terminal = new Terminal({
-          disableStdin: !activo,
-          fontFamily: fuenteTerminal,
-          theme: {
+        const temaActual = () => {
+          const tokens = getComputedStyle(document.documentElement);
+          const color = (nombre: string) => tokens.getPropertyValue(`--as-color-${nombre}`).trim();
+          return {
             background: color("surface-subtle"),
             foreground: color("text"),
             cursor: color("accent"),
@@ -177,11 +176,20 @@ export function TerminalViewport({
             selectionBackground: color("accent-line"),
             selectionForeground: color("text"),
             selectionInactiveBackground: color("surface-sunken"),
-          },
+          };
+        };
+        terminal = new Terminal({
+          disableStdin: !activo,
+          fontFamily: fuenteTerminal,
+          theme: temaActual(),
           minimumContrastRatio: 4.5,
           scrollback: 1200,
           cursorBlink: false,
         });
+        // Los colores se leen de los tokens: si se cambia el tema con la terminal abierta, se repintan.
+        const abierta = terminal;
+        cambioTema = new MutationObserver(() => { abierta.options.theme = temaActual(); });
+        cambioTema.observe(document.documentElement, {attributes: true, attributeFilter: ["data-tema"]});
         adaptador = new FitAddon();
         terminal.loadAddon(adaptador);
         terminal.open(nodo.current);
@@ -225,6 +233,7 @@ export function TerminalViewport({
       pausar();
       window.clearTimeout(pausaAjuste);
       observado?.disconnect();
+      cambioTema?.disconnect();
       terminal?.dispose();
     };
   }, [sesion.id, sesion.projectId]);
