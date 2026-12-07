@@ -240,6 +240,7 @@ export const en: Diccionario = {
   "chat.herramienta.Read": "Read",
   "chat.herramienta.Edit": "Is editing",
   "chat.herramienta.Write": "Is creating",
+  "chat.herramienta.Glob": "Looked for files",
   "chat.herramienta.otra": "Used a tool",
   "chat.permisos": "Chat permissions",
   "chat.permisos.ask": "Ask before editing",

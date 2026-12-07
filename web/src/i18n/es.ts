@@ -238,6 +238,7 @@ export const es = {
   "chat.herramienta.Read": "Leyó",
   "chat.herramienta.Edit": "Va a modificar",
   "chat.herramienta.Write": "Va a crear",
+  "chat.herramienta.Glob": "Buscó archivos",
   "chat.herramienta.otra": "Usó una herramienta",
   "chat.permisos": "Permisos del chat",
   "chat.permisos.ask": "Pedir permiso para editar",

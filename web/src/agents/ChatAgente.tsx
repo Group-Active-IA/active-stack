@@ -193,7 +193,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
         {loaded && events.length === 0 && <p className={styles.empty}>{t("chat.vacio")}</p>}
         {events.map((event, indice) => {
           if (event.type === "tool.used") {
-            const accion = t(`chat.herramienta.${["Read", "Edit", "Write"].includes(event.text ?? "") ? event.text : "otra"}` as ClaveTexto);
+            const accion = t(`chat.herramienta.${["Read", "Edit", "Write", "Glob"].includes(event.text ?? "") ? event.text : "otra"}` as ClaveTexto);
             return <p key={event.sequence} className={styles.herramienta}>
               <Icono nombre="herramienta" clase={styles.herramientaIcono} />
               {modo === "detallado" ? `${event.text} · ${event.reason ?? ""}` : `${accion} ${event.reason ?? ""}`}
