@@ -72,8 +72,12 @@ func arguments(edit bool, model string, personalDeny []string, read bool) []stri
 		}
 		// AskUserQuestion only shows the person a multiple-choice question.
 		tools += ",AskUserQuestion"
-		// TodoWrite only keeps the agent's own task list; it touches no file.
-		tools += ",TodoWrite"
+		// The task list tools only keep the agent's own list (TodoWrite is the older
+		// name; a CLI that does not know a name ignores it).
+		tools += ",TaskCreate,TaskUpdate,TaskList,TaskGet,TodoWrite"
+		// Bash and subagents work as in Claude Code itself: each use is shown to the
+		// person with its command, and the permission mode decides whether it asks.
+		tools += ",Bash,Task,Monitor,TaskStop"
 		args = append(args, "--permission-mode", "default", "--tools", tools, "--permission-prompt-tool", "stdio",
 			"--settings", editSettings(personalDeny), "--allow-dangerously-skip-permissions")
 	} else {

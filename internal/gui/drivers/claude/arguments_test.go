@@ -42,7 +42,7 @@ func parseSettings(t *testing.T, args []string) inlineSettings {
 
 func TestEditProfileOffersReadWithSecretDenyRules(t *testing.T) {
 	args := arguments(true, "", nil, true)
-	if got := flagValue(t, args, "--tools"); got != "Edit,Write,Read,Glob,AskUserQuestion,TodoWrite" {
+	if got := flagValue(t, args, "--tools"); got != "Edit,Write,Read,Glob,AskUserQuestion,TaskCreate,TaskUpdate,TaskList,TaskGet,TodoWrite,Bash,Task,Monitor,TaskStop" {
 		t.Fatalf("tools = %q", got)
 	}
 	if got := flagValue(t, args, "--permission-mode"); got != "default" {
@@ -81,7 +81,7 @@ func TestPersonalReadDenialsJoinTheFixedList(t *testing.T) {
 
 func TestReadIsNotOfferedWhenPersonalDenialsCannotBeLoaded(t *testing.T) {
 	args := arguments(true, "", nil, false)
-	if got := flagValue(t, args, "--tools"); got != "Edit,Write,AskUserQuestion,TodoWrite" {
+	if got := flagValue(t, args, "--tools"); got != "Edit,Write,AskUserQuestion,TaskCreate,TaskUpdate,TaskList,TaskGet,TodoWrite,Bash,Task,Monitor,TaskStop" {
 		t.Fatalf("tools = %q", got)
 	}
 }

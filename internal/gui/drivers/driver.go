@@ -93,13 +93,24 @@ type Event struct {
 	Catalog *Catalog `json:"catalog,omitempty"`
 	// Todos is the agent's own task list, replaced whole on every update.
 	Todos []Todo `json:"todos,omitempty"`
+	// Jobs are the commands and subagents the agent has running in the background
+	// right now; each update replaces the whole list.
+	Jobs []Job `json:"jobs,omitempty"`
 	// CostUSD is the session's running cost as the agent reports it. With a
 	// subscription it is an estimate, not a charge.
 	CostUSD *float64 `json:"costUsd,omitempty"`
 }
 
+// Job is one background command or subagent. Kind is "command", "agent" or "other".
+type Job struct {
+	ID          string `json:"id"`
+	Kind        string `json:"kind"`
+	Description string `json:"description,omitempty"`
+}
+
 // Todo is one line of the agent's task list. Status is pending, in_progress or completed.
 type Todo struct {
+	ID     string `json:"id,omitempty"`
 	Text   string `json:"text"`
 	Status string `json:"status"`
 }

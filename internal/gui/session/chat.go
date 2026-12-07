@@ -56,6 +56,7 @@ type chat struct {
 	// todos and costUSD are the agent's own task list and running cost, shown in the inspector.
 	todos   []drivers.Todo
 	costUSD *float64
+	jobs    []drivers.Job
 	// commands is the "/" menu, built from what the agent reported.
 	commands []ChatCommand
 }
@@ -105,6 +106,8 @@ type chatOutput struct {
 	// Todos is the agent's task list; CostUSD its running cost (an estimate under a subscription).
 	Todos   []drivers.Todo `json:"todos,omitempty"`
 	CostUSD *float64       `json:"costUsd,omitempty"`
+	// Jobs are the commands and subagents running in the background right now.
+	Jobs []drivers.Job `json:"jobs,omitempty"`
 	// Commands is the agent's own list of "/" commands and skills, Active Stack ones marked.
 	Commands []ChatCommand `json:"commands,omitempty"`
 	Activity string        `json:"activity,omitempty"`
@@ -359,11 +362,14 @@ events:
 			c.mu.Unlock()
 			continue
 		}
-		if event.Type == "todo.updated" || event.Type == "cost.reported" {
+		if event.Type == "todo.updated" || event.Type == "cost.reported" || event.Type == "background.updated" {
 			c.mu.Lock()
-			if event.Type == "todo.updated" {
+			switch event.Type {
+			case "todo.updated":
 				c.todos = event.Todos
-			} else {
+			case "background.updated":
+				c.jobs = event.Jobs
+			default:
 				c.costUSD = event.CostUSD
 			}
 			c.mu.Unlock()
@@ -478,7 +484,7 @@ func (c *chat) output(after uint64) (chatOutput, error) {
 		}
 	}
 	return chatOutput{ID: c.id, Events: append([]chatEvent{}, c.events[offset:end]...),
-		Pending: c.pending, Running: c.running, Busy: c.busy, HasMore: end < uint64(len(c.events)), Dropped: dropped, Details: details, Rules: c.rules, ReadOnly: c.readOnly, PermissionMode: c.permissionMode, Todos: c.todos, CostUSD: c.costUSD, Commands: c.commands, Activity: c.activity(), PermissionLevels: c.permissionLevels()}, nil
+		Pending: c.pending, Running: c.running, Busy: c.busy, HasMore: end < uint64(len(c.events)), Dropped: dropped, Details: details, Rules: c.rules, ReadOnly: c.readOnly, PermissionMode: c.permissionMode, Todos: c.todos, CostUSD: c.costUSD, Jobs: c.jobs, Commands: c.commands, Activity: c.activity(), PermissionLevels: c.permissionLevels()}, nil
 }
 
 // haltChat ends the chat's process but keeps it listed (not running).

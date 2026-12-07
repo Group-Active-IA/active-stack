@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -17,8 +18,16 @@ type wireEvent struct {
 	Type          string   `json:"type"`
 	Subtype       string   `json:"subtype"`
 	IsError       bool     `json:"is_error"`
-	RequestID     string   `json:"request_id"`
-	Request       struct {
+	// ToolUseResult carries the outcome of a tool call on "user" messages; its shape depends on the tool.
+	ToolUseResult json.RawMessage `json:"tool_use_result"`
+	// Tasks comes with background_tasks_changed: what runs in the background now.
+	Tasks []struct {
+		ID          string `json:"task_id"`
+		Type        string `json:"task_type"`
+		Description string `json:"description"`
+	} `json:"tasks"`
+	RequestID string `json:"request_id"`
+	Request   struct {
 		Subtype string          `json:"subtype"`
 		Tool    string          `json:"tool_name"`
 		Input   json.RawMessage `json:"input"`
@@ -77,6 +86,8 @@ type protocolState struct {
 	pending *approval
 	seen    map[string]bool
 	turn    bool
+	// tasks is the agent's task list, built from TaskCreate and TaskUpdate results.
+	tasks []drivers.Todo
 }
 
 type approval struct {
@@ -171,6 +182,13 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 		if e.Subtype == "init" {
 			return s.emit(drivers.Event{Type: "session.commands", Catalog: s.learnCatalog(e)})
 		}
+		if e.Subtype == "background_tasks_changed" {
+			return s.emit(drivers.Event{Type: "background.updated", Jobs: parseJobs(e)})
+		}
+	case "user":
+		if p.applyTaskResult(e.ToolUseResult) {
+			return s.emit(drivers.Event{Type: "todo.updated", Todos: slices.Clone(p.tasks)})
+		}
 	case "warning":
 		// A line the reader could not use. The session keeps running.
 		return s.emit(drivers.Event{Type: "protocol.warning", Text: e.Subtype})
@@ -256,7 +274,7 @@ func reviewableApproval(dir string, e wireEvent) (drivers.Approval, bool) {
 	switch tool := e.Request.Tool; {
 	case tool == "AskUserQuestion":
 		return questionApproval(e)
-	case strings.HasPrefix(tool, "mcp__"):
+	case tool == "Bash" || tool == "Task" || tool == "Monitor" || tool == "TaskStop" || strings.HasPrefix(tool, "mcp__"):
 		// Only tools of the MCP servers the person has configured; a Read or any
 		// built-in tool outside the profile is still refused below.
 		return toolApproval(e)
@@ -358,4 +376,83 @@ func parseTodos(input json.RawMessage) []drivers.Todo {
 		out = append(out, drivers.Todo{Text: text, Status: t.Status})
 	}
 	return out
+}
+
+const maxJobs, maxJobText = 20, 200
+
+// parseJobs keeps only what the panel shows about each background job.
+func parseJobs(e wireEvent) []drivers.Job {
+	jobs := make([]drivers.Job, 0, len(e.Tasks))
+	for _, t := range e.Tasks {
+		if len(jobs) == maxJobs {
+			break
+		}
+		if t.ID == "" {
+			continue
+		}
+		kind := "other"
+		switch kindText := strings.ToLower(t.Type); {
+		case strings.Contains(kindText, "bash") || strings.Contains(kindText, "shell"):
+			kind = "command"
+		case strings.Contains(kindText, "agent"):
+			kind = "agent"
+		}
+		text := strings.TrimSpace(t.Description)
+		if len(text) > maxJobText {
+			text = strings.ToValidUTF8(text[:maxJobText], "") + "…"
+		}
+		jobs = append(jobs, drivers.Job{ID: t.ID, Kind: kind, Description: text})
+	}
+	return jobs
+}
+
+// applyTaskResult updates the task list from the result of TaskCreate or
+// TaskUpdate and says whether the list changed. Results of other tools have
+// other shapes and are ignored.
+func (p *protocolState) applyTaskResult(raw json.RawMessage) bool {
+	if len(raw) == 0 || raw[0] != '{' {
+		return false
+	}
+	var r struct {
+		Task *struct {
+			ID      string `json:"id"`
+			Subject string `json:"subject"`
+		} `json:"task"`
+		Success      bool   `json:"success"`
+		TaskID       string `json:"taskId"`
+		StatusChange *struct {
+			To string `json:"to"`
+		} `json:"statusChange"`
+	}
+	if json.Unmarshal(raw, &r) != nil {
+		return false
+	}
+	switch {
+	case r.Task != nil && r.Task.ID != "" && strings.TrimSpace(r.Task.Subject) != "":
+		if len(p.tasks) >= maxTodos {
+			return false
+		}
+		text := strings.TrimSpace(r.Task.Subject)
+		if len(text) > maxTodoText {
+			text = strings.ToValidUTF8(text[:maxTodoText], "") + "…"
+		}
+		p.tasks = append(p.tasks, drivers.Todo{ID: r.Task.ID, Text: text, Status: "pending"})
+		return true
+	case r.Success && r.TaskID != "" && r.StatusChange != nil:
+		for i := range p.tasks {
+			if p.tasks[i].ID != r.TaskID {
+				continue
+			}
+			switch r.StatusChange.To {
+			case "pending", "in_progress", "completed":
+				p.tasks[i].Status = r.StatusChange.To
+			case "deleted":
+				p.tasks = slices.Delete(p.tasks, i, i+1)
+			default:
+				return false
+			}
+			return true
+		}
+	}
+	return false
 }

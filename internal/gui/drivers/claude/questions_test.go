@@ -2,6 +2,7 @@ package claude
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -88,6 +89,15 @@ func TestMCPToolsAreShownWithTheirParametersAndOtherToolsStayRefused(t *testing.
 		t.Fatal(err)
 	}
 	expectDecision(t, s, drivers.Allow)
-	p.decode(s, request(t, "b1", "Bash", `{"command":"rm -rf x"}`))
+	p.decode(s, request(t, "b1", "WebFetch", `{"url":"https://example.com"}`))
 	expectDecision(t, s, drivers.Deny)
+}
+
+func TestBashAndSubagentsAreShownBeforeTheyRun(t *testing.T) {
+	s, p, _ := fixture(t)
+	p.decode(s, request(t, "b1", "Bash", `{"command":"npm test","description":"Corre las pruebas"}`))
+	got := (<-s.events).Approval
+	if got == nil || got.Kind != drivers.KindTool || got.Tool != "Bash" || !strings.Contains(got.Input, `"command":"npm test"`) {
+		t.Fatalf("approval = %+v", got)
+	}
 }
