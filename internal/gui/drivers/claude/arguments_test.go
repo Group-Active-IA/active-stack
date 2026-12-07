@@ -42,7 +42,7 @@ func parseSettings(t *testing.T, args []string) inlineSettings {
 
 func TestEditProfileOffersReadWithSecretDenyRules(t *testing.T) {
 	args := arguments(true, "", nil, true)
-	if got := flagValue(t, args, "--tools"); got != "Edit,Write,Read" {
+	if got := flagValue(t, args, "--tools"); got != "Edit,Write,Read,Glob" {
 		t.Fatalf("tools = %q", got)
 	}
 	if got := flagValue(t, args, "--permission-mode"); got != "default" {

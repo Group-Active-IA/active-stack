@@ -68,7 +68,8 @@ func arguments(edit bool, model string, personalDeny []string, read bool) []stri
 	if edit {
 		tools := "Edit,Write"
 		if read {
-			tools += ",Read"
+			// Glob only lists file names (never contents) and is offered together with Read.
+			tools += ",Read,Glob"
 		}
 		args = append(args, "--permission-mode", "default", "--tools", tools, "--permission-prompt-tool", "stdio",
 			"--settings", editSettings(personalDeny))
