@@ -27,6 +27,12 @@ export interface ModeloCodex {
 }
 export interface ReglasChat { file: string; present: boolean; bytes?: number; truncated?: boolean }
 
+export interface CambiosChatDatos {
+  available: boolean;
+  truncated?: boolean;
+  changes: {status: "added" | "modified" | "deleted" | "renamed" | "untracked" | "conflict"; path: string}[];
+}
+
 export type NivelPermiso = "ask" | "read";
 
 interface Frame {
@@ -90,6 +96,8 @@ export const chatAPI = {
     enviar<void>("/config", {projectId, id, ...cambio}),
   permisos: (projectId: string, id: string, level: NivelPermiso) =>
     enviar<void>("/permissions", {projectId, id, level}),
+  cambios: (projectId: string, id: string, signal: AbortSignal) =>
+    pedir<CambiosChatDatos>(`/changes?${new URLSearchParams({projectId, id})}`, {signal}),
   detener: (projectId: string, id: string) => enviar<void>("/stop", {projectId, id}),
   cerrar: (projectId: string, id: string) => enviar<void>("/forget", {projectId, id}),
 };
