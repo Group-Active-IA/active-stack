@@ -21,3 +21,15 @@ No verificado: contraste con las herramientas del repo, teclado, lector de panta
 - Menú «/» con los comandos y skills que informa el agente, con los de Active Stack separados.
 - Capturas: `detallado-1440x900.png` (con modos de permisos), `calmo-1440x900.png` (con menú «/»), `oscuro-1440x900.png` (tema oscuro, borrador de la revisión 6).
 - Siguen sin aprobar. No verificado: teclado y lector de pantalla sobre esta maqueta.
+
+## Barra lateral de íconos (borrador, sin aprobar)
+
+Maqueta: [barra-iconos.html](barra-iconos.html). Se abre con un servidor local de la carpeta `design-system/`. Parámetros: `?abierta=1` y `?tema=oscuro`.
+
+- **Plegada** (3,75 rem): solo íconos del set propio, con el nombre al pasar el mouse o al enfocar con el teclado. La sección activa lleva una marca de acento a la izquierda.
+- **Abierta** (13,5 rem): ícono y texto, con los rótulos «General» y el nombre del proyecto.
+- El botón de abajo la alterna y la elección se recuerda. Con movimiento reducido no hay animación.
+- Preferencias y el estado «Solo en esta máquina» quedan abajo. En la barra plegada el estado es un punto.
+- Capturas: `barra-plegada-claro.png`, `barra-abierta-claro.png`, `barra-plegada-oscuro-foco.png`.
+
+No se aplicó a la interfaz real: falta tu aprobación.
