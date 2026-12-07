@@ -8,6 +8,7 @@ import { SelectorModeloChat, type OpcionesModeloChat } from "./SelectorModeloCha
 import { PanelSesion, type ControlPanelSesion } from "../screens/PanelSesion";
 import { GrillaBloques } from "../grilla/GrillaBloques";
 import { comandosFiltrados, MenuComandos } from "./MenuComandos";
+import { conAdjuntos, leerAdjunto, type Adjunto, type MotivoRechazo } from "./adjuntos";
 import { SelectorPermisos } from "./SelectorPermisos";
 import { Aviso, Boton, Campo, EstadoCarga, Icono } from "../ui";
 import { chatAPI, type ComandoChat, type NivelPermiso, type DetallesChat, type EventoChat, type PerfilChat, type ReglasChat, type SesionChat } from "./chatApi";
@@ -19,6 +20,11 @@ import { TarjetaSegura } from "./TarjetaSegura";
 import styles from "./ChatAgente.module.css";
 
 const MAX_COLA = 5;
+
+const CLAVE_RECHAZO = {
+  sensible: "adjuntos.rechazo.sensible", binario: "adjuntos.rechazo.binario", grande: "adjuntos.rechazo.grande",
+  total: "adjuntos.rechazo.total", cantidad: "adjuntos.rechazo.cantidad", ilegible: "adjuntos.rechazo.ilegible",
+} as const;
 
 const componentesMarkdown: Components = {
   img: ({alt}) => <span>{alt}</span>,
@@ -56,6 +62,9 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const [comandos, setComandos] = useState<ComandoChat[]>([]);
   const [indiceMenu, setIndiceMenu] = useState(0);
   const [menuCerrado, setMenuCerrado] = useState(false);
+  const [adjuntos, setAdjuntos] = useState<Adjunto[]>([]);
+  const [rechazo, setRechazo] = useState<{nombre: string; motivo: MotivoRechazo}>();
+  const entrada = useRef<HTMLInputElement>(null);
   const [cola, setCola] = useState<string[]>([]);
   const [instalado, setInstalado] = useState<string>();
   const [sinPdf, setSinPdf] = useState(false);
@@ -147,29 +156,44 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
     if (visible && seguir.current && log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [events, visible]);
 
-  async function enviarTexto(texto: string) {
+  async function enviarTexto(texto: string, escrito = texto, archivos: Adjunto[] = []) {
     setSending(true);
     setError(undefined);
     try {
       await chatAPI.enviar(projectId, id, texto);
       seguir.current = true;
-      setMessage(current => current === texto ? "" : current);
+      setMessage(current => current === escrito ? "" : current);
       if (initialMessage) onSendInitial();
     } catch {
       setError("errorEnvio");
-      setMessage(current => current || texto);
+      setMessage(current => current || escrito);
+      if (archivos.length) setAdjuntos(actual => actual.length ? actual : archivos);
     } finally { setSending(false); }
+  }
+
+  async function agregarArchivos(lista: FileList | File[]) {
+    setRechazo(undefined);
+    let actuales = adjuntos;
+    for (const archivo of Array.from(lista)) {
+      const resultado = await leerAdjunto(archivo, actuales);
+      if (typeof resultado === "string") { setRechazo({nombre: archivo.name, motivo: resultado}); continue; }
+      actuales = [...actuales, resultado];
+      setAdjuntos(actuales);
+    }
   }
 
   function send() {
     if (sending || !message.trim() || !sesion.running || desconectado || !loaded) return;
     // Con el agente trabajando, el mensaje espera su turno en vez de perderse.
+    const texto = conAdjuntos(message, adjuntos);
+    const archivos = adjuntos;
+    setAdjuntos([]);
     if (busy) {
-      if (cola.length < MAX_COLA) setCola(actual => [...actual, message]);
+      if (cola.length < MAX_COLA) setCola(actual => [...actual, texto]);
       setMessage("");
       return;
     }
-    void enviarTexto(message);
+    void enviarTexto(texto, message, archivos);
   }
 
   useEffect(() => {
@@ -227,7 +251,13 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
         </div>}
       </div>
       {loaded && !sesion.running && <p className={styles.meta} role="status">{t("chat.terminado")}</p>}
-      {loaded && sesion.running && <form className={styles.composer} onSubmit={event => {event.preventDefault(); send();}}>
+      {loaded && sesion.running && <form className={styles.composer} onSubmit={event => {event.preventDefault(); send();}}
+        onDragOver={event => { if (event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
+        onDrop={event => {
+          if (!event.dataTransfer.files.length) return;
+          event.preventDefault();
+          void agregarArchivos(event.dataTransfer.files);
+        }}>
         {datosVisible ? <section className={styles.datos} aria-labelledby={datosTituloId}>
           <header className={styles.datosCabecera}>
             <h3 id={datosTituloId}>{t("chat.datosTitulo")}</h3>
@@ -267,6 +297,21 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
               send();
             }
           }} />
+        {adjuntos.length > 0 && <div className={styles.adjuntos}>
+          <ul aria-label={t("adjuntos.titulo")}>
+            {adjuntos.map(a => <li key={a.nombre}>
+              <span>{a.nombre}</span>
+              <Boton variante="fantasma" tamano="sm" icono={<Icono nombre="cerrar" />}
+                aria-label={t("adjuntos.quitar", a.nombre)} title={t("adjuntos.quitar", a.nombre)}
+                onClick={() => setAdjuntos(actual => actual.filter(x => x !== a))} />
+            </li>)}
+          </ul>
+          <p role="note">{t("adjuntos.aviso", details?.provider ?? t("chat.proveedorSinInformar"))}</p>
+        </div>}
+        {rechazo && <Aviso tono="atencion">{t(CLAVE_RECHAZO[rechazo.motivo], rechazo.nombre)}</Aviso>}
+        <input ref={entrada} type="file" multiple hidden aria-label={t("adjuntos.elegir")}
+          onChange={event => { if (event.target.files) void agregarArchivos(event.target.files); event.target.value = ""; }} />
+        <Boton tamano="sm" icono={<Icono nombre="mas" />} disabled={desconectado} onClick={() => entrada.current?.click()}>{t("adjuntos.boton")}</Boton>
         {cola.length > 0 && <ul className={styles.cola} aria-label={t("chat.cola")}>
           {cola.map((texto, i) => <li key={i}>
             <span>{texto}</span>

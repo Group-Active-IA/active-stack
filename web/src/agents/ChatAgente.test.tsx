@@ -237,3 +237,35 @@ it("al escribir «/» muestra solo los comandos del agente, con los de Active St
   fireEvent.change(caja, {target: {value: "/inventado"}});
   expect(screen.queryByRole("listbox")).toBeNull();
 });
+
+it("adjunta archivos de texto con aviso, rechaza los secretos y envía su contenido en el mensaje", async () => {
+  const fetcher = vi.fn(async (route: string, _?: RequestInit) => {
+    if (route.endsWith("/send")) return new Response(null, {status: 204});
+    return Response.json({events: [], running: true, dropped: false, details: {provider: "Proveedor X"}});
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+    perfil={{chat: true, approvals: true, diff: true}}
+    sesion={{kind: "chat", id: "chat", projectId: "project", agent: "claude", agentName: "Claude",
+      directory: "/project", running: true}}
+    onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+
+  const caja = await screen.findByRole("textbox", {name: "Mensaje"});
+  const formulario = caja.closest("form")!;
+  const archivos = [new File(["contenido del plan"], "plan.md"), new File(["CLAVE=1"], ".env")];
+  fireEvent.drop(formulario, {dataTransfer: {files: archivos, types: ["Files"]}});
+
+  expect(await screen.findByText("plan.md")).toBeDefined();
+  expect(screen.getByText(/se envía junto con tu mensaje a: Proveedor X/)).toBeDefined();
+  expect(await screen.findByText(/«\.env» parece contener datos secretos/)).toBeDefined();
+
+  fireEvent.change(caja, {target: {value: "Resumilo"}});
+  fireEvent.keyDown(caja, {key: "Enter"});
+  await vi.waitFor(() => expect(fetcher.mock.calls.some(([route]) => route.endsWith("/send"))).toBe(true));
+  const [, request] = fetcher.mock.calls.find(([route]) => route.endsWith("/send"))!;
+  const texto = JSON.parse(String(request?.body)).text as string;
+  expect(texto).toContain("Resumilo");
+  expect(texto).toContain("[Archivo adjunto: plan.md]");
+  expect(texto).toContain("contenido del plan");
+  expect(texto).not.toContain("CLAVE=1");
+});
