@@ -87,6 +87,14 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 		}
 		data, err := c.output(after)
 		writeReply(w, data, err)
+	case "/api/v1/chat/changes":
+		q := r.URL.Query()
+		c, err := m.getChat(q.Get("projectId"), q.Get("id"))
+		if err != nil {
+			writeReply(w, nil, err)
+			return
+		}
+		writeReply(w, c.changes(r.Context()), nil)
 	default:
 		c, err := m.getChat(input.Project, input.ID)
 		if err == nil {
