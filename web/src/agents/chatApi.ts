@@ -38,7 +38,8 @@ export interface CambiosChatDatos {
 export interface TranscripcionResumen { id: string; modified: string; preview?: string }
 export interface TranscripcionVista { id: string; messages: {role: "user" | "assistant"; text: string}[]; truncated?: boolean }
 
-export type NivelPermiso = "ask" | "read";
+// "ask" y "read" son los niveles del servidor; el resto son los modos propios del agente (por ejemplo Claude).
+export type NivelPermiso = string;
 
 interface Frame {
   id: string;
@@ -51,6 +52,7 @@ interface Frame {
   details?: DetallesChat;
   rules?: ReglasChat;
   readOnly?: boolean;
+  permissionMode?: string;
   permissionLevels?: NivelPermiso[];
   session?: Omit<SesionChat, "kind">;
 }
@@ -99,8 +101,8 @@ export const chatAPI = {
     enviar<void>("/decision", {projectId, id, requestId, decision}),
   configurar: (projectId: string, id: string, cambio: {model?: string; effort?: string}) =>
     enviar<void>("/config", {projectId, id, ...cambio}),
-  permisos: (projectId: string, id: string, level: NivelPermiso) =>
-    enviar<void>("/permissions", {projectId, id, level}),
+  permisos: (projectId: string, id: string, level: NivelPermiso, confirm = false) =>
+    enviar<void>("/permissions", {projectId, id, level, confirm}),
   cambios: (projectId: string, id: string, signal: AbortSignal) =>
     pedir<CambiosChatDatos>(`/changes?${new URLSearchParams({projectId, id})}`, {signal}),
   instalacion: (projectId: string, id: string, signal: AbortSignal) =>

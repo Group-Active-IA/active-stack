@@ -7,7 +7,7 @@ import { etiquetaEsfuerzo } from "./modelosCodex";
 import { SelectorModeloChat, type OpcionesModeloChat } from "./SelectorModeloChat";
 import { PanelSesion, type ControlPanelSesion } from "../screens/PanelSesion";
 import { GrillaBloques } from "../grilla/GrillaBloques";
-import { Segmentado } from "../ui";
+import { SelectorPermisos } from "./SelectorPermisos";
 import { Aviso, Boton, Campo, EstadoCarga, Icono } from "../ui";
 import { chatAPI, type NivelPermiso, type DetallesChat, type EventoChat, type PerfilChat, type ReglasChat, type SesionChat } from "./chatApi";
 import { useModo } from "../shell/modo";
@@ -56,7 +56,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const [instalado, setInstalado] = useState<string>();
   const [sinPdf, setSinPdf] = useState(false);
   const [niveles, setNiveles] = useState<NivelPermiso[]>([]);
-  const [soloLectura, setSoloLectura] = useState(false);
+  const [nivelActual, setNivelActual] = useState<NivelPermiso>("ask");
   const [busy, setBusy] = useState(false);
   // Sondeo rápido solo mientras el agente trabaja; en reposo, espaciado para no gastar CPU.
   const activo = useRef(false);
@@ -112,7 +112,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
         if (next.busy !== undefined) setBusy(next.busy);
         activo.current = next.busy ?? activo.current;
         setNiveles(next.permissionLevels ?? []);
-        setSoloLectura(next.readOnly ?? false);
+        setNivelActual(next.permissionMode ?? (next.readOnly ? "read" : (next.permissionLevels?.[0] ?? "ask")));
         setApproval(next.pending);
         setDetails(next.details);
         setReglas(next.rules);
@@ -254,10 +254,8 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
           onClick={() => void chatAPI.interrumpir(projectId, id).catch(() => setError("errorInterrupcion"))}>{t("chat.detener")}</Boton>
           : <Boton className={styles.send} type="submit" variante="primario" enCurso={sending}
             disabled={desconectado || !message.trim()}>{t("chat.envio")}</Boton>}
-        {niveles.length > 1 && <Segmentado<NivelPermiso> etiqueta={t("chat.permisos")} valor={soloLectura ? "read" : "ask"}
-          disabled={desconectado}
-          cambiar={nivel => void chatAPI.permisos(projectId, id, nivel).then(() => setSoloLectura(nivel === "read")).catch(() => setError("errorPermisos"))}
-          opciones={niveles.map(valor => ({valor, contenido: t(`chat.permisos.${valor}`)}))} />}
+        {niveles.length > 1 && <SelectorPermisos projectId={projectId} id={id} niveles={niveles} actual={nivelActual}
+          bloqueado={desconectado} alCambiar={setNivelActual} alFallar={() => setError("errorPermisos")} />}
         <SelectorModeloChat projectId={projectId} id={id} agente={sesion.agent} detalles={details} opciones={opciones} bloqueado={desconectado} />
         <p className={styles.meta} id={ayudaId}>{t("chat.teclado")}</p>
         {revisarPermiso ? <div className={styles.pending}>

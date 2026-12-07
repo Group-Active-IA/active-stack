@@ -139,3 +139,5 @@
   background: var(--as-color-surface-sunken); font-size: var(--as-text-sm); color: var(--as-color-text-secondary);
 }
 .cola li > span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.permisos { display: flex; flex-direction: column; gap: var(--as-space-2); }

@@ -51,6 +51,8 @@ type chat struct {
 	// readOnly refuses every edit request without showing it. Set from the chat
 	// permissions control; it only ever makes the chat stricter.
 	readOnly bool
+	// permissionMode is the agent's own mode last applied from the chat ("" = how it started).
+	permissionMode string
 }
 
 type chatEvent struct {
@@ -92,8 +94,10 @@ type chatOutput struct {
 	Details *drivers.SessionDetails `json:"details,omitempty"`
 	Rules   *ChatRules              `json:"rules,omitempty"`
 	// ReadOnly reports the permission level the person chose in this chat.
-	ReadOnly bool   `json:"readOnly"`
-	Activity string `json:"activity,omitempty"`
+	ReadOnly bool `json:"readOnly"`
+	// PermissionMode is the agent's own mode last applied from the chat; empty means its starting mode.
+	PermissionMode string `json:"permissionMode,omitempty"`
+	Activity       string `json:"activity,omitempty"`
 	// PermissionLevels lists what this chat's agent lets the person choose.
 	// Empty means the agent cannot edit, so there is nothing to choose.
 	PermissionLevels []string `json:"permissionLevels,omitempty"`
@@ -447,7 +451,7 @@ func (c *chat) output(after uint64) (chatOutput, error) {
 		}
 	}
 	return chatOutput{ID: c.id, Events: append([]chatEvent{}, c.events[offset:end]...),
-		Pending: c.pending, Running: c.running, Busy: c.busy, HasMore: end < uint64(len(c.events)), Dropped: dropped, Details: details, Rules: c.rules, ReadOnly: c.readOnly, Activity: c.activity(), PermissionLevels: c.permissionLevels()}, nil
+		Pending: c.pending, Running: c.running, Busy: c.busy, HasMore: end < uint64(len(c.events)), Dropped: dropped, Details: details, Rules: c.rules, ReadOnly: c.readOnly, PermissionMode: c.permissionMode, Activity: c.activity(), PermissionLevels: c.permissionLevels()}, nil
 }
 
 // haltChat ends the chat's process but keeps it listed (not running).

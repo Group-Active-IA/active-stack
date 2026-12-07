@@ -148,13 +148,38 @@ it.each([
     onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
 
   await screen.findByRole("textbox", {name: "Mensaje"});
-  const grupo = visible ? await screen.findByRole("group", {name: "Permisos del chat"}) : screen.queryByRole("group", {name: "Permisos del chat"});
-  expect(Boolean(grupo)).toBe(visible);
+  const selector = visible ? await screen.findByRole("combobox", {name: "Permisos del chat"}) : screen.queryByRole("combobox", {name: "Permisos del chat"});
+  expect(Boolean(selector)).toBe(visible);
   if (!visible) return;
-  fireEvent.click(within(grupo!).getByRole("button", {name: "Solo leer"}));
+  fireEvent.change(selector!, {target: {value: "read"}});
   await vi.waitFor(() => expect(fetcher.mock.calls.some(([route]) => route.endsWith("/permissions"))).toBe(true));
   const [, request] = fetcher.mock.calls.find(([route]) => route.endsWith("/permissions"))!;
-  expect(JSON.parse(String(request?.body))).toEqual({projectId: "project", id: "chat", level: "read"});
+  expect(JSON.parse(String(request?.body))).toEqual({projectId: "project", id: "chat", level: "read", confirm: false});
+});
+
+it("ofrece los modos propios del agente y pide confirmar antes de omitir permisos", async () => {
+  const fetcher = vi.fn(async (route: string, _?: RequestInit) => {
+    if (route.endsWith("/permissions")) return new Response(null, {status: 204});
+    return Response.json({events: [], running: true, dropped: false, permissionMode: "manual",
+      permissionLevels: ["manual", "plan", "acceptEdits", "auto", "bypassPermissions"]});
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+    perfil={{chat: true, approvals: true, diff: true}}
+    sesion={{kind: "chat", id: "chat", projectId: "project", agent: "claude", agentName: "Claude",
+      directory: "/project", running: true}}
+    onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+
+  const selector = await screen.findByRole("combobox", {name: "Permisos del chat"});
+  expect(within(selector).getAllByRole("option").map(o => o.textContent)).toEqual([
+    "Manual (pedir permiso)", "Planificación (solo analiza)", "Aceptar ediciones", "Automático", "Omitir permisos"]);
+
+  fireEvent.change(selector, {target: {value: "bypassPermissions"}});
+  expect(fetcher.mock.calls.some(([route]) => route.endsWith("/permissions"))).toBe(false);
+  fireEvent.click(await screen.findByRole("button", {name: "Activar"}));
+  await vi.waitFor(() => expect(fetcher.mock.calls.some(([route]) => route.endsWith("/permissions"))).toBe(true));
+  const [, request] = fetcher.mock.calls.find(([route]) => route.endsWith("/permissions"))!;
+  expect(JSON.parse(String(request?.body))).toMatchObject({level: "bypassPermissions", confirm: true});
 });
 
 it("guarda en una cola lo que se escribe mientras el agente trabaja y lo envía al terminar", async () => {

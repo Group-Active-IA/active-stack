@@ -23,6 +23,7 @@ type chatInput struct {
 	RequestID   string           `json:"requestId"`
 	Decision    drivers.Decision `json:"decision"`
 	Level       string           `json:"level"`
+	Confirm     bool             `json:"confirm"`
 }
 
 // ServeChat is exposed by the authenticated loopback router only.
@@ -115,7 +116,7 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 			case "/api/v1/chat/config":
 				err = m.configureChat(r.Context(), c, drivers.ModelSelection{Model: input.Model, Effort: input.Effort})
 			case "/api/v1/chat/permissions":
-				err = c.setPermissions(input.Level)
+				err = c.setPermissions(r.Context(), input.Level, input.Confirm)
 			case "/api/v1/chat/interrupt":
 				err = c.session.Interrupt(r.Context())
 			case "/api/v1/chat/stop":

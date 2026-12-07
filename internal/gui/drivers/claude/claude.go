@@ -72,7 +72,7 @@ func arguments(edit bool, model string, personalDeny []string, read bool) []stri
 			tools += ",Read,Glob"
 		}
 		args = append(args, "--permission-mode", "default", "--tools", tools, "--permission-prompt-tool", "stdio",
-			"--settings", editSettings(personalDeny))
+			"--settings", editSettings(personalDeny), "--allow-dangerously-skip-permissions")
 	} else {
 		args = append(args, "--permission-mode", "plan", "--tools", "", "--settings", `{"disableAllHooks":true}`)
 	}
@@ -90,7 +90,11 @@ func NewPermissionVerification(binary string) Driver {
 func (d Driver) Agent() model.Agent { return model.AgentClaude }
 
 func (d Driver) Capabilities() drivers.Capabilities {
-	return drivers.Capabilities{Chat: true, Approvals: d.edit, Diff: d.edit, Usage: true}
+	caps := drivers.Capabilities{Chat: true, Approvals: d.edit, Diff: d.edit, Usage: true}
+	if d.edit {
+		caps.PermissionModes = PermissionModes()
+	}
+	return caps
 }
 
 func (d Driver) Start(ctx context.Context, spec drivers.SessionSpec) (drivers.Session, error) {

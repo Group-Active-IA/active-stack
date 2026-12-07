@@ -1,0 +1,31 @@
+package claude
+
+import (
+	"context"
+	"slices"
+
+	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
+)
+
+// permissionModes are Claude Code's own modes, as `claude --help` lists them
+// and as the CLI accepted them in a live check (version 2.1.335). "manual" is
+// the CLI's alias for "default".
+var permissionModes = []string{"manual", "plan", "acceptEdits", "auto", "bypassPermissions"}
+
+// PermissionModes lists the modes the chat offers, in display order.
+func PermissionModes() []string { return slices.Clone(permissionModes) }
+
+// SetPermissionMode switches the open conversation to one of Claude's own
+// modes through the CLI's control request, so the history is kept. The tool set
+// does not change: Edit, Write, Read and Glob stay the only tools.
+func (s *conversation) SetPermissionMode(ctx context.Context, mode string) error {
+	if !slices.Contains(permissionModes, mode) {
+		return drivers.ErrInvalid
+	}
+	if mode == "manual" {
+		mode = "default"
+	}
+	return s.control(ctx, map[string]any{"subtype": "set_permission_mode", "mode": mode})
+}
+
+var _ drivers.PermissionModeSession = (*conversation)(nil)

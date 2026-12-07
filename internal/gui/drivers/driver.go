@@ -39,17 +39,27 @@ type Session interface {
 	Close() error
 }
 
+// PermissionModeSession is implemented by sessions whose agent can change its
+// own permission mode without restarting.
+type PermissionModeSession interface {
+	SetPermissionMode(ctx context.Context, mode string) error
+}
+
 type Capabilities struct {
-	Chat             bool   `json:"chat"`
-	Approvals        bool   `json:"approvals"`
-	Diff             bool   `json:"diff"`
-	Usage            bool   `json:"usage"`
-	Quota            bool   `json:"quota"`
-	Subagents        bool   `json:"subagents"`
-	Effort           bool   `json:"effort"`
-	Resume           bool   `json:"resume"`
-	BroadPermissions bool   `json:"broadPermissions,omitempty"`
-	AuthProvider     string `json:"authProvider,omitempty"`
+	Chat             bool `json:"chat"`
+	Approvals        bool `json:"approvals"`
+	Diff             bool `json:"diff"`
+	Usage            bool `json:"usage"`
+	Quota            bool `json:"quota"`
+	Subagents        bool `json:"subagents"`
+	Effort           bool `json:"effort"`
+	Resume           bool `json:"resume"`
+	BroadPermissions bool `json:"broadPermissions,omitempty"`
+	// PermissionModes are the agent's own permission modes the person may switch to
+	// while chatting, exactly as the agent names them. Empty: only the manager's
+	// ask/read levels apply.
+	PermissionModes []string `json:"permissionModes,omitempty"`
+	AuthProvider    string   `json:"authProvider,omitempty"`
 }
 
 type SessionSpec struct {
