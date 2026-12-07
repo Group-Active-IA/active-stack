@@ -10,6 +10,7 @@ import { NOMBRE_MARCA } from "./marca";
 import { PaletaComandos } from "./PaletaComandos";
 import { Navegacion } from "./Navegacion";
 import { SelectorIdioma } from "./SelectorIdioma";
+import { SelectorModo } from "./SelectorModo";
 
 export function Distribucion({ actual, ruta, proyecto, children }: { actual: string; ruta?: Ruta; proyecto: Proyecto | null; children: ReactNode }) {
   const { t } = useIdioma();
@@ -70,6 +71,7 @@ export function Distribucion({ actual, ruta, proyecto, children }: { actual: str
         </Boton>
         <div className={estilos.idioma}>
           <SelectorIdioma />
+          <SelectorModo />
         </div>
         <Navegacion actual={ruta} proyecto={proyecto} id={idNav} abierta={abierto} compacta={compacta} alSeleccionar={seleccionarRuta} />
         <div className={estilos.local} title={t("nav.local")}>
