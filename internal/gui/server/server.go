@@ -228,6 +228,11 @@ func (s *Server) routes() []route {
 	}); ok {
 		routes = append(routes, route{http.MethodGet, "/api/v1/projects/work", false, work.ServeProjectWork})
 	}
+	if visual, ok := s.projects.(interface {
+		ServeProjectVisual(http.ResponseWriter, *http.Request)
+	}); ok {
+		routes = append(routes, route{http.MethodGet, "/api/v1/projects/visual", false, visual.ServeProjectVisual})
+	}
 	if delivery, ok := s.projects.(interface {
 		ServeProjectDelivery(http.ResponseWriter, *http.Request)
 	}); ok {

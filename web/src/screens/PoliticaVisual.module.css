@@ -1,0 +1,9 @@
+.visual { display: flex; flex-direction: column; gap: var(--as-space-3); padding: var(--as-space-4); border: 1px solid var(--as-color-line); border-radius: var(--as-radius-lg); background: var(--as-color-surface); }
+.visual h3, .visual h4, .visual p { margin: 0; }
+.nota { color: var(--as-color-text-muted); font-size: var(--as-text-sm); }
+.estado { display: flex; flex-wrap: wrap; gap: var(--as-space-2); }
+.politicas { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--as-space-3); margin: 0; padding: 0; list-style: none; }
+.politicas li { display: flex; flex-direction: column; align-items: flex-start; gap: var(--as-space-1); padding: var(--as-space-3); border: 1px solid var(--as-color-line); border-radius: var(--as-radius-md); color: var(--as-color-text-secondary); font-size: var(--as-text-sm); }
+.politicas li.actual { border-color: var(--as-color-accent); background: var(--as-color-accent-soft); }
+.maquetas { display: grid; gap: var(--as-space-2); margin: 0; padding: 0; list-style: none; }
+.maquetas li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--as-space-2); }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -62,5 +63,29 @@ func TestChangeNameRejectsOptionsAndPaths(t *testing.T) {
 	}
 	if !changeName.MatchString("gui-lanzador-local") {
 		t.Fatal("valid change name rejected")
+	}
+}
+
+func TestProjectVisualReadsPolicyAndMockupDecisions(t *testing.T) {
+	root := deliveryRoot(t, map[string]string{
+		"design-system/README.md":                  "# Sistema\nMode: system-and-mockups\nRevision: 4\nApproval: approved (2026-12-04, por el usuario)\nMode: off\n",
+		"openspec/changes/ui-turnos/design.md":     "## UI Mockups\n- Decision: yes (2026-12-07)\n- Approval: pending\n- Visual verify: passed\n",
+		"openspec/changes/solo-backend/design.md":  "texto sin decision\n",
+		"openspec/changes/archive/viejo/design.md": "Decision: yes\n",
+		"openspec/changes/--opcion/design.md":      "Decision: yes\n",
+	})
+	got := projectVisual(root)
+	if !got.Present || got.Mode != "system-and-mockups" || got.Revision != "4" || !strings.HasPrefix(got.Approval, "approved") {
+		t.Fatalf("policy (the first mention wins): %+v", got)
+	}
+	if len(got.Mockups) != 1 || got.Mockups[0].Change != "ui-turnos" || got.Mockups[0].Approval != "pending" || got.Mockups[0].Verify != "passed" {
+		t.Fatalf("only changes that recorded a decision, never the archive or odd names: %+v", got.Mockups)
+	}
+}
+
+func TestProjectVisualWithoutDesignSystem(t *testing.T) {
+	got := projectVisual(deliveryRoot(t, map[string]string{"README.md": "x"}))
+	if got.Present || len(got.Mockups) != 0 {
+		t.Fatalf("%+v", got)
 	}
 }

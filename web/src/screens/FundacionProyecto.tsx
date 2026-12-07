@@ -4,6 +4,7 @@ import { esClaveTexto, useIdioma } from "../i18n/idioma";
 import { Aviso, Boton, Campo, EnlaceAccion, EstadoCarga, Insignia } from "../ui";
 import { rutaProyecto } from "../shell/rutas";
 import { IdentidadProyecto } from "./IdentidadProyecto";
+import { PoliticaVisual } from "./PoliticaVisual";
 import type { Proyecto } from "./proyectosApi";
 import { chatAPI, ErrorInicioChat, type PerfilChat } from "../agents/chatApi";
 import { terminalAPI, type SesionTerminal, type TamanoTerminal } from "./terminalApi";
@@ -311,6 +312,7 @@ export function FundacionProyecto({ proyecto, enviar = fetch }: { proyecto: Proy
         </section></li>;
       })}
     </ol>
+    {!sinFundacion && <PoliticaVisual projectId={project} />}
     <dialog ref={modal} className={estilos.dialogo} aria-labelledby="fundacion-pedido" onCancel={event => {
       if (ocupado) event.preventDefault();
     }}>
