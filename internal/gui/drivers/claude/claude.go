@@ -9,8 +9,8 @@ import (
 	"os"
 	"os/exec"
 	"slices"
-	"sync"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
@@ -263,23 +263,55 @@ func (s *conversation) Close() error {
 	return nil
 }
 
+// maxLine is the largest wire line the reader keeps. A longer line is
+// skipped and reported as a warning instead of ending the session.
+const maxLine = 1 << 20
+
 func (s *conversation) read(out io.ReadCloser) {
 	defer close(s.output)
 	defer out.Close()
-	lines := bufio.NewScanner(out)
-	lines.Buffer(make([]byte, 64<<10), 1<<20)
-	for lines.Scan() {
-		var event wireEvent
-		if err := json.Unmarshal(lines.Bytes(), &event); err != nil {
-			event.Type = "invalid"
+	reader := bufio.NewReaderSize(out, 64<<10)
+	for {
+		line, tooLong, err := readLine(reader, maxLine)
+		if len(line) > 0 || tooLong {
+			event := wireEvent{Type: "warning"}
+			switch {
+			case tooLong:
+				event.Subtype = "line_too_large"
+			case json.Unmarshal(line, &event) != nil:
+				event = wireEvent{Type: "warning", Subtype: "invalid_json"}
+			case event.Type == "":
+				event = wireEvent{Type: "warning", Subtype: "missing_type"}
+			}
+			select {
+			case <-s.ctx.Done():
+				return
+			case s.output <- event:
+			}
 		}
-		select {
-		case <-s.ctx.Done():
+		if err != nil {
 			return
-		case s.output <- event:
 		}
-		if event.Type == "invalid" {
-			return
+	}
+}
+
+// readLine returns one line without its newline. When the line exceeds limit
+// the rest is discarded and tooLong is true.
+func readLine(r *bufio.Reader, limit int) (line []byte, tooLong bool, err error) {
+	for {
+		chunk, isPrefix, readErr := r.ReadLine()
+		if readErr != nil {
+			return line, tooLong, readErr
+		}
+		if !tooLong {
+			if len(line)+len(chunk) > limit {
+				tooLong, line = true, nil
+			} else {
+				line = append(line, chunk...)
+			}
+		}
+		if !isPrefix {
+			return line, tooLong, nil
 		}
 	}
 }

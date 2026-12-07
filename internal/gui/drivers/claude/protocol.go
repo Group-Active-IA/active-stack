@@ -122,8 +122,9 @@ func (p *protocolState) handle(s *conversation, a action) error {
 
 func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 	switch e.Type {
-	case "invalid", "":
-		return false
+	case "warning":
+		// A line the reader could not use. The session keeps running.
+		return s.emit(drivers.Event{Type: "protocol.warning", Text: e.Subtype})
 	case "assistant":
 		if !p.turn {
 			return false
