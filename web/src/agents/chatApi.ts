@@ -39,6 +39,8 @@ export interface CambiosChatDatos {
   changes: {status: "added" | "modified" | "deleted" | "renamed" | "untracked" | "conflict"; path: string}[];
 }
 
+export interface RevisionChatDatos { available: boolean; truncated?: boolean; diff: string }
+
 export interface TranscripcionResumen { id: string; modified: string; preview?: string }
 export interface TranscripcionVista { id: string; messages: {role: "user" | "assistant"; text: string}[]; truncated?: boolean }
 
@@ -68,6 +70,7 @@ interface Frame {
   todos?: TareaChat[];
   costUsd?: number;
   jobs?: TrabajoChat[];
+  tokens?: {input: number; output: number};
   commands?: ComandoChat[];
   permissionLevels?: NivelPermiso[];
   session?: Omit<SesionChat, "kind">;
@@ -123,6 +126,8 @@ export const chatAPI = {
     enviar<void>("/permissions", {projectId, id, level, confirm}),
   cambios: (projectId: string, id: string, signal: AbortSignal) =>
     pedir<CambiosChatDatos>(`/changes?${new URLSearchParams({projectId, id})}`, {signal}),
+  revision: (projectId: string, id: string, signal: AbortSignal) =>
+    pedir<RevisionChatDatos>(`/review?${new URLSearchParams({projectId, id})}`, {signal}),
   instalacion: (projectId: string, id: string, signal: AbortSignal) =>
     pedir<{installed: boolean; tier?: string; pdfReader?: boolean}>(`/install?${new URLSearchParams({projectId, id})}`, {signal}),
   transcripciones: async (projectId: string, signal: AbortSignal) =>

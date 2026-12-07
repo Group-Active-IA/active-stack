@@ -10,11 +10,14 @@ const dinero = (idioma: string, valor: number) =>
  * Lo que el agente informa de su propio trabajo: su lista de tareas y el costo acumulado.
  * Solo Claude entrega estos datos; si falta alguno se dice por qué, sin inventar valores.
  */
-export function Seguimiento({agente, tareas, costo, trabajos}: {agente: string; tareas?: TareaChat[]; costo?: number; trabajos?: TrabajoChat[]}) {
+export function Seguimiento({agente, tareas, costo, trabajos, parte}: {agente: string; tareas?: TareaChat[]; costo?: number; trabajos?: TrabajoChat[]; parte?: "todo" | "agentes" | "jobs" | "costo"}) {
   const { t, idioma } = useIdioma();
   const informa = agente === "claude";
+  const ver = (nombre: NonNullable<typeof parte>) => !parte || parte === nombre;
+  // Subagentes y comandos en segundo plano son pestañas distintas; sin filtro se muestran juntos.
+  const lista = parte === "agentes" ? trabajos?.filter(j => j.kind === "agent") : parte === "jobs" ? trabajos?.filter(j => j.kind !== "agent") : trabajos;
   return <div className={styles.seguimiento}>
-    <section aria-labelledby="seg-tareas">
+    {ver("todo") && <section aria-labelledby="seg-tareas">
       <h3 id="seg-tareas" className={styles.titulo}>{t("seguimiento.tareas")}</h3>
       {!informa && <p>{t("seguimiento.noInforma")}</p>}
       {informa && !tareas?.length && <p>{t("seguimiento.sinTareas")}</p>}
@@ -24,23 +27,23 @@ export function Seguimiento({agente, tareas, costo, trabajos}: {agente: string; 
           <span>{tarea.text}</span>
         </li>)}
       </ul>}
-    </section>
-    <section aria-labelledby="seg-trabajos">
-      <h3 id="seg-trabajos" className={styles.titulo}>{t("seguimiento.trabajos")}</h3>
+    </section>}
+    {(ver("agentes") || ver("jobs")) && <section aria-labelledby="seg-trabajos">
+      <h3 id="seg-trabajos" className={styles.titulo}>{t(parte === "agentes" ? "seguimiento.subagentes" : "seguimiento.trabajos")}</h3>
       {!informa && <p>{t("seguimiento.noInforma")}</p>}
-      {informa && !trabajos?.length && <p>{t("seguimiento.sinTrabajos")}</p>}
-      {informa && trabajos && trabajos.length > 0 && <ul className={styles.lista}>
-        {trabajos.map(j => <li key={j.id}>
+      {informa && !lista?.length && <p>{t(parte === "agentes" ? "seguimiento.sinSubagentes" : "seguimiento.sinTrabajos")}</p>}
+      {informa && lista && lista.length > 0 && <ul className={styles.lista}>
+        {lista.map(j => <li key={j.id}>
           <span className={styles.estado}>{t(`seguimiento.trabajo.${j.kind}` as ClaveTexto)}</span>
           <span>{j.description || t("seguimiento.trabajoSinDescripcion")}</span>
         </li>)}
       </ul>}
-    </section>
-    <section aria-labelledby="seg-costo">
+    </section>}
+    {ver("costo") && <section aria-labelledby="seg-costo">
       <h3 id="seg-costo" className={styles.titulo}>{t("seguimiento.costo")}</h3>
       {costo !== undefined
         ? <><p className={styles.cifra}>{dinero(idioma, costo)}</p><p>{t("seguimiento.costoNota")}</p></>
         : <p>{informa ? t("seguimiento.costoAun") : t("seguimiento.noInforma")}</p>}
-    </section>
+    </section>}
   </div>;
 }

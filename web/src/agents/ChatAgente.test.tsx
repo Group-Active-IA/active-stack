@@ -251,7 +251,7 @@ it("el inspector con sus pestañas aparece solo en modo Detallado", async () => 
   expect(screen.queryByRole("complementary", {name: "Inspector"})).toBeNull();
   cambiarModo("detallado");
   const inspector = await screen.findByRole("complementary", {name: "Inspector"});
-  for (const nombre of ["Cambios", "Tareas", "Sesión", "Anteriores"]) expect(within(inspector).getByRole("tab", {name: nombre})).toBeDefined();
+  for (const nombre of ["Cambios", "Todo", "Agentes", "Jobs", "Revisión", "Sesión", "Anteriores"]) expect(within(inspector).getByRole("tab", {name: nombre})).toBeDefined();
   cambiarModo("calmo");
 });
 

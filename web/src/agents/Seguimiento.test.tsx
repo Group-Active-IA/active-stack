@@ -32,3 +32,14 @@ it("lista los trabajos en segundo plano y avisa cuando no hay ninguno", () => {
   montar(<Seguimiento agente="claude" trabajos={[]} />);
   expect(screen.getByText("No hay nada corriendo en segundo plano.")).toBeDefined();
 });
+
+it("separa subagentes de comandos en segundo plano según la pestaña", () => {
+  const trabajos = [{id: "a", kind: "command" as const, description: "Corre las pruebas"}, {id: "b", kind: "agent" as const, description: "Explora el código"}];
+  montar(<Seguimiento agente="claude" parte="agentes" trabajos={trabajos} />);
+  expect(screen.getByText("Explora el código")).toBeDefined();
+  expect(screen.queryByText("Corre las pruebas")).toBeNull();
+  cleanup();
+  montar(<Seguimiento agente="claude" parte="jobs" trabajos={trabajos} />);
+  expect(screen.getByText("Corre las pruebas")).toBeDefined();
+  expect(screen.queryByText("Explora el código")).toBeNull();
+});

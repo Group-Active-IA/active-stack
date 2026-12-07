@@ -10,6 +10,8 @@
   min-height: calc(var(--as-space-7) * 8);
 }
 .principal { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.datosDetalle { display: flex; flex-wrap: wrap; gap: var(--as-space-2); list-style: none; margin: 0 0 var(--as-space-2); padding: 0; font-size: var(--as-text-sm); }
+.datosDetalle li { padding: 0 var(--as-space-2); border-radius: var(--as-radius-pill); background: var(--as-color-surface-sunken); color: var(--as-color-text-secondary); }
 .inspector {
   flex: none;
   inline-size: min(100%, var(--ancho-inspector));

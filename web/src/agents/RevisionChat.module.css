@@ -1,0 +1,7 @@
+.revision { display: flex; flex-direction: column; gap: var(--as-space-2); }
+.archivo { margin: 0; font-family: var(--as-font-mono); font-size: var(--as-text-sm); overflow-wrap: anywhere; }
+.diff { margin: 0; padding: var(--as-space-2); background: var(--as-color-surface-sunken); border-radius: var(--as-radius-md); font-family: var(--as-font-mono); font-size: var(--as-text-sm); overflow-x: auto; }
+.mas { color: var(--as-color-ok-strong); }
+.menos { color: var(--as-color-danger); }
+.resto { color: var(--as-color-text-secondary); }
+.nota { margin: 0; color: var(--as-color-text-muted); font-size: var(--as-text-sm); }

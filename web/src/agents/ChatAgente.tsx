@@ -14,6 +14,7 @@ import { chatAPI, type ComandoChat, type NivelPermiso, type SolicitudPendiente, 
 import { useModo } from "../shell/modo";
 import type { ClaveTexto } from "../i18n/es";
 import { Transcripciones } from "./Transcripciones";
+import { RevisionChat } from "./RevisionChat";
 import { CambiosChat } from "./CambiosChat";
 import { Seguimiento } from "./Seguimiento";
 import { TarjetaSegura } from "./TarjetaSegura";
@@ -95,6 +96,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const [tareas, setTareas] = useState<TareaChat[]>();
   const [costo, setCosto] = useState<number>();
   const [trabajos, setTrabajos] = useState<TrabajoChat[]>();
+  const [tokens, setTokens] = useState<{input: number; output: number}>();
   const canEdit = perfil?.approvals && perfil.diff;
   const revisarPermiso = canEdit && !desconectado && approval;
   const parar = useEffectEvent(onStop);
@@ -146,6 +148,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
         setTareas(next.todos);
         setCosto(next.costUsd);
         setTrabajos(next.jobs);
+        setTokens(next.tokens);
         if (next.dropped) setDropped(true);
         setDesconectado(false);
         if (next.hasMore) timer = setTimeout(() => void poll(), 0);
@@ -382,12 +385,23 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
 
   // La conversación nunca se oculta (perdería su estado). El inspector, con sus pestañas, solo en modo Detallado.
   return <div hidden={!visible} className={styles.chat}>
-    <div className={styles.principal}>{conversacion}</div>
+    <div className={styles.principal}>
+      {modo === "detallado" && <ul className={styles.datosDetalle} aria-label={t("chat.datosSesion")}>
+        <li>{`${t("chat.chipModelo")}: ${details?.model ?? t("sesiones.predeterminado")}`}</li>
+        <li title={t("chat.datoContextoMotivo")}>{t("chat.datoContexto")}</li>
+        <li>{tokens ? t("chat.datoTokens", new Intl.NumberFormat(idioma).format(tokens.input + tokens.output)) : t("chat.datoSinTokens")}</li>
+        {costo !== undefined && <li>{t("chat.datoCosto", new Intl.NumberFormat(idioma, {style: "currency", currency: "USD", maximumFractionDigits: 4}).format(costo))}</li>}
+      </ul>}
+      {conversacion}
+    </div>
     {modo === "detallado" && <aside className={styles.inspector} aria-label={t("chat.inspector")}>
       <Pestanas etiqueta={t("chat.inspector")} pestanas={[
         {id: "cambios", etiqueta: t("inspector.cambios"), contenido: <CambiosChat projectId={projectId} id={id} trabajando={busy} />},
-        {id: "tareas", etiqueta: t("inspector.tareas"), contenido: <Seguimiento agente={sesion.agent} tareas={tareas} costo={costo} trabajos={trabajos} />},
-        {id: "sesion", etiqueta: t("inspector.sesion"), contenido: detallesSesion},
+        {id: "todo", etiqueta: t("inspector.todo"), contenido: <Seguimiento agente={sesion.agent} parte="todo" tareas={tareas} />},
+        {id: "agentes", etiqueta: t("inspector.agentes"), contenido: <Seguimiento agente={sesion.agent} parte="agentes" trabajos={trabajos} />},
+        {id: "jobs", etiqueta: t("inspector.jobs"), contenido: <Seguimiento agente={sesion.agent} parte="jobs" trabajos={trabajos} />},
+        {id: "revision", etiqueta: t("inspector.revision"), contenido: <RevisionChat projectId={projectId} id={id} trabajando={busy} />},
+        {id: "sesion", etiqueta: t("inspector.sesion"), contenido: <>{detallesSesion}<Seguimiento agente={sesion.agent} parte="costo" costo={costo} /></>},
         ...(sesion.agent === "claude" ? [{id: "anteriores", etiqueta: t("inspector.anteriores"), contenido: <Transcripciones projectId={projectId} />}] : []),
       ]} />
     </aside>}
