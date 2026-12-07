@@ -22,9 +22,11 @@ Código: `internal/gui/drivers/driver.go`.
 | `approval.requested` | `approval` | El agente pide editar o crear un archivo |
 | `approval.decision` / `approval.resolved` | `requestId`, `decision`, `reason` | Se resolvió el pedido |
 | `usage.reported` | `usage` | Tokens (Claude y Codex) |
+| `tool.used` | `text` = nombre de la herramienta, `reason` = archivo (≤512) | El agente usó una herramienta; sin su contenido (solo Claude por ahora) |
+| `thinking` | — | El agente estuvo razonando; sin contenido (solo Claude por ahora) |
 | `protocol.warning` | `text` = `invalid_json` \| `missing_type` \| `line_too_large` | Línea del agente que no se pudo usar |
 
 ## Pendiente en las próximas fichas
 
-`tool.*`, `thinking`, `plan`, estado de actividad (`working`/`blocked`/`idle`), `unknown` con tipo y tamaño.
+`plan`, resultado de herramientas, estado de actividad (`working`/`blocked`/`idle`), `unknown` con tipo y tamaño.
 Cada uno se agrega con grabaciones reales por agente y versión.
