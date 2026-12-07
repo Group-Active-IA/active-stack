@@ -1,7 +1,7 @@
 # Propuesta de revisión 6 (BORRADOR, sin aprobar)
 
 Estado: `Approval: pending`. Usa solo los tokens de la revisión 4. No es la pantalla real.
-Se abre con un servidor local de la carpeta `design-system/` (`python -m http.server`) en `propuesta-rev6/index.html`. Parámetros: `#chat`, `#detallado`, `#fundacion`, `#desarrollo`, `#politica`, sumando `+oscuro` y `&tab=revision`.
+Es un único HTML autocontenido (tokens incluidos): se abre con doble clic. Parámetros en la URL: `#chat`, `#detallado`, `#fundacion`, `#desarrollo`, `#politica`, sumando `+oscuro` y `&tab=revision`.
 
 Qué cubre, y por qué (ver `docs/gui/auditoria-guia-y-maquetas-2026-12-07.md`):
 1. **Chat Calmo**: encabezado de dos filas con «Trabajando» y «Necesita tu atención».
