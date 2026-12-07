@@ -40,7 +40,6 @@ it("con la fundación completa se compacta en «Fundación completada» y muestr
   expect(within(riel).getByText("Fundación completada")).toBeDefined();
   expect(within(riel).getByText("ODD")).toBeDefined();
   expect(within(riel).getByText("SDD")).toBeDefined();
-  expect(within(riel).getByRole("list", {name: "Pasos de OPSX"}).querySelectorAll("li")).toHaveLength(5);
   const ver = within(riel).getByRole("button", {name: "Ver las fases"});
   expect(ver.getAttribute("aria-expanded")).toBe("false");
   fireEvent.click(ver);

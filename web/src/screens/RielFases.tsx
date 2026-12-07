@@ -1,9 +1,9 @@
 import { useEffect, useId, useState } from "react";
 import { fetchAPI } from "../generic/api";
 import { esClaveTexto, useIdioma } from "../i18n/idioma";
-import type { ClaveTexto } from "../i18n/es";
 import { Boton, Icono, Insignia } from "../ui";
 import type { Tono } from "../ui";
+import { useEntrega } from "./EntregaProyecto";
 import estilos from "./RielFases.module.css";
 
 interface Fase { id: string; display?: string; required?: boolean; planned?: boolean }
@@ -15,7 +15,6 @@ const TONO: Record<string, Tono> = { present: "ok", reused: "ok", waiting: "aten
 // Las fases centrales (obligatorias) no se resuelven omitiéndolas.
 const resuelta = (fase: Fase) => fase.display === "present" || fase.display === "reused" ||
   ((fase.display === "skipped" || fase.display === "deferred") && fase.required === false);
-const PASOS_OPSX = ["explore", "propose", "apply", "verify", "archive"] as const;
 
 /**
  * Recorrido del proyecto, englobado en un solo bloque. Mientras la fundación se arma, muestra
@@ -87,6 +86,7 @@ export function RielFases({ projectId, enviar = fetch }: { projectId: string; en
     return () => control.abort();
   }, [completa, projectId, enviar]);
 
+  const entrega = useEntrega(projectId, completa, enviar);
   if (!fases.length) return null;
   const hechas = fases.filter(resuelta).length;
   const actual = fases.findIndex(f => f.display === "in_progress" || f.display === "waiting");
@@ -133,9 +133,7 @@ export function RielFases({ projectId, enviar = fetch }: { projectId: string; en
           <li><strong>SDD</strong>{fichas ? <span>{t("riel.trabajos", String(sdd))}</span> : null}</li>
           {fichas && sinModo > 0 && <li><strong>{t("riel.sinModo")}</strong><span>{t("riel.trabajos", String(sinModo))}</span></li>}
         </ul>
-        <ol className={estilos.opsx} aria-label={t("riel.opsx")}>
-          {PASOS_OPSX.map(paso => <li key={paso}>{t(`riel.opsx.${paso}` as ClaveTexto)}</li>)}
-        </ol>
+        {entrega?.openspec === "available" && entrega.changes.length > 0 && <p>{t("riel.opsxCambios", String(entrega.changes.length))}</p>}
         <a href={`#/proyectos/${encodeURIComponent(projectId)}/trabajo`}>{t("riel.verTrabajo")}</a>
       </section>
     </> : <>

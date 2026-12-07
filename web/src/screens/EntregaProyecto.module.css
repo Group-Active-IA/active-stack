@@ -1,0 +1,12 @@
+.entrega { display: flex; flex-direction: column; gap: var(--as-space-3); min-width: 0; padding: var(--as-space-5); border: 1px solid var(--as-color-line); border-radius: var(--as-radius-lg); background: var(--as-color-surface); box-shadow: var(--as-shadow-card); overflow-wrap: anywhere; }
+.entrega h2 { margin: 0; }
+.entrega p { margin: 0; }
+.lista { display: grid; gap: var(--as-space-3); margin: 0; padding: 0; list-style: none; }
+.lista > li + li { padding-block-start: var(--as-space-3); border-block-start: 1px solid var(--as-color-line); }
+.fila { display: flex; flex-wrap: wrap; align-items: center; gap: var(--as-space-2); }
+.nombre { font-family: var(--as-font-mono); font-size: var(--as-text-sm); }
+.nota { color: var(--as-color-text-muted); font-size: var(--as-text-sm); }
+.pasos { display: flex; flex-wrap: wrap; gap: var(--as-space-1); margin: var(--as-space-2) 0 0; padding: 0; list-style: none; }
+.pasos li { padding: 0 var(--as-space-2); border-radius: var(--as-radius-pill); background: var(--as-color-surface-sunken); color: var(--as-color-text-secondary); font-size: var(--as-text-sm); }
+.pasos .hecho { background: var(--as-color-ok-bg); color: var(--as-color-ok-strong); }
+.pasos .ahora { background: var(--as-color-accent-soft); color: var(--as-color-accent-deep); }

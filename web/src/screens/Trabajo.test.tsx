@@ -18,24 +18,29 @@ it("confirma sólo la identidad sugerida y presenta fichas y PR con sus fuentes"
     { title: "Vista previa", number: 12, url: "https://github.com/test/project/pull/12" },
   ] };
   const identity = { ok: true, team_mode: true, members: [{ id: "m1", name: "Ana" }] };
-  const fetch = vi.fn()
-    .mockImplementationOnce(async () => Response.json({ ...github, identity: { ...identity, suggested: "m1" } }))
-    .mockImplementationOnce(async () => Response.json({ ...github, identity: {
+  const respuestasWork = [
+    { ...github, identity: { ...identity, suggested: "m1" } },
+    { ...github, identity: {
       ...identity, me: "m1", fichas: [{
         id: "GUI-18", title: "Trabajo", source: "clickupSnapshot", observedAt: "2026-12-01", dependencies: ["GUI-01"],
       }],
-    } }));
+    } },
+  ];
+  const fetch = vi.fn(async (url: string) => url.includes("/projects/delivery")
+    ? Response.json({ openspec: "missing", changes: [], handoffs: [] })
+    : Response.json(respuestasWork.shift()));
   vi.stubGlobal("fetch", fetch);
   renderWork();
   fireEvent.click(await screen.findByRole("button", { name: /confirmar identidad/i }));
-  expect(await screen.findByText("GUI-18 · Trabajo")).toBeDefined();
+  // La ficha aparece en «Mis fichas» y, con su modo, en «Entrega».
+  expect((await screen.findAllByText("GUI-18 · Trabajo")).length).toBe(2);
   expect(screen.getByText(/última observación local/)).toBeDefined();
   expect(screen.getByText("GUI-01")).toBeDefined();
   expect(screen.getByRole("link", {name: "Preparar sesión · GUI-18"}).getAttribute("href"))
     .toBe("#/proyectos/project/sesiones?ficha=GUI-18");
   expect(screen.getByRole("link", { name: "#12 · Vista previa" }).getAttribute("href"))
     .toBe("https://github.com/test/project/pull/12");
-  expect(fetch).toHaveBeenLastCalledWith("/api/v1/projects/work?id=project&confirmed=m1", expect.anything());
+  expect(fetch).toHaveBeenCalledWith("/api/v1/projects/work?id=project&confirmed=m1", expect.anything());
 });
 
 it("explica por separado las dependencias ausentes", async () => {

@@ -40,11 +40,8 @@
 .desarrollo { display: flex; flex-direction: column; gap: var(--as-space-2); padding-block-start: var(--as-space-3); border-block-start: 1px solid var(--as-color-line); font-size: var(--as-text-sm); }
 .desarrollo h3, .desarrollo p { margin: 0; }
 .desarrollo p { color: var(--as-color-text-secondary); }
-.modos, .opsx { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--as-space-2); }
+.modos { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--as-space-2); }
 .modos li { display: flex; gap: var(--as-space-1); align-items: baseline; padding: var(--as-space-1) var(--as-space-2); border-radius: var(--as-radius-pill); background: var(--as-color-accent-soft); color: var(--as-color-accent-deep); }
-.opsx { flex-direction: column; gap: var(--as-space-1); counter-reset: paso; }
-.opsx li { counter-increment: paso; color: var(--as-color-text-secondary); }
-.opsx li::before { content: counter(paso) ". "; color: var(--as-color-text-muted); }
 @media (--as-movil) {
   .riel { inline-size: 100%; }
 }
