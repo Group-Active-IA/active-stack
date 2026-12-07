@@ -267,3 +267,44 @@ func TestResultUsageCarriesCacheTokensWhenTheCLISendsThem(t *testing.T) {
 		t.Fatalf("usage = %+v", usage)
 	}
 }
+
+func TestInitializeReplyLetsTheFirstMessageBeACommand(t *testing.T) {
+	s := &conversation{events: make(chan drivers.Event, 8), cancel: func() {}}
+	if s.allowedSlash("/active-orchestrator init") {
+		t.Fatal("before the CLI reports its commands a slash message must be refused")
+	}
+	p := protocolState{seen: map[string]bool{}}
+	var e wireEvent
+	raw := `{"type":"control_response","response":{"subtype":"success","request_id":"` + catalogRequestID + `","response":{"commands":[{"name":"active-orchestrator"},{"name":"bad name"}]}}}`
+	if err := json.Unmarshal([]byte(raw), &e); err != nil {
+		t.Fatal(err)
+	}
+	if !p.decode(s, e) {
+		t.Fatal("decode stopped")
+	}
+	if got := <-s.events; got.Type != "session.commands" || got.Catalog == nil || len(got.Catalog.Commands) != 1 {
+		t.Fatalf("event = %+v", got)
+	}
+	if !s.allowedSlash("/active-orchestrator init") || s.allowedSlash("/made-up") {
+		t.Fatal("only the reported commands may be sent")
+	}
+}
+
+func TestFirstCommandWaitsForTheCatalogInsteadOfBeingRefused(t *testing.T) {
+	s := &conversation{catalogReady: make(chan struct{}), ctx: context.Background()}
+	go func() {
+		time.Sleep(50 * time.Millisecond)
+		s.learnNames([]string{"active-orchestrator"}, nil)
+	}()
+	s.awaitCatalog(context.Background(), "/active-orchestrator init")
+	if !s.allowedSlash("/active-orchestrator init") {
+		t.Fatal("the message was judged before the catalog arrived")
+	}
+	// A plain message never waits.
+	plain := &conversation{catalogReady: make(chan struct{}), ctx: context.Background()}
+	start := time.Now()
+	plain.awaitCatalog(context.Background(), "hola")
+	if time.Since(start) > time.Second {
+		t.Fatal("a plain message must not wait")
+	}
+}

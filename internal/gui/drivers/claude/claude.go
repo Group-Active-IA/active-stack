@@ -184,10 +184,13 @@ func (d Driver) StartWithSelection(ctx context.Context, spec drivers.SessionSpec
 		done: make(chan struct{}), output: make(chan wireEvent), write: make(chan any, 16),
 		edit: d.edit, directory: spec.Directory, approvalTTL: time.Minute,
 		model: model, effort: selection.Effort, waiters: make(map[string]chan error),
+		catalogReady: make(chan struct{}),
 	}
 	go s.read(out)
 	go s.writeTo(in)
 	go s.run(cmd)
+	// Ask for the commands right away so a first message that starts with "/" is recognised.
+	_ = s.enqueue(map[string]any{"type": "control_request", "request_id": catalogRequestID, "request": map[string]any{"subtype": "initialize"}})
 	return s, nil
 }
 
@@ -207,10 +210,13 @@ type conversation struct {
 	// confirmations of live changes; the CLI answers them on its output.
 	configMu sync.Mutex
 	known    map[string]bool
-	model    string
-	effort   string
-	waiters  map[string]chan error
-	changes  int
+	// catalogReady closes once the CLI has reported its commands.
+	catalogReady chan struct{}
+	catalogOnce  sync.Once
+	model        string
+	effort       string
+	waiters      map[string]chan error
+	changes      int
 }
 
 type action struct {
@@ -248,7 +254,11 @@ func (s *conversation) request(ctx context.Context, a action) error {
 }
 
 func (s *conversation) Send(ctx context.Context, msg drivers.Message) error {
-	if strings.TrimSpace(msg.Text) == "" || len(msg.Text) > maxMessage || !s.allowedSlash(msg.Text) {
+	if strings.TrimSpace(msg.Text) == "" || len(msg.Text) > maxMessage {
+		return drivers.ErrInvalid
+	}
+	s.awaitCatalog(ctx, msg.Text)
+	if !s.allowedSlash(msg.Text) {
 		return drivers.ErrInvalid
 	}
 	return s.request(ctx, action{text: msg.Text})

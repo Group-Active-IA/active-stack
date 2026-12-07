@@ -35,6 +35,12 @@ type wireEvent struct {
 	Response struct {
 		Subtype   string `json:"subtype"`
 		RequestID string `json:"request_id"`
+		// Body answers the "initialize" request with the commands and skills the CLI knows.
+		Body struct {
+			Commands []struct {
+				Name string `json:"name"`
+			} `json:"commands"`
+		} `json:"response"`
 	} `json:"response"`
 	Message struct {
 		Content contentParts `json:"content"`
@@ -225,6 +231,16 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 	case "control_request":
 		return p.permission(s, e)
 	case "control_response":
+		if e.Response.RequestID == catalogRequestID {
+			if e.Response.Subtype != "success" {
+				return true
+			}
+			names := make([]string, 0, len(e.Response.Body.Commands))
+			for _, command := range e.Response.Body.Commands {
+				names = append(names, command.Name)
+			}
+			return s.emit(drivers.Event{Type: "session.commands", Catalog: s.learnNames(names, nil)})
+		}
 		s.answered(e)
 	case "result":
 		if !p.turn || p.pending != nil {
