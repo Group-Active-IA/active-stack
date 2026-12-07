@@ -124,3 +124,10 @@
 .escribiendo span:nth-child(3) { animation-delay: .3s; }
 @keyframes escribiendo { 0%, 80%, 100% { opacity: .3; } 40% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .escribiendo span { animation: none; opacity: .7; } }
+
+.herramienta {
+  display: flex; align-items: center; gap: var(--as-space-2);
+  margin-block: var(--as-space-1); font-size: var(--as-text-sm); color: var(--as-color-text-muted);
+  overflow-wrap: anywhere;
+}
+.herramientaIcono { flex: none; }

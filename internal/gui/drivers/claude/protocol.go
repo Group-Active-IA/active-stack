@@ -34,8 +34,22 @@ type wireEvent struct {
 }
 
 type contentPart struct {
-	Type string `json:"type"`
-	Text string `json:"text"`
+	Type  string          `json:"type"`
+	Text  string          `json:"text"`
+	Name  string          `json:"name"`
+	Input json.RawMessage `json:"input"`
+}
+
+// toolTarget returns the file a tool call refers to, cut to a short length.
+// Nothing else from the input is kept.
+func toolTarget(input json.RawMessage) string {
+	var fields struct {
+		Path string `json:"file_path"`
+	}
+	if json.Unmarshal(input, &fields) != nil || len(fields.Path) > 512 {
+		return ""
+	}
+	return fields.Path
 }
 
 // contentParts accepts what the CLI sends as "content": a list of parts, or a
@@ -130,6 +144,16 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 			return false
 		}
 		for _, part := range e.Message.Content {
+			switch part.Type {
+			case "tool_use":
+				if !s.emit(drivers.Event{Type: "tool.used", Text: part.Name, Reason: toolTarget(part.Input)}) {
+					return false
+				}
+			case "thinking", "redacted_thinking":
+				if !s.emit(drivers.Event{Type: "thinking"}) {
+					return false
+				}
+			}
 			if part.Type == "text" && part.Text != "" {
 				text := part.Text
 				if len(text) > maxReply {

@@ -9,6 +9,8 @@ import { PanelSesion, type ControlPanelSesion } from "../screens/PanelSesion";
 import { GrillaBloques } from "../grilla/GrillaBloques";
 import { Aviso, Boton, Campo, EstadoCarga, Icono } from "../ui";
 import { chatAPI, type DetallesChat, type EventoChat, type PerfilChat, type ReglasChat, type SesionChat } from "./chatApi";
+import { useModo } from "../shell/modo";
+import type { ClaveTexto } from "../i18n/es";
 import { TarjetaSegura } from "./TarjetaSegura";
 import styles from "./ChatAgente.module.css";
 
@@ -44,6 +46,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const [events, setEvents] = useState<EventoChat[]>([]);
   const [approval, setApproval] = useState<SolicitudCambio>();
   const [resultado, setResultado] = useState<DecisionCambio>();
+  const modo = useModo();
   const [busy, setBusy] = useState(false);
   // Sondeo rápido solo mientras el agente trabaja; en reposo, espaciado para no gastar CPU.
   const activo = useRef(false);
@@ -82,7 +85,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
           if (event.type === "approval.decision") setResultado(event);
           if (event.type === "approval.requested") setResultado(undefined);
         }
-        const messages = next.events.filter(event => event.type === "user.message" || event.type === "assistant.completed");
+        const messages = next.events.filter(event => event.type === "user.message" || event.type === "assistant.completed" || event.type === "tool.used");
         // Mirror the manager's bounded replay window instead of accumulating a second unbounded transcript.
         if (messages.length) setEvents(previous => [...previous, ...messages].slice(-1024));
         if (next.busy !== undefined) setBusy(next.busy);
@@ -147,6 +150,13 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
         }}>
         {loaded && events.length === 0 && <p className={styles.empty}>{t("chat.vacio")}</p>}
         {events.map((event, indice) => {
+          if (event.type === "tool.used") {
+            const accion = t(`chat.herramienta.${["Read", "Edit", "Write"].includes(event.text ?? "") ? event.text : "otra"}` as ClaveTexto);
+            return <p key={event.sequence} className={styles.herramienta}>
+              <Icono nombre="herramienta" clase={styles.herramientaIcono} />
+              {modo === "detallado" ? `${event.text} · ${event.reason ?? ""}` : `${accion} ${event.reason ?? ""}`}
+            </p>;
+          }
           const user = event.type === "user.message";
           const seguido = indice > 0 && events[indice - 1].type === event.type;
           return <div key={event.sequence} className={`${styles.message} ${user ? styles.user : ""} ${seguido ? styles.seguido : ""}`}>

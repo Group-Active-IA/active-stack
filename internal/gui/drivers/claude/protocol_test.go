@@ -236,3 +236,20 @@ func TestNoticeWithTextContentDoesNotBreakTheProtocol(t *testing.T) {
 		t.Fatal("the notice closed the conversation")
 	}
 }
+
+func TestAssistantToolAndThinkingPartsBecomeContentFreeEvents(t *testing.T) {
+	s := &conversation{events: make(chan drivers.Event, 8), cancel: func() {}}
+	p := protocolState{seen: map[string]bool{}, turn: true}
+	var e wireEvent
+	raw := `{"type":"assistant","message":{"content":[{"type":"thinking","thinking":"secreto"},{"type":"tool_use","name":"Read","input":{"file_path":"a.txt","other":"x"}}]}}`
+	if err := json.Unmarshal([]byte(raw), &e); err != nil {
+		t.Fatal(err)
+	}
+	if !p.decode(s, e) {
+		t.Fatal("decode stopped")
+	}
+	think, tool := <-s.events, <-s.events
+	if think.Type != "thinking" || think.Text != "" || tool.Type != "tool.used" || tool.Text != "Read" || tool.Reason != "a.txt" {
+		t.Fatalf("events = %+v %+v", think, tool)
+	}
+}
