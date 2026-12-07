@@ -7,6 +7,7 @@ import { Icono } from "../ui/Icono";
 import type { Ruta } from "./rutas";
 import estilos from "./Distribucion.module.css";
 import { NOMBRE_MARCA } from "./marca";
+import { PaletaComandos } from "./PaletaComandos";
 import { Navegacion } from "./Navegacion";
 import { SelectorIdioma } from "./SelectorIdioma";
 
@@ -78,6 +79,7 @@ export function Distribucion({ actual, ruta, proyecto, children }: { actual: str
         </div>
       </aside>
       <main className={estilos.principal}>{children}</main>
+      <PaletaComandos proyecto={proyecto} />
     </div>
   );
 }
