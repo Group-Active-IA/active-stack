@@ -72,6 +72,8 @@ func arguments(edit bool, model string, personalDeny []string, read bool) []stri
 		}
 		// AskUserQuestion only shows the person a multiple-choice question.
 		tools += ",AskUserQuestion"
+		// TodoWrite only keeps the agent's own task list; it touches no file.
+		tools += ",TodoWrite"
 		args = append(args, "--permission-mode", "default", "--tools", tools, "--permission-prompt-tool", "stdio",
 			"--settings", editSettings(personalDeny), "--allow-dangerously-skip-permissions")
 	} else {

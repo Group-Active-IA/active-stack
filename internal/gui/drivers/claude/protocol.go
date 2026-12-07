@@ -30,7 +30,8 @@ type wireEvent struct {
 	Message struct {
 		Content contentParts `json:"content"`
 	} `json:"message"`
-	Usage *struct {
+	CostUSD *float64 `json:"total_cost_usd"`
+	Usage   *struct {
 		Input      *int64 `json:"input_tokens"`
 		Output     *int64 `json:"output_tokens"`
 		CacheRead  *int64 `json:"cache_read_input_tokens"`
@@ -183,6 +184,11 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 				if !s.emit(drivers.Event{Type: "tool.used", Text: part.Name, Reason: toolTarget(part.Input)}) {
 					return false
 				}
+				if part.Name == "TodoWrite" {
+					if todos := parseTodos(part.Input); todos != nil && !s.emit(drivers.Event{Type: "todo.updated", Todos: todos}) {
+						return false
+					}
+				}
 			case "thinking", "redacted_thinking":
 				if !s.emit(drivers.Event{Type: "thinking"}) {
 					return false
@@ -212,6 +218,9 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 				InputTokens: e.Usage.Input, OutputTokens: e.Usage.Output,
 				CachedInputTokens: e.Usage.CacheRead, CacheWriteInputTokens: e.Usage.CacheWrite,
 			}})
+		}
+		if e.CostUSD != nil && *e.CostUSD >= 0 {
+			s.emit(drivers.Event{Type: "cost.reported", CostUSD: e.CostUSD})
 		}
 		if e.IsError || e.Subtype != "success" {
 			return s.emit(drivers.Event{Type: "turn.failed"})
@@ -314,3 +323,39 @@ func reviewableApproval(dir string, e wireEvent) (drivers.Approval, bool) {
 
 // maxReply is the largest agent reply kept whole; a longer one is cut with an ellipsis.
 const maxReply = 256 << 10
+
+const maxTodos, maxTodoText = 50, 200
+
+// parseTodos reads the TodoWrite input into the lines worth showing: text and
+// status only, bounded in count and length. Anything else is dropped.
+func parseTodos(input json.RawMessage) []drivers.Todo {
+	var in struct {
+		Todos []struct {
+			Content string `json:"content"`
+			Status  string `json:"status"`
+		} `json:"todos"`
+	}
+	if json.Unmarshal(input, &in) != nil {
+		return nil
+	}
+	out := make([]drivers.Todo, 0, len(in.Todos))
+	for _, t := range in.Todos {
+		if len(out) == maxTodos {
+			break
+		}
+		switch t.Status {
+		case "pending", "in_progress", "completed":
+		default:
+			continue
+		}
+		text := strings.TrimSpace(t.Content)
+		if text == "" {
+			continue
+		}
+		if len(text) > maxTodoText {
+			text = strings.ToValidUTF8(text[:maxTodoText], "") + "…"
+		}
+		out = append(out, drivers.Todo{Text: text, Status: t.Status})
+	}
+	return out
+}

@@ -91,6 +91,17 @@ type Event struct {
 	Usage     *Usage    `json:"usage,omitempty"`
 	// Catalog lists what the agent says it can run in this session.
 	Catalog *Catalog `json:"catalog,omitempty"`
+	// Todos is the agent's own task list, replaced whole on every update.
+	Todos []Todo `json:"todos,omitempty"`
+	// CostUSD is the session's running cost as the agent reports it. With a
+	// subscription it is an estimate, not a charge.
+	CostUSD *float64 `json:"costUsd,omitempty"`
+}
+
+// Todo is one line of the agent's task list. Status is pending, in_progress or completed.
+type Todo struct {
+	Text   string `json:"text"`
+	Status string `json:"status"`
 }
 
 // Catalog is the agent's own list of slash commands and skills. The interface
