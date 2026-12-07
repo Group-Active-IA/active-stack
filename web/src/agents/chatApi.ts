@@ -100,6 +100,8 @@ export const chatAPI = {
     enviar<void>("/permissions", {projectId, id, level}),
   cambios: (projectId: string, id: string, signal: AbortSignal) =>
     pedir<CambiosChatDatos>(`/changes?${new URLSearchParams({projectId, id})}`, {signal}),
+  instalacion: (projectId: string, id: string, signal: AbortSignal) =>
+    pedir<{installed: boolean; tier?: string}>(`/install?${new URLSearchParams({projectId, id})}`, {signal}),
   detener: (projectId: string, id: string) => enviar<void>("/stop", {projectId, id}),
   cerrar: (projectId: string, id: string) => enviar<void>("/forget", {projectId, id}),
 };

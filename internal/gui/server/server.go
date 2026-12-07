@@ -276,6 +276,7 @@ func (s *Server) routes() []route {
 			route{http.MethodPost, "/api/v1/chat/config", false, s.chat},
 			route{http.MethodPost, "/api/v1/chat/permissions", false, s.chat},
 			route{http.MethodGet, "/api/v1/chat/changes", false, s.chat},
+			route{http.MethodGet, "/api/v1/chat/install", false, s.chat},
 			route{http.MethodPost, "/api/v1/chat/interrupt", false, s.chat},
 			route{http.MethodPost, "/api/v1/chat/close", false, s.chat},
 			route{http.MethodPost, "/api/v1/chat/stop", false, s.chat},

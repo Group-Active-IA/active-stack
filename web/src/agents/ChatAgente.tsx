@@ -49,6 +49,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const [approval, setApproval] = useState<SolicitudCambio>();
   const [resultado, setResultado] = useState<DecisionCambio>();
   const modo = useModo();
+  const [instalado, setInstalado] = useState<string>();
   const [niveles, setNiveles] = useState<NivelPermiso[]>([]);
   const [soloLectura, setSoloLectura] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -67,6 +68,14 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const canEdit = perfil?.approvals && perfil.diff;
   const revisarPermiso = canEdit && !desconectado && approval;
   const parar = useEffectEvent(onStop);
+
+  useEffect(() => {
+    const stop = new AbortController();
+    chatAPI.instalacion(projectId, id, stop.signal)
+      .then(datos => setInstalado(datos.installed && datos.tier ? datos.tier : undefined))
+      .catch(() => {});
+    return () => stop.abort();
+  }, [projectId, id]);
 
   useEffect(() => {
     if (!visible || suspendida || completa.current) return;
@@ -227,6 +236,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
       {etiqueta: t("chat.reglas"), valor: datosVisible ? undefined : textoReglas},
       {etiqueta: t("chat.esfuerzo"), valor: details?.effort ? etiquetaEsfuerzo(idioma, details.effort) : undefined},
       {etiqueta: t("chat.protocolo"), valor: details?.protocol},
+      {etiqueta: t("chat.instalado"), valor: instalado ? t(`chat.tier.${instalado}` as ClaveTexto) : undefined},
     ]} acciones={<>
       {revisarPermiso && <PermisoPendiente key={approval.id} solicitud={approval}
         decidir={(requestId, decision) => chatAPI.decidir(projectId, id, requestId, decision)} />}
