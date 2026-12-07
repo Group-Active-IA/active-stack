@@ -1,7 +1,8 @@
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { EstadoDecision, PermisoPendiente, type DecisionCambio, type SolicitudCambio } from "../generic/chat/PermisoPendiente";
+import { EstadoDecision, PermisoPendiente, type DecisionCambio } from "../generic/chat/PermisoPendiente";
+import { HerramientaPendiente, PreguntaPendiente } from "../generic/chat/SolicitudesAgente";
 import { useIdioma } from "../i18n/idioma";
 import { etiquetaEsfuerzo } from "./modelosCodex";
 import { SelectorModeloChat, type OpcionesModeloChat } from "./SelectorModeloChat";
@@ -11,7 +12,7 @@ import { comandosFiltrados, MenuComandos } from "./MenuComandos";
 import { conAdjuntos, leerAdjunto, type Adjunto, type MotivoRechazo } from "./adjuntos";
 import { SelectorPermisos } from "./SelectorPermisos";
 import { Aviso, Boton, Campo, EstadoCarga, Icono } from "../ui";
-import { chatAPI, type ComandoChat, type NivelPermiso, type DetallesChat, type EventoChat, type PerfilChat, type ReglasChat, type SesionChat } from "./chatApi";
+import { chatAPI, type ComandoChat, type NivelPermiso, type SolicitudPendiente, type DetallesChat, type EventoChat, type PerfilChat, type ReglasChat, type SesionChat } from "./chatApi";
 import { useModo } from "../shell/modo";
 import { SelectorModo } from "../shell/SelectorModo";
 import type { ClaveTexto } from "../i18n/es";
@@ -57,7 +58,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const completa = useRef(false);
   const [message, setMessage] = useState(initialMessage ?? "");
   const [events, setEvents] = useState<EventoChat[]>([]);
-  const [approval, setApproval] = useState<SolicitudCambio>();
+  const [approval, setApproval] = useState<SolicitudPendiente>();
   const [resultado, setResultado] = useState<DecisionCambio>();
   const modo = useModo();
   const [comandos, setComandos] = useState<ComandoChat[]>([]);
@@ -344,7 +345,12 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
       {etiqueta: t("chat.protocolo"), valor: details?.protocol},
       {etiqueta: t("chat.instalado"), valor: instalado ? t(`chat.tier.${instalado}` as ClaveTexto) : undefined},
     ]} acciones={<>
-      {revisarPermiso && <PermisoPendiente key={approval.id} solicitud={approval}
+      {revisarPermiso && approval.kind === "question" && <PreguntaPendiente key={approval.id} solicitud={approval}
+        responder={(requestId, respuestas) => chatAPI.responder(projectId, id, requestId, respuestas)}
+        rechazar={requestId => chatAPI.decidir(projectId, id, requestId, "deny")} />}
+      {revisarPermiso && approval.kind === "tool" && <HerramientaPendiente key={approval.id} solicitud={approval}
+        decidir={(requestId, decision) => chatAPI.decidir(projectId, id, requestId, decision)} />}
+      {revisarPermiso && !approval.kind && <PermisoPendiente key={approval.id} solicitud={approval}
         decidir={(requestId, decision) => chatAPI.decidir(projectId, id, requestId, decision)} />}
       {resultado && <EstadoDecision resultado={resultado} />}
       {loaded && !desconectado && canEdit && !approval && !resultado && <p>{t("chat.sinPermiso")}</p>}

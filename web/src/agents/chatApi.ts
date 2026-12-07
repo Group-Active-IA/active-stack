@@ -1,5 +1,9 @@
 import { fetchAPI } from "../generic/api";
 import type { DecisionCambio, SolicitudCambio } from "../generic/chat/PermisoPendiente";
+import type { SolicitudHerramienta, SolicitudPregunta } from "../generic/chat/SolicitudesAgente";
+
+/** Lo que el agente le pide a la persona: cambiar un archivo, responder una pregunta o usar una herramienta. */
+export type SolicitudPendiente = (SolicitudCambio & {kind?: undefined}) | SolicitudPregunta | SolicitudHerramienta;
 import type { DirectorioSesion, UnidadTrabajo } from "../screens/terminalApi";
 
 export interface PerfilChat {chat: boolean; approvals: boolean; diff: boolean; broadPermissions?: boolean; authProvider?: string}
@@ -46,7 +50,7 @@ export type NivelPermiso = string;
 interface Frame {
   id: string;
   events: EventoChat[];
-  pending?: SolicitudCambio;
+  pending?: SolicitudPendiente;
   running: boolean;
   dropped: boolean;
   busy?: boolean;
@@ -102,6 +106,8 @@ export const chatAPI = {
   interrumpir: (projectId: string, id: string) => enviar<void>("/interrupt", {projectId, id}),
   decidir: (projectId: string, id: string, requestId: string, decision: "allow" | "deny") =>
     enviar<void>("/decision", {projectId, id, requestId, decision}),
+  responder: (projectId: string, id: string, requestId: string, answers: Record<string, string>) =>
+    enviar<void>("/decision", {projectId, id, requestId, answers}),
   configurar: (projectId: string, id: string, cambio: {model?: string; effort?: string}) =>
     enviar<void>("/config", {projectId, id, ...cambio}),
   permisos: (projectId: string, id: string, level: NivelPermiso, confirm = false) =>
