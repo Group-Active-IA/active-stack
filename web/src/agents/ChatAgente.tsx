@@ -389,7 +389,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
       {modo === "detallado" && <ul className={styles.datosDetalle} aria-label={t("chat.datosSesion")}>
         <li>{`${t("chat.chipModelo")}: ${details?.model ?? t("sesiones.predeterminado")}`}</li>
         <li title={t("chat.datoContextoMotivo")}>{t("chat.datoContexto")}</li>
-        <li>{tokens ? t("chat.datoTokens", new Intl.NumberFormat(idioma).format(tokens.input + tokens.output)) : t("chat.datoSinTokens")}</li>
+        <li title={t("chat.datoTokensNota")}>{tokens ? t("chat.datoTokens", new Intl.NumberFormat(idioma).format(tokens.input + tokens.output)) : t("chat.datoSinTokens")}</li>
         {costo !== undefined && <li>{t("chat.datoCosto", new Intl.NumberFormat(idioma, {style: "currency", currency: "USD", maximumFractionDigits: 4}).format(costo))}</li>}
       </ul>}
       {conversacion}

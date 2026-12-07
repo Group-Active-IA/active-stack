@@ -290,6 +290,7 @@ export const en: Diccionario = {
   "revision.recortado": "Only the start of the changes is shown.",
   "revision.nota": "Read only. Compares the session folder with the last commit.",
   "chat.datoTokens": (n: string) => `${n} tokens`,
+  "chat.datoTokensNota": "Input and output the agent reports, not counting the cache.",
   "chat.datoContexto": "Context: not reported",
   "chat.datoContextoMotivo": "No agent reports today how much of its context is used.",
   "chat.datoSinTokens": "Tokens: not reported",

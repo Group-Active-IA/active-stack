@@ -289,6 +289,7 @@ export const es = {
   "revision.recortado": "Se muestra solo el principio de los cambios.",
   "revision.nota": "Solo lectura. Compara la carpeta de la sesión con el último commit.",
   "chat.datoTokens": (n: string) => `${n} tokens`,
+  "chat.datoTokensNota": "Entrada y salida que informa el agente, sin contar la memoria caché.",
   "chat.datoContexto": "Contexto: no informado",
   "chat.datoContextoMotivo": "Ningún agente informa hoy cuánto del contexto lleva usado.",
   "chat.datoSinTokens": "Tokens: no informado",
