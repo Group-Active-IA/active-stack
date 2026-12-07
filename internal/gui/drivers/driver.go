@@ -89,6 +89,15 @@ type Event struct {
 	Decision  Decision  `json:"decision,omitempty"`
 	Reason    string    `json:"reason,omitempty"`
 	Usage     *Usage    `json:"usage,omitempty"`
+	// Catalog lists what the agent says it can run in this session.
+	Catalog *Catalog `json:"catalog,omitempty"`
+}
+
+// Catalog is the agent's own list of slash commands and skills. The interface
+// shows exactly this list and never adds names of its own.
+type Catalog struct {
+	Commands []string `json:"commands"`
+	Skills   []string `json:"skills"`
 }
 
 type FileOperation string

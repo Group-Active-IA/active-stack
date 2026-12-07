@@ -62,7 +62,7 @@ func editSettings(personalDeny []string) string {
 func arguments(edit bool, model string, personalDeny []string, read bool) []string {
 	args := []string{
 		"--print", "--verbose", "--input-format", "stream-json", "--output-format", "stream-json",
-		"--no-session-persistence", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
+		"--no-session-persistence", "--setting-sources", "user,project", "--strict-mcp-config",
 		"--mcp-config", `{"mcpServers":{}}`,
 	}
 	if edit {
@@ -199,6 +199,7 @@ type conversation struct {
 	// configMu guards what the chat currently uses and the pending
 	// confirmations of live changes; the CLI answers them on its output.
 	configMu sync.Mutex
+	known    map[string]bool
 	model    string
 	effort   string
 	waiters  map[string]chan error
@@ -239,7 +240,7 @@ func (s *conversation) request(ctx context.Context, a action) error {
 }
 
 func (s *conversation) Send(ctx context.Context, msg drivers.Message) error {
-	if strings.TrimSpace(msg.Text) == "" || len(msg.Text) > maxMessage || strings.HasPrefix(strings.TrimSpace(msg.Text), "/") {
+	if strings.TrimSpace(msg.Text) == "" || len(msg.Text) > maxMessage || !s.allowedSlash(msg.Text) {
 		return drivers.ErrInvalid
 	}
 	return s.request(ctx, action{text: msg.Text})

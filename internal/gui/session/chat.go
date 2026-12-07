@@ -53,6 +53,8 @@ type chat struct {
 	readOnly bool
 	// permissionMode is the agent's own mode last applied from the chat ("" = how it started).
 	permissionMode string
+	// commands is the "/" menu, built from what the agent reported.
+	commands []ChatCommand
 }
 
 type chatEvent struct {
@@ -97,7 +99,9 @@ type chatOutput struct {
 	ReadOnly bool `json:"readOnly"`
 	// PermissionMode is the agent's own mode last applied from the chat; empty means its starting mode.
 	PermissionMode string `json:"permissionMode,omitempty"`
-	Activity       string `json:"activity,omitempty"`
+	// Commands is the agent's own list of "/" commands and skills, Active Stack ones marked.
+	Commands []ChatCommand `json:"commands,omitempty"`
+	Activity string        `json:"activity,omitempty"`
 	// PermissionLevels lists what this chat's agent lets the person choose.
 	// Empty means the agent cannot edit, so there is nothing to choose.
 	PermissionLevels []string `json:"permissionLevels,omitempty"`
@@ -342,6 +346,13 @@ func (m *Manager) watchChat(c *chat) {
 	}()
 events:
 	for event := range c.session.Events() {
+		if event.Type == "session.commands" {
+			built := buildCommands(event.Catalog, managedSkills(c.agent))
+			c.mu.Lock()
+			c.commands = built
+			c.mu.Unlock()
+			continue
+		}
 		if event.Type == "protocol.warning" {
 			diagnostics.Record(diag.Entry{Agent: c.agent, Kind: event.Type, Code: event.Text})
 		}
@@ -451,7 +462,7 @@ func (c *chat) output(after uint64) (chatOutput, error) {
 		}
 	}
 	return chatOutput{ID: c.id, Events: append([]chatEvent{}, c.events[offset:end]...),
-		Pending: c.pending, Running: c.running, Busy: c.busy, HasMore: end < uint64(len(c.events)), Dropped: dropped, Details: details, Rules: c.rules, ReadOnly: c.readOnly, PermissionMode: c.permissionMode, Activity: c.activity(), PermissionLevels: c.permissionLevels()}, nil
+		Pending: c.pending, Running: c.running, Busy: c.busy, HasMore: end < uint64(len(c.events)), Dropped: dropped, Details: details, Rules: c.rules, ReadOnly: c.readOnly, PermissionMode: c.permissionMode, Commands: c.commands, Activity: c.activity(), PermissionLevels: c.permissionLevels()}, nil
 }
 
 // haltChat ends the chat's process but keeps it listed (not running).

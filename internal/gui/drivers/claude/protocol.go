@@ -11,11 +11,14 @@ import (
 )
 
 type wireEvent struct {
-	Type      string `json:"type"`
-	Subtype   string `json:"subtype"`
-	IsError   bool   `json:"is_error"`
-	RequestID string `json:"request_id"`
-	Request   struct {
+	// SlashCommands and Skills come on the init message.
+	SlashCommands []string `json:"slash_commands"`
+	Skills        []string `json:"skills"`
+	Type          string   `json:"type"`
+	Subtype       string   `json:"subtype"`
+	IsError       bool     `json:"is_error"`
+	RequestID     string   `json:"request_id"`
+	Request       struct {
 		Subtype string          `json:"subtype"`
 		Tool    string          `json:"tool_name"`
 		Input   json.RawMessage `json:"input"`
@@ -138,6 +141,10 @@ func (p *protocolState) handle(s *conversation, a action) error {
 
 func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 	switch e.Type {
+	case "system":
+		if e.Subtype == "init" {
+			return s.emit(drivers.Event{Type: "session.commands", Catalog: s.learnCatalog(e)})
+		}
 	case "warning":
 		// A line the reader could not use. The session keeps running.
 		return s.emit(drivers.Event{Type: "protocol.warning", Text: e.Subtype})

@@ -7,9 +7,10 @@ import { etiquetaEsfuerzo } from "./modelosCodex";
 import { SelectorModeloChat, type OpcionesModeloChat } from "./SelectorModeloChat";
 import { PanelSesion, type ControlPanelSesion } from "../screens/PanelSesion";
 import { GrillaBloques } from "../grilla/GrillaBloques";
+import { comandosFiltrados, MenuComandos } from "./MenuComandos";
 import { SelectorPermisos } from "./SelectorPermisos";
 import { Aviso, Boton, Campo, EstadoCarga, Icono } from "../ui";
-import { chatAPI, type NivelPermiso, type DetallesChat, type EventoChat, type PerfilChat, type ReglasChat, type SesionChat } from "./chatApi";
+import { chatAPI, type ComandoChat, type NivelPermiso, type DetallesChat, type EventoChat, type PerfilChat, type ReglasChat, type SesionChat } from "./chatApi";
 import { useModo } from "../shell/modo";
 import type { ClaveTexto } from "../i18n/es";
 import { Transcripciones } from "./Transcripciones";
@@ -52,6 +53,9 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const [approval, setApproval] = useState<SolicitudCambio>();
   const [resultado, setResultado] = useState<DecisionCambio>();
   const modo = useModo();
+  const [comandos, setComandos] = useState<ComandoChat[]>([]);
+  const [indiceMenu, setIndiceMenu] = useState(0);
+  const [menuCerrado, setMenuCerrado] = useState(false);
   const [cola, setCola] = useState<string[]>([]);
   const [instalado, setInstalado] = useState<string>();
   const [sinPdf, setSinPdf] = useState(false);
@@ -111,6 +115,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
         if (messages.length) setEvents(previous => [...previous, ...messages].slice(-1024));
         if (next.busy !== undefined) setBusy(next.busy);
         activo.current = next.busy ?? activo.current;
+        if (next.commands) setComandos(next.commands);
         setNiveles(next.permissionLevels ?? []);
         setNivelActual(next.permissionMode ?? (next.readOnly ? "read" : (next.permissionLevels?.[0] ?? "ask")));
         setApproval(next.pending);
@@ -175,6 +180,13 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [busy, sending, cola, loaded, desconectado, sesion.running]);
 
+  const opcionesMenu = menuCerrado ? [] : comandosFiltrados(comandos, message);
+  const idMenu = `${logId}-menu`;
+  function elegirComando(c: ComandoChat) {
+    setMessage(`/${c.name} `);
+    setIndiceMenu(0);
+  }
+
   const textoReglas = !reglas ? undefined : !reglas.present ? t("chat.reglasSin")
     : t(reglas.truncated ? "chat.reglasRecortadas" : "chat.reglasEnUso", reglas.file, String(Math.max(1, Math.round((reglas.bytes ?? 0) / 1024))));
   const conversacion = <section className={styles.panel}>
@@ -234,9 +246,22 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
           <p>{t("chat.datosAcceso")}</p>
         </section> : <Boton className={styles.datosMostrar} variante="enlace" tamano="sm"
           onClick={() => setDatosVisible(true)}>{t("chat.datosMostrar")}</Boton>}
+        {opcionesMenu.length > 0 && <MenuComandos id={idMenu} lista={opcionesMenu} activo={Math.min(indiceMenu, opcionesMenu.length - 1)} alElegir={elegirComando} />}
         <Campo como="textarea" aria-label={t("chat.mensaje")} aria-describedby={datosVisible ? `${datosEnvioId} ${ayudaId}` : ayudaId} placeholder={t("chat.placeholder")}
-          className={styles.input} value={message} onChange={event => setMessage(event.target.value)} rows={1} maxLength={16000}
+          className={styles.input} value={message} rows={1} maxLength={16000}
+          onChange={event => { setMessage(event.target.value); setIndiceMenu(0); setMenuCerrado(false); }}
+          aria-controls={opcionesMenu.length ? idMenu : undefined} aria-expanded={opcionesMenu.length ? true : undefined}
+          aria-activedescendant={opcionesMenu.length ? `${idMenu}-${Math.min(indiceMenu, opcionesMenu.length - 1)}` : undefined}
           onKeyDown={event => {
+            if (opcionesMenu.length) {
+              const actual = Math.min(indiceMenu, opcionesMenu.length - 1);
+              if (event.key === "ArrowDown") { event.preventDefault(); setIndiceMenu((actual + 1) % opcionesMenu.length); return; }
+              if (event.key === "ArrowUp") { event.preventDefault(); setIndiceMenu((actual - 1 + opcionesMenu.length) % opcionesMenu.length); return; }
+              if (event.key === "Tab" || (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing)) {
+                event.preventDefault(); elegirComando(opcionesMenu[actual]!); return;
+              }
+              if (event.key === "Escape") { event.preventDefault(); setMenuCerrado(true); return; }
+            }
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
               event.preventDefault();
               send();

@@ -39,6 +39,8 @@ export interface TranscripcionResumen { id: string; modified: string; preview?: 
 export interface TranscripcionVista { id: string; messages: {role: "user" | "assistant"; text: string}[]; truncated?: boolean }
 
 // "ask" y "read" son los niveles del servidor; el resto son los modos propios del agente (por ejemplo Claude).
+export interface ComandoChat { name: string; kind: "skill" | "command"; stack: boolean }
+
 export type NivelPermiso = string;
 
 interface Frame {
@@ -53,6 +55,7 @@ interface Frame {
   rules?: ReglasChat;
   readOnly?: boolean;
   permissionMode?: string;
+  commands?: ComandoChat[];
   permissionLevels?: NivelPermiso[];
   session?: Omit<SesionChat, "kind">;
 }

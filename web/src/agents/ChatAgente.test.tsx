@@ -208,3 +208,32 @@ it("guarda en una cola lo que se escribe mientras el agente trabaja y lo envía 
   const [, request] = fetcher.mock.calls.find(([route]) => route.endsWith("/send"))!;
   expect(JSON.parse(String(request?.body)).text).toBe("Después de esto");
 });
+
+it("al escribir «/» muestra solo los comandos del agente, con los de Active Stack aparte", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({events: [], running: true, dropped: false, commands: [
+    {name: "sdd-orchestrator", kind: "skill", stack: true},
+    {name: "compact", kind: "command", stack: false},
+    {name: "clear", kind: "command", stack: false},
+  ]})));
+  render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+    perfil={{chat: true, approvals: true, diff: true}}
+    sesion={{kind: "chat", id: "chat", projectId: "project", agent: "claude", agentName: "Claude",
+      directory: "/project", running: true}}
+    onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+
+  const caja = await screen.findByRole("textbox", {name: "Mensaje"});
+  fireEvent.change(caja, {target: {value: "/"}});
+  const menu = await screen.findByRole("listbox", {name: "Comandos disponibles"});
+  expect(within(menu).getAllByRole("option")).toHaveLength(3);
+  expect(within(within(menu).getByRole("group", {name: "Active Stack"})).getByText("/sdd-orchestrator")).toBeDefined();
+  expect(within(within(menu).getByRole("group", {name: "Otros"})).getByText("/compact")).toBeDefined();
+
+  fireEvent.change(caja, {target: {value: "/cl"}});
+  expect(within(screen.getByRole("listbox")).getAllByRole("option")).toHaveLength(1);
+  fireEvent.keyDown(caja, {key: "Enter"});
+  expect((caja as HTMLTextAreaElement).value).toBe("/clear ");
+  expect(screen.queryByRole("listbox")).toBeNull();
+
+  fireEvent.change(caja, {target: {value: "/inventado"}});
+  expect(screen.queryByRole("listbox")).toBeNull();
+});
