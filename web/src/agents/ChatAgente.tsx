@@ -45,6 +45,8 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const [approval, setApproval] = useState<SolicitudCambio>();
   const [resultado, setResultado] = useState<DecisionCambio>();
   const [busy, setBusy] = useState(false);
+  // Sondeo rápido solo mientras el agente trabaja; en reposo, espaciado para no gastar CPU.
+  const activo = useRef(false);
   const [sending, setSending] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [desconectado, setDesconectado] = useState(false);
@@ -70,6 +72,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
         for (const event of next.events) {
           cursor.current = event.sequence;
           if (event.type === "turn.started") {
+            activo.current = true;
             setBusy(true);
             setError(undefined);
           }
@@ -83,6 +86,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
         // Mirror the manager's bounded replay window instead of accumulating a second unbounded transcript.
         if (messages.length) setEvents(previous => [...previous, ...messages].slice(-1024));
         if (next.busy !== undefined) setBusy(next.busy);
+        activo.current = next.busy ?? activo.current;
         setApproval(next.pending);
         setDetails(next.details);
         setReglas(next.rules);
@@ -91,7 +95,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
         if (next.hasMore) timer = setTimeout(() => void poll(), 0);
         else {
           setLoaded(true);
-          if (next.running) timer = setTimeout(() => void poll(), 350);
+          if (next.running) timer = setTimeout(() => void poll(), activo.current ? 350 : 1500);
           else {
             completa.current = true;
             parar();

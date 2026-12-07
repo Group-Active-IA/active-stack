@@ -117,7 +117,7 @@
 
 .escribiendo { display: flex; gap: var(--as-space-1); inline-size: fit-content; }
 .escribiendo span {
-  inline-size: 6px; block-size: 6px; border-radius: 50%; background: var(--as-color-line-strong);
+  inline-size: var(--as-space-2); block-size: var(--as-space-2); border-radius: 50%; background: var(--as-color-line-strong);
   animation: escribiendo 1.2s ease-in-out infinite;
 }
 .escribiendo span:nth-child(2) { animation-delay: .15s; }
