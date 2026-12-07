@@ -50,6 +50,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const [reintento, setReintento] = useState(0);
   const [error, setError] = useState<"error" | "errorEnvio" | "errorInterrupcion">();
   const [dropped, setDropped] = useState(false);
+  const [ilegibles, setIlegibles] = useState(false);
   const [details, setDetails] = useState<DetallesChat>();
   const [reglas, setReglas] = useState<ReglasChat>();
   const [datosVisible, setDatosVisible] = useState(true);
@@ -73,6 +74,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
           }
           if (["turn.completed", "turn.failed", "turn.cancelled"].includes(event.type)) setBusy(false);
           if (event.type === "turn.failed") setError("error");
+          if (event.type === "protocol.warning") setIlegibles(true);
           if (event.type === "approval.decision") setResultado(event);
           if (event.type === "approval.requested") setResultado(undefined);
         }
@@ -132,6 +134,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
       </div>}
       {error && <Aviso tono="error">{t(`chat.${error}`)}</Aviso>}
       {dropped && <Aviso tono="atencion">{t("chat.perdidos")}</Aviso>}
+      {ilegibles && <Aviso tono="atencion">{t("chat.formatoDesconocido")}</Aviso>}
       <div id={logId} ref={log} className={styles.messages} role="log" aria-label={t("chat.conversacion")} tabIndex={0}
         onScroll={e => {
           const area = e.currentTarget;
