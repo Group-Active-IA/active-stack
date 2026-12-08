@@ -142,7 +142,13 @@ func (s *Store) Load() (Values, error) {
 	if len(raw) > maxSize || dec.Decode(&doc) != nil || dec.Decode(new(any)) != io.EOF || doc.Version != 1 {
 		return Values{}, ErrInvalid
 	}
-	return doc.Values, s.validate(doc.Values)
+	values := doc.Values
+	if values.Model != "" && !slices.Contains(Models(values.Agent), values.Model) {
+		// The agent no longer offers this model (its list comes from the CLI): use
+		// the agent's default instead of failing the whole settings screen.
+		values.Model = ""
+	}
+	return values, s.validate(values)
 }
 
 func (s *Store) Save(values Values) error {
