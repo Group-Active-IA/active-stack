@@ -4,7 +4,7 @@ Rama de trabajo de G14: `ui33-chat-layout-y-cierre-datos-UI` (y `ui32-ocultar-co
 
 ## Punto de reanudación actual (2026-12-07, rama `ui39-contrato-eventos-UI`)
 
-La rama tiene 63 commits locales sobre `main-UI` (`31c0287`), sin push ni PR. Todo lo de abajo está commiteado; nada se subió.
+La rama tiene 71 commits sobre `main-UI` (`31c0287`). El 08/12 se subió y se abrió el PR a `main-UI`; la fusión espera la aprobación de otra persona. Todo lo de abajo está commiteado.
 
 **Hecho y verificado en vivo con Claude real el 07/12:**
 - Chat rehecho según la maqueta rev. 5, inspector de siete pestañas (Cambios, Todo, Agentes, Jobs, Revisión, Sesión, Anteriores), recorrido de fases, encabezado de Detallado con modelo, tokens y costo cuando el agente los informa, entrega con el estado real de OpenSpec y política visual en Fundación.
@@ -17,6 +17,7 @@ La rama tiene 63 commits locales sobre `main-UI` (`31c0287`), sin push ni PR. To
 **Falta:**
 - Ver la primera pregunta del agente en «Abrir en chat»: Claude respondió «alcanzaste tu límite de 5 horas» (se reinicia a las 18:00, hora de Argentina). Repetir después.
 - Probar con Codex y OpenCode reales, y con una fundación completa en un proyecto nuevo.
+- **Para corregir próximamente (anotado el 08/12):** una segunda sesión abre un worktree que solo trae lo que Git ya conoce; los archivos sin commitear y los ignorados (por ejemplo `.claude/settings.local.json`) no llegan, y el agente responde como si el proyecto estuviera vacío. Falta avisarlo en el panel, o copiarlos al worktree. Además: preguntas del agente en el chat de Codex y OpenCode (se implementan con una persona que tenga esos agentes), y probar el menú «/» y la configuración de Claude en otra máquina y en macOS o Linux.
 - Decisión de la persona responsable: aprobar el modo oscuro y la maqueta rev. 6; revisar el endpoint de Revisión (governance ALTO); prueba manual antes de cualquier push.
 - Coautoría: el 07/12 se reescribieron los commits de la rama para quitar la línea `Co-Authored-By` de la IA (regla de `AGENTS.md`, sección 3), con el OK de la persona responsable. El contenido quedó idéntico. Los SHA de arriba cambiaron; la rama local `backup/ui39-antes-de-reescribir` guarda la versión anterior y se puede borrar tras verificar.
 - Observaciones sin resolver: Revisión muestra el contenido de cualquier archivo seguido y modificado, también uno con secretos (la lista de Cambios solo muestra nombres); el diálogo «Pedir montar la fundación» dice «Se abrirá una terminal» aunque ofrece chat; la primera carga de Máquina tarda varios segundos.
