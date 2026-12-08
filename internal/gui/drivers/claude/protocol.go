@@ -66,10 +66,14 @@ type contentPart struct {
 // Nothing else from the input is kept.
 func toolTarget(input json.RawMessage) string {
 	var fields struct {
-		Path string `json:"file_path"`
+		Path  string `json:"file_path"`
+		Skill string `json:"skill"`
 	}
-	if json.Unmarshal(input, &fields) != nil || len(fields.Path) > 512 {
+	if json.Unmarshal(input, &fields) != nil || len(fields.Path) > 512 || len(fields.Skill) > 128 {
 		return ""
+	}
+	if fields.Path == "" {
+		return fields.Skill
 	}
 	return fields.Path
 }

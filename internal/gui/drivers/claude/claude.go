@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -299,14 +300,14 @@ func (s *conversation) Close() error {
 
 // maxLine is the largest wire line the reader keeps. A longer line is
 // skipped and reported as a warning instead of ending the session.
-const maxLine = 1 << 20
+const maxLine = drivers.MaxWireLine
 
 func (s *conversation) read(out io.ReadCloser) {
 	defer close(s.output)
 	defer out.Close()
 	reader := bufio.NewReaderSize(out, 64<<10)
 	for {
-		line, tooLong, err := readLine(reader, maxLine)
+		line, tooLong, err := drivers.ReadLine(reader, maxLine)
 		if len(line) > 0 || tooLong {
 			event := wireEvent{Type: "warning"}
 			switch {
@@ -325,27 +326,6 @@ func (s *conversation) read(out io.ReadCloser) {
 		}
 		if err != nil {
 			return
-		}
-	}
-}
-
-// readLine returns one line without its newline. When the line exceeds limit
-// the rest is discarded and tooLong is true.
-func readLine(r *bufio.Reader, limit int) (line []byte, tooLong bool, err error) {
-	for {
-		chunk, isPrefix, readErr := r.ReadLine()
-		if readErr != nil {
-			return line, tooLong, readErr
-		}
-		if !tooLong {
-			if len(line)+len(chunk) > limit {
-				tooLong, line = true, nil
-			} else {
-				line = append(line, chunk...)
-			}
-		}
-		if !isPrefix {
-			return line, tooLong, nil
 		}
 	}
 }
@@ -409,12 +389,28 @@ func (s *conversation) run(cmd *exec.Cmd) {
 			running = ok && state.decode(s, event)
 			if !running && s.ctx.Err() == nil {
 				s.emit(drivers.Event{Type: "turn.failed"})
+				// The reason goes to the local diagnostic log: names only, no content.
+				reason := "process_exited"
+				if ok {
+					reason = "rejected_event:" + shortName(event.Type) + "/" + shortName(event.Subtype)
+				}
+				s.emit(drivers.Event{Type: "session.failed", Text: reason})
 			}
 		}
 	}
 	s.cancel()
 	_ = cmd.Wait()
 }
+
+// shortName keeps a protocol label small enough for the log.
+func shortName(label string) string {
+	if len(label) > 40 || !catalogLabel.MatchString(label) {
+		return "?"
+	}
+	return label
+}
+
+var catalogLabel = regexp.MustCompile(`^[A-Za-z0-9_.-]*$`)
 
 var _ drivers.AgentDriver = Driver{}
 var _ drivers.Session = (*conversation)(nil)

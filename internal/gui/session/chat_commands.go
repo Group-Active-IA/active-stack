@@ -18,6 +18,8 @@ type ChatCommand struct {
 	// Stack is true for what Active Stack installs or names, so the menu can keep
 	// it apart from everything else.
 	Stack bool `json:"stack"`
+	// Trigger is "$" for agents that call skills that way; empty means "/".
+	Trigger string `json:"trigger,omitempty"`
 }
 
 // stackPrefixes name the skills and commands Active Stack ships. The installation
@@ -74,11 +76,11 @@ func buildCommands(catalog *drivers.Catalog, managed map[string]bool) []ChatComm
 			continue
 		}
 		seen[name] = true
-		kind := "command"
+		kind, trigger := "command", ""
 		if skills[name] {
-			kind = "skill"
+			kind, trigger = "skill", catalog.SkillTrigger
 		}
-		out = append(out, ChatCommand{Name: name, Kind: kind, Stack: isStackName(name, managed)})
+		out = append(out, ChatCommand{Name: name, Kind: kind, Stack: isStackName(name, managed), Trigger: trigger})
 	}
 	slices.SortFunc(out, func(a, b ChatCommand) int {
 		switch {

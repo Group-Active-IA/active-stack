@@ -79,12 +79,16 @@ func (d Driver) connect(ctx context.Context, directory string, selection *driver
 		ctx: procCtx, stop: stop, dir: dir, process: proc, events: make(chan drivers.Event, 128),
 		done: make(chan struct{}), send: make(chan any, 16), waiting: make(map[int64]chan rpcMessage),
 		changes: make(map[itemKey]fileChange), seen: make(map[itemKey]bool),
+		skillsReady: make(chan struct{}),
 	}
 	go client.writeTo(stdin)
 	go client.readFrom(stdout)
 	if err := client.initialize(startup, selection); err != nil {
 		_ = client.Close()
 		return nil, err
+	}
+	if selection != nil {
+		go client.loadSkills()
 	}
 	return client, nil
 }
@@ -127,6 +131,10 @@ type conversation struct {
 	changes   map[itemKey]fileChange
 	seen      map[itemKey]bool
 	pending   *permission
+	question  *question
+	// skills maps each enabled skill to the file Codex reported for it.
+	skills      map[string]string
+	skillsReady chan struct{}
 }
 
 type rpcMessage struct {
@@ -248,7 +256,9 @@ func (c *conversation) request(ctx context.Context, method string, params, resul
 }
 
 func (c *conversation) initialize(ctx context.Context, selection *drivers.ModelSelection) error {
-	params := map[string]any{"clientInfo": map[string]string{"name": "active_stack", "version": "1"}}
+	// experimentalApi is what lets the app server send the person a question.
+	params := map[string]any{"clientInfo": map[string]string{"name": "active_stack", "version": "1"},
+		"capabilities": map[string]any{"experimentalApi": true}}
 	var initialized map[string]json.RawMessage
 	if err := c.request(ctx, "initialize", params, &initialized); err != nil || initialized == nil {
 		return drivers.ErrProtocol
@@ -322,21 +332,32 @@ func (c *conversation) writeTo(output io.WriteCloser) {
 }
 
 func (c *conversation) readFrom(input io.ReadCloser) {
-	lines := bufio.NewScanner(input)
-	lines.Buffer(make([]byte, 64<<10), 1<<20)
-	for lines.Scan() {
-		var msg rpcMessage
-		if err := json.Unmarshal(lines.Bytes(), &msg); err != nil {
+	reader := bufio.NewReaderSize(input, 64<<10)
+	for {
+		line, tooLong, err := drivers.ReadLine(reader, drivers.MaxWireLine)
+		if tooLong {
+			c.mu.Lock()
+			c.emit(drivers.Event{Type: "protocol.warning"})
+			c.mu.Unlock()
+		} else if len(line) > 0 {
+			var msg rpcMessage
+			if json.Unmarshal(line, &msg) != nil {
+				break
+			}
+			c.receive(msg)
+		}
+		if err != nil {
 			break
 		}
-		c.receive(msg)
 	}
 	_ = input.Close()
 	c.mu.Lock()
 	c.closing = true
 	c.clearPermission()
+	c.clearQuestion()
 	if c.ctx.Err() == nil {
 		c.emit(drivers.Event{Type: "turn.failed"})
+		c.emit(drivers.Event{Type: "session.failed", Text: "process_exited_or_unreadable"})
 	}
 	close(c.events)
 	c.mu.Unlock()
