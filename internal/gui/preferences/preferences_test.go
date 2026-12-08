@@ -51,3 +51,19 @@ func TestPreferencesRejectLinkedLocation(t *testing.T) {
 		t.Fatalf("external file: %v", err)
 	}
 }
+
+func TestPreferencesForgetAModelTheAgentNoLongerOffers(t *testing.T) {
+	home := t.TempDir()
+	s := New(home, []string{"claude"})
+	if err := s.Save(Values{Agent: "claude", Model: "haiku"}); err != nil {
+		t.Fatal(err)
+	}
+	ReportModels("claude", []string{"opus", "sonnet"}, nil)
+	t.Cleanup(func() { ReportModels("claude", nil, nil) })
+	if got, err := s.Load(); err != nil || got != (Values{Agent: "claude"}) {
+		t.Fatalf("values = %+v, %v", got, err)
+	}
+	if s.Model("claude") != "" {
+		t.Fatal("a retired model was still offered as the default")
+	}
+}
