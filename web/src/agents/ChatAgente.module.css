@@ -244,3 +244,4 @@
 
 .rechazo { display: flex; align-items: center; gap: var(--as-space-2); }
 .rechazo > :first-child { flex: 1; min-width: 0; }
+.miniatura { --lado-miniatura: 2.5rem; inline-size: var(--lado-miniatura); block-size: var(--lado-miniatura); border-radius: var(--as-radius-md); }

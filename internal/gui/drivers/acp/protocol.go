@@ -46,6 +46,9 @@ func (s *session) Send(ctx context.Context, message drivers.Message) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	if len(message.Attachments) != 0 {
+		return drivers.ErrUnsupported
+	}
 	text := strings.TrimSpace(message.Text)
 	if text == "" || strings.HasPrefix(text, "/") || len(message.Text) > 32<<10 {
 		return drivers.ErrInvalid

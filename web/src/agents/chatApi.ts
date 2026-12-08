@@ -6,7 +6,7 @@ import type { SolicitudHerramienta, SolicitudPregunta } from "../generic/chat/So
 export type SolicitudPendiente = (SolicitudCambio & {kind?: undefined}) | SolicitudPregunta | SolicitudHerramienta;
 import type { DirectorioSesion, UnidadTrabajo } from "../screens/terminalApi";
 
-export interface PerfilChat {chat: boolean; approvals: boolean; diff: boolean; broadPermissions?: boolean; authProvider?: string}
+export interface PerfilChat {chat: boolean; approvals: boolean; diff: boolean; broadPermissions?: boolean; authProvider?: string; attachments?: string[]}
 export interface SesionChat {
   kind: "chat";
   id: string;
@@ -115,7 +115,8 @@ export const chatAPI = {
     enviar<Frame>("/start", {projectId, agent, directoryChoice, allowShared, workItem, model, effort}),
   eventos: (projectId: string, id: string, after: number, signal: AbortSignal) =>
     pedir<Frame>(`/events?${new URLSearchParams({projectId, id, after: String(after)})}`, {signal}),
-  enviar: (projectId: string, id: string, text: string) => enviar<void>("/send", {projectId, id, text}),
+  enviar: (projectId: string, id: string, text: string, attachments?: {name: string; data: string}[]) =>
+    enviar<void>("/send", {projectId, id, text, attachments}),
   interrumpir: (projectId: string, id: string) => enviar<void>("/interrupt", {projectId, id}),
   decidir: (projectId: string, id: string, requestId: string, decision: "allow" | "deny") =>
     enviar<void>("/decision", {projectId, id, requestId, decision}),
