@@ -6,7 +6,9 @@ import (
 	"errors"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
 )
@@ -226,6 +228,8 @@ func runAppServerFixture(fixture string) int {
 				"sandbox": map[string]any{"type": sandbox, "networkAccess": false},
 				"thread":  map[string]string{"id": "fixture-thread"}, "reasoningEffort": effort,
 			}
+		case "skills/list":
+			result = map[string]any{"data": []any{}}
 		case "turn/start":
 			var params struct{ ThreadID, Effort string }
 			effort := ""
@@ -236,6 +240,18 @@ func runAppServerFixture(fixture string) int {
 				return 1
 			}
 			result = map[string]any{"turn": map[string]string{"id": "fixture-turn"}}
+			if fixture == "noisy-turn" {
+				// The reply, then a line that is not JSON, a huge tool result and the end of the turn.
+				turn := map[string]string{"id": "fixture-turn", "status": "completed"}
+				_ = encoder.Encode(map[string]any{"id": request.ID, "result": result})
+				_, _ = os.Stdout.WriteString("aviso suelto del programa\n")
+				_ = encoder.Encode(map[string]any{"method": "item/completed", "params": map[string]any{
+					"threadId": "fixture-thread", "turnId": "fixture-turn",
+					"item": map[string]string{"id": "big", "type": "commandExecution", "aggregatedOutput": strings.Repeat("x", 1_200_000)}}})
+				_ = encoder.Encode(map[string]any{"method": "turn/started", "params": map[string]any{"threadId": "fixture-thread", "turn": turn}})
+				_ = encoder.Encode(map[string]any{"method": "turn/completed", "params": map[string]any{"threadId": "fixture-thread", "turn": turn}})
+				continue
+			}
 		default:
 			return 1
 		}
@@ -244,4 +260,40 @@ func runAppServerFixture(fixture string) int {
 		}
 	}
 	return 0
+}
+
+func TestOversizedAndUnreadableLinesDoNotEndTheChat(t *testing.T) {
+	binary, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("ACTIVE_STACK_TEST_CODEX_APP_SERVER", "noisy-turn")
+	session, err := New(binary).Start(t.Context(), drivers.SessionSpec{Directory: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+	if err := session.Send(t.Context(), drivers.Message{Text: "hola"}); err != nil {
+		t.Fatal(err)
+	}
+	warnings := 0
+	deadline := time.After(10 * time.Second)
+	for {
+		select {
+		case event, open := <-session.Events():
+			switch {
+			case !open:
+				t.Fatal("the chat ended")
+			case event.Type == "protocol.warning":
+				warnings++
+			case event.Type == "turn.completed":
+				if warnings != 2 {
+					t.Fatalf("warnings = %d", warnings)
+				}
+				return
+			}
+		case <-deadline:
+			t.Fatal("the turn did not complete")
+		}
+	}
 }

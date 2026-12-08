@@ -342,9 +342,13 @@ func (c *conversation) readFrom(input io.ReadCloser) {
 		} else if len(line) > 0 {
 			var msg rpcMessage
 			if json.Unmarshal(line, &msg) != nil {
-				break
+				// A stray line from the program is noted and skipped, as for Claude.
+				c.mu.Lock()
+				c.emit(drivers.Event{Type: "protocol.warning"})
+				c.mu.Unlock()
+			} else {
+				c.receive(msg)
 			}
-			c.receive(msg)
 		}
 		if err != nil {
 			break
