@@ -99,7 +99,7 @@ export function useVigiaChats(projectId: string | undefined, cadaMs = 4000) {
       let avisar = false;
       for (const proyecto of proyectos) {
         try {
-          const r = await fetchAPI(`/api/v1/sessions?projectId=${encodeURIComponent(proyecto)}`, {signal: control.signal});
+          const r = await fetchAPI(`/api/v1/sessions?projectId=${encodeURIComponent(proyecto)}&only=chats`, {signal: control.signal});
           if (!r.ok) continue;
           const cuerpo = await r.json() as {chatSessions?: ChatObservado[]};
           if (!control.signal.aborted && observar(proyecto, cuerpo.chatSessions ?? [])) avisar = true;
