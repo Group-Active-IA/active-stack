@@ -261,6 +261,8 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
       {error && <Aviso tono="error">{t(`chat.${error}`)}</Aviso>}
       {dropped && <Aviso tono="atencion">{t("chat.perdidos")}</Aviso>}
       {ilegibles && <Aviso tono="atencion">{t("chat.formatoDesconocido")}</Aviso>}
+      {sesion.running && (nivelActual === "bypassPermissions" || nivelActual === "danger-full-access") &&
+        <Aviso tono="atencion">{t("chat.permisos.avisoOmitir")}</Aviso>}
       <div id={logId} ref={log} className={styles.messages} role="log" aria-label={t("chat.conversacion")} tabIndex={0}
         onScroll={e => {
           const area = e.currentTarget;

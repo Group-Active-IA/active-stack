@@ -277,6 +277,9 @@ func (m *Manager) startChat(request context.Context, project, agent string, choi
 		c := &chat{id: id, project: project, agent: agent, agentName: name, directory: reservation.directory,
 			branch: reservation.branch, workItem: workItem, isolated: choice == DirectoryIsolated, running: true, session: session, cancel: cancel,
 			capabilities: driver.Capabilities(), approvalTTL: approvalLifetime, approvalsSeen: make(map[string]struct{}), done: make(chan struct{}), rules: rules, rulesDir: rulesDir}
+		if reporting, ok := session.(drivers.ModeReportingSession); ok {
+			c.permissionMode = reporting.PermissionMode()
+		}
 		delete(m.startingChats, id)
 		m.chats[id] = c
 		m.consumption.Observe(id, agent, nil, time.Now())

@@ -132,6 +132,11 @@ func (d Driver) StartWithSelection(ctx context.Context, spec drivers.SessionSpec
 	home, _ := os.UserHomeDir()
 	personalDeny, read := readDenyRules(home, spec.Directory)
 	args := arguments(d.edit, model, personalDeny, read)
+	var policy permissionPolicy
+	if d.edit {
+		policy = startPolicy(home, spec.Directory)
+		setPermissionModeArgument(args, policy.mode)
+	}
 	if selection.Effort != "" {
 		args = append(args, "--effort", selection.Effort)
 	}
@@ -185,6 +190,7 @@ func (d Driver) StartWithSelection(ctx context.Context, spec drivers.SessionSpec
 		edit: d.edit, directory: spec.Directory, approvalTTL: time.Minute,
 		model: model, effort: selection.Effort, waiters: make(map[string]chan error),
 		catalogReady: make(chan struct{}),
+		mode:         policy.mode, asksForFiles: policy.asksForFiles,
 	}
 	go s.read(out)
 	go s.writeTo(in)
@@ -208,8 +214,10 @@ type conversation struct {
 
 	// configMu guards what the chat currently uses and the pending
 	// confirmations of live changes; the CLI answers them on its output.
-	configMu sync.Mutex
-	known    map[string]bool
+	configMu     sync.Mutex
+	mode         string
+	asksForFiles bool
+	known        map[string]bool
 	// catalogReady closes once the CLI has reported its commands.
 	catalogReady chan struct{}
 	catalogOnce  sync.Once

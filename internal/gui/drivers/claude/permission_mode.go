@@ -22,10 +22,34 @@ func (s *conversation) SetPermissionMode(ctx context.Context, mode string) error
 	if !slices.Contains(permissionModes, mode) {
 		return drivers.ErrInvalid
 	}
-	if mode == "manual" {
-		mode = "default"
+	if err := s.control(ctx, map[string]any{"subtype": "set_permission_mode", "mode": cliMode(mode)}); err != nil {
+		return err
 	}
-	return s.control(ctx, map[string]any{"subtype": "set_permission_mode", "mode": mode})
+	s.configMu.Lock()
+	s.mode = mode
+	s.configMu.Unlock()
+	return nil
+}
+
+// PermissionMode is the mode the conversation is using.
+func (s *conversation) PermissionMode() string {
+	s.configMu.Lock()
+	defer s.configMu.Unlock()
+	return s.mode
+}
+
+func cliMode(mode string) string {
+	if mode == "manual" {
+		return "default"
+	}
+	return mode
+}
+
+func setPermissionModeArgument(args []string, mode string) {
+	if i := slices.Index(args, "--permission-mode"); i >= 0 && i+1 < len(args) {
+		args[i+1] = cliMode(mode)
+	}
 }
 
 var _ drivers.PermissionModeSession = (*conversation)(nil)
+var _ drivers.ModeReportingSession = (*conversation)(nil)

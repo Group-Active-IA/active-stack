@@ -151,6 +151,18 @@ it("ofrece los modos propios del agente y pide confirmar antes de omitir permiso
   expect(JSON.parse(String(request?.body))).toMatchObject({level: "bypassPermissions", confirm: true});
 });
 
+it("avisa de forma fija cuando el chat arranca omitiendo permisos", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({events: [], running: true, dropped: false,
+    permissionMode: "bypassPermissions", permissionLevels: ["manual", "bypassPermissions"]})));
+  render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+    perfil={{chat: true, approvals: true, diff: true}}
+    sesion={{kind: "chat", id: "chat", projectId: "project", agent: "claude", agentName: "Claude",
+      directory: "/project", running: true}}
+    onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+
+  expect(await screen.findByText(/Omitir permisos está activo/)).toBeDefined();
+});
+
 it("guarda en una cola lo que se escribe mientras el agente trabaja y lo envía al terminar", async () => {
   let ocupado = true;
   const fetcher = vi.fn(async (route: string, _?: RequestInit) => {
