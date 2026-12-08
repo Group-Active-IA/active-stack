@@ -2,7 +2,11 @@
 
 Rama de trabajo de G14: `ui33-chat-layout-y-cierre-datos-UI` (y `ui32-ocultar-consola-claude-codex-UI`, `ui31-propuesta-chat-consola-UI`), derivadas de `main-UI` con G13 integrado. La fase 1 se trabajó en `ui-mejoras-UI`. Este archivo es la fuente de verdad para retomar las fases.
 
-## Punto de reanudación actual (2026-12-07, rama `ui39-contrato-eventos-UI`)
+## Fallas del documento de prueba (2026-12-08)
+
+Se corrigen en ramas apiladas desde `main-UI`, una por bloque: `ui40-permisos-chat-UI`, `ui41-arreglos-chat-UI`, `ui42-disposicion-chat-UI` y las siguientes. Se integran en ese orden. El chat de Claude arranca en el modo del perfil de la persona.
+
+## Punto de reanudación anterior (2026-12-07, rama `ui39-contrato-eventos-UI`)
 
 La rama tiene 71 commits sobre `main-UI` (`31c0287`). El 08/12 se subió y se abrió el PR a `main-UI`; la fusión espera la aprobación de otra persona. Todo lo de abajo está commiteado.
 
