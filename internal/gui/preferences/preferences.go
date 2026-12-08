@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -46,13 +47,22 @@ func New(home string, agents []string) *Store {
 var reported = struct {
 	sync.RWMutex
 	models map[string][]string
-}{models: map[string][]string{}}
+	names  map[string]map[string]string
+}{models: map[string][]string{}, names: map[string]map[string]string{}}
 
 // ReportModels records the models an installed agent says it offers.
-func ReportModels(agent string, models []string) {
+func ReportModels(agent string, models []string, names map[string]string) {
 	reported.Lock()
 	defer reported.Unlock()
 	reported.models[agent] = slices.Clone(models)
+	reported.names[agent] = maps.Clone(names)
+}
+
+// ModelNames maps each reported model to the name the agent shows for it.
+func ModelNames(agent string) map[string]string {
+	reported.RLock()
+	defer reported.RUnlock()
+	return maps.Clone(reported.names[agent])
 }
 
 // Models lists what the agent reported; before it does, the CLI's stable aliases.

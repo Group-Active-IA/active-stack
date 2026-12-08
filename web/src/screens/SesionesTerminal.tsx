@@ -85,6 +85,7 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
   const [visitadas, setVisitadas] = useState(() => new Set<string>());
   const [agente, setAgente] = useState("");
   const [modelos, setModelos] = useState<Record<string, string[]>>({});
+  const [nombresModelo, setNombresModelo] = useState<Record<string, string>>({});
   const [preferenciaModelo, setPreferenciaModelo] = useState<{agente?: string; modelo?: string}>();
   const [esfuerzos, setEsfuerzos] = useState<Record<string, string[]>>({});
   const [modelo, setModelo] = useState("");
@@ -145,6 +146,7 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
       setProgramas(datos.programs);
       setSoportado(datos.supported);
       setModelos(datos.models ?? {});
+      setNombresModelo(datos.modelNames ?? {});
       setEsfuerzos(datos.efforts ?? {});
       setPreferenciaModelo({agente:datos.defaultAgent, modelo:datos.defaultModel});
       const preferido = datos.programs.find(p => p.id === (objetivo?.agente || datos.defaultAgent));
@@ -484,7 +486,7 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
           </fieldset>}
           {modelosDelAgente.length > 0 && <Campo como="select" etiqueta={t("sesiones.modelo")} value={modelo} onChange={e => setModelo(e.target.value)}>
             <option value="">{t("sesiones.predeterminado")}{modeloPredeterminado && ` · ${modeloPredeterminado}`}</option>
-            {modelosDelAgente.map(opcion => <option key={opcion}>{opcion}</option>)}
+            {modelosDelAgente.map(opcion => <option key={opcion} value={opcion}>{nombresModelo[opcion] ?? opcion}</option>)}
           </Campo>}
           {esfuerzosDelAgente.length > 0 && <Campo como="select" etiqueta={t("sesiones.cambio.esfuerzo")} value={esfuerzo} onChange={e => setEsfuerzo(e.target.value)}>
             <option value="">{t("sesiones.predeterminado")}</option>
@@ -527,7 +529,7 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
         </dd></div>}
       {sesionTerminal.running && puedeCambiarModelo(sesionTerminal) && <div><dt>{t("sesiones.modelo")}</dt><dd>
         <CambiarModelo key={sesionTerminal.id} proyecto={proyecto} agente={sesionTerminal.agent} terminal
-          modelos={modelos[sesionTerminal.agent] ?? []} esfuerzos={esfuerzos[sesionTerminal.agent] ?? []}
+          modelos={modelos[sesionTerminal.agent] ?? []} nombres={nombresModelo} esfuerzos={esfuerzos[sesionTerminal.agent] ?? []}
           aplicar={cambio => reanudar(sesionTerminal, cambio)} />
       </dd></div>}
       <div><dt>{t("contexto.rama")}</dt><dd>{sesionTerminal.branch ?? t("contexto.sinDato")}</dd></div>

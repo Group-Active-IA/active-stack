@@ -23,7 +23,8 @@ export function ConfiguracionGUI() {
     });
     return () => control.abort();
   }, []);
-  const modelos = datos?.agents.find((agente) => agente.id === values.agent)?.models ?? [];
+  const elegido = datos?.agents.find((agente) => agente.id === values.agent);
+  const modelos = elegido?.models ?? [];
 
   async function guardar() {
     if (ocupado) return;
@@ -57,7 +58,7 @@ export function ConfiguracionGUI() {
           setValues({ ...values, model:evento.target.value });
         }}>
           <option value="">{t("preferencias.nativo")}</option>
-          {modelos.map((modelo) => <option key={modelo}>{modelo}</option>)}
+          {modelos.map((modelo) => <option key={modelo} value={modelo}>{elegido?.modelNames?.[modelo] ?? modelo}</option>)}
         </Campo>
         {values.agent && !modelos.length && <p>{values.agent === "codex" ? t("preferencias.codex") : t("preferencias.sinModelo")}</p>}
         <Boton type="submit" variante="primario" enCurso={ocupado}

@@ -17,10 +17,11 @@ type guiPreferences struct {
 }
 
 type guiAgentOptions struct {
-	ID        string   `json:"id"`
-	Name      string   `json:"name"`
-	Available bool     `json:"available"`
-	Models    []string `json:"models"`
+	ID         string            `json:"id"`
+	Name       string            `json:"name"`
+	Available  bool              `json:"available"`
+	Models     []string          `json:"models"`
+	ModelNames map[string]string `json:"modelNames,omitempty"`
 }
 
 type guiPreferenceReply struct {
@@ -73,7 +74,7 @@ func (p guiPreferences) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	out := guiPreferenceReply{Values: values, Agents: make([]guiAgentOptions, 0, len(p.programs))}
 	for _, program := range p.programs {
 		_, err := exec.LookPath(program.Bin)
-		out.Agents = append(out.Agents, guiAgentOptions{ID: program.ID, Name: program.Name, Available: err == nil, Models: preferences.Models(program.ID)})
+		out.Agents = append(out.Agents, guiAgentOptions{ID: program.ID, Name: program.Name, Available: err == nil, Models: preferences.Models(program.ID), ModelNames: preferences.ModelNames(program.ID)})
 	}
 	writeModelAssignments(w, http.StatusOK, out)
 }

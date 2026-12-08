@@ -142,10 +142,11 @@ func (m *Manager) ConfigureClaudeChat() {
 
 func reportModels(agent string, models []drivers.ModelOption) {
 	ids := make([]string, len(models))
+	names := make(map[string]string, len(models))
 	for i, m := range models {
-		ids[i] = m.ID
+		ids[i], names[m.ID] = m.ID, m.Name
 	}
-	preferences.ReportModels(agent, ids)
+	preferences.ReportModels(agent, ids, names)
 }
 
 func (m *Manager) AddDriver(driver drivers.AgentDriver) {
