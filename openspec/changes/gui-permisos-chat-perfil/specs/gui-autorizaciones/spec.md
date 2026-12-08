@@ -18,6 +18,10 @@ En `acceptEdits`, `auto` y `bypassPermissions` el panel SHALL aprobar sin pregun
 - **WHEN** en `bypassPermissions` el agente pide editar un archivo fuera de la carpeta
 - **THEN** el panel la rechaza
 
-#### Scenario: Configuración del agente
-- **WHEN** el agente pide editar dentro de `.claude` o `.git`
+#### Scenario: Archivo que ejecuta código
+- **WHEN** en `bypassPermissions` el agente pide editar `.github/workflows/ci.yml` o `.vscode/tasks.json`
 - **THEN** el panel pregunta a la persona
+
+#### Scenario: Credenciales o configuración del agente
+- **WHEN** en cualquier modo el agente pide escribir `.env`, o dentro de `.ssh`, `.git` o `.claude`
+- **THEN** el panel rechaza el cambio
