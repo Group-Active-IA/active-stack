@@ -32,3 +32,9 @@ Las pantallas Resumen, Trabajo, Arneses, Documentos y Catálogo, el modelo de se
 ## Qué no se pudo contrastar
 
 La guía y el código no sustituyen una corrida real. Siguen sin probarse: Codex y OpenCode con cuenta, la primera pregunta del agente en «Abrir en chat», una fundación completa en un proyecto nuevo, macOS y teléfono.
+
+## Decisiones del 2026-12-07 sobre las incongruencias 1 a 3
+
+1. **Preguntas en Codex y OpenCode.** Se difiere. El uso real del stack es en sesiones con chat; la terminal no es prioridad. Se implementan las preguntas en esos drivers al final, con una persona que tenga Codex u OpenCode para probarlas. No se cambia código ahora.
+2. **Gemini y Antigravity.** Se deja como está. Son diferencias de alcance de la interfaz, no un error de la guía: la guía ya dice que Gemini solo tiene terminal y que Antigravity solo figura en el comando de fundación.
+3. **Acciones del CLI.** `starter add`, desinstalar con `restore` y `memory init` quedan en el CLI y se documentan en «Qué no hace». `update --skills-only` se sumó a la interfaz (Esta máquina → Actualizaciones → «Skills instaladas»): plan revisable, confirmación y backup previo, solo para las skills de la carpeta de usuario con registro de propiedad. Las de un proyecto siguen en el CLI. Cubierto con pruebas en `machine_skills_test.go` y `Actualizaciones.test.tsx`.
