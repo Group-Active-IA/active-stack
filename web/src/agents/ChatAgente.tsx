@@ -60,6 +60,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const datosTituloId = useId();
   const datosEnvioId = useId();
   const log = useRef<HTMLDivElement>(null);
+  const raizChat = useRef<HTMLDivElement>(null);
   const cursor = useRef(0);
   const seguir = useRef(true);
   const completa = useRef(false);
@@ -384,7 +385,23 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   </dl>;
 
   // La conversación nunca se oculta (perdería su estado). El inspector, con sus pestañas, solo en modo Detallado.
-  return <div hidden={!visible} className={styles.chat}>
+  // El chat ocupa lo que queda de la ventana debajo de lo que tenga arriba (título, pestañas, datos en Detallado),
+  // sin reservar un alto fijo: así no sobra un vacío ni la página hace su propio scroll.
+  useLayoutEffect(() => {
+    const raiz = raizChat.current;
+    if (!raiz || !visible) return;
+    const medir = () => {
+      const libre = Math.round(window.innerHeight - raiz.getBoundingClientRect().top - 40);
+      const valor = `${Math.max(libre, 320)}px`;
+      if (raiz.style.getPropertyValue("--alto-chat") !== valor) raiz.style.setProperty("--alto-chat", valor);
+    };
+    medir();
+    window.addEventListener("resize", medir);
+    const observador = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(medir);
+    if (raiz.parentElement) observador?.observe(raiz.parentElement);
+    return () => { window.removeEventListener("resize", medir); observador?.disconnect(); };
+  }, [visible]);
+  return <div hidden={!visible} className={styles.chat} ref={raizChat}>
     <div className={styles.principal}>
       {modo === "detallado" && <ul className={styles.datosDetalle} aria-label={t("chat.datosSesion")}>
         <li>{`${t("chat.chipModelo")}: ${details?.model ?? t("sesiones.predeterminado")}`}</li>

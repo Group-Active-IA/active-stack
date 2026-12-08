@@ -5,7 +5,7 @@
   display: flex;
   gap: var(--as-space-4);
   min-width: 0;
-  --alto-chat: calc(100dvh - 17rem);
+  --alto-chat: calc(100dvh - 17rem); /* respaldo: el alto real se mide al montar */ /* respaldo: el alto real se mide al montar */
   height: var(--alto-chat);
   min-height: calc(var(--as-space-7) * 8);
 }
@@ -16,6 +16,8 @@
   flex: none;
   inline-size: min(100%, var(--ancho-inspector));
   overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--as-color-line-strong) transparent;
   padding: var(--as-space-4);
   border: 1px solid var(--as-color-line);
   border-radius: var(--as-radius-lg);
@@ -49,6 +51,8 @@
   min-height: 0;
   overflow: auto;
   scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--as-color-line-strong) transparent;
   padding: var(--as-space-2);
 }
 
@@ -147,6 +151,7 @@
   border: 1px solid var(--as-color-line); border-radius: var(--as-radius-lg);
   background: var(--as-color-surface); box-shadow: var(--as-shadow-card);
 }
+.menuCorto { --ancho-menu: 12rem; }
 .opcionPermiso {
   display: flex; flex-direction: column; align-items: flex-start; gap: var(--as-space-1); text-align: start;
   padding: var(--as-space-2) var(--as-space-3); border: 0; border-radius: var(--as-radius-md);

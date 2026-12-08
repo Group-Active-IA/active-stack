@@ -4,6 +4,11 @@
   flex: none;
   inline-size: var(--ancho-riel);
   align-self: flex-start;
+  /* Si hay más fases que alto de ventana, el recorrido se desplaza por dentro: la página no crece ni queda vacía debajo del chat. */
+  max-block-size: calc(100dvh - 11.5rem);
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--as-color-line-strong) transparent;
   display: flex;
   flex-direction: column;
   gap: var(--as-space-3);
