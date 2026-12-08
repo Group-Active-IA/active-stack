@@ -46,6 +46,7 @@ La interfaz usa consultas con nombre. Vite sustituye los nombres por consultas C
 | `(--as-escritorio)` | Más de 48 rem | Barra lateral. |
 | `(--as-contenido-estrecho)` | Hasta 64 rem | Reorganizar grillas anchas y paneles con poco espacio para su contenido. |
 | `(--as-escritorio-amplio)` | A partir de 80 rem | Reservada para grillas que requieren escritorio ancho. |
+| `(--as-bajo)` | Hasta 48 rem de alto | Compactar encabezados en pantallas bajas, como 1360×768. |
 
 El catálogo HTML portable usa la consulta CSS estándar de 48 rem. Los anchos intrínsecos y proporcionales se escriben en el componente. Si una dimensión fija se comparte entre componentes, se declara en `layout.css`. Las dimensiones fijas particulares se declaran cerca de su selector con un nombre que describa su uso.
 
