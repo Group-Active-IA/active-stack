@@ -9,7 +9,7 @@ export interface OpcionAgente {
   id: string;
   name: string;
   available: boolean;
-  models: string[];
+  models: string[]; modelNames?: Record<string, string>;
 }
 
 export interface PreferenciasGUI {

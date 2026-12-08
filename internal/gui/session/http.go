@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"strconv"
 
@@ -55,7 +56,9 @@ func (m *Manager) ServeTerminals(w http.ResponseWriter, r *http.Request) {
 		root.Close()
 		programs := m.Programs()
 		models := make(map[string][]string)
+		modelNames := make(map[string]string)
 		for _, program := range programs {
+			maps.Copy(modelNames, preferences.ModelNames(program.ID))
 			if options := preferences.Models(program.ID); len(options) != 0 {
 				models[program.ID] = options
 			}
@@ -71,6 +74,7 @@ func (m *Manager) ServeTerminals(w http.ResponseWriter, r *http.Request) {
 		writeReply(w, struct {
 			Programs           []Program                       `json:"programs"`
 			Models             map[string][]string             `json:"models,omitempty"`
+			ModelNames         map[string]string               `json:"modelNames,omitempty"`
 			Efforts            map[string][]string             `json:"efforts,omitempty"`
 			DefaultAgent       string                          `json:"defaultAgent,omitempty"`
 			DefaultModel       string                          `json:"defaultModel,omitempty"`
@@ -83,7 +87,7 @@ func (m *Manager) ServeTerminals(w http.ResponseWriter, r *http.Request) {
 			ChatDrivers        map[string]drivers.Capabilities `json:"chatDrivers"`
 			PermissionTiers    map[string]string               `json:"permissionTiers,omitempty"`
 		}{
-			Programs: programs, Models: models, Efforts: efforts, DefaultAgent: defaults.Agent, DefaultModel: defaults.Model,
+			Programs: programs, ModelNames: modelNames, Models: models, Efforts: efforts, DefaultAgent: defaults.Agent, DefaultModel: defaults.Model,
 			Sessions: m.List(id), ChatSessions: m.listChats(id), Supported: terminalSupported(),
 			CaptureEnabled: m.store != nil && m.store.Enabled(id), Workspace: workspace, ChatDrivers: m.listChatDrivers(),
 			ClaudeQuotaCapture: claudeQuotaCapture, PermissionTiers: m.installedTiers(),

@@ -42,6 +42,7 @@ interface VistaTerminal {
   defaultAgent?: string;
   defaultModel?: string;
   models?: Record<string, string[]>;
+  modelNames?: Record<string, string>;
   efforts?: Record<string, string[]>;
   captureEnabled: boolean;
   claudeQuotaCapture?: boolean;
