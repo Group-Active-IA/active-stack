@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
 )
 
 type permissionPolicy struct {
@@ -108,8 +110,8 @@ func (s *conversation) automaticChange(e wireEvent) bool {
 }
 
 // unprotectedProjectFile reports whether path is a regular or new file inside
-// dir, reached without leaving it through a link, and outside the folders that
-// configure Git or the agent itself.
+// dir, reached without leaving it through a link, and not one the person must
+// review (credentials, Git and agent settings, files that run code).
 func unprotectedProjectFile(dir, path string) bool {
 	if path == "" {
 		return false
@@ -125,12 +127,8 @@ func unprotectedProjectFile(dir, path string) bool {
 	if !filepath.IsLocal(path) || path == "." {
 		return false
 	}
-	for _, part := range strings.Split(filepath.ToSlash(path), "/") {
-		// Windows ignores case and trailing dots or spaces in names.
-		switch strings.ToLower(strings.TrimRight(part, ". ")) {
-		case ".git", ".claude", ".mcp.json":
-			return false
-		}
+	if drivers.NeedsReview(path) {
+		return false
 	}
 	target := filepath.Join(dir, path)
 	if info, err := os.Lstat(target); err == nil && !info.Mode().IsRegular() {

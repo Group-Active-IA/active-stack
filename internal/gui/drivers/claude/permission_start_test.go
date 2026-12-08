@@ -132,3 +132,18 @@ func TestLongAutomaticSessionsDoNotEnd(t *testing.T) {
 		<-s.write
 	}
 }
+
+// No mode approves on its own what the review refuses or must show: credentials,
+// Git and agent settings, and files that run code.
+func TestSensitiveFilesAreNeverApprovedAutomatically(t *testing.T) {
+	dir := t.TempDir()
+	for _, path := range []string{".env", "api/.env.local", ".ssh/id_rsa", ".codex/config.toml",
+		".vscode/tasks.json", ".github/workflows/ci.yml", ".mcp.json", ".git/config", ".claude/settings.json"} {
+		if unprotectedProjectFile(dir, path) {
+			t.Errorf("%s was approved automatically", path)
+		}
+	}
+	if !unprotectedProjectFile(dir, "src/main.go") {
+		t.Fatal("an ordinary project file must still go through")
+	}
+}
