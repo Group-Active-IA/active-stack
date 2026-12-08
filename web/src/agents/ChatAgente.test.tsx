@@ -346,7 +346,11 @@ it("adjunta una imagen pegada y la manda aparte del texto, aun sin escribir nada
     onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
 
   const caja = await screen.findByRole("textbox", {name: "Mensaje"});
-  fireEvent.paste(caja, {clipboardData: {files: [new File(["png"], "captura.png", {type: "image/png"})]}});
+  const captura = new File(["png"], "captura.png", {type: "image/png"});
+  // Con texto en el portapapeles (celdas de Excel) no se adjunta la imagen que lo acompaña.
+  fireEvent.paste(caja, {clipboardData: {files: [captura], getData: () => "a1	b1"}});
+  expect(screen.queryByRole("button", {name: "Quitar captura.png"})).toBeNull();
+  fireEvent.paste(caja, {clipboardData: {files: [captura], getData: () => ""}});
   await screen.findByRole("button", {name: "Quitar captura.png"});
   fireEvent.click(screen.getByRole("button", {name: "Enviar"}));
   await vi.waitFor(() => expect(fetcher.mock.calls.some(([route]) => route.endsWith("/send"))).toBe(true));

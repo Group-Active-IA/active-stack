@@ -325,9 +325,10 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
           className={styles.input} value={message} rows={1} maxLength={16000}
           onChange={event => { setMessage(event.target.value); setIndiceMenu(0); setMenuCerrado(false); }}
           onPaste={event => {
-            // Pegar texto sigue igual; solo se interceptan los archivos, como una captura.
+            // Excel y Word copian el texto junto con una imagen del mismo texto: si hay
+            // texto, se pega el texto. Solo se adjunta cuando vienen archivos solos.
             const pegados = Array.from(event.clipboardData.files);
-            if (!pegados.length) return;
+            if (!pegados.length || event.clipboardData.getData("text/plain")) return;
             event.preventDefault();
             void agregarArchivos(pegados);
           }}
