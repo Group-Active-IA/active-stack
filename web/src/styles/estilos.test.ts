@@ -68,3 +68,8 @@ describe("estilos de la interfaz", () => {
     expect(revisarCss("ok.css", bueno)).toEqual([]);
   });
 });
+
+it("lo marcado como hidden no se muestra aunque su clase fije otro display", () => {
+  const global = readFileSync(join(RAIZ_SRC, "styles", "global.css"), "utf8");
+  expect(global).toMatch(/\[hidden\]\s*\{\s*display:\s*none\s*!important;?\s*\}/);
+});
