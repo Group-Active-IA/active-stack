@@ -74,7 +74,10 @@ export function Pantalla({ actual, ruta, contexto }: { actual: string; ruta?: Ru
   const proyecto = contexto.proyecto;
   const actividad = useActividadProyecto(proyecto?.id);
   useVigiaChats(proyecto?.id);
-  const sinLeer = useAvisos().sinLeer.size;
+  const marcados = useAvisos().sinLeer;
+  const sinLeer = marcados.size;
+  // La insignia habla de este proyecto; la marca del título, de cualquiera.
+  const sinLeerAqui = [...marcados.values()].filter(id => id === proyecto?.id).length;
   const nombrePantalla = ruta ? t(ruta.texto) : t("pantalla.noEncontrada.titulo");
 
   // El foco cambia con la ruta, salvo en la primera carga para conservar el primer Tab.
@@ -107,7 +110,7 @@ export function Pantalla({ actual, ruta, contexto }: { actual: string; ruta?: Ru
       <div className={estilos.fila1}>
         <h1 ref={titulo} tabIndex={-1}>{nombrePantalla}</h1>
         {proyecto && actividad.trabajando > 0 && <Insignia tono="ok">{t("proyecto.trabajando")}</Insignia>}
-        {proyecto && sinLeer > 0 && <Insignia tono="info">{t("proyecto.sinLeer", String(sinLeer))}</Insignia>}
+        {sinLeerAqui > 0 && <Insignia tono="info">{t("proyecto.sinLeer", String(sinLeerAqui))}</Insignia>}
         {proyecto && actividad.esperando > 0 && <Insignia tono="atencion">{t("proyecto.atencion", String(actividad.esperando))}</Insignia>}
         {proyecto && <span className={estilos.modo}><SelectorModo /></span>}
       </div>
