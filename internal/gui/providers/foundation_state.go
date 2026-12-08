@@ -93,7 +93,8 @@ func safeRelative(p string) bool {
 	return clean == strings.TrimSuffix(p, "/") && clean != "." && !strings.HasPrefix(clean, "../") && clean != ".."
 }
 
-var kbFile = regexp.MustCompile(`^(0[1-9]|10)-.+\.md$`)
+// kb-creator names the ten files with an underscore (01_vision…); a hyphen is accepted too.
+var kbFile = regexp.MustCompile(`^(0[1-9]|10)[-_].+\.md$`)
 
 func defaultArtifacts(root *os.Root, id string) []FoundationArtifact {
 	file := func(p string) FoundationArtifact {
@@ -171,10 +172,13 @@ func (f *Foundation) applyFoundationState(root *os.Root, view *FoundationView, i
 	for _, phase := range view.Phases {
 		known[phase.ID] = true
 	}
+	// Until a plan exists nothing is "outside the plan": that label only makes sense once the orchestrator recorded one.
+	hasPlan := len(inPlan) != 0 || len(records) != 0
 	for i := range view.Phases {
 		phase := &view.Phases[i]
 		record := records[phase.ID]
 		phase.Variant = record.Variant
+		phase.Planned = !hasPlan || phase.Required || inPlan[phase.ID] || phase.Status != "unrecorded"
 		phase.Artifacts = defaultArtifacts(root, phase.ID)
 		if len(record.Outputs) != 0 {
 			phase.Artifacts = recordedArtifacts(root, record.Outputs)
@@ -191,11 +195,16 @@ func (f *Foundation) applyFoundationState(root *os.Root, view *FoundationView, i
 			phase.Display = "in_progress"
 		case phase.Status == "failed":
 			phase.Display = "failed"
-		case phase.Status == "skipped" || phase.Status == "deferred" || phase.Variant == "off":
+		case phase.Status == "skipped" || phase.Variant == "off":
 			phase.Display = "skipped"
+		case phase.Status == "deferred":
+			phase.Display = "deferred"
 		case phase.Status == "done" || phase.Status == "reused":
 			if len(phase.Artifacts) == 0 || all {
 				phase.Display = "present"
+				if phase.Status == "reused" {
+					phase.Display = "reused"
+				}
 			} else {
 				phase.Display, phase.Drift = "missing", true
 			}
@@ -220,26 +229,26 @@ func (f *Foundation) applyFoundationState(root *os.Root, view *FoundationView, i
 			if !known[dep] || dep == phase.ID {
 				continue
 			}
-			if !requiredPhase(view.Phases, dep) && (!inPlan[dep] || display[dep] == "skipped") {
+			if !requiredPhase(view.Phases, dep) && (!inPlan[dep] || display[dep] == "skipped" || display[dep] == "deferred") {
 				continue
 			}
-			if display[dep] != "present" {
+			if !satisfied(display[dep]) {
 				phase.BlockedBy = append(phase.BlockedBy, dep)
 			}
 		}
-		if len(phase.BlockedBy) != 0 && phase.Display != "present" && phase.Display != "in_progress" && phase.Display != "unsupported" {
+		if len(phase.BlockedBy) != 0 && !satisfied(phase.Display) && phase.Display != "in_progress" && phase.Display != "unsupported" {
 			phase.Display = "blocked"
 		}
-		phase.Requestable = view.Status == "available" && phase.Display != "present" && phase.Display != "blocked" &&
+		phase.Requestable = view.Status == "available" && !satisfied(phase.Display) && phase.Display != "blocked" &&
 			phase.Display != "unsupported" && phase.Action != nil
 		if phase.Required {
 			view.Progress.RequiredTotal++
-			if phase.Display == "present" {
+			if satisfied(phase.Display) {
 				view.Progress.RequiredPresent++
 			}
 		} else {
 			view.Progress.OptionalTotal++
-			if phase.Display == "present" {
+			if satisfied(phase.Display) {
 				view.Progress.OptionalPresent++
 			}
 		}
@@ -249,6 +258,9 @@ func (f *Foundation) applyFoundationState(root *os.Root, view *FoundationView, i
 		view.Route = "none"
 	}
 }
+
+// satisfied is true for a phase whose result exists, whether it was made now or reused.
+func satisfied(display string) bool { return display == "present" || display == "reused" }
 
 func requiredPhase(phases []FoundationPhase, id string) bool {
 	i := slices.IndexFunc(phases, func(p FoundationPhase) bool { return p.ID == id })

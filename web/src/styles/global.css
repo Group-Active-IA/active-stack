@@ -1,5 +1,6 @@
 /* Estilos globales. Todo valor sale de los tokens del sistema de diseño. */
 @import "../../../design-system/tokens.css";
+@import "../../../design-system/tokens-oscuro.css";
 @import "../../../design-system/layout.css";
 @import "../../../design-system/states.css";
 

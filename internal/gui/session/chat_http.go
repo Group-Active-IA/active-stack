@@ -11,24 +11,27 @@ import (
 )
 
 type chatInput struct {
-	Project     string           `json:"projectId"`
-	Agent       string           `json:"agent"`
-	Directory   DirectoryChoice  `json:"directoryChoice"`
-	AllowShared bool             `json:"allowShared"`
-	WorkItem    *WorkItem        `json:"workItem"`
-	Model       string           `json:"model"`
-	Effort      string           `json:"effort"`
-	ID          string           `json:"id"`
-	Text        string           `json:"text"`
-	RequestID   string           `json:"requestId"`
-	Decision    drivers.Decision `json:"decision"`
+	Project     string            `json:"projectId"`
+	Agent       string            `json:"agent"`
+	Directory   DirectoryChoice   `json:"directoryChoice"`
+	AllowShared bool              `json:"allowShared"`
+	WorkItem    *WorkItem         `json:"workItem"`
+	Model       string            `json:"model"`
+	Effort      string            `json:"effort"`
+	ID          string            `json:"id"`
+	Text        string            `json:"text"`
+	RequestID   string            `json:"requestId"`
+	Decision    drivers.Decision  `json:"decision"`
+	Level       string            `json:"level"`
+	Confirm     bool              `json:"confirm"`
+	Answers     map[string]string `json:"answers"`
 }
 
 // ServeChat is exposed by the authenticated loopback router only.
 func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 	var input chatInput
 	if r.Method == http.MethodPost {
-		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 32<<10))
+		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 160<<10))
 		decoder.DisallowUnknownFields()
 		if decoder.Decode(&input) != nil || decoder.Decode(new(any)) != io.EOF {
 			writeReply(w, nil, ErrInvalid)
@@ -86,6 +89,31 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 		}
 		data, err := c.output(after)
 		writeReply(w, data, err)
+	case "/api/v1/chat/transcripts":
+		m.ServeTranscripts(w, r)
+	case "/api/v1/chat/install":
+		c, err := m.getChat(r.URL.Query().Get("projectId"), r.URL.Query().Get("id"))
+		if err != nil {
+			writeReply(w, nil, err)
+			return
+		}
+		writeReply(w, c.installReceipt(), nil)
+	case "/api/v1/chat/review":
+		q := r.URL.Query()
+		c, err := m.getChat(q.Get("projectId"), q.Get("id"))
+		if err != nil {
+			writeReply(w, nil, err)
+			return
+		}
+		writeReply(w, c.review(r.Context()), nil)
+	case "/api/v1/chat/changes":
+		q := r.URL.Query()
+		c, err := m.getChat(q.Get("projectId"), q.Get("id"))
+		if err != nil {
+			writeReply(w, nil, err)
+			return
+		}
+		writeReply(w, c.changes(r.Context()), nil)
 	default:
 		c, err := m.getChat(input.Project, input.ID)
 		if err == nil {
@@ -93,9 +121,15 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 			case "/api/v1/chat/send":
 				err = c.session.Send(r.Context(), drivers.Message{Text: input.Text})
 			case "/api/v1/chat/decision":
-				err = c.decide(r.Context(), input.RequestID, input.Decision)
+				if len(input.Answers) > 0 {
+					err = c.answer(r.Context(), input.RequestID, input.Answers)
+				} else {
+					err = c.decide(r.Context(), input.RequestID, input.Decision)
+				}
 			case "/api/v1/chat/config":
 				err = m.configureChat(r.Context(), c, drivers.ModelSelection{Model: input.Model, Effort: input.Effort})
+			case "/api/v1/chat/permissions":
+				err = c.setPermissions(r.Context(), input.Level, input.Confirm)
 			case "/api/v1/chat/interrupt":
 				err = c.session.Interrupt(r.Context())
 			case "/api/v1/chat/stop":

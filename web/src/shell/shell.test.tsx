@@ -157,6 +157,7 @@ describe("idioma en la navegación", () => {
   it("al elegir inglés cambian la navegación y la pantalla sin recargar", () => {
     window.location.hash = "#/sesiones";
     render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Preferencias" }));
     fireEvent.click(screen.getByRole("button", { name: "EN" }));
     expect(screen.getByRole("heading", { level: 1, name: "Sessions" })).toBeDefined();
     expect(screen.getByRole("navigation", { name: "Main navigation" })).toBeDefined();

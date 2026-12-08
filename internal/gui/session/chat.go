@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Group-Active-IA/active-stack/internal/gui/diag"
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers/claude"
 )
@@ -19,6 +20,9 @@ const (
 	maxChatEvents = 1024
 	maxChatText   = 4 << 20
 )
+
+// diagnostics receives only the kind of protocol problem, never its content.
+var diagnostics = diag.Default()
 
 type chat struct {
 	mu            sync.Mutex
@@ -44,6 +48,19 @@ type chat struct {
 	done          chan struct{}
 	rules         *ChatRules
 	rulesDir      string
+	// readOnly refuses every edit request without showing it. Set from the chat
+	// permissions control; it only ever makes the chat stricter.
+	readOnly bool
+	// permissionMode is the agent's own mode last applied from the chat ("" = how it started).
+	permissionMode string
+	// todos and costUSD are the agent's own task list and running cost, shown in the inspector.
+	todos   []drivers.Todo
+	costUSD *float64
+	jobs    []drivers.Job
+	// tokens is what the agent reported using so far; nil until it reports any.
+	tokens *TokenTotals
+	// commands is the "/" menu, built from what the agent reported.
+	commands []ChatCommand
 }
 
 type chatEvent struct {
@@ -60,15 +77,17 @@ func chatTextSize(event drivers.Event) int {
 }
 
 type chatSession struct {
-	ID        string   `json:"id"`
-	ProjectID string   `json:"projectId"`
-	Directory string   `json:"directory"`
-	Agent     string   `json:"agent"`
-	AgentName string   `json:"agentName"`
-	Branch    string   `json:"branch,omitempty"`
-	Isolated  bool     `json:"isolated,omitempty"`
-	Running   bool     `json:"running"`
-	WorkItem  WorkItem `json:"workItem,omitzero"`
+	ID        string `json:"id"`
+	ProjectID string `json:"projectId"`
+	Directory string `json:"directory"`
+	Agent     string `json:"agent"`
+	AgentName string `json:"agentName"`
+	Branch    string `json:"branch,omitempty"`
+	Isolated  bool   `json:"isolated,omitempty"`
+	Running   bool   `json:"running"`
+	// Activity is working, blocked (waiting for the person) or idle. Empty when closed.
+	Activity string   `json:"activity,omitempty"`
+	WorkItem WorkItem `json:"workItem,omitzero"`
 }
 
 type chatOutput struct {
@@ -82,6 +101,23 @@ type chatOutput struct {
 	Dropped bool                    `json:"dropped"`
 	Details *drivers.SessionDetails `json:"details,omitempty"`
 	Rules   *ChatRules              `json:"rules,omitempty"`
+	// ReadOnly reports the permission level the person chose in this chat.
+	ReadOnly bool `json:"readOnly"`
+	// PermissionMode is the agent's own mode last applied from the chat; empty means its starting mode.
+	PermissionMode string `json:"permissionMode,omitempty"`
+	// Todos is the agent's task list; CostUSD its running cost (an estimate under a subscription).
+	Todos   []drivers.Todo `json:"todos,omitempty"`
+	CostUSD *float64       `json:"costUsd,omitempty"`
+	// Jobs are the commands and subagents running in the background right now.
+	Jobs []drivers.Job `json:"jobs,omitempty"`
+	// Tokens is the agent-reported total used in this chat; absent when the agent reports none.
+	Tokens *TokenTotals `json:"tokens,omitempty"`
+	// Commands is the agent's own list of "/" commands and skills, Active Stack ones marked.
+	Commands []ChatCommand `json:"commands,omitempty"`
+	Activity string        `json:"activity,omitempty"`
+	// PermissionLevels lists what this chat's agent lets the person choose.
+	// Empty means the agent cannot edit, so there is nothing to choose.
+	PermissionLevels []string `json:"permissionLevels,omitempty"`
 }
 
 // ConfigureClaudeChat uses the CLI program selected from the catalog.
@@ -122,7 +158,9 @@ func (m *Manager) listChats(project string) []chatSession {
 			continue
 		}
 		c.mu.Lock()
-		out = append(out, c.metadata(c.running))
+		meta := c.metadata(c.running)
+		meta.Activity = c.activity()
+		out = append(out, meta)
 		c.mu.Unlock()
 	}
 	slices.SortFunc(out, func(a, b chatSession) int { return strings.Compare(a.ID, b.ID) })
@@ -321,8 +359,34 @@ func (m *Manager) watchChat(c *chat) {
 	}()
 events:
 	for event := range c.session.Events() {
+		if event.Type == "session.commands" {
+			built := buildCommands(event.Catalog, managedSkills(c.agent))
+			c.mu.Lock()
+			c.commands = built
+			c.mu.Unlock()
+			continue
+		}
+		if event.Type == "todo.updated" || event.Type == "cost.reported" || event.Type == "background.updated" {
+			c.mu.Lock()
+			switch event.Type {
+			case "todo.updated":
+				c.todos = event.Todos
+			case "background.updated":
+				c.jobs = event.Jobs
+			default:
+				c.costUSD = event.CostUSD
+			}
+			c.mu.Unlock()
+			continue
+		}
+		if event.Type == "protocol.warning" {
+			diagnostics.Record(diag.Entry{Agent: c.agent, Kind: event.Type, Code: event.Text})
+		}
 		if event.Type == "usage.reported" && event.Usage != nil {
 			m.consumption.Observe(c.id, c.agent, event.Usage, time.Now())
+			c.mu.Lock()
+			c.addTokens(event.Usage)
+			c.mu.Unlock()
 		}
 		c.mu.Lock()
 		if event.Type == "approval.requested" {
@@ -427,7 +491,7 @@ func (c *chat) output(after uint64) (chatOutput, error) {
 		}
 	}
 	return chatOutput{ID: c.id, Events: append([]chatEvent{}, c.events[offset:end]...),
-		Pending: c.pending, Running: c.running, Busy: c.busy, HasMore: end < uint64(len(c.events)), Dropped: dropped, Details: details, Rules: c.rules}, nil
+		Pending: c.pending, Running: c.running, Busy: c.busy, HasMore: end < uint64(len(c.events)), Dropped: dropped, Details: details, Rules: c.rules, ReadOnly: c.readOnly, PermissionMode: c.permissionMode, Todos: c.todos, CostUSD: c.costUSD, Jobs: c.jobs, Tokens: c.tokens.copy(), Commands: c.commands, Activity: c.activity(), PermissionLevels: c.permissionLevels()}, nil
 }
 
 // haltChat ends the chat's process but keeps it listed (not running).
@@ -444,4 +508,35 @@ func (m *Manager) stopChat(c *chat) error {
 	delete(m.chats, c.id)
 	m.mu.Unlock()
 	return nil
+}
+
+// TokenTotals are input and output tokens as the agent reported them.
+type TokenTotals struct {
+	Input  int64 `json:"input"`
+	Output int64 `json:"output"`
+}
+
+func (t *TokenTotals) copy() *TokenTotals {
+	if t == nil {
+		return nil
+	}
+	c := *t
+	return &c
+}
+
+// addTokens folds one usage report into the chat total. A cumulative report
+// replaces the total; a per-turn report is added. Callers hold c.mu.
+func (c *chat) addTokens(u *drivers.Usage) {
+	if u == nil || (u.InputTokens == nil && u.OutputTokens == nil) {
+		return
+	}
+	if c.tokens == nil || u.Cumulative {
+		c.tokens = &TokenTotals{}
+	}
+	if u.InputTokens != nil && *u.InputTokens > 0 {
+		c.tokens.Input += *u.InputTokens
+	}
+	if u.OutputTokens != nil && *u.OutputTokens > 0 {
+		c.tokens.Output += *u.OutputTokens
+	}
 }

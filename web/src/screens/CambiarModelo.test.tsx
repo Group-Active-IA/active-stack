@@ -38,7 +38,12 @@ async function abrirChat() {
   fireEvent.click(await screen.findByText("Más opciones"));
   fireEvent.change(screen.getByLabelText("Esfuerzo"), {target:{value:"high"}});
   fireEvent.click(screen.getByRole("button", {name:"Abrir chat"}));
-  await screen.findByLabelText("Modelo");
+  await screen.findByRole("button", {name:"Modelo"});
+}
+
+function elegir(selector: string, opcion: string) {
+  fireEvent.click(screen.getByRole("button", {name:selector}));
+  fireEvent.click(screen.getByRole("menuitemradio", {name:opcion}));
 }
 
 const cuerpo = (fetcher: ReturnType<typeof servidor>, ruta: string) => {
@@ -55,18 +60,30 @@ it("starts a Claude chat with the effort the person picked", async () => {
 it("puts the model and the effort next to the message box and applies each pick at once", async () => {
   const fetcher = servidor();
   await abrirChat();
-  const modelo = screen.getByLabelText("Modelo") as HTMLSelectElement;
-  const esfuerzo = screen.getByLabelText("Esfuerzo") as HTMLSelectElement;
-  expect(modelo.value).toBe("opus");
-  expect(esfuerzo.value).toBe("low");
+  const modelo = screen.getByRole("button", {name:"Modelo"});
+  const esfuerzo = screen.getByRole("button", {name:"Esfuerzo"});
+  expect(modelo.textContent).toContain("opus");
+  expect(esfuerzo.textContent).toContain("Bajo");
   expect(modelo.closest("form")?.contains(screen.getByRole("textbox", {name:"Mensaje"}))).toBe(true);
-  fireEvent.change(modelo, {target:{value:"sonnet"}});
+  elegir("Modelo", "sonnet");
   await waitFor(() => expect(cuerpo(fetcher, "/chat/config")).toEqual({projectId:"project", id:"chat", model:"sonnet"}));
-  fireEvent.change(esfuerzo, {target:{value:"max"}});
+  elegir("Esfuerzo", "Máximo");
   await waitFor(() => expect(fetcher.mock.calls.filter(([route]) => String(route).includes("/chat/config"))).toHaveLength(2));
   expect(JSON.parse((fetcher.mock.calls.filter(([route]) => String(route).includes("/chat/config"))[1][1] as RequestInit).body as string))
     .toEqual({projectId:"project", id:"chat", effort:"max"});
   expect(fetcher.mock.calls.filter(([route]) => String(route).includes("/chat/start"))).toHaveLength(1);
+});
+
+it("opens a menu styled like the permissions one, marks the current value and closes with Escape", async () => {
+  servidor();
+  await abrirChat();
+  const esfuerzo = screen.getByRole("button", {name:"Esfuerzo"});
+  fireEvent.click(esfuerzo);
+  expect(esfuerzo.getAttribute("aria-expanded")).toBe("true");
+  expect(screen.getByRole("menuitemradio", {name:"Bajo"}).getAttribute("aria-checked")).toBe("true");
+  expect(screen.getByRole("menuitemradio", {name:"Alto"}).getAttribute("aria-checked")).toBe("false");
+  fireEvent.keyDown(screen.getByRole("menu"), {key:"Escape"});
+  expect(screen.queryByRole("menu")).toBeNull();
 });
 
 it("does not repeat the picker in the context strip for a chat", async () => {
@@ -78,7 +95,7 @@ it("does not repeat the picker in the context strip for a chat", async () => {
 it("says so when the agent is busy and keeps the shown value", async () => {
   servidor(new Response(null, {status:409}));
   await abrirChat();
-  fireEvent.change(screen.getByLabelText("Modelo"), {target:{value:"sonnet"}});
+  elegir("Modelo", "sonnet");
   await screen.findByText("El agente está respondiendo. Probá cuando termine.");
-  expect((screen.getByLabelText("Modelo") as HTMLSelectElement).value).toBe("opus");
+  expect(screen.getByRole("button", {name:"Modelo"}).textContent).toContain("opus");
 });

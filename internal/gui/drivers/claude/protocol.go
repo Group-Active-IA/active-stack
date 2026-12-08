@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -11,9 +12,20 @@ import (
 )
 
 type wireEvent struct {
-	Type      string `json:"type"`
-	Subtype   string `json:"subtype"`
-	IsError   bool   `json:"is_error"`
+	// SlashCommands and Skills come on the init message.
+	SlashCommands []string `json:"slash_commands"`
+	Skills        []string `json:"skills"`
+	Type          string   `json:"type"`
+	Subtype       string   `json:"subtype"`
+	IsError       bool     `json:"is_error"`
+	// ToolUseResult carries the outcome of a tool call on "user" messages; its shape depends on the tool.
+	ToolUseResult json.RawMessage `json:"tool_use_result"`
+	// Tasks comes with background_tasks_changed: what runs in the background now.
+	Tasks []struct {
+		ID          string `json:"task_id"`
+		Type        string `json:"task_type"`
+		Description string `json:"description"`
+	} `json:"tasks"`
 	RequestID string `json:"request_id"`
 	Request   struct {
 		Subtype string          `json:"subtype"`
@@ -23,19 +35,42 @@ type wireEvent struct {
 	Response struct {
 		Subtype   string `json:"subtype"`
 		RequestID string `json:"request_id"`
+		// Body answers the "initialize" request with the commands and skills the CLI knows.
+		Body struct {
+			Commands []struct {
+				Name string `json:"name"`
+			} `json:"commands"`
+		} `json:"response"`
 	} `json:"response"`
 	Message struct {
 		Content contentParts `json:"content"`
 	} `json:"message"`
-	Usage *struct {
-		Input  *int64 `json:"input_tokens"`
-		Output *int64 `json:"output_tokens"`
+	CostUSD *float64 `json:"total_cost_usd"`
+	Usage   *struct {
+		Input      *int64 `json:"input_tokens"`
+		Output     *int64 `json:"output_tokens"`
+		CacheRead  *int64 `json:"cache_read_input_tokens"`
+		CacheWrite *int64 `json:"cache_creation_input_tokens"`
 	} `json:"usage"`
 }
 
 type contentPart struct {
-	Type string `json:"type"`
-	Text string `json:"text"`
+	Type  string          `json:"type"`
+	Text  string          `json:"text"`
+	Name  string          `json:"name"`
+	Input json.RawMessage `json:"input"`
+}
+
+// toolTarget returns the file a tool call refers to, cut to a short length.
+// Nothing else from the input is kept.
+func toolTarget(input json.RawMessage) string {
+	var fields struct {
+		Path string `json:"file_path"`
+	}
+	if json.Unmarshal(input, &fields) != nil || len(fields.Path) > 512 {
+		return ""
+	}
+	return fields.Path
 }
 
 // contentParts accepts what the CLI sends as "content": a list of parts, or a
@@ -57,12 +92,16 @@ type protocolState struct {
 	pending *approval
 	seen    map[string]bool
 	turn    bool
+	// tasks is the agent's task list, built from TaskCreate and TaskUpdate results.
+	tasks []drivers.Todo
 }
 
 type approval struct {
 	id      string
 	input   json.RawMessage
 	expires time.Time
+	// questions is set when the agent asked the person something.
+	questions []drivers.Question
 }
 
 func controlResponse(id string, decision drivers.Decision, input json.RawMessage) any {
@@ -78,9 +117,23 @@ func controlResponse(id string, decision drivers.Decision, input json.RawMessage
 }
 
 func (p *protocolState) resolve(s *conversation, d drivers.Decision) error {
+	return p.resolveWith(s, d, nil)
+}
+
+// resolveWith answers the pending request. For a question, answers are the
+// person's replies keyed by question text, merged into the original input.
+func (p *protocolState) resolveWith(s *conversation, d drivers.Decision, answers map[string]string) error {
 	a := p.pending
 	p.pending = nil
-	if err := s.enqueue(controlResponse(a.id, d, a.input)); err != nil {
+	input := a.input
+	if d == drivers.Allow && a.questions != nil {
+		merged, err := json.Marshal(map[string]any{"questions": a.questions, "answers": answers})
+		if err != nil {
+			return drivers.ErrInvalid
+		}
+		input = merged
+	}
+	if err := s.enqueue(controlResponse(a.id, d, input)); err != nil {
 		return err
 	}
 	s.emit(drivers.Event{Type: "approval.resolved", RequestID: a.id, Decision: d})
@@ -102,6 +155,15 @@ func (p *protocolState) handle(s *conversation, a action) error {
 		if p.pending == nil || a.requestID != p.pending.id {
 			return drivers.ErrRequestGone
 		}
+		if a.answers != nil {
+			if p.pending.questions == nil || !validAnswers(p.pending.questions, a.answers) {
+				return drivers.ErrInvalid
+			}
+			return p.resolveWith(s, drivers.Allow, a.answers)
+		}
+		if p.pending.questions != nil && a.decision == drivers.Allow {
+			return drivers.ErrInvalid // a question is answered, not approved
+		}
 		return p.resolve(s, a.decision)
 	}
 	if p.turn {
@@ -122,17 +184,44 @@ func (p *protocolState) handle(s *conversation, a action) error {
 
 func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 	switch e.Type {
-	case "invalid", "":
-		return false
+	case "system":
+		if e.Subtype == "init" {
+			return s.emit(drivers.Event{Type: "session.commands", Catalog: s.learnCatalog(e)})
+		}
+		if e.Subtype == "background_tasks_changed" {
+			return s.emit(drivers.Event{Type: "background.updated", Jobs: parseJobs(e)})
+		}
+	case "user":
+		if p.applyTaskResult(e.ToolUseResult) {
+			return s.emit(drivers.Event{Type: "todo.updated", Todos: slices.Clone(p.tasks)})
+		}
+	case "warning":
+		// A line the reader could not use. The session keeps running.
+		return s.emit(drivers.Event{Type: "protocol.warning", Text: e.Subtype})
 	case "assistant":
 		if !p.turn {
 			return false
 		}
 		for _, part := range e.Message.Content {
+			switch part.Type {
+			case "tool_use":
+				if !s.emit(drivers.Event{Type: "tool.used", Text: part.Name, Reason: toolTarget(part.Input)}) {
+					return false
+				}
+				if part.Name == "TodoWrite" {
+					if todos := parseTodos(part.Input); todos != nil && !s.emit(drivers.Event{Type: "todo.updated", Todos: todos}) {
+						return false
+					}
+				}
+			case "thinking", "redacted_thinking":
+				if !s.emit(drivers.Event{Type: "thinking"}) {
+					return false
+				}
+			}
 			if part.Type == "text" && part.Text != "" {
 				text := part.Text
-				if len(text) > 32<<10 {
-					text = strings.ToValidUTF8(text[:32<<10], "") + "…"
+				if len(text) > maxReply {
+					text = strings.ToValidUTF8(text[:maxReply], "") + "…"
 				}
 				if !s.emit(drivers.Event{Type: "assistant.completed", Text: text}) {
 					return false
@@ -142,6 +231,16 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 	case "control_request":
 		return p.permission(s, e)
 	case "control_response":
+		if e.Response.RequestID == catalogRequestID {
+			if e.Response.Subtype != "success" {
+				return true
+			}
+			names := make([]string, 0, len(e.Response.Body.Commands))
+			for _, command := range e.Response.Body.Commands {
+				names = append(names, command.Name)
+			}
+			return s.emit(drivers.Event{Type: "session.commands", Catalog: s.learnNames(names, nil)})
+		}
 		s.answered(e)
 	case "result":
 		if !p.turn || p.pending != nil {
@@ -151,7 +250,11 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 		if e.Usage != nil {
 			s.emit(drivers.Event{Type: "usage.reported", Usage: &drivers.Usage{
 				InputTokens: e.Usage.Input, OutputTokens: e.Usage.Output,
+				CachedInputTokens: e.Usage.CacheRead, CacheWriteInputTokens: e.Usage.CacheWrite,
 			}})
+		}
+		if e.CostUSD != nil && *e.CostUSD >= 0 {
+			s.emit(drivers.Event{Type: "cost.reported", CostUSD: e.CostUSD})
 		}
 		if e.IsError || e.Subtype != "success" {
 			return s.emit(drivers.Event{Type: "turn.failed"})
@@ -173,13 +276,24 @@ func (p *protocolState) permission(s *conversation, e wireEvent) bool {
 	if !ok || p.pending != nil {
 		return s.enqueue(controlResponse(e.RequestID, drivers.Deny, nil)) == nil
 	}
-	p.pending = &approval{e.RequestID, e.Request.Input, time.Now().Add(s.approvalTTL)}
+	p.pending = &approval{id: e.RequestID, input: e.Request.Input, expires: time.Now().Add(s.approvalTTL), questions: request.Questions}
+	if request.Kind == drivers.KindQuestion {
+		p.pending.expires = time.Now().Add(s.approvalTTL * drivers.QuestionTTLFactor)
+	}
 	return s.emit(drivers.Event{Type: "approval.requested", Approval: &request})
 }
 
 func reviewableApproval(dir string, e wireEvent) (drivers.Approval, bool) {
 	if e.Request.Subtype != "can_use_tool" || len(e.Request.Input) > 32<<10 {
 		return drivers.Approval{}, false
+	}
+	switch tool := e.Request.Tool; {
+	case tool == "AskUserQuestion":
+		return questionApproval(e)
+	case tool == "Bash" || tool == "Task" || tool == "Monitor" || tool == "TaskStop" || strings.HasPrefix(tool, "mcp__"):
+		// Only tools of the MCP servers the person has configured; a Read or any
+		// built-in tool outside the profile is still refused below.
+		return toolApproval(e)
 	}
 	var input struct {
 		Path       string `json:"file_path"`
@@ -239,4 +353,122 @@ func reviewableApproval(dir string, e wireEvent) (drivers.Approval, bool) {
 		return drivers.Approval{}, false
 	}
 	return result, true
+}
+
+// maxReply is the largest agent reply kept whole; a longer one is cut with an ellipsis.
+const maxReply = 256 << 10
+
+const maxTodos, maxTodoText = 50, 200
+
+// parseTodos reads the TodoWrite input into the lines worth showing: text and
+// status only, bounded in count and length. Anything else is dropped.
+func parseTodos(input json.RawMessage) []drivers.Todo {
+	var in struct {
+		Todos []struct {
+			Content string `json:"content"`
+			Status  string `json:"status"`
+		} `json:"todos"`
+	}
+	if json.Unmarshal(input, &in) != nil {
+		return nil
+	}
+	out := make([]drivers.Todo, 0, len(in.Todos))
+	for _, t := range in.Todos {
+		if len(out) == maxTodos {
+			break
+		}
+		switch t.Status {
+		case "pending", "in_progress", "completed":
+		default:
+			continue
+		}
+		text := strings.TrimSpace(t.Content)
+		if text == "" {
+			continue
+		}
+		if len(text) > maxTodoText {
+			text = strings.ToValidUTF8(text[:maxTodoText], "") + "…"
+		}
+		out = append(out, drivers.Todo{Text: text, Status: t.Status})
+	}
+	return out
+}
+
+const maxJobs, maxJobText = 20, 200
+
+// parseJobs keeps only what the panel shows about each background job.
+func parseJobs(e wireEvent) []drivers.Job {
+	jobs := make([]drivers.Job, 0, len(e.Tasks))
+	for _, t := range e.Tasks {
+		if len(jobs) == maxJobs {
+			break
+		}
+		if t.ID == "" {
+			continue
+		}
+		kind := "other"
+		switch kindText := strings.ToLower(t.Type); {
+		case strings.Contains(kindText, "bash") || strings.Contains(kindText, "shell"):
+			kind = "command"
+		case strings.Contains(kindText, "agent"):
+			kind = "agent"
+		}
+		text := strings.TrimSpace(t.Description)
+		if len(text) > maxJobText {
+			text = strings.ToValidUTF8(text[:maxJobText], "") + "…"
+		}
+		jobs = append(jobs, drivers.Job{ID: t.ID, Kind: kind, Description: text})
+	}
+	return jobs
+}
+
+// applyTaskResult updates the task list from the result of TaskCreate or
+// TaskUpdate and says whether the list changed. Results of other tools have
+// other shapes and are ignored.
+func (p *protocolState) applyTaskResult(raw json.RawMessage) bool {
+	if len(raw) == 0 || raw[0] != '{' {
+		return false
+	}
+	var r struct {
+		Task *struct {
+			ID      string `json:"id"`
+			Subject string `json:"subject"`
+		} `json:"task"`
+		Success      bool   `json:"success"`
+		TaskID       string `json:"taskId"`
+		StatusChange *struct {
+			To string `json:"to"`
+		} `json:"statusChange"`
+	}
+	if json.Unmarshal(raw, &r) != nil {
+		return false
+	}
+	switch {
+	case r.Task != nil && r.Task.ID != "" && strings.TrimSpace(r.Task.Subject) != "":
+		if len(p.tasks) >= maxTodos {
+			return false
+		}
+		text := strings.TrimSpace(r.Task.Subject)
+		if len(text) > maxTodoText {
+			text = strings.ToValidUTF8(text[:maxTodoText], "") + "…"
+		}
+		p.tasks = append(p.tasks, drivers.Todo{ID: r.Task.ID, Text: text, Status: "pending"})
+		return true
+	case r.Success && r.TaskID != "" && r.StatusChange != nil:
+		for i := range p.tasks {
+			if p.tasks[i].ID != r.TaskID {
+				continue
+			}
+			switch r.StatusChange.To {
+			case "pending", "in_progress", "completed":
+				p.tasks[i].Status = r.StatusChange.To
+			case "deleted":
+				p.tasks = slices.Delete(p.tasks, i, i+1)
+			default:
+				return false
+			}
+			return true
+		}
+	}
+	return false
 }

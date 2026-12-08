@@ -1,0 +1,21 @@
+.contenedor { position: relative; --as-focus-gap: var(--as-color-side-bg); }
+.boton { inline-size: 100%; justify-content: flex-start; gap: var(--as-space-3); }
+.icono { flex: none; }
+.panel {
+  --ancho-panel: 17rem;
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: calc(100% + var(--as-space-2));
+  z-index: 20;
+  inline-size: var(--ancho-panel);
+  display: flex; flex-direction: column; gap: var(--as-space-3);
+  padding: var(--as-space-3) var(--as-space-4);
+  background: var(--as-color-surface); color: var(--as-color-text);
+  border: 1px solid var(--as-color-line-strong); border-radius: var(--as-radius-lg);
+  box-shadow: var(--as-shadow-pop);
+  --as-focus-gap: var(--as-color-surface);
+}
+.fila { display: flex; flex-direction: column; gap: var(--as-space-1); font-size: var(--as-text-sm); color: var(--as-color-text-secondary); }
+@media (--as-movil) {
+  .panel { position: fixed; inset: auto var(--as-space-3) var(--as-space-3) var(--as-space-3); inline-size: auto; }
+}

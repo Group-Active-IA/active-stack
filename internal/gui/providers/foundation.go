@@ -37,6 +37,8 @@ type FoundationPhase struct {
 	Drift       bool                 `json:"drift,omitempty"`
 	Unrecorded  bool                 `json:"unrecorded,omitempty"`
 	Requestable bool                 `json:"requestable"`
+	// Planned is false for optional phases the approved plan leaves out on purpose.
+	Planned bool `json:"planned"`
 }
 
 type FoundationAgent struct {

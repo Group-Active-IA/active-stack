@@ -23,7 +23,7 @@ type permission struct {
 
 func (c *conversation) Send(ctx context.Context, msg drivers.Message) error {
 	text := strings.TrimSpace(msg.Text)
-	if text == "" || strings.HasPrefix(text, "/") || len(text) > 16<<10 {
+	if text == "" || strings.HasPrefix(text, "/") || len(text) > 64<<10 {
 		return drivers.ErrInvalid
 	}
 	c.mu.Lock()
@@ -41,6 +41,7 @@ func (c *conversation) Send(ctx context.Context, msg drivers.Message) error {
 	clear(c.seen)
 	thread := c.thread
 	effort, chosen := c.override, c.modelSel
+	mode := c.mode
 	c.emit(drivers.Event{Type: "user.message", Text: msg.Text})
 	c.emit(drivers.Event{Type: "turn.started"})
 	c.mu.Unlock()
@@ -54,6 +55,9 @@ func (c *conversation) Send(ctx context.Context, msg drivers.Message) error {
 	}
 	if chosen != "" {
 		params["model"] = chosen
+	}
+	if policy, ok := modePolicies[mode]; ok {
+		params["approvalPolicy"], params["sandboxPolicy"] = policy.approval, map[string]any{"type": policy.sandbox}
 	}
 	var started struct{ Turn struct{ ID string } }
 	if err := c.request(ctx, "turn/start", params, &started); err != nil || started.Turn.ID == "" {
@@ -81,7 +85,7 @@ func (c *conversation) Decide(ctx context.Context, id string, decision drivers.D
 	}
 	if decision == drivers.Allow {
 		preview, ok := reviewableChange(c.dir, p.change, p.id)
-		if !ok || preview != p.preview {
+		if !ok || !sameFileApproval(preview, p.preview) {
 			_ = c.resolve(drivers.Deny)
 			return drivers.ErrRequestGone
 		}
@@ -223,8 +227,8 @@ func (c *conversation) handleNotification(method string, n notification) {
 		}
 		if n.Item.Type == "agentMessage" && n.Item.Text != "" {
 			text := n.Item.Text
-			if len(text) > 32<<10 {
-				text = strings.ToValidUTF8(text[:32<<10], "") + "…"
+			if len(text) > maxReply {
+				text = strings.ToValidUTF8(text[:maxReply], "") + "…"
 			}
 			c.emit(drivers.Event{Type: "assistant.completed", Text: text})
 		}
@@ -283,4 +287,12 @@ func (c *conversation) handleRequest(msg rpcMessage, n notification) {
 	default:
 		_ = c.queue(map[string]any{"id": msg.ID, "error": map[string]any{"code": -32601, "message": "Unsupported request"}})
 	}
+}
+
+// maxReply is the largest agent reply kept whole; a longer one is cut with an ellipsis.
+const maxReply = 256 << 10
+
+// sameFileApproval compares the parts of a file approval the person reviewed.
+func sameFileApproval(a, b drivers.Approval) bool {
+	return a.ID == b.ID && a.Operation == b.Operation && a.Tool == b.Tool && a.Path == b.Path && a.Before == b.Before && a.After == b.After
 }

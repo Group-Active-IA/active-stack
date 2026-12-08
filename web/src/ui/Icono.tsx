@@ -29,6 +29,9 @@ const TRAZOS = {
   maximizar: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
   restaurar: "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5",
   mas: "M4.5 12h1.5M11.25 12h1.5M18 12h1.5",
+  clip: "M21 12.5l-8.5 8.5a5 5 0 0 1-7-7L14 5.5a3.4 3.4 0 0 1 5 5L10.5 19a1.8 1.8 0 0 1-2.5-2.5L15.5 9",
+  escudo: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z",
+  chevron: "M6 9l6 6 6-6",
   ausente: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM8 12h8",
 } as const;
 

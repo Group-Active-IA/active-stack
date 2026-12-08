@@ -42,14 +42,17 @@ func parseSettings(t *testing.T, args []string) inlineSettings {
 
 func TestEditProfileOffersReadWithSecretDenyRules(t *testing.T) {
 	args := arguments(true, "", nil, true)
-	if got := flagValue(t, args, "--tools"); got != "Edit,Write,Read" {
+	if got := flagValue(t, args, "--tools"); got != "Edit,Write,Read,Glob,AskUserQuestion,TaskCreate,TaskUpdate,TaskList,TaskGet,TodoWrite,Bash,Task,Monitor,TaskStop" {
 		t.Fatalf("tools = %q", got)
 	}
 	if got := flagValue(t, args, "--permission-mode"); got != "default" {
 		t.Fatalf("permission mode = %q", got)
 	}
-	if got := flagValue(t, args, "--setting-sources"); got != "" {
-		t.Fatalf("setting sources = %q: no settings source may be loaded", got)
+	// Decision of Juan Cruz (2026-12-07): the chat loads the person's and the project's
+	// skills and context. Local-only settings stay out. The inline settings below keep
+	// Edit and Write on "ask" and hooks off, so a loaded "allow" rule cannot skip the approval.
+	if got := flagValue(t, args, "--setting-sources"); got != "user,project" {
+		t.Fatalf("setting sources = %q", got)
 	}
 	settings := parseSettings(t, args)
 	if !settings.DisableAllHooks || !slices.Equal(settings.Permissions.Ask, []string{"Edit", "Write"}) {
@@ -78,7 +81,7 @@ func TestPersonalReadDenialsJoinTheFixedList(t *testing.T) {
 
 func TestReadIsNotOfferedWhenPersonalDenialsCannotBeLoaded(t *testing.T) {
 	args := arguments(true, "", nil, false)
-	if got := flagValue(t, args, "--tools"); got != "Edit,Write" {
+	if got := flagValue(t, args, "--tools"); got != "Edit,Write,AskUserQuestion,TaskCreate,TaskUpdate,TaskList,TaskGet,TodoWrite,Bash,Task,Monitor,TaskStop" {
 		t.Fatalf("tools = %q", got)
 	}
 }
@@ -259,9 +262,28 @@ func TestRulesFileIsAppendedOnlyThroughTheDedicatedFlag(t *testing.T) {
 			t.Fatal("rules flag must be added by Start, only when a file exists")
 		}
 	}
-	for _, flag := range []string{"--setting-sources", "--disable-slash-commands", "--strict-mcp-config"} {
+	for _, flag := range []string{"--setting-sources"} {
 		if !slices.Contains(args, flag) {
 			t.Fatalf("isolation flag %s must stay", flag)
+		}
+	}
+	if slices.Contains(args, "--disable-slash-commands") {
+		t.Fatal("slash commands and skills are part of the chat now")
+	}
+}
+
+func TestSlashMessagesOnlyPassForCommandsTheSessionReported(t *testing.T) {
+	s := &conversation{}
+	if !s.allowedSlash("hola") || s.allowedSlash("/compact") || s.allowedSlash("/") {
+		t.Fatal("before the init message no slash command may pass")
+	}
+	catalog := s.learnCatalog(wireEvent{SlashCommands: []string{"compact", "opsx:apply", "bad name", "../x"}, Skills: []string{"sdd-orchestrator"}})
+	if len(catalog.Commands) != 2 || len(catalog.Skills) != 1 {
+		t.Fatalf("catalog = %+v", catalog)
+	}
+	for text, want := range map[string]bool{"/compact": true, "/opsx:apply cambio": true, "/sdd-orchestrator": true, "/borrar-todo": false, "/ ../x": false, "/../x": false} {
+		if got := s.allowedSlash(text); got != want {
+			t.Errorf("%q = %v, want %v", text, got, want)
 		}
 	}
 }

@@ -11,7 +11,7 @@ import estilos from "./OperacionesMaquina.module.css";
 
 export type ContextoOperacion =
   | { accion: "install" | "reinstall" | "uninstall" | "permissions"; agente: AgenteOperacion }
-  | { accion: "backup" }
+  | { accion: "backup" | "skills" }
   | { accion: "restore" | "rename"; backup: Backup };
 
 type Desenlace = { vista: Vista; resultado: Resultado };
@@ -59,10 +59,11 @@ export function FormularioOperacion({ agentes, backups, contexto, actualizar, ce
   const agente = contexto && "agente" in contexto ? contexto.agente : agentes.find(item => item.id === agenteID);
   const backup = backupContexto ?? backups.find(item => item.id === backupID);
   const actuaSobreBackup = accion === "restore" || accion === "rename";
-  const seleccionAgente = !actuaSobreBackup && (!contexto || accion === "backup");
+  const global = accion === "skills";
+  const seleccionAgente = !actuaSobreBackup && !global && (!contexto || accion === "backup");
   const requiereModo = accion === "install" || (accion === "uninstall" && !agente?.configured);
   const requiereTier = (accion === "install" || accion === "permissions") && agente?.permissionTiers;
-  const noDisponible = actuaSobreBackup ? !backup
+  const noDisponible = global ? false : actuaSobreBackup ? !backup
     : !agente || (accion === "permissions" && !agente.permissionTiers) || (accion === "reinstall" && !agente.configured);
   const nombreInvalido = accion === "rename" && !nombreValido(nombre);
   const completada = !!contexto && (desenlace?.resultado.status === "applied" || desenlace?.resultado.status === "degraded");
@@ -88,7 +89,7 @@ export function FormularioOperacion({ agentes, backups, contexto, actualizar, ce
     try {
       const respuesta = await enviarOperacion("preview", {
         action: accion,
-        ...(actuaSobreBackup ? { backupId: backup?.id } : { agent: agente?.id }),
+        ...(actuaSobreBackup ? { backupId: backup?.id } : global ? {} : { agent: agente?.id }),
         ...(accion === "rename" ? { name: nombre.trim() } : {}),
         ...(requiereModo ? { mode: modo, ...(modo === "custom" ? { custom: componentes } : {}) } : {}),
         ...(requiereTier ? { tier } : {}),
@@ -101,9 +102,10 @@ export function FormularioOperacion({ agentes, backups, contexto, actualizar, ce
       setVista({
         plan,
         accion,
-        entidad: actuaSobreBackup
-          ? (accion === "restore" && plan.name) || backup?.description || backup?.id || ""
-          : agente?.name ?? "",
+        entidad: global ? t("operacion.entidad.maquina")
+          : actuaSobreBackup
+            ? (accion === "restore" && plan.name) || backup?.description || backup?.id || ""
+            : agente?.name ?? "",
         idBackup: actuaSobreBackup ? backup?.id : undefined,
         agente: actuaSobreBackup ? undefined : agente,
       });
@@ -206,6 +208,7 @@ export function FormularioOperacion({ agentes, backups, contexto, actualizar, ce
         </Campo>
       )}
       {accion === "backup" && <p>{t("operacion.alcanceBackup")}</p>}
+      {accion === "skills" && <p>{t("operacion.alcanceSkills")}</p>}
       {accion === "install" && <p>{t("operacion.alcanceInstalar")}</p>}
       {accion === "reinstall" && <p>{t("operacion.alcanceReinstalar")}</p>}
       {accion === "uninstall" && <p>{t("operacion.alcanceDesinstalar")}</p>}

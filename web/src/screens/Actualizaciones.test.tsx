@@ -45,3 +45,26 @@ it("waits for confirmation and sends only the reviewed ID", async () => {
     method: "POST", body: JSON.stringify({ id: "checked" }),
   }));
 });
+
+it("reviews the skills plan first and applies only the reviewed ID", async () => {
+  const operaciones = "/api/v1/machine/operations";
+  fetcher.mockImplementation(async (path, init) => {
+    if (path === api) return Response.json({ current: "v0.9.3", historyAvailable: true, history: [] });
+    if (path === operaciones + "/preview") {
+      expect(JSON.parse(String(init?.body))).toEqual({ action: "skills" });
+      return Response.json({ id: "revisado", steps: [{ stage: "apply", id: "skills:refresh" }], targets: ["/home/skills/active-delivery"], expiresAt: "2026-12-01T17:06:00Z" });
+    }
+    if (path === operaciones + "/apply") return Response.json({ status: "applied" });
+    return new Response(null, { status: 404 });
+  });
+  render(<ProveedorIdioma inicial="es"><Actualizaciones /></ProveedorIdioma>);
+  fireEvent.click(await screen.findByRole("button", { name: "Actualizar skills" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Revisar plan" }));
+  expect(await screen.findByText("/home/skills/active-delivery")).toBeDefined();
+  expect(fetcher.mock.calls.some(([path]) => path === operaciones + "/apply")).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Aplicar plan" }));
+  await screen.findByText(/Actualizar skills · Esta máquina/);
+  expect(fetcher).toHaveBeenCalledWith(operaciones + "/apply", expect.objectContaining({
+    method: "POST", body: JSON.stringify({ id: "revisado" }),
+  }));
+});

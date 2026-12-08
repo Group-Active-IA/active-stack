@@ -7,7 +7,7 @@
   font-size: var(--as-text-sm);
   list-style: none;
   padding: 0;
-  margin: 0 0 var(--as-space-2);
+  margin: 0 0 var(--as-space-1);
   overflow-wrap: anywhere;
 }
 
@@ -21,3 +21,18 @@
   margin: var(--as-space-1) 0 0;
   overflow-wrap: anywhere;
 }
+
+.encabezado {
+  padding-block-end: var(--as-space-2);
+  margin-block-end: var(--as-space-3);
+  border-block-end: 1px solid var(--as-color-line);
+}
+.fila1 { display: flex; align-items: center; flex-wrap: wrap; gap: var(--as-space-3); }
+.modo { margin-inline-start: auto; }
+.fila1 h1 { margin: 0; }
+
+/* Recorrido a la izquierda y contenido a la derecha; sin recorrido, el contenido ocupa todo. */
+.cuerpo { display: flex; align-items: flex-start; gap: var(--as-space-4); }
+.contenido { flex: 1; min-inline-size: 0; }
+
+@media (--as-movil) { .cuerpo { flex-wrap: wrap; } }

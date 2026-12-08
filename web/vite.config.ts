@@ -2,6 +2,7 @@ import { globSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { zipSync, type Zippable } from "fflate";
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
@@ -50,7 +51,7 @@ function paqueteEmbebido(): Plugin {
 export default defineConfig({
   // Rutas relativas: el binario puede servir la interfaz desde cualquier prefijo.
   base: "./",
-  plugins: [react(), paqueteEmbebido(), marcadorDist()],
+  plugins: [react(), tailwindcss(), paqueteEmbebido(), marcadorDist()],
   css: {
     postcss: {
       plugins: [{

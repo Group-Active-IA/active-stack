@@ -1,0 +1,12 @@
+/* Tailwind v4 solo con tema y utilidades, sin el reset (preflight), para no
+   pisar los estilos existentes. Los valores salen de design-system/tokens.css. */
+@layer theme, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@theme inline {
+  --color-*: initial;
+  --color-fondo: var(--as-color-bg);
+  --color-acento: var(--as-color-accent);
+  --spacing: 0.25rem;
+}

@@ -137,6 +137,14 @@ func (p workspacePolicy) create(dir, id string) (*ownedWorktree, error) {
 }
 
 func workspaceGit(ctx context.Context, dir string, args ...string) (string, error) {
+	cmd := workspaceGitCommand(ctx, dir, args...)
+	output, err := cmd.Output()
+	return string(output), err
+}
+
+// workspaceGitCommand builds a git command with hooks, fsmonitor, every GIT_*
+// variable and the user's global config switched off.
+func workspaceGitCommand(ctx context.Context, dir string, args ...string) *exec.Cmd {
 	standard := []string{"-C", dir, "-c", "core.hooksPath=" + os.DevNull, "-c", "core.fsmonitor=false"}
 	cmd := exec.CommandContext(ctx, "git", append(standard, args...)...)
 	for _, entry := range os.Environ() {
@@ -149,6 +157,5 @@ func workspaceGit(ctx context.Context, dir string, args ...string) (string, erro
 		"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CEILING_DIRECTORIES="+filepath.Dir(dir),
 		"GIT_OPTIONAL_LOCKS=0", "GIT_TERMINAL_PROMPT=0", "GIT_NO_LAZY_FETCH=1",
 	)
-	output, err := cmd.Output()
-	return string(output), err
+	return cmd
 }

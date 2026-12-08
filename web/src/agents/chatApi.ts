@@ -1,5 +1,9 @@
 import { fetchAPI } from "../generic/api";
 import type { DecisionCambio, SolicitudCambio } from "../generic/chat/PermisoPendiente";
+import type { SolicitudHerramienta, SolicitudPregunta } from "../generic/chat/SolicitudesAgente";
+
+/** Lo que el agente le pide a la persona: cambiar un archivo, responder una pregunta o usar una herramienta. */
+export type SolicitudPendiente = (SolicitudCambio & {kind?: undefined}) | SolicitudPregunta | SolicitudHerramienta;
 import type { DirectorioSesion, UnidadTrabajo } from "../screens/terminalApi";
 
 export interface PerfilChat {chat: boolean; approvals: boolean; diff: boolean; broadPermissions?: boolean; authProvider?: string}
@@ -11,6 +15,8 @@ export interface SesionChat {
   agent: string;
   agentName: string;
   running: boolean;
+  /** Lo informa el servidor: trabajando, esperando una decisión de la persona o en reposo. */
+  activity?: "working" | "blocked" | "idle";
   branch?: string;
   isolated?: boolean;
   workItem?: UnidadTrabajo;
@@ -27,16 +33,46 @@ export interface ModeloCodex {
 }
 export interface ReglasChat { file: string; present: boolean; bytes?: number; truncated?: boolean }
 
+export interface CambiosChatDatos {
+  available: boolean;
+  truncated?: boolean;
+  changes: {status: "added" | "modified" | "deleted" | "renamed" | "untracked" | "conflict"; path: string}[];
+}
+
+export interface RevisionChatDatos { available: boolean; truncated?: boolean; diff: string }
+
+export interface TranscripcionResumen { id: string; modified: string; preview?: string }
+export interface TranscripcionVista { id: string; messages: {role: "user" | "assistant"; text: string}[]; truncated?: boolean }
+
+// "ask" y "read" son los niveles del servidor; el resto son los modos propios del agente (por ejemplo Claude).
+export interface ComandoChat { name: string; kind: "skill" | "command"; stack: boolean }
+
+export type NivelPermiso = string;
+
+/** Una línea de la lista de tareas del propio agente. */
+/** Un comando o subagente que el agente tiene corriendo en segundo plano. */
+export interface TrabajoChat { id: string; kind: "command" | "agent" | "other"; description?: string; }
+
+export interface TareaChat { text: string; status: "pending" | "in_progress" | "completed"; }
+
 interface Frame {
   id: string;
   events: EventoChat[];
-  pending?: SolicitudCambio;
+  pending?: SolicitudPendiente;
   running: boolean;
   dropped: boolean;
   busy?: boolean;
   hasMore?: boolean;
   details?: DetallesChat;
   rules?: ReglasChat;
+  readOnly?: boolean;
+  permissionMode?: string;
+  todos?: TareaChat[];
+  costUsd?: number;
+  jobs?: TrabajoChat[];
+  tokens?: {input: number; output: number};
+  commands?: ComandoChat[];
+  permissionLevels?: NivelPermiso[];
   session?: Omit<SesionChat, "kind">;
 }
 
@@ -82,8 +118,22 @@ export const chatAPI = {
   interrumpir: (projectId: string, id: string) => enviar<void>("/interrupt", {projectId, id}),
   decidir: (projectId: string, id: string, requestId: string, decision: "allow" | "deny") =>
     enviar<void>("/decision", {projectId, id, requestId, decision}),
+  responder: (projectId: string, id: string, requestId: string, answers: Record<string, string>) =>
+    enviar<void>("/decision", {projectId, id, requestId, answers}),
   configurar: (projectId: string, id: string, cambio: {model?: string; effort?: string}) =>
     enviar<void>("/config", {projectId, id, ...cambio}),
+  permisos: (projectId: string, id: string, level: NivelPermiso, confirm = false) =>
+    enviar<void>("/permissions", {projectId, id, level, confirm}),
+  cambios: (projectId: string, id: string, signal: AbortSignal) =>
+    pedir<CambiosChatDatos>(`/changes?${new URLSearchParams({projectId, id})}`, {signal}),
+  revision: (projectId: string, id: string, signal: AbortSignal) =>
+    pedir<RevisionChatDatos>(`/review?${new URLSearchParams({projectId, id})}`, {signal}),
+  instalacion: (projectId: string, id: string, signal: AbortSignal) =>
+    pedir<{installed: boolean; tier?: string; pdfReader?: boolean}>(`/install?${new URLSearchParams({projectId, id})}`, {signal}),
+  transcripciones: async (projectId: string, signal: AbortSignal) =>
+    (await pedir<{transcripts: TranscripcionResumen[]}>(`/transcripts?${new URLSearchParams({projectId})}`, {signal})).transcripts,
+  transcripcion: (projectId: string, id: string) =>
+    pedir<TranscripcionVista>(`/transcripts?${new URLSearchParams({projectId, id})}`),
   detener: (projectId: string, id: string) => enviar<void>("/stop", {projectId, id}),
   cerrar: (projectId: string, id: string) => enviar<void>("/forget", {projectId, id}),
 };

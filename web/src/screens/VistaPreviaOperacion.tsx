@@ -13,6 +13,7 @@ const pasos = new Map<string, ClaveTexto>([
   ["verify-hook", "operacion.paso.verify"],
   ["receipt:update", "operacion.paso.receipt"],
   ["backup:create", "operacion.paso.create"],
+  ["skills:refresh", "operacion.paso.skills"],
   ["backup:rename", "operacion.paso.rename"],
   ["backup:restore", "operacion.paso.restore"],
   ["restore-from-backup", "operacion.paso.restore"],

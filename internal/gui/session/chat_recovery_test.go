@@ -47,7 +47,7 @@ func TestChatRecoveryListsProjectSessionsUntilClose(t *testing.T) {
 		}
 		return response.ChatSessions
 	}
-	if chats := list("one"); len(chats) != 1 || chats[0] != active {
+	if chats := list("one"); len(chats) != 1 || chats[0] != withActivity(active, "idle") {
 		t.Fatalf("active list = %+v", chats)
 	}
 	if chats := list("two"); len(chats) != 0 {
@@ -114,4 +114,9 @@ func TestChatReplaySignalsWhenMemoryBudgetDropsEarlierEvents(t *testing.T) {
 	if err != nil || !frame.Dropped || !frame.Busy || len(frame.Events) == 0 || frame.Events[0].Sequence <= 1 {
 		t.Fatalf("replay after truncation: err=%v dropped=%t busy=%t events=%d", err, frame.Dropped, frame.Busy, len(frame.Events))
 	}
+}
+
+func withActivity(s chatSession, activity string) chatSession {
+	s.Activity = activity
+	return s
 }

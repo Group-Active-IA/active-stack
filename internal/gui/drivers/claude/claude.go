@@ -9,8 +9,8 @@ import (
 	"os"
 	"os/exec"
 	"slices"
-	"sync"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
@@ -18,7 +18,7 @@ import (
 	"github.com/Group-Active-IA/active-stack/internal/model"
 )
 
-const maxMessage = 16 << 10
+const maxMessage = 64 << 10
 
 // Driver defaults to conversation only. The edit verification profile is opt-in.
 type Driver struct {
@@ -62,16 +62,24 @@ func editSettings(personalDeny []string) string {
 func arguments(edit bool, model string, personalDeny []string, read bool) []string {
 	args := []string{
 		"--print", "--verbose", "--input-format", "stream-json", "--output-format", "stream-json",
-		"--no-session-persistence", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
-		"--mcp-config", `{"mcpServers":{}}`,
+		"--no-session-persistence", "--setting-sources", "user,project",
 	}
 	if edit {
 		tools := "Edit,Write"
 		if read {
-			tools += ",Read"
+			// Glob only lists file names (never contents) and is offered together with Read.
+			tools += ",Read,Glob"
 		}
+		// AskUserQuestion only shows the person a multiple-choice question.
+		tools += ",AskUserQuestion"
+		// The task list tools only keep the agent's own list (TodoWrite is the older
+		// name; a CLI that does not know a name ignores it).
+		tools += ",TaskCreate,TaskUpdate,TaskList,TaskGet,TodoWrite"
+		// Bash and subagents work as in Claude Code itself: each use is shown to the
+		// person with its command, and the permission mode decides whether it asks.
+		tools += ",Bash,Task,Monitor,TaskStop"
 		args = append(args, "--permission-mode", "default", "--tools", tools, "--permission-prompt-tool", "stdio",
-			"--settings", editSettings(personalDeny))
+			"--settings", editSettings(personalDeny), "--allow-dangerously-skip-permissions")
 	} else {
 		args = append(args, "--permission-mode", "plan", "--tools", "", "--settings", `{"disableAllHooks":true}`)
 	}
@@ -89,7 +97,11 @@ func NewPermissionVerification(binary string) Driver {
 func (d Driver) Agent() model.Agent { return model.AgentClaude }
 
 func (d Driver) Capabilities() drivers.Capabilities {
-	return drivers.Capabilities{Chat: true, Approvals: d.edit, Diff: d.edit, Usage: true}
+	caps := drivers.Capabilities{Chat: true, Approvals: d.edit, Diff: d.edit, Usage: true}
+	if d.edit {
+		caps.PermissionModes = PermissionModes()
+	}
+	return caps
 }
 
 func (d Driver) Start(ctx context.Context, spec drivers.SessionSpec) (drivers.Session, error) {
@@ -172,10 +184,13 @@ func (d Driver) StartWithSelection(ctx context.Context, spec drivers.SessionSpec
 		done: make(chan struct{}), output: make(chan wireEvent), write: make(chan any, 16),
 		edit: d.edit, directory: spec.Directory, approvalTTL: time.Minute,
 		model: model, effort: selection.Effort, waiters: make(map[string]chan error),
+		catalogReady: make(chan struct{}),
 	}
 	go s.read(out)
 	go s.writeTo(in)
 	go s.run(cmd)
+	// Ask for the commands right away so a first message that starts with "/" is recognised.
+	_ = s.enqueue(map[string]any{"type": "control_request", "request_id": catalogRequestID, "request": map[string]any{"subtype": "initialize"}})
 	return s, nil
 }
 
@@ -194,13 +209,18 @@ type conversation struct {
 	// configMu guards what the chat currently uses and the pending
 	// confirmations of live changes; the CLI answers them on its output.
 	configMu sync.Mutex
-	model    string
-	effort   string
-	waiters  map[string]chan error
-	changes  int
+	known    map[string]bool
+	// catalogReady closes once the CLI has reported its commands.
+	catalogReady chan struct{}
+	catalogOnce  sync.Once
+	model        string
+	effort       string
+	waiters      map[string]chan error
+	changes      int
 }
 
 type action struct {
+	answers   map[string]string
 	text      string
 	requestID string
 	decision  drivers.Decision
@@ -234,7 +254,11 @@ func (s *conversation) request(ctx context.Context, a action) error {
 }
 
 func (s *conversation) Send(ctx context.Context, msg drivers.Message) error {
-	if strings.TrimSpace(msg.Text) == "" || len(msg.Text) > maxMessage || strings.HasPrefix(strings.TrimSpace(msg.Text), "/") {
+	if strings.TrimSpace(msg.Text) == "" || len(msg.Text) > maxMessage {
+		return drivers.ErrInvalid
+	}
+	s.awaitCatalog(ctx, msg.Text)
+	if !s.allowedSlash(msg.Text) {
 		return drivers.ErrInvalid
 	}
 	return s.request(ctx, action{text: msg.Text})
@@ -263,23 +287,55 @@ func (s *conversation) Close() error {
 	return nil
 }
 
+// maxLine is the largest wire line the reader keeps. A longer line is
+// skipped and reported as a warning instead of ending the session.
+const maxLine = 1 << 20
+
 func (s *conversation) read(out io.ReadCloser) {
 	defer close(s.output)
 	defer out.Close()
-	lines := bufio.NewScanner(out)
-	lines.Buffer(make([]byte, 64<<10), 1<<20)
-	for lines.Scan() {
-		var event wireEvent
-		if err := json.Unmarshal(lines.Bytes(), &event); err != nil {
-			event.Type = "invalid"
+	reader := bufio.NewReaderSize(out, 64<<10)
+	for {
+		line, tooLong, err := readLine(reader, maxLine)
+		if len(line) > 0 || tooLong {
+			event := wireEvent{Type: "warning"}
+			switch {
+			case tooLong:
+				event.Subtype = "line_too_large"
+			case json.Unmarshal(line, &event) != nil:
+				event = wireEvent{Type: "warning", Subtype: "invalid_json"}
+			case event.Type == "":
+				event = wireEvent{Type: "warning", Subtype: "missing_type"}
+			}
+			select {
+			case <-s.ctx.Done():
+				return
+			case s.output <- event:
+			}
 		}
-		select {
-		case <-s.ctx.Done():
+		if err != nil {
 			return
-		case s.output <- event:
 		}
-		if event.Type == "invalid" {
-			return
+	}
+}
+
+// readLine returns one line without its newline. When the line exceeds limit
+// the rest is discarded and tooLong is true.
+func readLine(r *bufio.Reader, limit int) (line []byte, tooLong bool, err error) {
+	for {
+		chunk, isPrefix, readErr := r.ReadLine()
+		if readErr != nil {
+			return line, tooLong, readErr
+		}
+		if !tooLong {
+			if len(line)+len(chunk) > limit {
+				tooLong, line = true, nil
+			} else {
+				line = append(line, chunk...)
+			}
+		}
+		if !isPrefix {
+			return line, tooLong, nil
 		}
 	}
 }

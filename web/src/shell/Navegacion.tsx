@@ -24,7 +24,7 @@ export function Navegacion({ actual, proyecto, id, abierta, compacta, alSeleccio
         <li key={r.ruta}>
           <a
             href={"#/" + destino}
-            title={t(r.texto)}
+            title={compacta ? undefined : t(r.texto)}
             className={estilos.enlace}
             aria-current={r.ruta === actual?.ruta ? "page" : actual?.ruta.startsWith(r.ruta + "/") ? "location" : undefined}
             onClick={() => alSeleccionar(destino)}
@@ -44,7 +44,7 @@ export function Navegacion({ actual, proyecto, id, abierta, compacta, alSeleccio
       className={[estilos.nav, abierta && estilos.abierta, compacta && estilos.compacta].filter(Boolean).join(" ")}
     >
       {proyecto ? <>
-        <a href="#/proyectos" title={t("nav.todosProyectos")} className={estilos.enlace} onClick={() => alSeleccionar("proyectos")}>
+        <a href="#/proyectos" title={compacta ? undefined : t("nav.todosProyectos")} className={estilos.enlace} onClick={() => alSeleccionar("proyectos")}>
           <Icono nombre="carpeta" clase={estilos.icono} />
           <span className={estilos.etiqueta}>{t("nav.todosProyectos")}</span>
         </a>
@@ -56,7 +56,7 @@ export function Navegacion({ actual, proyecto, id, abierta, compacta, alSeleccio
           <li>
             <a
               href={"#/" + RUTA_MAQUINA}
-              title={t("nav.grupo.maquina")}
+              title={compacta ? undefined : t("nav.grupo.maquina")}
               className={estilos.enlace}
               aria-current={actual?.grupo === "maquina" ? "location" : undefined}
               onClick={() => alSeleccionar(RUTA_MAQUINA)}

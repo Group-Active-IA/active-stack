@@ -39,17 +39,27 @@ type Session interface {
 	Close() error
 }
 
+// PermissionModeSession is implemented by sessions whose agent can change its
+// own permission mode without restarting.
+type PermissionModeSession interface {
+	SetPermissionMode(ctx context.Context, mode string) error
+}
+
 type Capabilities struct {
-	Chat             bool   `json:"chat"`
-	Approvals        bool   `json:"approvals"`
-	Diff             bool   `json:"diff"`
-	Usage            bool   `json:"usage"`
-	Quota            bool   `json:"quota"`
-	Subagents        bool   `json:"subagents"`
-	Effort           bool   `json:"effort"`
-	Resume           bool   `json:"resume"`
-	BroadPermissions bool   `json:"broadPermissions,omitempty"`
-	AuthProvider     string `json:"authProvider,omitempty"`
+	Chat             bool `json:"chat"`
+	Approvals        bool `json:"approvals"`
+	Diff             bool `json:"diff"`
+	Usage            bool `json:"usage"`
+	Quota            bool `json:"quota"`
+	Subagents        bool `json:"subagents"`
+	Effort           bool `json:"effort"`
+	Resume           bool `json:"resume"`
+	BroadPermissions bool `json:"broadPermissions,omitempty"`
+	// PermissionModes are the agent's own permission modes the person may switch to
+	// while chatting, exactly as the agent names them. Empty: only the manager's
+	// ask/read levels apply.
+	PermissionModes []string `json:"permissionModes,omitempty"`
+	AuthProvider    string   `json:"authProvider,omitempty"`
 }
 
 type SessionSpec struct {
@@ -79,6 +89,37 @@ type Event struct {
 	Decision  Decision  `json:"decision,omitempty"`
 	Reason    string    `json:"reason,omitempty"`
 	Usage     *Usage    `json:"usage,omitempty"`
+	// Catalog lists what the agent says it can run in this session.
+	Catalog *Catalog `json:"catalog,omitempty"`
+	// Todos is the agent's own task list, replaced whole on every update.
+	Todos []Todo `json:"todos,omitempty"`
+	// Jobs are the commands and subagents the agent has running in the background
+	// right now; each update replaces the whole list.
+	Jobs []Job `json:"jobs,omitempty"`
+	// CostUSD is the session's running cost as the agent reports it. With a
+	// subscription it is an estimate, not a charge.
+	CostUSD *float64 `json:"costUsd,omitempty"`
+}
+
+// Job is one background command or subagent. Kind is "command", "agent" or "other".
+type Job struct {
+	ID          string `json:"id"`
+	Kind        string `json:"kind"`
+	Description string `json:"description,omitempty"`
+}
+
+// Todo is one line of the agent's task list. Status is pending, in_progress or completed.
+type Todo struct {
+	ID     string `json:"id,omitempty"`
+	Text   string `json:"text"`
+	Status string `json:"status"`
+}
+
+// Catalog is the agent's own list of slash commands and skills. The interface
+// shows exactly this list and never adds names of its own.
+type Catalog struct {
+	Commands []string `json:"commands"`
+	Skills   []string `json:"skills"`
 }
 
 type FileOperation string
@@ -88,7 +129,43 @@ const (
 	EditFile   FileOperation = "edit"
 )
 
+// Approval kinds. An empty kind is a file change (Before/After diff).
+const (
+	KindFile     = ""
+	KindQuestion = "question"
+	KindTool     = "tool"
+)
+
+// QuestionTTLFactor stretches the approval time limit for questions: a person
+// needs longer to answer than to accept a diff.
+const QuestionTTLFactor = 13
+
+// Question is one multiple-choice question the agent asks the person.
+type Question struct {
+	Question    string           `json:"question"`
+	Header      string           `json:"header,omitempty"`
+	MultiSelect bool             `json:"multiSelect,omitempty"`
+	Options     []QuestionOption `json:"options"`
+}
+
+type QuestionOption struct {
+	Label       string `json:"label"`
+	Description string `json:"description,omitempty"`
+}
+
+// AnswerSession is implemented by sessions that can pass the person's answers
+// to a question back to the agent.
+type AnswerSession interface {
+	Answer(ctx context.Context, id string, answers map[string]string) error
+}
+
 type Approval struct {
+	// Kind is KindFile (default), KindQuestion or KindTool.
+	Kind string `json:"kind,omitempty"`
+	// Questions is set for KindQuestion.
+	Questions []Question `json:"questions,omitempty"`
+	// Input is the tool's parameters, as compact JSON, for KindTool.
+	Input     string        `json:"input,omitempty"`
 	ID        string        `json:"id"`
 	Operation FileOperation `json:"operation"`
 	Tool      string        `json:"tool"`

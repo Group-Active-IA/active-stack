@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useIdioma } from "../i18n/idioma";
-import { Aviso, Campo } from "../ui";
+import { Aviso } from "../ui";
 import { chatAPI, ErrorCambioChat, type DetallesChat } from "./chatApi";
 import { etiquetaEsfuerzo, useCatalogoCodex } from "./modelosCodex";
+import { SelectorChip } from "./SelectorChip";
 import estilos from "./ChatAgente.module.css";
 
 export interface OpcionesModeloChat {modelos: string[]; esfuerzos: string[]}
@@ -29,7 +30,6 @@ export function SelectorModeloChat({projectId, id, agente, detalles, opciones, b
   const modelos = !codex ? (opciones?.modelos ?? []).map(item => ({id: item, nombre: item}))
     : catalogo.resultado?.modelos ? catalogo.resultado.modelos.map(item => ({id: item.id, nombre: item.name})) : actualModelo;
   const esfuerzos = !codex ? (opciones?.esfuerzos ?? []) : modeloCodex ? modeloCodex.efforts.map(item => item.id) : actualEsfuerzo;
-  const pedirCatalogo = codex ? {onFocus: () => setConsultar(true), onPointerDown: () => setConsultar(true)} : {};
   if (modelos.length === 0 && esfuerzos.length === 0) return null;
 
   async function aplicar(cambio: {model?: string; effort?: string}) {
@@ -53,18 +53,16 @@ export function SelectorModeloChat({projectId, id, agente, detalles, opciones, b
 
   const bloquear = bloqueado || aplicando;
   const modeloActual = detalles?.model ?? "";
-  const hayActual = modelos.some(item => item.id === modeloActual);
+  const pedirCatalogo = codex ? () => setConsultar(true) : undefined;
   return <div className={estilos.barra}>
-    {modelos.length > 0 && <Campo como="select" aria-label={t("chat.selectorModelo")} className={estilos.selector}
-      value={modeloActual} disabled={bloquear} {...pedirCatalogo} onChange={e => elegirModelo(e.target.value)}>
-      {!hayActual && <option value="" disabled>{modeloActual || t("sesiones.predeterminado")}</option>}
-      {modelos.map(item => <option key={item.id} value={item.id}>{item.nombre}</option>)}
-    </Campo>}
-    {esfuerzos.length > 0 && <Campo como="select" aria-label={t("chat.selectorEsfuerzo")} className={estilos.selector}
-      value={detalles?.effort ?? ""} disabled={bloquear} {...pedirCatalogo} onChange={e => e.target.value && void aplicar({effort: e.target.value, model: codex ? modeloActual : undefined})}>
-      {!detalles?.effort && <option value="" disabled>{t("chat.selectorEsfuerzo")}</option>}
-      {esfuerzos.map(item => <option key={item} value={item}>{etiquetaEsfuerzo(idioma, item)}</option>)}
-    </Campo>}
+    {modelos.length > 0 && <SelectorChip etiqueta={t("chat.chipModelo")} nombreAccesible={t("chat.selectorModelo")}
+      valor={modeloActual} vacio={t("sesiones.predeterminado")} opciones={modelos.map(item => ({id: item.id, nombre: item.nombre}))}
+      bloqueado={bloquear} alAbrir={pedirCatalogo} alElegir={elegirModelo} />}
+    {esfuerzos.length > 0 && <SelectorChip etiqueta={t("chat.chipEsfuerzo")} nombreAccesible={t("chat.selectorEsfuerzo")}
+      valor={detalles?.effort ?? ""} vacio={t("sesiones.predeterminado")}
+      opciones={esfuerzos.map(item => ({id: item, nombre: etiquetaEsfuerzo(idioma, item)}))}
+      bloqueado={bloquear} alAbrir={pedirCatalogo}
+      alElegir={esfuerzo => void aplicar({effort: esfuerzo, model: codex ? modeloActual : undefined})} />}
     {fallo && <Aviso tono={fallo === "ocupado" ? "atencion" : "error"}>{t(fallo === "ocupado" ? "sesiones.cambio.ocupado" : "sesiones.cambio.error")}</Aviso>}
   </div>;
 }

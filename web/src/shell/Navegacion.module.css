@@ -17,6 +17,7 @@
 }
 
 .enlace {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--as-space-3);
@@ -48,14 +49,37 @@
 
 /* En el riel compacto, el texto sigue disponible para lectores de pantalla. */
 @media (--as-escritorio) {
-  .compacta .contexto,
-  .compacta .etiqueta {
+  .compacta .contexto {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip: rect(0 0 0 0);
     white-space: nowrap;
+  }
+
+  /* El nombre aparece al pasar el mouse o enfocar con el teclado; sigue disponible para lectores de pantalla. */
+  .compacta .etiqueta {
+    position: absolute;
+    inset-inline-start: calc(100% + var(--as-space-2));
+    inset-block-start: 50%;
+    transform: translateY(-50%);
+    padding: var(--as-space-1) var(--as-space-2);
+    border-radius: var(--as-radius-md);
+    background: var(--as-color-text);
+    color: var(--as-color-bg);
+    font-size: var(--as-text-sm);
+    font-weight: var(--as-weight-regular);
+    white-space: nowrap;
+    box-shadow: var(--as-shadow-card);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  .compacta .enlace:hover .etiqueta,
+  .compacta .enlace:focus-visible .etiqueta {
+    opacity: 1;
   }
 
   .compacta .enlace {
@@ -69,10 +93,9 @@
     border-block-start: 1px solid var(--as-color-side-line);
   }
 
-  .compacta .enlace[aria-current] .icono {
-    outline: 1px solid currentColor;
-    outline-offset: var(--as-space-1);
-    border-radius: var(--as-radius-sm);
+  .compacta .enlace[aria-current] {
+    text-decoration: none;
+    box-shadow: inset var(--as-space-1) 0 0 var(--as-color-accent-bright);
   }
 }
 

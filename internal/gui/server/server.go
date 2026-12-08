@@ -228,6 +228,16 @@ func (s *Server) routes() []route {
 	}); ok {
 		routes = append(routes, route{http.MethodGet, "/api/v1/projects/work", false, work.ServeProjectWork})
 	}
+	if visual, ok := s.projects.(interface {
+		ServeProjectVisual(http.ResponseWriter, *http.Request)
+	}); ok {
+		routes = append(routes, route{http.MethodGet, "/api/v1/projects/visual", false, visual.ServeProjectVisual})
+	}
+	if delivery, ok := s.projects.(interface {
+		ServeProjectDelivery(http.ResponseWriter, *http.Request)
+	}); ok {
+		routes = append(routes, route{http.MethodGet, "/api/v1/projects/delivery", false, delivery.ServeProjectDelivery})
+	}
 	if dashboard, ok := s.projects.(interface {
 		ServeProjectDashboard(http.ResponseWriter, *http.Request)
 	}); ok {
@@ -274,6 +284,11 @@ func (s *Server) routes() []route {
 			route{http.MethodPost, "/api/v1/chat/send", false, s.chat},
 			route{http.MethodPost, "/api/v1/chat/decision", false, s.chat},
 			route{http.MethodPost, "/api/v1/chat/config", false, s.chat},
+			route{http.MethodPost, "/api/v1/chat/permissions", false, s.chat},
+			route{http.MethodGet, "/api/v1/chat/changes", false, s.chat},
+			route{http.MethodGet, "/api/v1/chat/review", false, s.chat},
+			route{http.MethodGet, "/api/v1/chat/install", false, s.chat},
+			route{http.MethodGet, "/api/v1/chat/transcripts", false, s.chat},
 			route{http.MethodPost, "/api/v1/chat/interrupt", false, s.chat},
 			route{http.MethodPost, "/api/v1/chat/close", false, s.chat},
 			route{http.MethodPost, "/api/v1/chat/stop", false, s.chat},

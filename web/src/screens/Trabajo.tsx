@@ -3,6 +3,7 @@ import { useIdioma } from "../i18n/idioma";
 import { fetchAPI } from "../generic/api";
 import { rutaProyecto } from "../shell/rutas";
 import { Aviso, Boton, EnlaceAccion, EstadoCarga } from "../ui";
+import { EntregaProyecto } from "./EntregaProyecto";
 import styles from "./Trabajo.module.css";
 
 interface Ficha {
@@ -117,6 +118,7 @@ export function Trabajo({ projectId }: { projectId: string }) {
         {data.account && <p>GitHub · @{data.account}</p>}
 
       </section>
+      <EntregaProyecto projectId={projectId} fichas={identity?.team_mode === true ? identity.fichas : undefined} />
       <section className={`${styles.panel} ${styles.revisiones}`}>
         <h2>{t("trabajo.revisiones")}</h2>
         {data.linkedGitMetadata && <p>{t("trabajo.gitEnlazado")}</p>}

@@ -109,12 +109,20 @@ func (c *chat) trackApproval(a *drivers.Approval) (register, deny bool) {
 		return false, true
 	}
 	c.approvalsSeen[a.ID] = struct{}{}
-	if !c.capabilities.Approvals || !c.capabilities.Diff || c.pending != nil || !validateApproval(c.directory, *a) {
+	if c.readOnly && a.Kind != drivers.KindQuestion {
+		c.appendEvent(drivers.Event{Type: "approval.decision", RequestID: a.ID, Decision: drivers.Deny, Reason: "readOnly"})
 		return false, true
 	}
-	pending := &pendingChatApproval{Approval: *a, ExpiresAt: time.Now().Add(c.approvalTTL)}
+	if !c.capabilities.Approvals || !c.capabilities.Diff || c.pending != nil || !validApproval(c.directory, *a) {
+		return false, true
+	}
+	ttl := c.approvalTTL
+	if a.Kind == drivers.KindQuestion {
+		ttl *= drivers.QuestionTTLFactor
+	}
+	pending := &pendingChatApproval{Approval: *a, ExpiresAt: time.Now().Add(ttl)}
 	c.pending = pending
-	pending.timer = time.AfterFunc(c.approvalTTL, func() {
+	pending.timer = time.AfterFunc(ttl, func() {
 		c.mu.Lock()
 		if !c.running || c.pending != pending {
 			c.mu.Unlock()
@@ -136,6 +144,61 @@ func denyChatApproval(session drivers.Session, id string) {
 
 func (c *chat) recordDecision(id string, decision drivers.Decision, reason string) {
 	c.appendEvent(drivers.Event{Type: "approval.decision", RequestID: id, Decision: decision, Reason: reason})
+}
+
+// validApproval checks a request by what it is: a file change is validated against the
+// folder; a question or a tool call only needs to be of a sensible size.
+func validApproval(directory string, a drivers.Approval) bool {
+	switch a.Kind {
+	case drivers.KindQuestion:
+		return len(a.Questions) > 0 && len(a.Questions) <= 4 && a.Path == "" && a.Before == "" && a.After == ""
+	case drivers.KindTool:
+		return a.Tool != "" && len(a.Tool) <= 200 && len(a.Input) <= 4<<10 && utf8.ValidString(a.Tool+a.Input)
+	default:
+		return validateApproval(directory, a)
+	}
+}
+
+// answer passes the person's answers to a pending question. A question is answered,
+// never "allowed", so decide refuses it.
+func (c *chat) answer(ctx context.Context, id string, answers map[string]string) error {
+	if !approvalID.MatchString(id) || len(answers) == 0 || len(answers) > 4 {
+		return drivers.ErrInvalid
+	}
+	session, ok := c.session.(drivers.AnswerSession)
+	if !ok {
+		return drivers.ErrUnsupported
+	}
+	c.mu.Lock()
+	if !c.running {
+		c.mu.Unlock()
+		return drivers.ErrClosed
+	}
+	pending := c.pending
+	if pending == nil || pending.ID != id || pending.Kind != drivers.KindQuestion {
+		c.mu.Unlock()
+		return drivers.ErrRequestGone
+	}
+	if !time.Now().Before(pending.ExpiresAt) {
+		c.clearApproval()
+		c.recordDecision(id, drivers.Deny, "expired")
+		c.mu.Unlock()
+		denyChatApproval(c.session, id)
+		return drivers.ErrRequestGone
+	}
+	c.clearApproval()
+	c.mu.Unlock()
+	delivery, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	err := session.Answer(delivery, id, answers)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if err != nil {
+		c.recordDecision(id, "", "deliveryFailed")
+		return err
+	}
+	c.recordDecision(id, drivers.Allow, "answered")
+	return nil
 }
 
 func (c *chat) decide(ctx context.Context, id string, decision drivers.Decision) error {
@@ -163,7 +226,7 @@ func (c *chat) decide(ctx context.Context, id string, decision drivers.Decision)
 	reason := ""
 	if !time.Now().Before(pending.ExpiresAt) {
 		reason = "expired"
-	} else if decision == drivers.Allow && !validateApproval(c.directory, pending.Approval) {
+	} else if decision == drivers.Allow && !validApproval(c.directory, pending.Approval) {
 		reason = "changed"
 	}
 	if reason != "" {

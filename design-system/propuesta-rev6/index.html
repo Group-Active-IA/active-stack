@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Propuesta rev. 6 · Chat, fundación y desarrollo (borrador, sin aprobar)</title>
+<style>/* tokens.css */
+/* Active Stack — tokens de diseño. Revisión 3.
+   Fuente: archivo de Figma "Interfaz Active Stack", sección "Fusión · Active Stack UI",
+   pantalla "Proyecto · Sesiones · SDD" (39 colores leídos el 2026-12-01).
+   Valores marcados (TBD) no se pudieron leer de Figma y son provisorios. */
+
+:root {
+  /* Color: superficies y texto (tema claro; el oscuro no existe en Figma (TBD)) */
+  --as-color-bg: #f4f5f8;
+  --as-color-surface: #ffffff;
+  --as-color-surface-subtle: #fafbfc;
+  --as-color-surface-sunken: #edeff3;
+  --as-color-text: #16181d;
+  --as-color-text-secondary: #454d5b;
+  --as-color-text-muted: #5b6472;
+  /* Más oscuro que el 9aa1b2 de Figma (2,59:1): ahora 4,66:1 o más sobre bg, surface y sunken. */
+  --as-color-text-faint: #636b7a;
+  --as-color-line: #e3e6eb;
+  --as-color-line-strong: #d2d6de;
+  --as-color-control-border: #768092;
+
+  /* Color: acento */
+  --as-color-accent: #4b32b8;
+  --as-color-accent-bright: #7a5cf0;
+  --as-color-accent-deep: #1e1450;
+  --as-color-accent-soft: #eee9ff;
+  --as-color-accent-line: #d5cafb;
+  --as-color-on-accent: #ffffff;
+
+  /* Color: barra lateral (oscura) */
+  --as-color-side-bg: #14161c;
+  --as-color-side-raised: #272b38;
+  --as-color-side-selected: #2a2e3b;
+  --as-color-side-line: #3b4351;
+  --as-color-side-text: #b9bfcb;
+  --as-color-side-muted: #8a92a0;
+  --as-color-side-strong: #ffffff;
+
+  /* Color: estados */
+  --as-color-ok: #126b3e;
+  --as-color-ok-strong: #0f5a33;
+  --as-color-ok-bg: #ddf4e8;
+  --as-color-ok-bg-soft: #e6f6ec;
+  --as-color-ok-dot: #3dd68c;
+  --as-color-warn: #7a4b00;
+  --as-color-warn-bg: #fff3d6;
+  --as-color-warn-bg-strong: #ffe9c2;
+  --as-color-warn-dot: #e08a00;
+  --as-color-danger: #8a2a12;
+  --as-color-danger-bg: #fdecea;
+  --as-color-danger-bg-strong: #ffe3dc;
+  --as-color-info: #1b4fa8;
+  --as-color-info-bg: #e4eeff;
+
+  /* Tipografía */
+  --as-font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --as-font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace; /* (TBD) confirmar contra Figma */
+  --as-text-xs: 0.6875rem;
+  --as-text-sm: 0.75rem;
+  --as-text-md: 0.8125rem;
+  --as-text-lg: 0.9375rem;
+  --as-text-xl: 1.25rem;
+  --as-text-2xl: 1.625rem;
+  --as-weight-regular: 400;
+  --as-weight-medium: 500;
+  --as-weight-bold: 700;
+  --as-leading-tight: 1.25;
+  --as-leading-body: 1.5;
+
+  /* Espaciado (base 4 px) */
+  --as-space-1: 0.25rem;
+  --as-space-2: 0.5rem;
+  --as-space-3: 0.75rem;
+  --as-space-4: 1rem;
+  --as-space-5: 1.5rem;
+  --as-space-6: 2rem;
+  --as-space-7: 3rem;
+
+  /* Radios y sombras (TBD) confirmar contra Figma */
+  --as-radius-sm: 0.25rem;
+  --as-radius-md: 0.5rem;
+  --as-radius-lg: 0.75rem;
+  --as-radius-pill: 62.4375rem;
+  --as-shadow-card: 0 1px 2px rgb(22 24 29 / 6%);
+  --as-shadow-pop: 0 8px 24px rgb(22 24 29 / 14%);
+
+  /* Foco */
+  --as-focus-gap: var(--as-color-surface);
+  --as-focus-ring: 0 0 0 2px var(--as-focus-gap);
+
+  /* Movimiento */
+  --as-motion-fast: 120ms;
+  --as-motion-base: 200ms;
+  --as-motion-ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Layout */
+  --as-side-width: 13.75rem;
+  --as-side-width-collapsed: 3.5rem;
+  --as-bp-narrow: 48rem;
+}
+
+:focus-visible {
+  outline: 2px solid var(--as-color-accent-bright);
+  outline-offset: 2px;
+  box-shadow: var(--as-focus-ring);
+}
+
+@media (forced-colors: active) {
+  :focus-visible { outline-color: Highlight; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --as-motion-fast: 0ms;
+    --as-motion-base: 0ms;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+<style>/* tokens-oscuro.css */
+/* Tema oscuro (borrador, revisión 6 sin aprobar). Solo cambia color; el resto de los
+   tokens sale de tokens.css. La barra lateral ya es oscura y no se toca.
+   Se activa con data-tema="oscuro" en <html>. */
+:root[data-tema="oscuro"] {
+  color-scheme: dark;
+  --as-color-bg: #14161c;
+  --as-color-surface: #1c1f27;
+  --as-color-surface-subtle: #181b22;
+  --as-color-surface-sunken: #12141a;
+  --as-color-text: #eceef3;
+  --as-color-text-secondary: #c3c8d3;
+  --as-color-text-muted: #a3abb9;
+  --as-color-text-faint: #959eae;
+  --as-color-line: #2d323d;
+  --as-color-line-strong: #3b4351;
+  --as-color-control-border: #7d8798;
+
+  --as-color-accent: #9b86f7;
+  --as-color-accent-bright: #b3a2fa;
+  --as-color-accent-deep: #e6e0ff;
+  --as-color-accent-soft: #2a2250;
+  --as-color-accent-line: #43377f;
+  --as-color-on-accent: #12091f;
+
+  --as-color-ok: #5fd99d;
+  --as-color-ok-strong: #7ee6b1;
+  --as-color-ok-bg: #12301f;
+  --as-color-ok-bg-soft: #16382a;
+  --as-color-warn: #f0b955;
+  --as-color-warn-bg: #3a2a08;
+  --as-color-warn-bg-strong: #4a350c;
+  --as-color-danger: #ff9a85;
+  --as-color-danger-bg: #3d1a12;
+  --as-color-danger-bg-strong: #4d2218;
+  --as-color-info: #8db4ff;
+  --as-color-info-bg: #14284d;
+}
+</style>
+<style>
+*{box-sizing:border-box}body{margin:0;font:var(--as-text-md)/1.5 var(--as-font-sans);background:var(--as-color-bg);color:var(--as-color-text)}
+button{font:inherit;border:1px solid var(--as-color-control-border);background:var(--as-color-surface);color:var(--as-color-text);border-radius:var(--as-radius-md);padding:.25rem var(--as-space-3);min-height:2rem;cursor:pointer}
+button[aria-pressed=true],button.pri{background:var(--as-color-accent);color:var(--as-color-on-accent);border-color:var(--as-color-accent)}
+.maq{display:flex;gap:var(--as-space-2);flex-wrap:wrap;align-items:center;padding:var(--as-space-2) var(--as-space-4);background:var(--as-color-surface-sunken);border-bottom:1px solid var(--as-color-line);font-size:var(--as-text-sm)}
+.maq b{margin-right:var(--as-space-2)}
+.app{display:grid;grid-template-columns:3.5rem 15rem 1fr;grid-template-rows:auto minmax(0,1fr);height:calc(100vh - 3rem)}
+.app.insp-on{grid-template-columns:3.5rem 15rem 1fr 20rem}
+.marca{background:var(--as-color-side-bg);display:flex;flex-direction:column;align-items:center;gap:var(--as-space-3);padding:var(--as-space-3);grid-row:1/3}
+.marca i{width:2rem;height:2rem;border-radius:var(--as-radius-md);background:var(--as-color-side-raised);display:block}.marca i.on{background:var(--as-color-accent)}
+.top{grid-column:2/-1;background:var(--as-color-surface);border-bottom:1px solid var(--as-color-line);padding:var(--as-space-3) var(--as-space-4)}
+.r1{display:flex;align-items:center;gap:var(--as-space-3)}.top h1{font-size:var(--as-text-xl);margin:0}
+.r2{display:flex;gap:var(--as-space-2);margin-top:var(--as-space-2);color:var(--as-color-text-muted);font-size:var(--as-text-sm);flex-wrap:wrap;align-items:center}
+.chip{display:inline-flex;gap:var(--as-space-1);align-items:center;padding:.1rem var(--as-space-2);border-radius:var(--as-radius-pill);background:var(--as-color-accent-soft);color:var(--as-color-accent-deep);font-size:var(--as-text-sm)}
+.chip.ok{background:var(--as-color-ok-bg);color:var(--as-color-ok-strong)}.chip.warn{background:var(--as-color-warn-bg);color:var(--as-color-warn)}.chip.info{background:var(--as-color-info-bg);color:var(--as-color-info)}.chip.neu{background:var(--as-color-surface-sunken);color:var(--as-color-text-secondary)}.chip.err{background:var(--as-color-danger-bg);color:var(--as-color-danger)}
+.pt{width:.5rem;height:.5rem;border-radius:50%;background:var(--as-color-ok-dot);display:inline-block}.sp{margin-inline-start:auto}
+.det{display:none}.detallado .det{display:inline-flex}
+.rail{background:var(--as-color-surface-subtle);border-right:1px solid var(--as-color-line);padding:var(--as-space-4);overflow:auto}
+.rail h2,.insp h2{font-size:var(--as-text-sm);text-transform:uppercase;letter-spacing:.04em;color:var(--as-color-text-muted);margin:0 0 var(--as-space-2)}
+.rail .res{color:var(--as-color-text-secondary);font-size:var(--as-text-sm);margin:0 0 var(--as-space-3)}
+.f{display:flex;gap:var(--as-space-2);padding:var(--as-space-2);border-radius:var(--as-radius-md);margin-bottom:var(--as-space-1)}
+.f b{width:1.25rem;height:1.25rem;border-radius:50%;border:2px solid var(--as-color-line-strong);flex:none;margin-top:.1rem;display:grid;place-items:center;font-size:.7rem;font-weight:var(--as-weight-semibold,600)}
+.f.ok b{background:var(--as-color-ok-dot);border-color:var(--as-color-ok-dot);color:var(--as-color-surface)}.f.ahora{background:var(--as-color-accent-soft)}.f.ahora b{border-color:var(--as-color-accent)}
+.f.espera{background:var(--as-color-warn-bg)}.f.espera b{border-color:var(--as-color-warn-dot)}.f.fuera{opacity:.6}.f.fuera b{border-style:dashed}
+.f small{display:block;color:var(--as-color-text-muted)}.f .chip{margin-top:.15rem}
+.nota{font-size:var(--as-text-sm);color:var(--as-color-text-muted);margin:var(--as-space-3) 0 0}
+.chat{display:flex;flex-direction:column;min-width:0;padding:var(--as-space-4) var(--as-space-5);overflow:auto}
+.msgs{flex:1;display:flex;flex-direction:column;gap:var(--as-space-3);max-width:46rem;width:100%;margin:0 auto}
+.u{align-self:flex-end;background:var(--as-color-accent);color:var(--as-color-on-accent);padding:var(--as-space-2) var(--as-space-4);border-radius:var(--as-radius-lg)}
+.a{background:var(--as-color-surface);border:1px solid var(--as-color-line);border-radius:var(--as-radius-lg);padding:var(--as-space-3) var(--as-space-4);box-shadow:var(--as-shadow-card)}
+.card{display:flex;gap:var(--as-space-2);align-items:center;color:var(--as-color-text-muted);font-size:var(--as-text-sm);padding-inline:var(--as-space-2)}
+.card code{display:none;font-family:var(--as-font-mono)}.detallado .card code{display:inline}.detallado .card .llano{display:none}
+.diff{display:none;font-family:var(--as-font-mono);font-size:var(--as-text-sm);background:var(--as-color-surface-sunken);border-radius:var(--as-radius-md);padding:var(--as-space-2)}.detallado .diff{display:block}
+.perm,.preg{border:1px solid var(--as-color-warn-dot);background:var(--as-color-warn-bg);border-radius:var(--as-radius-lg);padding:var(--as-space-3) var(--as-space-4)}
+.preg{border-color:var(--as-color-accent-line);background:var(--as-color-accent-soft)}.preg .op{display:flex;gap:var(--as-space-2);flex-wrap:wrap;margin-top:var(--as-space-2)}
+.comp{max-width:46rem;width:100%;margin:var(--as-space-3) auto 0;background:var(--as-color-surface);border:1px solid var(--as-color-line-strong);border-radius:var(--as-radius-lg);padding:var(--as-space-3)}
+.comp p{margin:0 0 var(--as-space-2);color:var(--as-color-text-muted)}.comp .fila{display:flex;gap:var(--as-space-2);align-items:center}
+.insp{background:var(--as-color-surface);border-left:1px solid var(--as-color-line);padding:var(--as-space-4);display:none;overflow:auto}.insp-on .insp{display:block}
+.tabs{display:flex;flex-wrap:wrap;gap:var(--as-space-1);margin-bottom:var(--as-space-3)}.tabs button{min-height:0;padding:.1rem var(--as-space-2);border-radius:var(--as-radius-pill);background:var(--as-color-surface-sunken);border-color:transparent;font-size:var(--as-text-sm)}
+.tabs button[aria-pressed=true]{background:var(--as-color-accent);color:var(--as-color-on-accent)}
+.insp ul{list-style:none;padding:0;margin:0;font-size:var(--as-text-sm)}.insp li{padding:var(--as-space-2) 0;border-bottom:1px solid var(--as-color-line)}.mono{font-family:var(--as-font-mono)}
+.pane{display:none}.pane.on{display:block}
+.dfl{font-family:var(--as-font-mono);font-size:var(--as-text-sm);background:var(--as-color-surface-sunken);border-radius:var(--as-radius-md);padding:var(--as-space-2)}.dfl .mas{color:var(--as-color-ok-strong)}.dfl .menos{color:var(--as-color-danger)}
+.aviso{max-width:46rem;margin:0 auto var(--as-space-3);width:100%;background:var(--as-color-info-bg);color:var(--as-color-info);border-radius:var(--as-radius-md);padding:var(--as-space-2) var(--as-space-3)}
+.panel{background:var(--as-color-surface);border:1px solid var(--as-color-line);border-radius:var(--as-radius-lg);padding:var(--as-space-4);box-shadow:var(--as-shadow-card);margin-bottom:var(--as-space-3)}
+.panel h3{margin:0 0 var(--as-space-2);font-size:var(--as-text-lg)}.panel p{margin:0 0 var(--as-space-2);color:var(--as-color-text-secondary)}
+.fila2{display:flex;gap:var(--as-space-2);align-items:center;flex-wrap:wrap}
+.pasos{display:flex;gap:var(--as-space-1);list-style:none;padding:0;margin:var(--as-space-2) 0 0;flex-wrap:wrap}.pasos li{padding:.15rem var(--as-space-2);border-radius:var(--as-radius-pill);background:var(--as-color-surface-sunken);font-size:var(--as-text-sm);color:var(--as-color-text-secondary)}.pasos li.hecho{background:var(--as-color-ok-bg);color:var(--as-color-ok-strong)}.pasos li.ahora{background:var(--as-color-accent-soft);color:var(--as-color-accent-deep);font-weight:var(--as-weight-semibold,600)}
+.grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:var(--as-space-3)}.grid4 .panel{margin:0}.grid4 .panel.sel{border-color:var(--as-color-accent);outline:2px solid var(--as-color-accent-line)}
+.cen{max-width:50rem;width:100%;margin:0 auto}
+.vista{display:none}.vista.on{display:contents}
+.ic{vertical-align:-3px;flex:none}
+@media (max-width:900px){.app,.app.insp-on{display:flex;flex-direction:column;height:auto}.marca,.insp{display:none!important}.rail{border-right:0;border-bottom:1px solid var(--as-color-line)}.chat{padding:var(--as-space-3)}.r2 .det{display:none}}
+</style></head>
+<body>
+<div class="maq" role="navigation" aria-label="Pantallas de la maqueta"><b>Maqueta rev. 6 · borrador sin aprobar</b>
+ <button data-v="chat">1 · Chat Calmo</button><button data-v="detallado">2 · Chat Detallado + inspector</button><button data-v="fundacion">3 · Fundación en chat</button><button data-v="desarrollo">4 · Fundación completada y desarrollo</button><button data-v="politica">5 · Política visual</button>
+ <span class="sp"></span><button id="tema" aria-pressed="false">Oscuro</button></div>
+<div class="app" id="app">
+<nav class="marca" aria-label="Secciones"><i class="on"></i><i></i><i></i><i></i><i></i><i></i></nav>
+
+<!-- ============ 1 y 2: CHAT ============ -->
+<div class="vista" data-v="chat detallado">
+<header class="top">
+ <div class="r1"><h1>mi-clinica</h1><span class="chip ok"><span class="pt"></span>Trabajando</span><span class="chip warn">Necesita tu atención · 1</span>
+  <span class="sp"><button class="mod" data-m="calmo">Calmo</button> <button class="mod" data-m="detallado">Detallado</button></span></div>
+ <div class="r2"><span>Carpeta: C:\proyectos\mi-clinica</span><span class="chip">Chat</span><span class="chip">rama: ui-agenda</span><span class="chip det">Modelo: Sonnet</span><span class="chip det">Contexto 42 %</span><span class="chip det">23 000 tokens</span><span class="chip det neu" title="Claude informa el costo; Codex no">Costo: USD 0,31</span></div>
+</header>
+<aside class="rail" aria-label="Recorrido"><h2>Recorrido del proyecto</h2><p class="res">Fundación: 3 de 4 fases del plan listas.</p>
+ <div class="f ok"><b>✓</b><span>Base de conocimiento<small>Presente</small></span></div>
+ <div class="f ok"><b>✓</b><span>Roadmap<small>Presente</small></span></div>
+ <div class="f ahora"><b>3</b><span><strong>Diseño visual</strong><small>En curso</small></span></div>
+ <div class="f"><b>4</b><span>Instrucciones del agente<small>Falta</small></span></div>
+ <p class="nota">2 fases opcionales quedaron fuera del plan. Se pueden sumar después.</p></aside>
+<main class="chat">
+ <div class="aviso" role="status">Se omitió una parte de la respuesta del agente que no se pudo leer. La conversación sigue funcionando.</div>
+ <div class="msgs">
+  <div class="u">Armame la pantalla de turnos del consultorio.</div>
+  <div class="card"><span class="llano">Leyó el archivo de turnos</span><code>Read · src/turnos.tsx</code></div>
+  <div class="a">Listo el borrador. La pantalla muestra los turnos del día y permite marcar cada uno como atendido.</div>
+  <div class="card"><span class="llano">Va a modificar «turnos.tsx»</span><code>Edit · src/turnos.tsx</code></div>
+  <div class="diff"><span class="menos">- const dias = 5</span><br><span class="mas">+ const dias = 7</span></div>
+  <div class="perm"><strong>Necesita tu permiso</strong><br>Quiere cambiar el archivo «turnos.tsx». <button>Ver el cambio</button> <button class="pri">Permitir</button> <button>Rechazar</button></div>
+ </div>
+ <div class="comp"><p>Escribí tu mensaje · <kbd>Enter</kbd> envía · <kbd>/</kbd> comandos · arrastrá archivos acá</p>
+  <div class="fila"><span class="chip">Adjuntar</span><span class="chip">Modelo: Sonnet</span><span class="chip">Esfuerzo: Medio</span><span class="chip">Manual ▾</span><span class="sp"><button class="pri">Enviar</button></span></div></div>
+</main>
+<aside class="insp" aria-label="Inspector"><h2>Inspector</h2>
+ <div class="tabs" role="tablist"><button data-t="cambios" aria-pressed="true">Cambios</button><button data-t="todo">Todo</button><button data-t="agentes">Agentes</button><button data-t="jobs">Jobs</button><button data-t="revision">Revisión</button><button data-t="sesion">Sesión</button></div>
+ <div class="pane on" data-t="cambios"><ul class="mono"><li>M src/turnos.tsx</li><li>A src/turnos.test.tsx</li><li>M package.json</li></ul><p class="nota">Cambios que el agente hizo en esta sesión.</p></div>
+ <div class="pane" data-t="todo"><ul><li>✓ Leer el modelo de turnos</li><li><strong>● Armar la pantalla</strong></li><li>○ Escribir la prueba</li></ul><p class="nota">La lista de tareas del agente, tal como la informa.</p></div>
+ <div class="pane" data-t="agentes"><ul><li><strong>Explorar el código</strong><br><span class="chip info">En curso</span> <small>subagente · 1 min</small></li><li><strong>Revisar estilos</strong><br><span class="chip ok">Terminado</span></li></ul><p class="nota">Subagentes que lanzó el agente.</p></div>
+ <div class="pane" data-t="jobs"><ul><li><span class="mono">npm run dev</span><br><span class="chip info">En segundo plano</span></li></ul><p class="nota">Trabajos en segundo plano. Si el agente no los informa: «no informado».</p></div>
+ <div class="pane" data-t="revision"><p><strong>Revisión</strong> · rama ui-agenda contra main</p><div class="dfl"><span class="mono">src/turnos.tsx</span><br><span class="menos">- const dias = 5</span><br><span class="mas">+ const dias = 7</span><br><br><span class="mono">src/turnos.test.tsx</span> <span class="chip ok">nuevo</span></div><p class="nota">Solo lectura. Muestra el <code>git diff</code> del espacio de trabajo de la sesión.</p></div>
+ <div class="pane" data-t="sesion"><ul><li>Agente: Claude Code</li><li>Modelo: Sonnet</li><li>Contexto: 42 %</li><li>Permisos: Manual</li><li>Espacio: carpeta del proyecto</li></ul></div>
+</aside>
+</div>
+
+<!-- ============ 3: FUNDACIÓN EN CHAT ============ -->
+<div class="vista" data-v="fundacion">
+<header class="top"><div class="r1"><h1>mi-clinica · Fundación</h1><span class="chip warn">Necesita tu atención · 1</span><span class="sp"><button class="pri">Abrir en terminal</button></span></div>
+ <div class="r2"><span>Fase: Diseño visual</span><span class="chip">Chat</span><span class="chip neu">Plan aprobado el 7 dic</span></div></header>
+<aside class="rail" aria-label="Recorrido"><h2>Recorrido del proyecto</h2><p class="res">Fundación: 2 de 5 fases del plan listas.</p>
+ <div class="f ok"><b>✓</b><span>Discovery<small>Reutilizada</small></span></div>
+ <div class="f ok"><b>✓</b><span>Base de conocimiento<small>Presente</small></span></div>
+ <div class="f espera"><b>3</b><span><strong>Diseño visual</strong><small>Te hace una pregunta</small><span class="chip warn">Pregunta pendiente</span></span></div>
+ <div class="f"><b>4</b><span>Roadmap<small>Bloqueada: falta el diseño visual</small></span></div>
+ <div class="f"><b>5</b><span>Decisión de seguimiento <span class="chip neu">Obligatoria</span><small>ClickUp es opcional; se puede seguir local</small></span></div>
+ <div class="f"><b>6</b><span>Instrucciones del agente<small>Requiere roadmap</small></span></div>
+ <div class="f fuera"><b></b><span>Buscar skills<small>Fuera del plan · opcional</small></span></div>
+ <div class="f fuera"><b></b><span>Modo equipo<small>Diferida</small></span></div>
+ <p class="nota">Las fases obligatorias (base de conocimiento, roadmap, instrucciones y la decisión de seguimiento) no se pueden omitir.</p></aside>
+<main class="chat"><div class="msgs">
+  <div class="a"><strong>Plan de la fundación</strong><br>Reutilizo el discovery que ya hay, genero la base de conocimiento y el roadmap en Markdown, defino la política visual y las instrucciones. Dejo afuera: buscar skills y modo equipo.<br><small>Aprobaste este plan. Cambiarlo genera un resumen nuevo.</small></div>
+  <div class="card"><span class="llano">Revisó la carpeta del proyecto</span></div>
+  <div class="preg"><strong>Una pregunta antes de seguir</strong><br>¿Querés un sistema de diseño para este proyecto, con maquetas por cada cambio visual?
+   <div class="op"><button class="pri">Sistema y maquetas</button><button>Solo el sistema</button><button>No, desactivar</button><button>Decidir más adelante</button></div>
+   <small>Podés saltear esta fase: es opcional. Tu elección queda registrada en design-system/README.md.</small></div>
+ </div>
+ <div class="comp"><p>Escribí tu mensaje o respondé arriba</p><div class="fila"><span class="chip">Adjuntar</span><span class="chip">Modelo: Sonnet</span><span class="chip">Manual ▾</span><span class="sp"><button class="pri">Enviar</button></span></div></div></main>
+</div>
+
+<!-- ============ 4: FUNDACIÓN COMPLETADA Y DESARROLLO ============ -->
+<div class="vista" data-v="desarrollo">
+<header class="top"><div class="r1"><h1>mi-clinica · Desarrollo</h1><span class="chip ok"><span class="pt"></span>Fundación completada</span></div>
+ <div class="r2"><span>5 fases resueltas · 2 opcionales fuera del plan</span></div></header>
+<aside class="rail" aria-label="Recorrido"><h2>Recorrido del proyecto</h2>
+ <div class="panel" style="padding:var(--as-space-3)"><strong>✓ Fundación completada</strong><p style="margin:.25rem 0 0">Las 5 fases del plan están resueltas.</p></div>
+ <button style="margin-top:var(--as-space-2)">Ver las fases</button>
+ <h2 style="margin-top:var(--as-space-4)">Desarrollo</h2>
+ <p class="res">Cada trabajo se hace con ODD o con SDD. El agente lo recomienda al empezar y espera tu confirmación.</p></aside>
+<main class="chat"><div class="cen">
+ <div class="panel"><div class="fila2"><h3 style="margin:0">UI-12 · Pantalla de turnos</h3><span class="chip info">SDD</span><span class="chip neu">Confirmado</span></div>
+  <p>Cambia un contrato público y toca varios componentes.</p>
+  <ol class="pasos" aria-label="Pasos de OPSX"><li class="hecho">Explorar ✓</li><li class="hecho">Proponer ✓</li><li class="ahora">Aplicar · 3 de 7 tareas</li><li>Verificar</li><li>Archivar</li></ol>
+  <p class="nota">Estado leído de OpenSpec (<span class="mono">openspec status</span>).</p></div>
+ <div class="panel"><div class="fila2"><h3 style="margin:0">UI-13 · Corregir el cálculo de días</h3><span class="chip ok">ODD</span><span class="chip neu">Confirmado</span></div>
+  <p>Trabajo acotado, reversible y con verificación concreta.</p>
+  <div class="fila2"><span class="chip neu">Traspaso: knowledge-base/entrega/UI-13.md · hoy</span><button>Promover a SDD</button></div>
+  <p class="nota">«Promover» abre una sesión con el agente. La confirmación la das ahí; no cambia ramas ni hace commits solo.</p></div>
+ <div class="panel"><div class="fila2"><h3 style="margin:0">UI-14 · Exportar turnos a PDF</h3><span class="chip warn">Falta elegir modo</span></div>
+  <p>El agente recomienda <strong>ODD</strong>: alcance claro y cambio reversible.</p>
+  <div class="fila2"><button class="pri">Empezar con ODD</button><button>Empezar con SDD</button></div></div>
+</div></main>
+</div>
+
+<!-- ============ 5: POLÍTICA VISUAL ============ -->
+<div class="vista" data-v="politica">
+<header class="top"><div class="r1"><h1>mi-clinica · Diseño visual</h1><span class="chip ok">Sistema aprobado · revisión 4</span></div>
+ <div class="r2"><span>design-system/README.md</span></div></header>
+<aside class="rail"><h2>Recorrido del proyecto</h2><p class="res">Fundación: 5 de 5 fases del plan listas.</p></aside>
+<main class="chat"><div class="cen">
+ <p>Se elige una sola vez para todo el proyecto. Solo vos podés cambiarla.</p>
+ <div class="grid4">
+  <div class="panel sel"><h3>Sistema y maquetas</h3><p>Define el sistema visual. Cada cambio visual lleva una maqueta que revisás antes de implementar.</p><span class="chip ok">Política actual</span></div>
+  <div class="panel"><h3>Solo el sistema</h3><p>Conserva tipografía, color y componentes. No pide maqueta por cada cambio.</p></div>
+  <div class="panel"><h3>Desactivado</h3><p>No se ofrecen maquetas. La política queda registrada en design-system/README.md.</p></div>
+  <div class="panel"><h3>Decidir después</h3><p>La decisión queda pendiente. Se vuelve a preguntar en el primer cambio visual.</p></div>
+ </div>
+ <div class="panel" style="margin-top:var(--as-space-4)"><h3>Maquetas de los cambios</h3>
+  <ul style="list-style:none;padding:0;margin:0"><li class="fila2" style="padding:.4rem 0;border-bottom:1px solid var(--as-color-line)"><span>UI-12 · Pantalla de turnos</span><span class="chip ok">Aprobada · revisión 4</span><span class="chip neu">Verificada con capturas</span></li>
+  <li class="fila2" style="padding:.4rem 0"><span>UI-15 · Menú lateral</span><span class="chip warn">Pendiente de tu aprobación</span></li></ul></div>
+</div></main>
+</div>
+</div>
+<script>
+const app=document.getElementById('app'),vs=[...document.querySelectorAll('.vista')];
+function ver(v){const detallado=v==='detallado';app.classList.toggle('detallado',detallado);app.classList.toggle('insp-on',detallado);
+ vs.forEach(s=>s.classList.toggle('on',s.dataset.v.split(' ').includes(v)));
+ document.querySelectorAll('.maq [data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+ document.querySelectorAll('.mod').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.m==='detallado')===detallado));location.hash=v+(document.documentElement.dataset.tema==='oscuro'?'+oscuro':'')}
+document.querySelectorAll('.maq [data-v]').forEach(b=>b.onclick=()=>ver(b.dataset.v));
+document.querySelectorAll('.mod').forEach(b=>b.onclick=()=>ver(b.dataset.m==='detallado'?'detallado':'chat'));
+document.querySelectorAll('.tabs [data-t]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs [data-t]').forEach(x=>x.setAttribute('aria-pressed',x===b));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.dataset.t===b.dataset.t))});
+const t=document.getElementById('tema');t.onclick=()=>{const o=document.documentElement.dataset.tema==='oscuro';if(o)delete document.documentElement.dataset.tema;else document.documentElement.dataset.tema='oscuro';t.setAttribute('aria-pressed',!o)};
+const h=location.hash.slice(1);if(h.includes('oscuro')){document.documentElement.dataset.tema='oscuro';t.setAttribute('aria-pressed',true)}
+const tab=(h.match(/tab=(\w+)/)||[])[1];ver((h.split('+')[0].split('&')[0])||'chat');if(tab)document.querySelector('.tabs [data-t='+tab+']').click();
+</script></body></html>

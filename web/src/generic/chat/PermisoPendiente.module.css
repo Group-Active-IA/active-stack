@@ -1,4 +1,13 @@
-.permiso { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--as-space-3); }
+/* El pedido del agente se ve como un aviso de atención dentro de la conversación. */
+.permiso {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--as-space-3);
+  inline-size: 100%;
+  margin-block: var(--as-space-3);
+  padding: var(--as-space-3) var(--as-space-4);
+  border: 1px solid var(--as-color-warn);
+  border-radius: var(--as-radius-lg);
+  background: var(--as-color-warn-bg);
+}
 .permiso h3, .permiso p { margin: 0; }
 
 .destino,
@@ -32,3 +41,5 @@
 .despues { color: var(--as-color-ok); background: var(--as-color-ok-bg-soft); }
 .hora { color: var(--as-color-text-muted); }
 .acciones { display: flex; gap: var(--as-space-2); flex-wrap: wrap; }
+
+.opciones { list-style: none; margin: var(--as-space-2) 0; padding: 0; display: flex; flex-direction: column; gap: var(--as-space-1); }

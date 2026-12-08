@@ -1,0 +1,176 @@
+import { useEffect, useId, useRef, useState } from "react";
+import { useIdioma } from "../../i18n/idioma";
+import { Aviso, Boton, Campo } from "../../ui";
+import { EstadoDecision } from "./PermisoPendiente";
+import styles from "./PermisoPendiente.module.css";
+
+export interface OpcionPregunta { label: string; description?: string }
+export interface Pregunta { question: string; header?: string; multiSelect?: boolean; options: OpcionPregunta[] }
+
+export interface SolicitudPregunta {
+  kind: "question";
+  id: string;
+  tool: string;
+  questions: Pregunta[];
+  expiresAt: string;
+}
+
+export interface SolicitudHerramienta {
+  kind: "tool";
+  id: string;
+  tool: string;
+  input?: string;
+  expiresAt: string;
+}
+
+function useVencimiento(expiresAt: string) {
+  const vence = Date.parse(expiresAt);
+  const [vencida, setVencida] = useState(!(Number.isFinite(vence) && vence > Date.now()));
+  const consumida = useRef(false);
+  useEffect(() => {
+    if (!Number.isFinite(vence)) return;
+    const timer = setTimeout(() => { if (!consumida.current) setVencida(true); }, Math.max(0, vence - Date.now()));
+    return () => clearTimeout(timer);
+  }, [vence]);
+  return { vencida, consumida };
+}
+
+/** Pregunta del agente con opciones numeradas 1…N y una respuesta propia. Se responde; no se «aprueba». */
+export function PreguntaPendiente({solicitud, responder, rechazar}: {
+  solicitud: SolicitudPregunta;
+  responder: (id: string, respuestas: Record<string, string>) => Promise<void>;
+  rechazar: (id: string) => Promise<void>;
+}) {
+  const { t } = useIdioma();
+  const titulo = useId();
+  const { vencida, consumida } = useVencimiento(solicitud.expiresAt);
+  const [elegidas, setElegidas] = useState<Record<string, string[]>>({});
+  const [propias, setPropias] = useState<Record<string, string>>({});
+  const [enviando, setEnviando] = useState(false);
+  const [fallo, setFallo] = useState(false);
+
+  function alternar(pregunta: Pregunta, etiqueta: string) {
+    setElegidas(actual => {
+      const previas = actual[pregunta.question] ?? [];
+      const siguientes = pregunta.multiSelect
+        ? (previas.includes(etiqueta) ? previas.filter(x => x !== etiqueta) : [...previas, etiqueta])
+        : [etiqueta];
+      return {...actual, [pregunta.question]: siguientes};
+    });
+  }
+
+  function respuesta(pregunta: Pregunta): string {
+    const propia = (propias[pregunta.question] ?? "").trim();
+    return propia || (elegidas[pregunta.question] ?? []).join(", ");
+  }
+
+  const completa = solicitud.questions.every(p => respuesta(p) !== "");
+
+  async function enviar() {
+    if (consumida.current || vencida || !completa) return;
+    consumida.current = true;
+    setEnviando(true);
+    try {
+      await responder(solicitud.id, Object.fromEntries(solicitud.questions.map(p => [p.question, respuesta(p)])));
+    } catch { setFallo(true); consumida.current = false; setEnviando(false); }
+  }
+
+  async function omitir() {
+    if (consumida.current || vencida) return;
+    consumida.current = true;
+    setEnviando(true);
+    try { await rechazar(solicitud.id); } catch { setFallo(true); consumida.current = false; setEnviando(false); }
+  }
+
+  // Con una sola pregunta, las teclas 1…N eligen la opción sin salir del teclado.
+  function alTeclear(e: React.KeyboardEvent) {
+    if (solicitud.questions.length !== 1 || (e.target as HTMLElement).tagName === "INPUT" && (e.target as HTMLInputElement).type === "text") return;
+    const numero = Number(e.key);
+    const pregunta = solicitud.questions[0]!;
+    if (Number.isInteger(numero) && numero >= 1 && numero <= pregunta.options.length) {
+      e.preventDefault();
+      alternar(pregunta, pregunta.options[numero - 1]!.label);
+    }
+  }
+
+  return <section className={styles.permiso} aria-labelledby={titulo} onKeyDown={alTeclear}>
+    <h3 id={titulo}>{t("pregunta.titulo")}</h3>
+    {solicitud.questions.map(pregunta => {
+      const marcadas = elegidas[pregunta.question] ?? [];
+      return <fieldset key={pregunta.question} disabled={vencida || enviando}>
+        <legend>{pregunta.header ? <strong>{pregunta.header}: </strong> : null}{pregunta.question}</legend>
+        <ol className={styles.opciones}>
+          {pregunta.options.map((opcion, i) => <li key={opcion.label}>
+            <label>
+              <input type={pregunta.multiSelect ? "checkbox" : "radio"} name={`${titulo}-${pregunta.question}`}
+                checked={marcadas.includes(opcion.label)} onChange={() => alternar(pregunta, opcion.label)} />
+              {" "}<span aria-hidden="true">{i + 1}. </span><strong>{opcion.label}</strong>
+              {opcion.description && <span> — {opcion.description}</span>}
+            </label>
+          </li>)}
+        </ol>
+        <Campo aria-label={t("pregunta.otra", pregunta.question)} placeholder={t("pregunta.otraPlaceholder")} maxLength={500}
+          value={propias[pregunta.question] ?? ""} onChange={e => setPropias(actual => ({...actual, [pregunta.question]: e.target.value}))} />
+      </fieldset>;
+    })}
+    {solicitud.questions.length === 1 && <p className={styles.hora}>{t("pregunta.teclas", String(solicitud.questions[0]!.options.length))}</p>}
+    {vencida && <EstadoDecision resultado={{reason: "expired", decision: "deny"}} />}
+    {fallo && <Aviso tono="error">{t("pregunta.error")}</Aviso>}
+    <div className={styles.acciones}>
+      <Boton variante="primario" disabled={vencida || enviando || !completa} onClick={() => void enviar()}>{t("pregunta.responder")}</Boton>
+      <Boton disabled={vencida || enviando} onClick={() => void omitir()}>{t("pregunta.omitir")}</Boton>
+    </div>
+  </section>;
+}
+
+/** Herramienta de otro programa (MCP) que el agente quiere usar: se muestra con sus parámetros antes de dejarla actuar. */
+export function HerramientaPendiente({solicitud, decidir}: {
+  solicitud: SolicitudHerramienta;
+  decidir: (id: string, decision: "allow" | "deny") => Promise<void>;
+}) {
+  const { t } = useIdioma();
+  const titulo = useId();
+  const { vencida, consumida } = useVencimiento(solicitud.expiresAt);
+  const [enviando, setEnviando] = useState(false);
+  const [fallo, setFallo] = useState(false);
+
+  async function resolver(decision: "allow" | "deny") {
+    if (consumida.current || vencida) return;
+    consumida.current = true;
+    setEnviando(true);
+    try { await decidir(solicitud.id, decision); } catch { setFallo(true); }
+  }
+
+  const clase = solicitud.tool === "Bash" ? "comando" : solicitud.tool === "Task" ? "subagente" : "mcp";
+  let parametros = solicitud.input ?? "";
+  let descripcion = "";
+  try {
+    if (parametros) {
+      const datos = JSON.parse(parametros) as Record<string, unknown>;
+      // Para un comando se muestra el comando mismo, que es lo que la persona tiene que revisar.
+      if (clase === "comando" && typeof datos.command === "string") {
+        parametros = datos.command;
+        if (typeof datos.description === "string") descripcion = datos.description;
+      } else if (clase === "subagente" && typeof datos.prompt === "string") {
+        parametros = datos.prompt;
+        if (typeof datos.description === "string") descripcion = datos.description;
+      } else parametros = JSON.stringify(datos, null, 2);
+    }
+  } catch { /* se muestra tal cual */ }
+  return <section className={styles.permiso} aria-labelledby={titulo}>
+    <h3 id={titulo}>{t(`herramienta.titulo.${clase}`)}</h3>
+    {clase === "mcp" && <p className={styles.destino}><code>{solicitud.tool}</code></p>}
+    {descripcion && <p>{descripcion}</p>}
+    <figure className={styles.cambio}>
+      <figcaption>{t(`herramienta.parametros.${clase}`)}</figcaption>
+      <pre className={styles.diff} tabIndex={0}>{parametros || t("herramienta.sinParametros")}</pre>
+    </figure>
+    <p>{t(`herramienta.informativo.${clase}`)}</p>
+    {vencida && <EstadoDecision resultado={{reason: "expired", decision: "deny"}} />}
+    {fallo && <EstadoDecision resultado={{reason: "deliveryFailed"}} />}
+    <div className={styles.acciones}>
+      <Boton variante="primario" disabled={vencida || enviando} onClick={() => void resolver("allow")}>{t("permiso.aprobar")}</Boton>
+      <Boton disabled={vencida || enviando} onClick={() => void resolver("deny")}>{t("permiso.rechazar")}</Boton>
+    </div>
+  </section>;
+}

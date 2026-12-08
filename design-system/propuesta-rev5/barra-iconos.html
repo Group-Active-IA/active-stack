@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Propuesta · Barra lateral de íconos (borrador, sin aprobar)</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../tokens-oscuro.css">
+<style>
+*{box-sizing:border-box}body{margin:0;font:var(--as-text-md)/1.5 var(--as-font-sans);background:var(--as-color-bg);color:var(--as-color-text)}
+.app{display:grid;grid-template-columns:auto 1fr;height:100vh}
+.lado{--ancho:3.75rem;width:var(--ancho);background:var(--as-color-side-bg);color:var(--as-color-side-text,#e7e9f1);display:flex;flex-direction:column;gap:var(--as-space-1);padding:var(--as-space-3) var(--as-space-2);transition:width .18s ease;overflow:visible;position:relative;z-index:2}
+.lado.abierta{--ancho:13.5rem}
+@media (prefers-reduced-motion:reduce){.lado{transition:none}}
+.cab{display:flex;align-items:center;gap:var(--as-space-2);min-height:2.5rem;padding-inline:.35rem}
+.logo{width:2rem;height:2rem;border-radius:var(--as-radius-md);background:var(--as-color-accent);color:var(--as-color-on-accent);display:grid;place-items:center;font-weight:700;font-size:var(--as-text-sm);flex:none}
+.nombre{display:none;line-height:1.2}.nombre small{display:block;opacity:.7}.abierta .nombre{display:block}
+.sec{margin:var(--as-space-3) 0 var(--as-space-1);padding-inline:.6rem;font-size:var(--as-text-sm);opacity:.65;white-space:nowrap;overflow:hidden;height:1.25rem}
+.lado:not(.abierta) .sec{height:1px;background:rgba(255,255,255,.14);margin:var(--as-space-2) .6rem;padding:0;font-size:0}
+.it{position:relative;display:flex;align-items:center;gap:var(--as-space-3);min-height:2.5rem;padding-inline:.6rem;border-radius:var(--as-radius-md);color:inherit;text-decoration:none;white-space:nowrap}
+.it:hover{background:var(--as-color-side-raised)}.it.on{background:var(--as-color-side-raised);box-shadow:inset 3px 0 0 var(--as-color-accent-bright)}
+.it:focus-visible,.alt:focus-visible{outline:2px solid var(--as-color-accent-bright);outline-offset:2px}
+.ic{flex:none}.tx{display:none}.abierta .tx{display:inline}
+.tip{position:absolute;left:calc(100% + .5rem);top:50%;transform:translateY(-50%);background:var(--as-color-text);color:var(--as-color-bg);padding:.2rem .6rem;border-radius:var(--as-radius-md);font-size:var(--as-text-sm);opacity:0;pointer-events:none;box-shadow:var(--as-shadow-card)}
+.lado:not(.abierta) .it:hover .tip,.lado:not(.abierta) .it:focus-visible .tip{opacity:1}
+.pie{margin-top:auto;display:flex;flex-direction:column;gap:var(--as-space-1)}
+.alt{display:flex;align-items:center;gap:var(--as-space-3);min-height:2.5rem;padding-inline:.6rem;border:0;background:transparent;color:inherit;font:inherit;border-radius:var(--as-radius-md);cursor:pointer;text-align:left}
+.alt:hover{background:var(--as-color-side-raised)}
+.est{display:flex;align-items:center;gap:var(--as-space-2);padding:.4rem .75rem;font-size:var(--as-text-sm);opacity:.8;white-space:nowrap;overflow:hidden}
+.est i{width:.5rem;height:.5rem;border-radius:50%;background:var(--as-color-ok-dot);flex:none}.est span{display:none}.abierta .est span{display:inline}
+main{padding:var(--as-space-5);min-width:0}h1{margin:0 0 var(--as-space-1)}
+.nota{max-width:44rem;color:var(--as-color-text-secondary)}
+.tarjetas{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--as-space-3);margin-top:var(--as-space-4)}
+.tarjeta{background:var(--as-color-surface);border:1px solid var(--as-color-line);border-radius:var(--as-radius-lg);padding:var(--as-space-4);box-shadow:var(--as-shadow-card)}
+.mov{display:none}
+@media (max-width:48rem){.lado{--ancho:3.25rem}.tarjetas{grid-template-columns:1fr}main{padding:var(--as-space-3)}}
+</style></head>
+<body>
+<div class="app">
+<nav class="lado" id="lado" aria-label="Secciones">
+ <div class="cab"><span class="logo" aria-hidden="true">AS</span><span class="nombre"><strong>Active Stack</strong><small>Panel local</small></span></div>
+ <div class="sec">General</div>
+ <a href="#" class="it" ><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="tx">Proyectos</span><span class="tip" role="tooltip">Proyectos</span></a>
+ <a href="#" class="it" ><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span class="tx">Catálogo</span><span class="tip" role="tooltip">Catálogo</span></a>
+ <a href="#" class="it" ><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H4zM12 16v4M8 20h8"/></svg><span class="tx">Esta máquina</span><span class="tip" role="tooltip">Esta máquina</span></a>
+ <div class="sec">pepe</div>
+ <a href="#" class="it" ><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg><span class="tx">Resumen</span><span class="tip" role="tooltip">Resumen</span></a>
+ <a href="#" class="it" ><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg><span class="tx">Trabajo</span><span class="tip" role="tooltip">Trabajo</span></a>
+ <a href="#" class="it on" aria-current="page"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span class="tx">Sesiones</span><span class="tip" role="tooltip">Sesiones</span></a>
+ <a href="#" class="it" ><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></svg><span class="tx">Fundación</span><span class="tip" role="tooltip">Fundación</span></a>
+ <a href="#" class="it" ><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg><span class="tx">Arneses</span><span class="tip" role="tooltip">Arneses</span></a>
+ <a href="#" class="it" ><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></svg><span class="tx">Documentos</span><span class="tip" role="tooltip">Documentos</span></a>
+ <div class="pie">
+  <a href="#" class="it"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg><span class="tx">Preferencias</span><span class="tip" role="tooltip">Preferencias</span></a>
+  <button class="alt" id="alt" type="button" aria-expanded="false" aria-controls="lado"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4zM9 5v14"/></svg><span class="tx">Contraer barra</span></button>
+  <div class="est"><i></i><span>Solo en esta máquina</span></div>
+ </div>
+</nav>
+<main>
+ <h1>Sesiones</h1>
+ <p class="nota">Borrador. La barra se muestra <strong>plegada</strong> (solo íconos, con el nombre al pasar el mouse o enfocar con el teclado) y <strong>abierta</strong> (ícono y texto). El botón de abajo la alterna y la elección se recuerda. Con teclado: Tab recorre los íconos y cada uno muestra su nombre.</p>
+ <div class="tarjetas"><div class="tarjeta">Contenido de la pantalla</div><div class="tarjeta">Contenido de la pantalla</div><div class="tarjeta">Contenido de la pantalla</div></div>
+</main>
+</div>
+<script>
+const lado=document.getElementById('lado'),alt=document.getElementById('alt');
+function poner(a){lado.classList.toggle('abierta',a);alt.setAttribute('aria-expanded',String(a));alt.querySelector('.tx').textContent=a?'Contraer barra':'Expandir barra'}
+alt.addEventListener('click',()=>poner(!lado.classList.contains('abierta')));
+const q=new URLSearchParams(location.search);if(q.get('tema')==='oscuro')document.documentElement.dataset.tema='oscuro';poner(q.get('abierta')==='1');
+</script>
+</body></html>

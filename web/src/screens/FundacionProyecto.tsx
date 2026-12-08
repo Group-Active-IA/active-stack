@@ -4,8 +4,10 @@ import { esClaveTexto, useIdioma } from "../i18n/idioma";
 import { Aviso, Boton, Campo, EnlaceAccion, EstadoCarga, Insignia } from "../ui";
 import { rutaProyecto } from "../shell/rutas";
 import { IdentidadProyecto } from "./IdentidadProyecto";
+import { PoliticaVisual } from "./PoliticaVisual";
 import type { Proyecto } from "./proyectosApi";
-import type { SesionTerminal, TamanoTerminal } from "./terminalApi";
+import { chatAPI, ErrorInicioChat, type PerfilChat } from "../agents/chatApi";
+import { terminalAPI, type SesionTerminal, type TamanoTerminal } from "./terminalApi";
 import { medirTerminal, TerminalMedicion } from "./TerminalViewport";
 import estilos from "./FundacionProyecto.module.css";
 
@@ -26,6 +28,7 @@ interface Fase {
   drift?: boolean;
   unrecorded?: boolean;
   requestable?: boolean;
+  planned?: boolean;
 }
 interface Cliente { id: string; name: string; launchable: boolean }
 interface Fundacion {
@@ -77,6 +80,8 @@ export function FundacionProyecto({ proyecto, enviar = fetch }: { proyecto: Proy
   const [error, guardarError] = useState(false);
   const [copia, guardarCopia] = useState<"ok" | "error">();
   const [faseOcupada, guardarFaseOcupada] = useState("");
+  const [perfilesChat, guardarPerfilesChat] = useState<Record<string, PerfilChat>>({});
+  const [falloChat, guardarFalloChat] = useState<string>();
   const [intento, reintentar] = useState(0);
   const modal = useRef<HTMLDialogElement>(null);
   const medida = useRef<HTMLDivElement>(null);
@@ -84,6 +89,15 @@ export function FundacionProyecto({ proyecto, enviar = fetch }: { proyecto: Proy
   const [pedidas, guardarPedidas] = useState<Record<string, string>>(() => {
     try { return JSON.parse(sessionStorage.getItem(claveRecordatorio) ?? "{}") as Record<string, string>; } catch { return {}; }
   });
+
+  useEffect(() => {
+    const control = new AbortController();
+    void terminalAPI.listar(project, control.signal).then(
+      datos => { if (!control.signal.aborted) guardarPerfilesChat(datos.chatDrivers ?? {}); },
+      () => { /* sin chat disponible: queda la terminal */ },
+    );
+    return () => control.abort();
+  }, [project]);
 
   const releer = useCallback(() => reintentar(n => n + 1), []);
   useEffect(() => {
@@ -135,6 +149,27 @@ export function FundacionProyecto({ proyecto, enviar = fetch }: { proyecto: Proy
     }
   }
 
+  async function abrirEnChat() {
+    if (!pedido || ocupado || !agente) return;
+    guardarOcupado(true);
+    guardarFalloChat(undefined);
+    try {
+      const { id } = await chatAPI.iniciar(project, agente, "current", false);
+      sessionStorage.setItem(`active-stack.chat-inicial.${project}`, JSON.stringify({ id, texto: pedido.command }));
+      const siguientes = { ...pedidas, [fase]: id };
+      guardarPedidas(siguientes);
+      sessionStorage.setItem(claveRecordatorio, JSON.stringify(siguientes));
+      modal.current?.close();
+      window.location.hash = "#/" + rutaProyecto(project, "sesiones") + "?chat=" + encodeURIComponent(id);
+    } catch (e) {
+      const razon = e instanceof ErrorInicioChat ? e.razon : "agent_start";
+      const clave = `sesiones.causasChat.${razon}`;
+      guardarFalloChat(esClaveTexto(clave) ? t(clave) : t("sesiones.causasChat.agent_start"));
+    } finally {
+      guardarOcupado(false);
+    }
+  }
+
   async function copiar() {
     if (!pedido) return;
     try {
@@ -156,9 +191,9 @@ export function FundacionProyecto({ proyecto, enviar = fetch }: { proyecto: Proy
   }
   function tono(item: Fase) {
     switch (item.display) {
-      case "present": return "ok";
+      case "present": case "reused": return "ok";
       case "failed": return "error";
-      case "blocked": case "unsupported": return "atencion";
+      case "blocked": case "unsupported": case "waiting": return "atencion";
       case "in_progress": return "info";
       default: return "neutro";
     }
@@ -166,7 +201,7 @@ export function FundacionProyecto({ proyecto, enviar = fetch }: { proyecto: Proy
   function textoAccion(item: Fase) {
     if (item.display === "in_progress") return t("fundacion.retomar");
     if (item.display === "failed") return t("fundacion.reintentar");
-    if (item.display === "skipped") return t("fundacion.pedirIgual");
+    if (item.display === "skipped" || item.display === "deferred") return t("fundacion.pedirIgual");
     return t("fundacion.pedir");
   }
   function descripcion(item: Fase) {
@@ -228,6 +263,7 @@ export function FundacionProyecto({ proyecto, enviar = fetch }: { proyecto: Proy
       <span className={estilos.secundario}>{t("fundacion.opcionales", String(progreso.optionalPresent), String(progreso.optionalTotal))}</span>
     </div>}
     {error && <Aviso tono="error">{t("fundacion.error")}</Aviso>}
+    {!sinFundacion && <p className={estilos.secundario}>{t("fundacion.notaCentrales")}</p>}
     <ol className={`${estilos.fases} ${sinFundacion ? estilos.gris : ""}`}>
       {datos.phases.map((item, indice) => {
         const desc = descripcion(item);
@@ -238,7 +274,8 @@ export function FundacionProyecto({ proyecto, enviar = fetch }: { proyecto: Proy
           <div className={estilos.fila}>
             <h3 id={`fase-${item.id}`}><span className={estilos.numero} aria-hidden="true">{indice + 1}</span>{nombre(item.id)}</h3>
             <div className={estilos.insignias}>
-              <span className={estilos.secundario}>{item.required ? t("fundacion.requerida") : t("fundacion.opcional")}</span>
+              <span className={estilos.secundario}>{item.required ? t(item.id === "task-management" ? "fundacion.decisionObligatoria" : "fundacion.requerida") : t("fundacion.opcional")}</span>
+              {item.planned === false && <span className={estilos.secundario}>{t("fundacion.fueraDelPlan")}</span>}
               <Insignia tono={tono(item)}>{estado(item)}</Insignia>
             </div>
           </div>
@@ -275,6 +312,7 @@ export function FundacionProyecto({ proyecto, enviar = fetch }: { proyecto: Proy
         </section></li>;
       })}
     </ol>
+    {!sinFundacion && <PoliticaVisual projectId={project} />}
     <dialog ref={modal} className={estilos.dialogo} aria-labelledby="fundacion-pedido" onCancel={event => {
       if (ocupado) event.preventDefault();
     }}>
@@ -283,12 +321,15 @@ export function FundacionProyecto({ proyecto, enviar = fetch }: { proyecto: Proy
       <p>{nombre(fase)}</p>
       <p className={estilos.comando}><code>{pedido?.command}</code></p>
       <p className={estilos.secundario}>{t("fundacion.sinEscribir")}</p>
+      {pedido?.launchable && perfilesChat[agente]?.chat && <p className={estilos.secundario}>{t("fundacion.chatDetalle")}</p>}
       {pedido && !pedido.launchable && <p>{t("fundacion.copyOnly")}</p>}
+      {falloChat && <Aviso tono="error">{falloChat}</Aviso>}
       {copia && <Aviso tono={copia}>{copia === "ok" ? t("fundacion.copiado") : t("fundacion.errorCopia")}</Aviso>}
       <div className={estilos.acciones}>
         <Boton onClick={() => modal.current?.close()} disabled={ocupado}>{t("accion.volver")}</Boton>
         <Boton onClick={() => void copiar()} disabled={ocupado}>{t("fundacion.copiar")}</Boton>
-        {pedido?.launchable && <Boton variante="primario" enCurso={ocupado} onClick={() => void pedir(fase, true)}>{t("fundacion.terminal")}</Boton>}
+        {pedido?.launchable && perfilesChat[agente]?.chat && <Boton variante="primario" enCurso={ocupado} onClick={() => void abrirEnChat()}>{t("fundacion.chat")}</Boton>}
+        {pedido?.launchable && <Boton variante={perfilesChat[agente]?.chat ? undefined : "primario"} enCurso={ocupado} onClick={() => void pedir(fase, true)}>{t("fundacion.terminal")}</Boton>}
       </div>
     </dialog>
     </div>

@@ -2,6 +2,26 @@
 
 Rama de trabajo de G14: `ui33-chat-layout-y-cierre-datos-UI` (y `ui32-ocultar-consola-claude-codex-UI`, `ui31-propuesta-chat-consola-UI`), derivadas de `main-UI` con G13 integrado. La fase 1 se trabajó en `ui-mejoras-UI`. Este archivo es la fuente de verdad para retomar las fases.
 
+## Punto de reanudación actual (2026-12-07, rama `ui39-contrato-eventos-UI`)
+
+La rama tiene 71 commits sobre `main-UI` (`31c0287`). El 08/12 se subió y se abrió el PR a `main-UI`; la fusión espera la aprobación de otra persona. Todo lo de abajo está commiteado.
+
+**Hecho y verificado en vivo con Claude real el 07/12:**
+- Chat rehecho según la maqueta rev. 5, inspector de siete pestañas (Cambios, Todo, Agentes, Jobs, Revisión, Sesión, Anteriores), recorrido de fases, encabezado de Detallado con modelo, tokens y costo cuando el agente los informa, entrega con el estado real de OpenSpec y política visual en Fundación.
+- «Abrir en chat» de la fundación: la prueba encontró que el primer mensaje `/active-orchestrator init` se rechazaba con 400, porque Claude informa sus comandos recién después del primer mensaje. Arreglado en `bfa305d`: se pide la lista al arrancar y el primer mensaje con «/» la espera hasta 15 s. Con el arreglo el mensaje se envía solo y aparece en el chat.
+- Revisión: muestra el `git diff` real de la carpeta de la sesión, solo lectura; sin credencial el endpoint responde 401.
+- Sin plan registrado, las fases opcionales ya no figuran «Fuera del plan» (`0a6dcc0`).
+- Catálogo, Documentos y Máquina repasados a 1440×900 contra las maquetas aprobadas: sin contradicciones. La barra lateral de íconos de la rev. 5 reemplaza el menú de texto de las maquetas viejas.
+- Pruebas: typecheck, 331 pruebas web, build y `go test` de `providers`, `server`, `session`, `drivers/claude` y `cmd/active-stack` en verde.
+
+**Falta:**
+- Ver la primera pregunta del agente en «Abrir en chat»: Claude respondió «alcanzaste tu límite de 5 horas» (se reinicia a las 18:00, hora de Argentina). Repetir después.
+- Probar con Codex y OpenCode reales, y con una fundación completa en un proyecto nuevo.
+- **Para corregir próximamente (anotado el 08/12):** una segunda sesión abre un worktree que solo trae lo que Git ya conoce; los archivos sin commitear y los ignorados (por ejemplo `.claude/settings.local.json`) no llegan, y el agente responde como si el proyecto estuviera vacío. Falta avisarlo en el panel, o copiarlos al worktree. Además: preguntas del agente en el chat de Codex y OpenCode (se implementan con una persona que tenga esos agentes), y probar el menú «/» y la configuración de Claude en otra máquina y en macOS o Linux.
+- Decisión de la persona responsable: aprobar el modo oscuro y la maqueta rev. 6; revisar el endpoint de Revisión (governance ALTO); prueba manual antes de cualquier push.
+- Coautoría: el 07/12 se reescribieron los commits de la rama para quitar la línea `Co-Authored-By` de la IA (regla de `AGENTS.md`, sección 3), con el OK de la persona responsable. El contenido quedó idéntico. Los SHA de arriba cambiaron; la rama local `backup/ui39-antes-de-reescribir` guarda la versión anterior y se puede borrar tras verificar.
+- Observaciones sin resolver: Revisión muestra el contenido de cualquier archivo seguido y modificado, también uno con secretos (la lista de Cambios solo muestra nombres); el diálogo «Pedir montar la fundación» dice «Se abrirá una terminal» aunque ofrece chat; la primera carga de Máquina tarda varios segundos.
+
 ## Objetivo
 
 Corregir la interfaz ya implementada (GUI-00 a GUI-27) según el [informe unificado](informe-unificado-ui-2026-12-02.md) (215 hallazgos de cinco auditorías, commit auditado `50998b6`) y la [auditoría de Juan Cruz](auditoria-ui-2026-12-02.md). El orden de trabajo es la sección 6.3 del informe (pasos 0 a 11). Cada paso se ejecuta como un goal.
