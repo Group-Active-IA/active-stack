@@ -285,3 +285,50 @@ it("manda solo, una vez, el mensaje inicial ya confirmado (fase de la fundación
   await vi.waitFor(() => expect(alEnviar).toHaveBeenCalledTimes(1));
   expect(fetcher.mock.calls.filter(([route]) => route.endsWith("/send"))).toHaveLength(1);
 });
+
+function chatClaude() {
+  render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+    perfil={{chat: true, approvals: true, diff: true}}
+    sesion={{kind: "chat", id: "chat", projectId: "project", agent: "claude", agentName: "Claude",
+      directory: "/project", running: true}}
+    opciones={{modelos: ["sonnet"], esfuerzos: []}}
+    onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+}
+
+it("trae a la vista el comando marcado al recorrer la lista con las flechas", async () => {
+  const mover = vi.fn();
+  Element.prototype.scrollIntoView = mover;
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({events: [], running: true, dropped: false,
+    commands: ["a", "b", "c"].map(name => ({name, kind: "command", stack: false}))})));
+  chatClaude();
+
+  const caja = await screen.findByRole("textbox", {name: "Mensaje"});
+  fireEvent.change(caja, {target: {value: "/"}});
+  await screen.findByRole("listbox");
+  mover.mockClear();
+  fireEvent.keyDown(caja, {key: "ArrowDown"});
+  expect(mover).toHaveBeenCalledWith({block: "nearest"});
+  expect(mover.mock.contexts.at(-1)).toBe(screen.getByRole("option", {selected: true}));
+  delete (Element.prototype as {scrollIntoView?: unknown}).scrollIntoView;
+});
+
+it("ofrece los modelos que informa el agente, con su nombre", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({events: [], running: true, dropped: false,
+    models: [{id: "sonnet", name: "Sonnet 5.5"}, {id: "fable", name: "Fable 5.2"}]})));
+  chatClaude();
+
+  fireEvent.click(await screen.findByRole("button", {name: /modelo/i}));
+  expect(await screen.findByText("Fable 5.2")).toBeDefined();
+  expect(screen.getByText("Sonnet 5.5")).toBeDefined();
+});
+
+it("permite cerrar el aviso de un adjunto rechazado", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({events: [], running: true, dropped: false})));
+  chatClaude();
+
+  await screen.findByRole("textbox", {name: "Mensaje"});
+  fireEvent.change(screen.getByLabelText("Elegir archivos"), {target: {files: [new File(["x"], ".env")]}});
+  const cerrar = await screen.findByRole("button", {name: "Cerrar el aviso"});
+  fireEvent.click(cerrar);
+  expect(screen.queryByRole("button", {name: "Cerrar el aviso"})).toBeNull();
+});

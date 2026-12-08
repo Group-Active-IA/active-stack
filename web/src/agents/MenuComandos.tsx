@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useIdioma } from "../i18n/idioma";
 import type { ComandoChat } from "./chatApi";
 import estilos from "./MenuComandos.module.css";
@@ -16,6 +17,8 @@ export function MenuComandos({lista, activo, alElegir, id}: {
   id: string;
 }) {
   const { t } = useIdioma();
+  // La lista tiene su propio desplazamiento: la opción marcada con las flechas se trae a la vista.
+  useEffect(() => { document.getElementById(`${id}-${activo}`)?.scrollIntoView?.({block: "nearest"}); }, [id, activo, lista.length]);
   if (!lista.length) return null;
   const grupos = [
     {titulo: t("comandos.stack"), items: lista.filter(c => c.stack)},

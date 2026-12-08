@@ -408,6 +408,7 @@ export const en: Diccionario = {
   "comandos.comando": "Command",
   "adjuntos.titulo": "Attached files",
   "adjuntos.quitar": (n: string) => `Remove ${n}`,
+  "adjuntos.cerrarAviso": "Dismiss the notice",
   "adjuntos.aviso": (n: string) => `The contents of these files are sent with your message to: ${n}.`,
   "adjuntos.elegir": "Choose files",
   "adjuntos.boton": "Attach",

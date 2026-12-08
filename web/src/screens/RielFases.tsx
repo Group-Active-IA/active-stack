@@ -16,6 +16,8 @@ const TONO: Record<string, Tono> = { present: "ok", reused: "ok", waiting: "aten
 const resuelta = (fase: Fase) => fase.display === "present" || fase.display === "reused" ||
   ((fase.display === "skipped" || fase.display === "deferred") && fase.required === false);
 
+const ESPERA_FASES = 5000;
+
 /**
  * Recorrido del proyecto, englobado en un solo bloque. Mientras la fundación se arma, muestra
  * cada fase con lo que hace; al terminarla se compacta en «Fundación completada» y deja a la vista
@@ -32,17 +34,20 @@ export function RielFases({ projectId, enviar = fetch }: { projectId: string; en
 
   useEffect(() => {
     const control = new AbortController();
-    void (async () => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    guardar(null);
+    // El agente avanza las fases mientras la persona mira el chat: se vuelve a consultar.
+    const consultar = async () => {
       try {
         const r = await fetchAPI(`/api/v1/projects/${encodeURIComponent(projectId)}/foundation`, { signal: control.signal }, enviar);
         if (!r.ok) throw Error("foundation unavailable");
         const cuerpo = await r.json() as Vista;
         if (!control.signal.aborted) guardar(cuerpo);
-      } catch {
-        if (!control.signal.aborted) guardar(null);
-      }
-    })();
-    return () => control.abort();
+      } catch { /* un fallo suelto no borra el último estado leído */ }
+      if (!control.signal.aborted) timer = setTimeout(() => void consultar(), ESPERA_FASES);
+    };
+    void consultar();
+    return () => { control.abort(); clearTimeout(timer); };
   }, [projectId, enviar]);
 
   const todas = vista?.status === "available" ? vista.phases ?? [] : [];

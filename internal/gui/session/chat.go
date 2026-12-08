@@ -14,6 +14,7 @@ import (
 	"github.com/Group-Active-IA/active-stack/internal/gui/diag"
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers/claude"
+	"github.com/Group-Active-IA/active-stack/internal/gui/preferences"
 )
 
 const (
@@ -51,6 +52,8 @@ type chat struct {
 	// readOnly refuses every edit request without showing it. Set from the chat
 	// permissions control; it only ever makes the chat stricter.
 	readOnly bool
+	// models is what the agent said it offers; empty until it reports.
+	models []drivers.ModelOption
 	// permissionMode is the agent's own mode last applied from the chat ("" = how it started).
 	permissionMode string
 	// todos and costUSD are the agent's own task list and running cost, shown in the inspector.
@@ -104,7 +107,8 @@ type chatOutput struct {
 	// ReadOnly reports the permission level the person chose in this chat.
 	ReadOnly bool `json:"readOnly"`
 	// PermissionMode is the agent's own mode last applied from the chat; empty means its starting mode.
-	PermissionMode string `json:"permissionMode,omitempty"`
+	PermissionMode string                `json:"permissionMode,omitempty"`
+	Models         []drivers.ModelOption `json:"models,omitempty"`
 	// Todos is the agent's task list; CostUSD its running cost (an estimate under a subscription).
 	Todos   []drivers.Todo `json:"todos,omitempty"`
 	CostUSD *float64       `json:"costUsd,omitempty"`
@@ -128,7 +132,20 @@ func (m *Manager) ConfigureClaudeChat() {
 			driver = claude.New(program.Bin)
 		}
 		m.AddDriver(driver)
+		go func() {
+			if models, err := claude.DiscoverModels(context.Background(), program.Bin); err == nil {
+				reportModels("claude", models)
+			}
+		}()
 	}
+}
+
+func reportModels(agent string, models []drivers.ModelOption) {
+	ids := make([]string, len(models))
+	for i, m := range models {
+		ids[i] = m.ID
+	}
+	preferences.ReportModels(agent, ids)
 }
 
 func (m *Manager) AddDriver(driver drivers.AgentDriver) {
@@ -366,7 +383,17 @@ events:
 			built := buildCommands(event.Catalog, managedSkills(c.agent))
 			c.mu.Lock()
 			c.commands = built
+			var models []drivers.ModelOption
+			if event.Catalog != nil {
+				models = event.Catalog.Models
+			}
+			if len(models) != 0 {
+				c.models = models
+			}
 			c.mu.Unlock()
+			if len(models) != 0 {
+				reportModels(c.agent, models)
+			}
 			continue
 		}
 		if event.Type == "todo.updated" || event.Type == "cost.reported" || event.Type == "background.updated" {
@@ -494,7 +521,7 @@ func (c *chat) output(after uint64) (chatOutput, error) {
 		}
 	}
 	return chatOutput{ID: c.id, Events: append([]chatEvent{}, c.events[offset:end]...),
-		Pending: c.pending, Running: c.running, Busy: c.busy, HasMore: end < uint64(len(c.events)), Dropped: dropped, Details: details, Rules: c.rules, ReadOnly: c.readOnly, PermissionMode: c.permissionMode, Todos: c.todos, CostUSD: c.costUSD, Jobs: c.jobs, Tokens: c.tokens.copy(), Commands: c.commands, Activity: c.activity(), PermissionLevels: c.permissionLevels()}, nil
+		Pending: c.pending, Running: c.running, Busy: c.busy, HasMore: end < uint64(len(c.events)), Dropped: dropped, Details: details, Rules: c.rules, ReadOnly: c.readOnly, PermissionMode: c.permissionMode, Models: c.models, Todos: c.todos, CostUSD: c.costUSD, Jobs: c.jobs, Tokens: c.tokens.copy(), Commands: c.commands, Activity: c.activity(), PermissionLevels: c.permissionLevels()}, nil
 }
 
 // haltChat ends the chat's process but keeps it listed (not running).

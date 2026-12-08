@@ -51,6 +51,7 @@
   min-height: 0;
   overflow: auto;
   scrollbar-gutter: stable;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--as-color-line-strong) transparent;
   padding: var(--as-space-2);
@@ -240,3 +241,6 @@
   border-radius: var(--as-radius-pill); background: var(--as-color-accent-soft); color: var(--as-color-accent-deep); font-size: var(--as-text-sm);
 }
 .adjuntos p { margin: var(--as-space-1) 0 0; font-size: var(--as-text-sm); color: var(--as-color-text-muted); }
+
+.rechazo { display: flex; align-items: center; gap: var(--as-space-2); }
+.rechazo > :first-child { flex: 1; min-width: 0; }

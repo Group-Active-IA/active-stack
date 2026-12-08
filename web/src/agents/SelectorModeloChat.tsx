@@ -9,12 +9,14 @@ import estilos from "./ChatAgente.module.css";
 export interface OpcionesModeloChat {modelos: string[]; esfuerzos: string[]}
 
 /** Modelo y esfuerzo del chat, junto al cuadro de texto: se elige y vale desde el próximo mensaje, sin botón aparte. */
-export function SelectorModeloChat({projectId, id, agente, detalles, opciones, bloqueado}: {
+export function SelectorModeloChat({projectId, id, agente, detalles, opciones, informados, bloqueado}: {
   projectId: string;
   id: string;
   agente: string;
   detalles?: DetallesChat;
   opciones?: OpcionesModeloChat;
+  /** Modelos que informó el propio agente, con el nombre que él muestra. */
+  informados?: {id: string; name: string}[];
   bloqueado: boolean;
 }) {
   const { t, idioma } = useIdioma();
@@ -27,7 +29,8 @@ export function SelectorModeloChat({projectId, id, agente, detalles, opciones, b
   const modeloCodex = catalogo.resultado?.modelos?.find(item => item.id === detalles?.model);
   const actualModelo = detalles?.model ? [{id: detalles.model, nombre: detalles.model}] : [];
   const actualEsfuerzo = detalles?.effort ? [detalles.effort] : [];
-  const modelos = !codex ? (opciones?.modelos ?? []).map(item => ({id: item, nombre: item}))
+  const modelos = !codex ? (informados?.length ? informados.map(item => ({id: item.id, nombre: item.name}))
+    : (opciones?.modelos ?? []).map(item => ({id: item, nombre: item})))
     : catalogo.resultado?.modelos ? catalogo.resultado.modelos.map(item => ({id: item.id, nombre: item.name})) : actualModelo;
   const esfuerzos = !codex ? (opciones?.esfuerzos ?? []) : modeloCodex ? modeloCodex.efforts.map(item => item.id) : actualEsfuerzo;
   if (modelos.length === 0 && esfuerzos.length === 0) return null;

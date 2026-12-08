@@ -406,6 +406,7 @@ export const es = {
   "comandos.comando": "Comando",
   "adjuntos.titulo": "Archivos adjuntos",
   "adjuntos.quitar": (n: string) => `Quitar ${n}`,
+  "adjuntos.cerrarAviso": "Cerrar el aviso",
   "adjuntos.aviso": (n: string) => `El contenido de estos archivos se envía junto con tu mensaje a: ${n}.`,
   "adjuntos.elegir": "Elegir archivos",
   "adjuntos.boton": "Adjuntar",
