@@ -662,7 +662,7 @@ export const en: Diccionario = {
   "fundacion.retomar": "Resume",
   "fundacion.reintentar": "Retry",
   "fundacion.pedirIgual": "Request anyway",
-  "fundacion.sinEscribir": "A terminal opens in this folder; the agent asks and requests approval. This tab writes nothing.",
+  "fundacion.sinEscribir": "The agent works in this folder, asks and requests approval. This tab writes nothing.",
   "fundacion.desc.discovery": "Research the problem, users and competitors before building the knowledge base.",
   "fundacion.req.discovery": "None.",
   "fundacion.desc.kb": "A 10-file numbered knowledge base in `knowledge-base/` that describes the project.",

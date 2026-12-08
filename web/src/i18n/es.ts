@@ -660,7 +660,7 @@ export const es = {
   "fundacion.retomar": "Retomar",
   "fundacion.reintentar": "Reintentar",
   "fundacion.pedirIgual": "Pedir igual",
-  "fundacion.sinEscribir": "Se abrirá una terminal en esta carpeta; el agente pregunta y pide aprobación. Esta pestaña no escribe nada.",
+  "fundacion.sinEscribir": "El agente trabaja en esta carpeta, pregunta y pide aprobación. Esta pestaña no escribe nada.",
   "fundacion.desc.discovery": "Investigar el problema, los usuarios y los competidores antes de armar la base de conocimiento.",
   "fundacion.req.discovery": "Ninguno.",
   "fundacion.desc.kb": "Base de conocimiento de 10 archivos numerados en `knowledge-base/` que describe el proyecto.",
