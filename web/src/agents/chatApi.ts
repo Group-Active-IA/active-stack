@@ -17,6 +17,7 @@ export interface SesionChat {
   running: boolean;
   /** Lo informa el servidor: trabajando, esperando una decisión de la persona o en reposo. */
   activity?: "working" | "blocked" | "idle";
+  turns?: number;
   branch?: string;
   isolated?: boolean;
   workItem?: UnidadTrabajo;

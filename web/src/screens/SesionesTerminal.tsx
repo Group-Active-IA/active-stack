@@ -19,6 +19,7 @@ import { ErrorCarpetaCompartida, terminalAPI, type CarpetaTrabajo, type Director
 import { SeleccionCarpeta } from "./SeleccionCarpeta";
 import { medirTerminal, TerminalMedicion, TerminalViewport } from "./TerminalViewport";
 import estilos from "./SesionesTerminal.module.css";
+import { elegirSonido, mostrarChat, sonidoActivo, useAvisos } from "../shell/avisos";
 
 type Sesion = SesionTerminal | SesionChat;
 type ClaveErrorChat = Extract<ClaveTexto, `sesiones.causasChat.${string}`>;
@@ -129,7 +130,7 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
   useLayoutEffect(() => {
     if (!restaurarFoco.current) return;
     restaurarFoco.current = false;
-    const siguiente = pestanas.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"], [data-nueva]:only-child');
+    const siguiente = pestanas.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"], [data-nueva]:first-child');
     siguiente?.focus();
   }, [lista]);
 
@@ -196,6 +197,12 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
   }, [projectId, fichaId, fichaOmitida]);
 
   const consultada = lista?.find(s => s.id === actual);
+  const avisos = useAvisos();
+  const [sonido, setSonido] = useState(sonidoActivo);
+  useEffect(() => {
+    mostrarChat(actual);
+    return () => mostrarChat("");
+  }, [actual]);
   const claveEntrega = consultada?.workItem?.id ? `${consultada.id}:${consultada.running}` : "";
   const [entrega, setEntrega] = useState<{clave: string; datos: EntregaSesion}>();
   useEffect(() => {
@@ -409,12 +416,14 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
     <div ref={pestanas} role="group" aria-label={t("sesiones.activos")} className={estilos.sesiones}>
       {lista.map((s, i) => {
         const nombre = [s.workItem?.id, s.agentName, s.kind === "chat" ? t("sesiones.chat") : undefined, s.kind !== "chat" && s.seq ? s.seq : i+1].filter(Boolean).join(" · ");
-        const estado = s.running ? (s.kind === "chat" && (s.activity === "working" || s.activity === "blocked") ? t(`sesiones.actividad.${s.activity}`) : t("sesiones.activa")) : s.kind !== "chat" && s.archived ? t("sesiones.archivada") : t("sesiones.terminada");
+        const actividad = s.kind === "chat" ? avisos.actividad.get(s.id) ?? s.activity : undefined;
+        const nuevo = avisos.sinLeer.has(s.id);
+        const estado = s.running ? (actividad === "working" || actividad === "blocked" ? t(`sesiones.actividad.${actividad}`) : t("sesiones.activa")) : s.kind !== "chat" && s.archived ? t("sesiones.archivada") : t("sesiones.terminada");
         const idEstado = `estado-sesion-${s.id}`;
         return <div className={estilos.pestana} key={s.id}>
           <Boton aria-pressed={s.id === actual} aria-label={nombre} aria-describedby={idEstado}
             disabled={ocupado} onClick={() => seleccionar(s.id)}>
-            <span>{nombre}<span id={idEstado} className={estilos.estadoSesion}>{estado}</span></span>
+            <span>{nombre}<span id={idEstado} className={estilos.estadoSesion}>{estado}{nuevo && <strong className={estilos.sinLeer}> ● {t("sesiones.sinLeer")}</strong>}</span></span>
           </Boton>
           <Boton variante="fantasma" icono={<Icono nombre="cerrar" />}
             aria-label={t(s.running ? "sesiones.detener" : "sesiones.olvidar", nombre)}
@@ -424,6 +433,10 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
       })}
       <Boton data-nueva disabled={ocupado || !soportado || !programas.length}
         onClick={() => {setFalloChat(undefined); setDesdeObjetivo(false); setModelo(""); setEsfuerzo(""); setCompartirCupo(false); setMostrando(!mostrando);}}>{t("sesiones.nueva")}</Boton>
+      <Boton variante="fantasma" tamano="sm" role="switch" aria-checked={sonido} title={t("sesiones.sonidoAyuda")}
+        onClick={() => { setSonido(!sonido); elegirSonido(!sonido); }}>
+        {t("sesiones.sonido")}: {t(sonido ? "sesiones.sonidoSi" : "sesiones.sonidoNo")}
+      </Boton>
     </div>
     {cierre && <ConfirmarCierreSesion
       titulo={t(cierre.accion === "detener" ? "sesiones.detener" : "sesiones.olvidar", cierre.nombre)}

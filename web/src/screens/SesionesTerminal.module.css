@@ -203,3 +203,4 @@
 
 /* Datos de la sesión de chat en etiquetas compactas, en una sola línea. */
 .etiquetas { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--as-space-2); }
+.sinLeer { color: var(--as-color-accent-deep); }
