@@ -300,6 +300,9 @@ func (m *machineActions) prepare(req actionRequest) (pendingAction, error) {
 	if req.Action == "rename" {
 		return m.prepareRename(req.BackupID, req.Name)
 	}
+	if req.Action == skillsAction {
+		return m.prepareSkills()
+	}
 	adapter, ok := m.agents.Get(req.Agent)
 	if !ok || len(m.cat.ForAgent(req.Agent)) == 0 {
 		return pendingAction{}, errors.New("unsupported agent")

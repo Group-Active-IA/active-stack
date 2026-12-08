@@ -8,7 +8,7 @@ export type AgenteOperacion = {
   components: { id: string; name: string }[];
 };
 
-export const operaciones = ["install", "reinstall", "uninstall", "permissions", "backup", "restore", "rename"] as const;
+export const operaciones = ["install", "reinstall", "uninstall", "permissions", "backup", "restore", "rename", "skills"] as const;
 export type Operacion = (typeof operaciones)[number];
 export const niveles = ["estricto", "balanceado", "bypass"] as const;
 export type Nivel = (typeof niveles)[number];

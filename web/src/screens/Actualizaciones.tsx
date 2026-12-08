@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { fetchAPI } from "../generic/api";
 import { useIdioma } from "../i18n/idioma";
 import { Aviso, Boton, EnlaceAccion, EstadoCarga, EstadoVacio } from "../ui";
+import { FormularioOperacion } from "./FormularioOperacion";
 import estilos from "./Actualizaciones.module.css";
 
 const endpoint = "/api/v1/machine/maintenance";
@@ -27,8 +28,10 @@ export function Actualizaciones() {
   const [confirmando, setConfirmando] = useState(false);
   const [reiniciando, setReiniciando] = useState(false);
   const [estado, setEstado] = useState<"actual" | "error" | "vencido">();
+  const [skills, setSkills] = useState(false);
   const dialogo = useRef<HTMLDialogElement>(null);
   const titulo = useId();
+  const skillsTitulo = useId();
 
   useEffect(() => {
     const controlador = new AbortController();
@@ -98,6 +101,14 @@ export function Actualizaciones() {
             {t("actualizacion.revisar")} · {oferta.version}
           </Boton>}
         </div>
+      </section>
+      <section className={estilos.tarjeta} aria-labelledby={skillsTitulo}>
+        <h2 id={skillsTitulo}>{t("actualizacion.skills.titulo")}</h2>
+        <p>{t("actualizacion.skills.ayuda")}</p>
+        {skills
+          ? <FormularioOperacion agentes={[]} backups={[]} contexto={{ accion: "skills" }}
+            actualizar={() => setReintento(n => n + 1)} cerrar={() => setSkills(false)} />
+          : <Boton onClick={() => setSkills(true)}>{t("actualizacion.skills.abrir")}</Boton>}
       </section>
       <div className={estilos.detalle}>
         <section className={estilos.tarjeta}>
