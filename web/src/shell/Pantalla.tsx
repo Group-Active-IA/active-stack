@@ -100,7 +100,7 @@ export function Pantalla({ actual, ruta, contexto }: { actual: string; ruta?: Ru
   </>;
 
   if (ruta.grupo === "proyecto") return <>
-    <header className={estilos.encabezado}>
+    <header className={estilos.encabezado + (ruta.ruta === "sesiones" ? " " + estilos.compacto : "")}>
       {proyecto && <nav aria-label={t("proyecto.migas")}>
         <ol className={estilos.migas}>
           <li><a href="#/proyectos">{t("ruta.proyectos")}</a></li>
@@ -114,7 +114,7 @@ export function Pantalla({ actual, ruta, contexto }: { actual: string; ruta?: Ru
         {proyecto && actividad.esperando > 0 && <Insignia tono="atencion">{t("proyecto.atencion", String(actividad.esperando))}</Insignia>}
         {proyecto && <span className={estilos.modo}><SelectorModo /></span>}
       </div>
-      {proyecto && <p className={estilos.carpeta + " " + identidad.carpeta}>{proyecto.path}</p>}
+      {proyecto && <p className={estilos.carpeta + " " + identidad.carpeta} title={proyecto.path}>{proyecto.path}</p>}
     </header>
     <div className={estilos.cuerpo}>
       {proyecto && (ruta.ruta === "resumen" || ruta.ruta === "sesiones") && <RielFases key={proyecto.id} projectId={proyecto.id} />}
