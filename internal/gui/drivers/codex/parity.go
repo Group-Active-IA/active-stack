@@ -121,14 +121,13 @@ func (c *conversation) parseCall(ctx context.Context, text string) (call, error)
 }
 
 // toolUsed names what the agent started, with the same labels the chat already
-// shows for other agents. Like Claude, it shows paths but not free text: a
-// command, a subagent prompt or a search may carry a token, so a command shows
-// only its program and the others show nothing.
+// shows for other agents. Commands, subagent prompts, and searches can carry
+// secrets, so their events only identify the tool.
 func toolUsed(n notification) (tool, target string, ok bool) {
 	item := n.Item
 	switch item.Type {
 	case "commandExecution":
-		tool, target = "Bash", programName(item.Command)
+		tool = "Bash"
 	case "fileChange":
 		tool = "Edit"
 		if len(item.Changes) > 0 {
@@ -153,67 +152,6 @@ func toolUsed(n notification) (tool, target string, ok bool) {
 		target = strings.ToValidUTF8(target[:maxTarget], "") + "…"
 	}
 	return tool, target, tool != "" && len(tool) <= maxTarget
-}
-
-// programName keeps the first word of a command line without its folder, for
-// example "npm" from "/usr/bin/npm test --token=…". Leading variable
-// assignments ("TOKEN=… npm test") and "env" are skipped: they may hold a
-// secret. A word that still looks like an assignment is never shown.
-func programName(command string) string {
-	rest := command
-	for {
-		var word string
-		word, rest = nextWord(rest)
-		if word == "" {
-			return ""
-		}
-		if word == "env" || isAssignment(word) {
-			continue
-		}
-		if i := strings.LastIndexAny(word, `/\`); i >= 0 {
-			word = word[i+1:]
-		}
-		if strings.Contains(word, "=") {
-			return ""
-		}
-		return word
-	}
-}
-
-// nextWord reads one shell word, joining quoted parts so a quoted folder with
-// spaces stays one word.
-func nextWord(s string) (word, rest string) {
-	s = strings.TrimLeft(s, " \t\r\n")
-	var b strings.Builder
-	for len(s) > 0 {
-		c := s[0]
-		switch {
-		case c == ' ' || c == '\t' || c == '\r' || c == '\n':
-			return b.String(), s
-		case c == '"' || c == '\'':
-			quoted, after, _ := strings.Cut(s[1:], string(c))
-			b.WriteString(quoted)
-			s = after
-		default:
-			b.WriteByte(c)
-			s = s[1:]
-		}
-	}
-	return b.String(), s
-}
-
-// isAssignment matches NAME=value, as the shell reads it before a command.
-func isAssignment(word string) bool {
-	name, _, ok := strings.Cut(word, "=")
-	if !ok || name == "" {
-		return false
-	}
-	for i, r := range name {
-		if r != '_' && !(r >= 'A' && r <= 'Z') && !(r >= 'a' && r <= 'z') && (i == 0 || !(r >= '0' && r <= '9')) {
-			return false
-		}
-	}
-	return true
 }
 
 type question struct {

@@ -85,11 +85,12 @@ func TestToolUsedHidesFreeText(t *testing.T) {
 	cases := []struct {
 		item, tool, target string
 	}{
-		{`{"type":"commandExecution","command":"/usr/bin/curl -H \"Authorization: Bearer sk-secreto\" https://x"}`, "Bash", "curl"},
-		{`{"type":"commandExecution","command":"\"C:\\Program Files\\nodejs\\npm.cmd\" test"}`, "Bash", "npm.cmd"},
-		{`{"type":"commandExecution","command":"TOKEN=sk-secreto npm test"}`, "Bash", "npm"},
-		{`{"type":"commandExecution","command":"API_KEY=abc123 /usr/bin/curl https://x"}`, "Bash", "curl"},
-		{`{"type":"commandExecution","command":"env A=1 B=\"dos palabras\" node app.js"}`, "Bash", "node"},
+		{`{"type":"commandExecution","command":"/usr/bin/curl -H \"Authorization: Bearer sk-secreto\" https://x"}`, "Bash", ""},
+		{`{"type":"commandExecution","command":"\"C:\\Program Files\\nodejs\\npm.cmd\" test"}`, "Bash", ""},
+		{`{"type":"commandExecution","command":"TOKEN=sk-secreto npm test"}`, "Bash", ""},
+		{`{"type":"commandExecution","command":"TOKEN=first\\ part npm test"}`, "Bash", ""},
+		{`{"type":"commandExecution","command":"API_KEY=abc123 /usr/bin/curl https://x"}`, "Bash", ""},
+		{`{"type":"commandExecution","command":"env A=1 B=\"dos palabras\" node app.js"}`, "Bash", ""},
 		{`{"type":"commandExecution","command":"TOKEN=sk-secreto"}`, "Bash", ""},
 		{`{"type":"commandExecution","command":"./run=sk-secreto"}`, "Bash", ""},
 		{`{"type":"collabAgentToolCall","prompt":"usa el token sk-secreto"}`, "Task", ""},

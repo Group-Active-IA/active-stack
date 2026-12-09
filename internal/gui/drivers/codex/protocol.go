@@ -166,11 +166,8 @@ type notification struct {
 		Type    string
 		Text    string
 		Changes []fileChange
-		Command string
 		Server  string
 		Tool    string
-		Query   string
-		Prompt  string
 		Path    string
 	}
 	GrantRoot  *string
