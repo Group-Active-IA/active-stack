@@ -32,6 +32,9 @@ const TRAZOS = {
   clip: "M21 12.5l-8.5 8.5a5 5 0 0 1-7-7L14 5.5a3.4 3.4 0 0 1 5 5L10.5 19a1.8 1.8 0 0 1-2.5-2.5L15.5 9",
   escudo: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z",
   chevron: "M6 9l6 6 6-6",
+  agregar: "M12 5v14M5 12h14",
+  campana: "M6 9a6 6 0 0 1 12 0c0 6 2 8 2 8H4s2-2 2-8M10 20h4",
+  campanaApagada: "M6 9a6 6 0 0 1 9-5M18 9c0 6 2 8 2 8H4M10 20h4M4 4l16 16",
   ausente: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM8 12h8",
 } as const;
 

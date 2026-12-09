@@ -412,7 +412,16 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
     setCaptura(activar);
     if (borrar) setHistorial(n => n+1);
   }} />;
+  const datosChat = seleccionada?.kind === "chat" && <ul className={estilos.etiquetas} aria-label={t("contexto.etiqueta")}>
+      <li><Insignia tono={seleccionada.running ? "ok" : "neutro"}>{seleccionada.running ? t("sesiones.activa") : t("sesiones.terminada")}</Insignia></li>
+      <li><Insignia tono="neutro">{t("contexto.rama")}: {seleccionada.branch ?? t("contexto.sinDato")}</Insignia></li>
+      <li><Insignia tono="neutro">{seleccionada.isolated ? t("contexto.espacioWorktree") : t("contexto.espacioProyecto")}</Insignia></li>
+      {seleccionada.workItem && <li><Insignia tono="info">{seleccionada.workItem.id} · {seleccionada.workItem.title}</Insignia></li>}
+      {modoSesion && <li><Insignia tono="info">{modoSesion === "foundation" ? t("panelSesion.fundacion") : modoSesion}</Insignia></li>}
+      {perfiles[seleccionada.agent]?.broadPermissions && <li><Insignia tono="atencion">{t("contexto.permisosAmplios")}</Insignia></li>}
+    </ul>;
   return <div className={estilos.pantalla}>
+    <div className={estilos.barra}>
     <div ref={pestanas} role="group" aria-label={t("sesiones.activos")} className={estilos.sesiones}>
       {lista.map((s, i) => {
         const nombre = [s.workItem?.id, s.agentName, s.kind === "chat" ? t("sesiones.chat") : undefined, s.kind !== "chat" && s.seq ? s.seq : i+1].filter(Boolean).join(" · ");
@@ -423,7 +432,13 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
         return <div className={estilos.pestana} key={s.id}>
           <Boton aria-pressed={s.id === actual} aria-label={nombre} aria-describedby={idEstado}
             disabled={ocupado} onClick={() => seleccionar(s.id)}>
-            <span>{nombre}<span id={idEstado} className={estilos.estadoSesion}>{estado}{nuevo && <strong className={estilos.sinLeer}> ● {t("sesiones.sinLeer")}</strong>}</span></span>
+            <span>
+              <span aria-hidden="true" className={`${estilos.punto} ${nuevo ? estilos.puntoNuevo : s.running ? estilos.puntoActivo : ""}`} />
+              {nombre}
+              <span id={idEstado} className={estilos.estadoSesion}>
+                {estado}{nuevo && <strong className={estilos.sinLeer}> · {t("sesiones.sinLeer")}</strong>}
+              </span>
+            </span>
           </Boton>
           <Boton variante="fantasma" icono={<Icono nombre="cerrar" />}
             aria-label={t(s.running ? "sesiones.detener" : "sesiones.olvidar", nombre)}
@@ -431,12 +446,14 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
             onClick={() => void pedirCierre(s, nombre)} />
         </div>;
       })}
-      <Boton data-nueva disabled={ocupado || !soportado || !programas.length}
-        onClick={() => {setFalloChat(undefined); setDesdeObjetivo(false); setModelo(""); setEsfuerzo(""); setCompartirCupo(false); setMostrando(!mostrando);}}>{t("sesiones.nueva")}</Boton>
-      <Boton variante="fantasma" tamano="sm" role="switch" aria-checked={sonido} title={t("sesiones.sonidoAyuda")}
-        onClick={() => { setSonido(!sonido); elegirSonido(!sonido); }}>
-        {t("sesiones.sonido")}: {t(sonido ? "sesiones.sonidoSi" : "sesiones.sonidoNo")}
-      </Boton>
+      <Boton data-nueva icono={<Icono nombre="agregar" />} aria-label={t("sesiones.nueva")} title={t("sesiones.nueva")}
+        disabled={ocupado || !soportado || !programas.length}
+        onClick={() => {setFalloChat(undefined); setDesdeObjetivo(false); setModelo(""); setEsfuerzo(""); setCompartirCupo(false); setMostrando(!mostrando);}} />
+      <Boton variante="fantasma" role="switch" aria-checked={sonido} icono={<Icono nombre={sonido ? "campana" : "campanaApagada"} />}
+        aria-label={`${t("sesiones.sonido")}: ${t(sonido ? "sesiones.sonidoSi" : "sesiones.sonidoNo")}`} title={t("sesiones.sonidoAyuda")}
+        onClick={() => { setSonido(!sonido); elegirSonido(!sonido); }} />
+    </div>
+    {datosChat}
     </div>
     {cierre && <ConfirmarCierreSesion
       titulo={t(cierre.accion === "detener" ? "sesiones.detener" : "sesiones.olvidar", cierre.nombre)}
@@ -524,14 +541,6 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
         <Boton onClick={() => {setDesdeObjetivo(false); setMostrando(false);}} disabled={ocupado}>{t("accion.cancelar")}</Boton>
       </div>
     </form>}
-    {seleccionada?.kind === "chat" && <ul className={estilos.etiquetas} aria-label={t("contexto.etiqueta")}>
-      <li><Insignia tono={seleccionada.running ? "ok" : "neutro"}>{seleccionada.running ? t("sesiones.activa") : t("sesiones.terminada")}</Insignia></li>
-      <li><Insignia tono="neutro">{t("contexto.rama")}: {seleccionada.branch ?? t("contexto.sinDato")}</Insignia></li>
-      <li><Insignia tono="neutro">{seleccionada.isolated ? t("contexto.espacioWorktree") : t("contexto.espacioProyecto")}</Insignia></li>
-      {seleccionada.workItem && <li><Insignia tono="info">{seleccionada.workItem.id} · {seleccionada.workItem.title}</Insignia></li>}
-      {modoSesion && <li><Insignia tono="info">{modoSesion === "foundation" ? t("panelSesion.fundacion") : modoSesion}</Insignia></li>}
-      {perfiles[seleccionada.agent]?.broadPermissions && <li><Insignia tono="atencion">{t("contexto.permisosAmplios")}</Insignia></li>}
-    </ul>}
     {sesionTerminal && <dl className={estilos.franja} aria-label={t("contexto.etiqueta")}>
       {contexto}
       <div><dt>{t("contexto.estado")}</dt><dd>{sesionTerminal.running ? t("sesiones.activa") : t("sesiones.terminada")}</dd></div>
