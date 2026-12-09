@@ -121,12 +121,14 @@ func (c *conversation) parseCall(ctx context.Context, text string) (call, error)
 }
 
 // toolUsed names what the agent started, with the same labels the chat already
-// shows for other agents.
+// shows for other agents. Like Claude, it shows paths but not free text: a
+// command, a subagent prompt or a search may carry a token, so a command shows
+// only its program and the others show nothing.
 func toolUsed(n notification) (tool, target string, ok bool) {
 	item := n.Item
 	switch item.Type {
 	case "commandExecution":
-		tool, target = "Bash", item.Command
+		tool, target = "Bash", programName(item.Command)
 	case "fileChange":
 		tool = "Edit"
 		if len(item.Changes) > 0 {
@@ -137,9 +139,9 @@ func toolUsed(n notification) (tool, target string, ok bool) {
 	case "dynamicToolCall":
 		tool = item.Tool
 	case "collabAgentToolCall":
-		tool, target = "Task", item.Prompt
+		tool = "Task"
 	case "webSearch":
-		tool, target = "WebSearch", item.Query
+		tool = "WebSearch"
 	case "imageView":
 		tool, target = "Read", item.Path
 	case "contextCompaction":
@@ -151,6 +153,23 @@ func toolUsed(n notification) (tool, target string, ok bool) {
 		target = strings.ToValidUTF8(target[:maxTarget], "") + "…"
 	}
 	return tool, target, tool != "" && len(tool) <= maxTarget
+}
+
+// programName keeps the first word of a command line without its folder, for
+// example "npm" from "/usr/bin/npm test --token=…".
+func programName(command string) string {
+	command = strings.TrimSpace(command)
+	var name string
+	if quote := command[:min(1, len(command))]; quote == `"` || quote == "'" {
+		// A quoted program may have spaces in its folder.
+		name, _, _ = strings.Cut(command[1:], quote)
+	} else if fields := strings.Fields(command); len(fields) > 0 {
+		name = fields[0]
+	}
+	if i := strings.LastIndexAny(name, `/\`); i >= 0 {
+		name = name[i+1:]
+	}
+	return name
 }
 
 type question struct {

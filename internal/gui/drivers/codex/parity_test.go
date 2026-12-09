@@ -80,3 +80,25 @@ func TestSecretQuestionsAreRefused(t *testing.T) {
 	}
 	<-c.send
 }
+
+func TestToolUsedHidesFreeText(t *testing.T) {
+	cases := []struct {
+		item, tool, target string
+	}{
+		{`{"type":"commandExecution","command":"/usr/bin/curl -H \"Authorization: Bearer sk-secreto\" https://x"}`, "Bash", "curl"},
+		{`{"type":"commandExecution","command":"\"C:\\Program Files\\nodejs\\npm.cmd\" test"}`, "Bash", "npm.cmd"},
+		{`{"type":"collabAgentToolCall","prompt":"usa el token sk-secreto"}`, "Task", ""},
+		{`{"type":"webSearch","query":"sk-secreto"}`, "WebSearch", ""},
+		{`{"type":"imageView","path":"docs/plano.png"}`, "Read", "docs/plano.png"},
+	}
+	for _, c := range cases {
+		var n notification
+		if err := json.Unmarshal([]byte(`{"item":`+c.item+`}`), &n); err != nil {
+			t.Fatal(err)
+		}
+		tool, target, ok := toolUsed(n)
+		if !ok || tool != c.tool || target != c.target {
+			t.Errorf("%s: %q %q %v", c.item, tool, target, ok)
+		}
+	}
+}
