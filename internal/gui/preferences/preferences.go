@@ -78,6 +78,15 @@ func Models(agent string) []string {
 	return []string{}
 }
 
+// modelsReported says whether the agent already sent its real list. Until then
+// only the stable aliases are known, so a model chosen from an earlier list
+// cannot be judged yet.
+func modelsReported(agent string) bool {
+	reported.RLock()
+	defer reported.RUnlock()
+	return len(reported.models[agent]) != 0
+}
+
 // Efforts lists the reasoning levels the official Claude CLI accepts for --effort.
 func Efforts(agent string) []string {
 	if agent == "claude" {
@@ -144,8 +153,13 @@ func (s *Store) Load() (Values, error) {
 	}
 	values := doc.Values
 	if values.Model != "" && !slices.Contains(Models(values.Agent), values.Model) {
-		// The agent no longer offers this model (its list comes from the CLI): use
-		// the agent's default instead of failing the whole settings screen.
+		if !modelsReported(values.Agent) {
+			// The real list has not arrived (or the CLI failed): keep what was
+			// saved, so saving the screen meanwhile does not lose it.
+			return values, s.validate(Values{Agent: values.Agent})
+		}
+		// The agent no longer offers this model: use its default instead of
+		// failing the whole settings screen.
 		values.Model = ""
 	}
 	return values, s.validate(values)
@@ -153,7 +167,11 @@ func (s *Store) Load() (Values, error) {
 
 func (s *Store) Save(values Values) error {
 	if err := s.validate(values); err != nil {
-		return err
+		// Saving again a model that is still waiting for the agent's list is not a change.
+		if stored, loadErr := s.Load(); loadErr != nil || stored != values {
+			return err
+		}
+		return nil
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -180,7 +198,9 @@ func (s *Store) Model(agent string) string {
 		return ""
 	}
 	values, err := s.Load()
-	if err != nil || values.Agent != agent {
+	if err != nil || values.Agent != agent || !slices.Contains(Models(agent), values.Model) {
+		// A model the agent has not confirmed yet is not passed to it: the chat
+		// starts with the default meanwhile.
 		return ""
 	}
 	return values.Model

@@ -42,7 +42,7 @@ func startPolicy(home, dir string) permissionPolicy {
 		var file permissionFile
 		if err != nil || json.Unmarshal(data, &file) != nil {
 			// An unreadable file may hold a restriction: ask for everything.
-			restrict = "manual"
+			restrict = stricterMode(restrict, "manual")
 			return
 		}
 		p := file.Permissions
@@ -58,8 +58,8 @@ func startPolicy(home, dir string) permissionPolicy {
 			policy.mode = mode
 		case trusted:
 			policy.mode = "manual"
-		case mode == "plan" || (mode == "manual" && restrict != "plan"):
-			restrict = mode
+		case mode == "plan" || mode == "manual":
+			restrict = stricterMode(restrict, mode)
 		}
 	}
 	if home != "" {
@@ -72,13 +72,27 @@ func startPolicy(home, dir string) permissionPolicy {
 	for _, path := range managedSettingsFunc() {
 		read(path, true)
 	}
-	if restrict != "" {
-		policy.mode = restrict
-	}
+	// A project file only restricts: it never turns "plan" into "manual".
+	policy.mode = stricterMode(policy.mode, restrict)
 	if bypassDisabled && policy.mode == "bypassPermissions" {
 		policy.mode = "manual"
 	}
 	return policy
+}
+
+// modeStrictness orders the modes from the one that allows least.
+var modeStrictness = []string{"plan", "manual", "acceptEdits", "auto", "bypassPermissions"}
+
+// stricterMode returns whichever of two modes allows less; an empty mode
+// imposes nothing.
+func stricterMode(a, b string) string {
+	if a == "" {
+		return b
+	}
+	if b == "" || slices.Index(modeStrictness, a) <= slices.Index(modeStrictness, b) {
+		return a
+	}
+	return b
 }
 
 func fileRule(rule string) bool {

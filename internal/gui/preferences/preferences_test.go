@@ -67,3 +67,32 @@ func TestPreferencesForgetAModelTheAgentNoLongerOffers(t *testing.T) {
 		t.Fatal("a retired model was still offered as the default")
 	}
 }
+
+func TestPreferencesKeepAModelUntilTheAgentListArrives(t *testing.T) {
+	home := t.TempDir()
+	s := New(home, []string{"claude"})
+	ReportModels("claude", []string{"claude-opus-5-5"}, nil)
+	chosen := Values{Agent: "claude", Model: "claude-opus-5-5"}
+	if err := s.Save(chosen); err != nil {
+		t.Fatal(err)
+	}
+	// A restart: only the aliases are known until the CLI answers.
+	ReportModels("claude", nil, nil)
+	t.Cleanup(func() { ReportModels("claude", nil, nil) })
+	if got, err := s.Load(); err != nil || got != chosen {
+		t.Fatalf("values = %+v, %v", got, err)
+	}
+	if err := s.Save(chosen); err != nil {
+		t.Fatalf("saving the same screen again: %v", err)
+	}
+	if s.Model("claude") != "" {
+		t.Fatal("an unconfirmed model was passed to the agent")
+	}
+	if err := s.Save(Values{Agent: "claude", Model: "claude-other"}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("an unknown new model was accepted: %v", err)
+	}
+	ReportModels("claude", []string{"claude-opus-5-5", "sonnet"}, nil)
+	if s.Model("claude") != "claude-opus-5-5" {
+		t.Fatal("the confirmed model was not used")
+	}
+}

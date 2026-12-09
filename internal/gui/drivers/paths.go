@@ -8,9 +8,9 @@ import "strings"
 var forbiddenNames = []string{".git", ".ssh", ".gnupg", ".claude", ".codex", ".opencode", ".env", ".netrc", ".npmrc", ".pypirc"}
 
 // reviewedNames configure tools or run code on their own (editor tasks, CI,
-// Git hooks, containers, MCP servers). They may change, but only after the
+// Git hooks, containers, MCP servers, agent skills, direnv). They may change, but only after the
 // person reviews the change: no permission mode approves them automatically.
-var reviewedNames = []string{".mcp.json", ".vscode", ".github", ".husky", ".devcontainer"}
+var reviewedNames = []string{".mcp.json", ".vscode", ".github", ".husky", ".githooks", ".devcontainer", ".agents", ".envrc"}
 
 // pathNames splits a relative path into its names as Windows compares them:
 // without case and without trailing dots or spaces.
