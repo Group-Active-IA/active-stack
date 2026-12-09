@@ -8,11 +8,12 @@ import estilos from "./SesionesTerminal.module.css";
 export interface CambioModelo {model?: string; effort?: string}
 
 /** Cambia el modelo o el esfuerzo de una sesión abierta. El chat lo hace en caliente; la terminal reinicia el proceso con la misma conversación. */
-export function CambiarModelo({proyecto, agente, terminal, modelos, esfuerzos, aplicar}: {
+export function CambiarModelo({proyecto, agente, terminal, modelos, nombres = {}, esfuerzos, aplicar}: {
   proyecto: string;
   agente: string;
   terminal: boolean;
   modelos: string[];
+  nombres?: Record<string, string>;
   esfuerzos: string[];
   aplicar: (cambio: CambioModelo) => Promise<void>;
 }) {
@@ -53,7 +54,7 @@ export function CambiarModelo({proyecto, agente, terminal, modelos, esfuerzos, a
         : <>
           {modelos.length > 0 && <Campo como="select" etiqueta={t("sesiones.modelo")} value={modelo} onChange={e => setModelo(e.target.value)}>
             <option value="">{t("sesiones.cambio.sin")}</option>
-            {modelos.map(opcion => <option key={opcion}>{opcion}</option>)}
+            {modelos.map(opcion => <option key={opcion} value={opcion}>{nombres[opcion] ?? opcion}</option>)}
           </Campo>}
           {esfuerzos.length > 0 && <Campo como="select" etiqueta={t("sesiones.cambio.esfuerzo")} value={esfuerzo} onChange={e => setEsfuerzo(e.target.value)}>
             <option value="">{t("sesiones.cambio.sin")}</option>

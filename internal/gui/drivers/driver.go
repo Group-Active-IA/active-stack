@@ -124,8 +124,9 @@ type Todo struct {
 // Catalog is the agent's own list of slash commands and skills. The interface
 // shows exactly this list and never adds names of its own.
 type Catalog struct {
-	Commands []string `json:"commands"`
-	Skills   []string `json:"skills"`
+	Commands []string      `json:"commands"`
+	Skills   []string      `json:"skills"`
+	Models   []ModelOption `json:"models,omitempty"`
 }
 
 type FileOperation string

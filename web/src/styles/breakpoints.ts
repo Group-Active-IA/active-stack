@@ -3,6 +3,7 @@ export const BREAKPOINTS = {
   "--as-escritorio": "(width > 48rem)",
   "--as-contenido-estrecho": "(width <= 64rem)",
   "--as-escritorio-amplio": "(width >= 80rem)",
+  "--as-bajo": "(height <= 48rem)",
 } as const;
 
 export function consultaBreakpoint(consulta: string): string | undefined {

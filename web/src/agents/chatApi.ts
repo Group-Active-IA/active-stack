@@ -67,6 +67,7 @@ interface Frame {
   rules?: ReglasChat;
   readOnly?: boolean;
   permissionMode?: string;
+  models?: {id: string; name: string}[];
   todos?: TareaChat[];
   costUsd?: number;
   jobs?: TrabajoChat[];

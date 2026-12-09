@@ -52,3 +52,7 @@
   .riel { inline-size: 100%; }
 }
 .contenido .opcional { font-style: italic; }
+
+.cabecera { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--as-space-2); }
+/* Recorrido plegado: queda solo el avance, y el chat usa el ancho. */
+.plegado { flex: none; align-self: flex-start; border: 1px solid var(--as-color-line); border-radius: var(--as-radius-lg); background: var(--as-color-surface); }

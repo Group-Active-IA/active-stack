@@ -105,3 +105,25 @@ it("la fase en curso pasa a «Pregunta pendiente» cuando un chat espera tu resp
   render(<ProveedorIdioma inicial="es"><RielFases projectId="p" enviar={enviar as unknown as typeof fetch} /></ProveedorIdioma>);
   expect(await screen.findByText("Pregunta pendiente")).toBeDefined();
 });
+
+it("vuelve a consultar las fases y refleja el avance sin recargar", async () => {
+  let display = "pending";
+  const enviar = vi.fn(async () => Response.json({status: "available", phases: [{id: "discovery", display}]}));
+  render(<ProveedorIdioma inicial="es"><RielFases projectId="p" enviar={enviar as unknown as typeof fetch} /></ProveedorIdioma>);
+  await screen.findByRole("navigation", {name: "Recorrido del proyecto"});
+  display = "present";
+  expect(await screen.findByText("Fundación completada", {}, {timeout: 8000})).toBeDefined();
+}, 12000);
+
+it("se puede ocultar con la fundación en curso y recuerda la elección", async () => {
+  const cuerpo = {status: "available", phases: [{id: "discovery", display: "present"}, {id: "kb", display: "in_progress"}]};
+  montar(cuerpo);
+  fireEvent.click(await screen.findByRole("button", {name: "Ocultar"}));
+  expect(screen.getByRole("button", {name: "Mostrar el recorrido"}).textContent).toBe("1/2");
+  expect(screen.queryByRole("listitem")).toBeNull();
+
+  cleanup();
+  montar(cuerpo);
+  fireEvent.click(await screen.findByRole("button", {name: "Mostrar el recorrido"}));
+  expect(screen.getAllByRole("listitem")).toHaveLength(2);
+});

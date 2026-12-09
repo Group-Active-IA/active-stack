@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -43,11 +44,47 @@ func New(home string, agents []string) *Store {
 	return &Store{home: home, agents: slices.Clone(agents)}
 }
 
+var reported = struct {
+	sync.RWMutex
+	models map[string][]string
+	names  map[string]map[string]string
+}{models: map[string][]string{}, names: map[string]map[string]string{}}
+
+// ReportModels records the models an installed agent says it offers.
+func ReportModels(agent string, models []string, names map[string]string) {
+	reported.Lock()
+	defer reported.Unlock()
+	reported.models[agent] = slices.Clone(models)
+	reported.names[agent] = maps.Clone(names)
+}
+
+// ModelNames maps each reported model to the name the agent shows for it.
+func ModelNames(agent string) map[string]string {
+	reported.RLock()
+	defer reported.RUnlock()
+	return maps.Clone(reported.names[agent])
+}
+
+// Models lists what the agent reported; before it does, the CLI's stable aliases.
 func Models(agent string) []string {
+	reported.RLock()
+	defer reported.RUnlock()
+	if models := reported.models[agent]; len(models) != 0 {
+		return slices.Clone(models)
+	}
 	if agent == "claude" {
 		return config.ClaudeModelAliases()
 	}
 	return []string{}
+}
+
+// modelsReported says whether the agent already sent its real list. Until then
+// only the stable aliases are known, so a model chosen from an earlier list
+// cannot be judged yet.
+func modelsReported(agent string) bool {
+	reported.RLock()
+	defer reported.RUnlock()
+	return len(reported.models[agent]) != 0
 }
 
 // Efforts lists the reasoning levels the official Claude CLI accepts for --effort.
@@ -114,12 +151,27 @@ func (s *Store) Load() (Values, error) {
 	if len(raw) > maxSize || dec.Decode(&doc) != nil || dec.Decode(new(any)) != io.EOF || doc.Version != 1 {
 		return Values{}, ErrInvalid
 	}
-	return doc.Values, s.validate(doc.Values)
+	values := doc.Values
+	if values.Model != "" && !slices.Contains(Models(values.Agent), values.Model) {
+		if !modelsReported(values.Agent) {
+			// The real list has not arrived (or the CLI failed): keep what was
+			// saved, so saving the screen meanwhile does not lose it.
+			return values, s.validate(Values{Agent: values.Agent})
+		}
+		// The agent no longer offers this model: use its default instead of
+		// failing the whole settings screen.
+		values.Model = ""
+	}
+	return values, s.validate(values)
 }
 
 func (s *Store) Save(values Values) error {
 	if err := s.validate(values); err != nil {
-		return err
+		// Saving again a model that is still waiting for the agent's list is not a change.
+		if stored, loadErr := s.Load(); loadErr != nil || stored != values {
+			return err
+		}
+		return nil
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -146,7 +198,9 @@ func (s *Store) Model(agent string) string {
 		return ""
 	}
 	values, err := s.Load()
-	if err != nil || values.Agent != agent {
+	if err != nil || values.Agent != agent || !slices.Contains(Models(agent), values.Model) {
+		// A model the agent has not confirmed yet is not passed to it: the chat
+		// starts with the default meanwhile.
 		return ""
 	}
 	return values.Model

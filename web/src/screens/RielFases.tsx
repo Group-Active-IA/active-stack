@@ -16,6 +16,10 @@ const TONO: Record<string, Tono> = { present: "ok", reused: "ok", waiting: "aten
 const resuelta = (fase: Fase) => fase.display === "present" || fase.display === "reused" ||
   ((fase.display === "skipped" || fase.display === "deferred") && fase.required === false);
 
+const ESPERA_FASES = 5000;
+const CLAVE_PLEGADO = "active-stack.recorrido";
+const leerPlegado = () => { try { return localStorage.getItem(CLAVE_PLEGADO) === "plegado"; } catch { return false; } };
+
 /**
  * Recorrido del proyecto, englobado en un solo bloque. Mientras la fundación se arma, muestra
  * cada fase con lo que hace; al terminarla se compacta en «Fundación completada» y deja a la vista
@@ -29,20 +33,28 @@ export function RielFases({ projectId, enviar = fetch }: { projectId: string; en
   const [fichas, guardarFichas] = useState<Ficha[]>();
   const [abierto, setAbierto] = useState(false);
   const [esperando, setEsperando] = useState(false);
+  const [plegado, setPlegado] = useState(leerPlegado);
+  const plegar = (valor: boolean) => {
+    setPlegado(valor);
+    try { localStorage.setItem(CLAVE_PLEGADO, valor ? "plegado" : "abierto"); } catch { /* sin almacenamiento: vale hasta salir */ }
+  };
 
   useEffect(() => {
     const control = new AbortController();
-    void (async () => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    guardar(null);
+    // El agente avanza las fases mientras la persona mira el chat: se vuelve a consultar.
+    const consultar = async () => {
       try {
         const r = await fetchAPI(`/api/v1/projects/${encodeURIComponent(projectId)}/foundation`, { signal: control.signal }, enviar);
         if (!r.ok) throw Error("foundation unavailable");
         const cuerpo = await r.json() as Vista;
         if (!control.signal.aborted) guardar(cuerpo);
-      } catch {
-        if (!control.signal.aborted) guardar(null);
-      }
-    })();
-    return () => control.abort();
+      } catch { /* un fallo suelto no borra el último estado leído */ }
+      if (!control.signal.aborted) timer = setTimeout(() => void consultar(), ESPERA_FASES);
+    };
+    void consultar();
+    return () => { control.abort(); clearTimeout(timer); };
   }, [projectId, enviar]);
 
   const todas = vista?.status === "available" ? vista.phases ?? [] : [];
@@ -111,8 +123,17 @@ export function RielFases({ projectId, enviar = fetch }: { projectId: string; en
     })}
   </ol>;
 
+  if (plegado) return <nav aria-label={t("riel.titulo")} className={estilos.plegado}>
+    <Boton variante="fantasma" tamano="sm" aria-expanded={false} aria-label={t("riel.mostrar")} title={t("riel.mostrar")} onClick={() => plegar(false)}>
+      {`${hechas}/${fases.length}`}
+    </Boton>
+  </nav>;
+
   return <nav aria-label={t("riel.titulo")} className={estilos.riel}>
-    <h2 className={estilos.titulo}>{t("riel.titulo")}</h2>
+    <div className={estilos.cabecera}>
+      <h2 className={estilos.titulo}>{t("riel.titulo")}</h2>
+      <Boton variante="enlace" tamano="sm" aria-expanded={true} onClick={() => plegar(true)}>{t("riel.ocultar")}</Boton>
+    </div>
     {completa ? <>
       <div className={estilos.completada} role="status">
         <Icono nombre="correcto" clase={estilos.iconoOk} />

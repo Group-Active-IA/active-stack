@@ -1,7 +1,7 @@
 /* Conversación a lo ancho, con el inspector a la derecha solo en Detallado. */
 .chat {
   --ancho-lectura: 46rem;
-  --ancho-inspector: 22rem;
+  --ancho-inspector: clamp(16rem, 21vw, 22rem); /* en 1360 px deja lugar a la conversación */
   display: flex;
   gap: var(--as-space-4);
   min-width: 0;
@@ -51,6 +51,7 @@
   min-height: 0;
   overflow: auto;
   scrollbar-gutter: stable;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--as-color-line-strong) transparent;
   padding: var(--as-space-2);
@@ -240,3 +241,6 @@
   border-radius: var(--as-radius-pill); background: var(--as-color-accent-soft); color: var(--as-color-accent-deep); font-size: var(--as-text-sm);
 }
 .adjuntos p { margin: var(--as-space-1) 0 0; font-size: var(--as-text-sm); color: var(--as-color-text-muted); }
+
+.rechazo { display: flex; align-items: center; gap: var(--as-space-2); }
+.rechazo > :first-child { flex: 1; min-width: 0; }

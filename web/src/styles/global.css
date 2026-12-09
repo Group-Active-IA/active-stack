@@ -49,3 +49,7 @@ h3 {
 a {
   color: var(--as-color-accent);
 }
+
+/* El atributo hidden gana a cualquier «display» de un módulo: sin esto, un panel oculto
+   queda a la vista y alarga la página (pasaba con los chats no seleccionados). */
+[hidden] { display: none !important; }

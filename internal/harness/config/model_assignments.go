@@ -29,7 +29,7 @@ var (
 	ErrModelAssignment        = errors.New("invalid phase model assignment")
 	ErrModelAssignmentChanged = errors.New("phase model assignments changed since review")
 	modelPhases               = []string{"orchestrator", "explore", "propose", "apply", "verify", "archive", "default"}
-	claudeAliases             = []string{"haiku", "sonnet", "opus"}
+	claudeAliases             = []string{"haiku", "sonnet", "opus", "fable"}
 	modelPreferencesMu        sync.Mutex
 )
 

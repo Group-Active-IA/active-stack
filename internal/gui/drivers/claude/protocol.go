@@ -40,6 +40,7 @@ type wireEvent struct {
 			Commands []struct {
 				Name string `json:"name"`
 			} `json:"commands"`
+			Models []wireModel `json:"models"`
 		} `json:"response"`
 	} `json:"response"`
 	Message struct {
@@ -239,7 +240,9 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 			for _, command := range e.Response.Body.Commands {
 				names = append(names, command.Name)
 			}
-			return s.emit(drivers.Event{Type: "session.commands", Catalog: s.learnNames(names, nil)})
+			catalog := s.learnNames(names, nil)
+			catalog.Models = modelOptions(e.Response.Body.Models)
+			return s.emit(drivers.Event{Type: "session.commands", Catalog: catalog})
 		}
 		s.answered(e)
 	case "result":

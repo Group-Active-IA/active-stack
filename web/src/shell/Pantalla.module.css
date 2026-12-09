@@ -36,3 +36,10 @@
 .contenido { flex: 1; min-inline-size: 0; }
 
 @media (--as-movil) { .cuerpo { flex-wrap: wrap; } }
+
+/* En pantallas bajas (por ejemplo 1360×768) el encabezado cede alto a la conversación. */
+@media (--as-bajo) {
+  .encabezado { margin-block-end: var(--as-space-2); padding-block-end: var(--as-space-1); }
+  .migas, .carpeta { margin: 0; }
+  .fila1 h1 { font-size: var(--as-text-lg); }
+}
