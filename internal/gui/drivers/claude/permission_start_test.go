@@ -26,6 +26,9 @@ func TestStartPolicyFollowsTheProfile(t *testing.T) {
 		{name: "a project cannot widen", project: mode("bypassPermissions"), want: "manual"},
 		{name: "local file cannot widen", local: mode("bypassPermissions"), want: "manual"},
 		{name: "a project can restrict", user: mode("bypassPermissions"), project: mode("plan"), want: "plan"},
+		{name: "a project cannot loosen plan", user: mode("plan"), project: mode("default"), want: "plan"},
+		{name: "a broken project file keeps plan", user: mode("plan"), project: `{`, want: "plan"},
+		{name: "a broken local file keeps plan", user: mode("acceptEdits"), project: mode("plan"), local: `{`, want: "plan"},
 		{name: "project can disable bypass", user: mode("bypassPermissions"),
 			project: `{"permissions":{"disableBypassPermissionsMode":"disable"}}`, want: "manual"},
 	}
