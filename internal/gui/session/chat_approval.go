@@ -42,14 +42,9 @@ func validateApproval(directory string, approval drivers.Approval) bool {
 		strings.ContainsRune(approval.Before+approval.After, 0) {
 		return false
 	}
-	for _, segment := range strings.Split(file, "/") {
-		switch strings.ToLower(segment) {
-		case ".git", ".ssh", ".gnupg", ".claude", ".codex", ".opencode", ".env", ".netrc", ".npmrc", ".pypirc":
-			return false
-		}
-		if strings.HasPrefix(strings.ToLower(segment), ".env.") {
-			return false
-		}
+	// The same list the automatic approval uses, so no mode lets through what review refuses.
+	if drivers.ForbiddenPath(file) {
+		return false
 	}
 	root, err := os.OpenRoot(directory)
 	if err != nil {

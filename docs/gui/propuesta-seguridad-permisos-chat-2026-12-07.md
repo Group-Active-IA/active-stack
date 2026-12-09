@@ -29,9 +29,11 @@ Se muestran los modos reales de cada agente, sin inventar ninguno. Fuente: `clau
 
 | Agente | Modos que ofrece el chat | Cómo se aplica | Estado |
 |---|---|---|---|
-| Claude | Manual, Planificación, Aceptar ediciones, Automático, Omitir permisos | `set_permission_mode` en vivo (verificado con el CLI real: acepta los cinco y rechaza los inexistentes) | Implementado. «Omitir permisos» pide confirmación cada vez. Las herramientas siguen siendo solo Edit, Write, Read y Glob: no ejecuta comandos de terminal. |
+| Claude | Manual, Planificación, Aceptar ediciones, Automático, Omitir permisos | `set_permission_mode` en vivo (verificado con el CLI real: acepta los cinco y rechaza los inexistentes) | Implementado. Cambiar a «Omitir permisos» a mano pide confirmación cada vez (ver actualización del 08/12 abajo). |
 | Codex | Pedir permiso, Solo leer | Manager | Sus modos reales (`approvalPolicy`: untrusted, on-request, never; `sandbox`: read-only, workspace-write, danger-full-access) cambian el sandbox y el driver hoy fija `on-request` + `read-only`. **Pendiente**: se verifica con el Codex instalado antes de exponerlos. |
 | OpenCode | Pedir permiso, Solo leer | Manager | Pendiente: su `--auto` no se expone. |
 
 `dontAsk` existe en Claude pero no se ofrece (no estaba en la lista de Juan Cruz).
-El arranque de Claude suma `--allow-dangerously-skip-permissions`: solo habilita la opción, el modo sigue siendo Manual hasta que la persona lo cambie.
+El arranque de Claude suma `--allow-dangerously-skip-permissions`: habilita la opción.
+
+**Actualización del 08/12/2026 (decisión de la persona responsable, `[revisar]`):** el chat arranca en el `defaultMode` de la configuración de usuario o administrada. Si es «Omitir permisos», arranca así sin pedir confirmación y muestra un aviso permanente. Los archivos del proyecto solo pueden restringir. Ningún modo aprueba solo los cambios a credenciales, a la configuración de Git y de los agentes, ni a archivos que ejecutan código (`.github`, `.vscode`, `.husky`, `.githooks`, `.devcontainer`, `.agents`, `.envrc`, `.mcp.json`). En ese modo `Bash` ejecuta sin preguntar y sin límite de carpeta; solo lo frenan las reglas de bloqueo. Reemplaza lo anterior de «Manual hasta que la persona lo cambie». Change: `openspec/changes/gui-permisos-chat-perfil`.

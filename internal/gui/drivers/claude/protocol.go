@@ -265,7 +265,14 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 }
 
 func (p *protocolState) permission(s *conversation, e wireEvent) bool {
-	if !s.edit || !p.turn || e.RequestID == "" || len(e.RequestID) > 128 || len(p.seen) >= 256 {
+	if !s.edit || !p.turn || e.RequestID == "" || len(e.RequestID) > 128 {
+		return false
+	}
+	// Answered before the prompt limit: an automatic mode can edit many times.
+	if s.automaticChange(e) {
+		return s.enqueue(controlResponse(e.RequestID, drivers.Allow, e.Request.Input)) == nil
+	}
+	if len(p.seen) >= 256 {
 		return false
 	}
 	if p.seen[e.RequestID] {

@@ -45,6 +45,12 @@ type PermissionModeSession interface {
 	SetPermissionMode(ctx context.Context, mode string) error
 }
 
+// ModeReportingSession is implemented by sessions that know the permission mode
+// they started with, so the panel never shows a mode the agent is not using.
+type ModeReportingSession interface {
+	PermissionMode() string
+}
+
 type Capabilities struct {
 	Chat             bool `json:"chat"`
 	Approvals        bool `json:"approvals"`
