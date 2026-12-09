@@ -432,7 +432,13 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
         return <div className={estilos.pestana} key={s.id}>
           <Boton aria-pressed={s.id === actual} aria-label={nombre} aria-describedby={idEstado}
             disabled={ocupado} onClick={() => seleccionar(s.id)}>
-            <span><span aria-hidden="true" className={`${estilos.punto} ${nuevo ? estilos.puntoNuevo : s.running ? estilos.puntoActivo : ""}`} />{nombre}<span id={idEstado} className={estilos.soloLectores}>{estado}{nuevo && <strong className={estilos.sinLeer}> ● {t("sesiones.sinLeer")}</strong>}</span></span>
+            <span>
+              <span aria-hidden="true" className={`${estilos.punto} ${nuevo ? estilos.puntoNuevo : s.running ? estilos.puntoActivo : ""}`} />
+              {nombre}
+              <span id={idEstado} className={estilos.estadoSesion}>
+                {estado}{nuevo && <strong className={estilos.sinLeer}> · {t("sesiones.sinLeer")}</strong>}
+              </span>
+            </span>
           </Boton>
           <Boton variante="fantasma" icono={<Icono nombre="cerrar" />}
             aria-label={t(s.running ? "sesiones.detener" : "sesiones.olvidar", nombre)}

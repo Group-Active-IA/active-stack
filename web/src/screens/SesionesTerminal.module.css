@@ -214,5 +214,4 @@
 
 .punto { display: inline-block; inline-size: var(--as-space-2); block-size: var(--as-space-2); margin-inline-end: var(--as-space-2); border-radius: var(--as-radius-pill); background: var(--as-color-text-muted); }
 .puntoActivo { background: var(--as-color-ok-dot); }
-.soloLectores { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .puntoNuevo { background: var(--as-color-accent); }

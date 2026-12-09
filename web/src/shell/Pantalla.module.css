@@ -46,8 +46,9 @@
 
 /* Sesiones: migas, título, carpeta y modo en una sola fila; la ruta completa queda en el tooltip. */
 .compacto { display: flex; align-items: center; gap: var(--as-space-3); margin-block-end: var(--as-space-2); }
-.compacto nav { order: 0; flex: none; }
-.compacto .migas { margin: 0; flex-wrap: nowrap; white-space: nowrap; }
+.compacto nav { order: 0; min-inline-size: 0; max-inline-size: 100%; }
+.compacto .migas { margin: 0; flex-wrap: nowrap; }
+.compacto .migas li:first-child { flex-shrink: 0; }
 .compacto .fila1 { display: contents; }
 .compacto .fila1 > * { order: 1; }
 .compacto .fila1 h1 { font-size: var(--as-text-lg); }
