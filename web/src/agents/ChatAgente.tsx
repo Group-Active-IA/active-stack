@@ -8,6 +8,7 @@ import { etiquetaEsfuerzo } from "./modelosCodex";
 import { SelectorModeloChat, type OpcionesModeloChat } from "./SelectorModeloChat";
 import { comandosFiltrados, MenuComandos } from "./MenuComandos";
 import { conAdjuntos, leerAdjunto, type Adjunto, type MotivoRechazo } from "./adjuntos";
+import { Miniatura } from "./Miniatura";
 import { SelectorPermisos } from "./SelectorPermisos";
 import { Aviso, Boton, Campo, EstadoCarga, Icono, Pestanas } from "../ui";
 import { chatAPI, type ComandoChat, type NivelPermiso, type SolicitudPendiente, type DetallesChat, type EventoChat, type PerfilChat, type ReglasChat, type SesionChat, type TareaChat, type TrabajoChat } from "./chatApi";
@@ -30,7 +31,8 @@ function nombreArchivo(ruta?: string) {
 }
 
 const CLAVE_RECHAZO = {
-  sensible: "adjuntos.rechazo.sensible", binario: "adjuntos.rechazo.binario", grande: "adjuntos.rechazo.grande",
+  sensible: "adjuntos.rechazo.sensible", noAdmitido: "adjuntos.rechazo.noAdmitido", imagenGrande: "adjuntos.rechazo.imagenGrande",
+  pdfGrande: "adjuntos.rechazo.pdfGrande", totalBinario: "adjuntos.rechazo.totalBinario", binario: "adjuntos.rechazo.binario", grande: "adjuntos.rechazo.grande",
   total: "adjuntos.rechazo.total", cantidad: "adjuntos.rechazo.cantidad", ilegible: "adjuntos.rechazo.ilegible",
 } as const;
 
@@ -77,7 +79,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const [adjuntos, setAdjuntos] = useState<Adjunto[]>([]);
   const [rechazo, setRechazo] = useState<{nombre: string; motivo: MotivoRechazo}>();
   const entrada = useRef<HTMLInputElement>(null);
-  const [cola, setCola] = useState<string[]>([]);
+  const [cola, setCola] = useState<{texto: string; archivos: Adjunto[]}[]>([]);
   const [instalado, setInstalado] = useState<string>();
   const [sinPdf, setSinPdf] = useState(false);
   const [niveles, setNiveles] = useState<NivelPermiso[]>([]);
@@ -182,7 +184,8 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
     setSending(true);
     setError(undefined);
     try {
-      await chatAPI.enviar(projectId, id, texto);
+      const binarios = archivos.flatMap(a => a.datos ? [{name: a.nombre, data: a.datos}] : []);
+      await chatAPI.enviar(projectId, id, texto, binarios.length ? binarios : undefined);
       seguir.current = true;
       setMessage(current => current === escrito ? "" : current);
       if (initialMessage) onSendInitial();
@@ -197,7 +200,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
     setRechazo(undefined);
     let actuales = adjuntos;
     for (const archivo of Array.from(lista)) {
-      const resultado = await leerAdjunto(archivo, actuales);
+      const resultado = await leerAdjunto(archivo, actuales, perfil?.attachments);
       if (typeof resultado === "string") { setRechazo({nombre: archivo.name, motivo: resultado}); continue; }
       actuales = [...actuales, resultado];
       setAdjuntos(actuales);
@@ -212,15 +215,19 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enviarAlAbrir, initialMessage, inicialEnviado, visible, sesion.running, loaded, desconectado, sending]);
 
+  // Una imagen o un PDF se pueden mandar sin texto.
+  const hayQueEnviar = Boolean(message.trim()) || adjuntos.some(a => a.datos);
+
   function send() {
-    if (sending || !message.trim() || !sesion.running || desconectado || !loaded) return;
+    if (sending || !hayQueEnviar || !sesion.running || desconectado || !loaded) return;
     // Con el agente trabajando, el mensaje espera su turno en vez de perderse.
     const texto = conAdjuntos(message, adjuntos);
     const archivos = adjuntos;
     setAdjuntos([]);
     if (busy) {
-      if (cola.length < MAX_COLA) setCola(actual => [...actual, texto]);
-      setMessage("");
+      if (cola.length < MAX_COLA) setCola(actual => [...actual, {texto, archivos}]);
+      else setAdjuntos(archivos);
+      if (cola.length < MAX_COLA) setMessage("");
       return;
     }
     void enviarTexto(texto, message, archivos);
@@ -230,7 +237,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
     if (busy || sending || !cola.length || !loaded || !sesion.running || desconectado) return;
     const [siguiente, ...resto] = cola;
     setCola(resto);
-    void enviarTexto(siguiente);
+    void enviarTexto(siguiente!.texto, siguiente!.texto, siguiente!.archivos);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [busy, sending, cola, loaded, desconectado, sesion.running]);
 
@@ -307,8 +314,8 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
         }}>
         {opcionesMenu.length > 0 && <MenuComandos id={idMenu} lista={opcionesMenu} activo={Math.min(indiceMenu, opcionesMenu.length - 1)} alElegir={elegirComando} />}
         {cola.length > 0 && <ul className={styles.cola} aria-label={t("chat.cola")}>
-          {cola.map((texto, i) => <li key={i}>
-            <span>{texto}</span>
+          {cola.map((pedido, i) => <li key={i}>
+            <span>{pedido.texto || pedido.archivos.map(a => a.nombre).join(", ")}</span>
             <Boton variante="fantasma" tamano="sm" icono={<Icono nombre="cerrar" />}
               aria-label={t("chat.colaQuitar")} title={t("chat.colaQuitar")}
               onClick={() => setCola(actual => actual.filter((_, j) => j !== i))} />
@@ -317,6 +324,14 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
         <Campo como="textarea" aria-label={t("chat.mensaje")} aria-describedby={`${datosEnvioId} ${ayudaId}`} placeholder={t("chat.placeholderMaqueta")}
           className={styles.input} value={message} rows={1} maxLength={16000}
           onChange={event => { setMessage(event.target.value); setIndiceMenu(0); setMenuCerrado(false); }}
+          onPaste={event => {
+            // Excel y Word copian el texto junto con una imagen del mismo texto: si hay
+            // texto, se pega el texto. Solo se adjunta cuando vienen archivos solos.
+            const pegados = Array.from(event.clipboardData.files);
+            if (!pegados.length || event.clipboardData.getData("text/plain")) return;
+            event.preventDefault();
+            void agregarArchivos(pegados);
+          }}
           aria-controls={opcionesMenu.length ? idMenu : undefined} aria-expanded={opcionesMenu.length ? true : undefined}
           aria-activedescendant={opcionesMenu.length ? `${idMenu}-${Math.min(indiceMenu, opcionesMenu.length - 1)}` : undefined}
           onKeyDown={event => {
@@ -336,7 +351,8 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
           }} />
         {adjuntos.length > 0 && <div className={styles.adjuntos}>
           <ul aria-label={t("adjuntos.titulo")}>
-            {adjuntos.map(a => <li key={a.nombre}>
+            {adjuntos.map((a, i) => <li key={`${i}-${a.nombre}`}>
+              {a.archivo && a.tipo?.startsWith("image/") && <Miniatura archivo={a.archivo} />}
               <span>{a.nombre}</span>
               <Boton variante="fantasma" tamano="sm" icono={<Icono nombre="cerrar" />}
                 aria-label={t("adjuntos.quitar", a.nombre)} title={t("adjuntos.quitar", a.nombre)}
@@ -360,7 +376,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
           {busy ? <Boton className={styles.send} disabled={desconectado}
             onClick={() => void chatAPI.interrumpir(projectId, id).catch(() => setError("errorInterrupcion"))}>{t("chat.detener")}</Boton>
             : <Boton className={styles.send} type="submit" variante="primario" enCurso={sending}
-              disabled={desconectado || !message.trim()}>{t("chat.envio")}</Boton>}
+              disabled={desconectado || !hayQueEnviar}>{t("chat.envio")}</Boton>}
         </div>
         <p className={styles.soloLectores} id={ayudaId}>{t("chat.teclado")}</p>
         {busy && !revisarPermiso && <p role="status" className={styles.meta}>{t("chat.esperando")}</p>}

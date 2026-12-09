@@ -66,6 +66,8 @@ type Capabilities struct {
 	// ask/read levels apply.
 	PermissionModes []string `json:"permissionModes,omitempty"`
 	AuthProvider    string   `json:"authProvider,omitempty"`
+	// Attachments are the media types the agent can receive with a message.
+	Attachments []string `json:"attachments,omitempty"`
 }
 
 type SessionSpec struct {
@@ -76,6 +78,10 @@ type SessionSpec struct {
 
 type Message struct {
 	Text string
+	// Attachments travel as bytes, never as paths, so a message cannot be used
+	// to read a file from disk. A driver that does not declare their media type
+	// in its capabilities refuses the whole message.
+	Attachments []Attachment
 }
 
 type Decision string

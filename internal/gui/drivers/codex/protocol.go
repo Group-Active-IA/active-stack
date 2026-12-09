@@ -22,6 +22,9 @@ type permission struct {
 }
 
 func (c *conversation) Send(ctx context.Context, msg drivers.Message) error {
+	if len(msg.Attachments) != 0 {
+		return drivers.ErrUnsupported
+	}
 	text := strings.TrimSpace(msg.Text)
 	if text == "" || strings.HasPrefix(text, "/") || len(text) > 64<<10 {
 		return drivers.ErrInvalid

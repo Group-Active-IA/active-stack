@@ -332,3 +332,29 @@ it("permite cerrar el aviso de un adjunto rechazado", async () => {
   fireEvent.click(cerrar);
   expect(screen.queryByRole("button", {name: "Cerrar el aviso"})).toBeNull();
 });
+
+it("adjunta una imagen pegada y la manda aparte del texto, aun sin escribir nada", async () => {
+  const fetcher = vi.fn(async (route: string, _?: RequestInit) => {
+    if (route.endsWith("/send")) return new Response(null, {status: 204});
+    return Response.json({events: [], running: true, dropped: false});
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+    perfil={{chat: true, approvals: true, diff: true, attachments: ["image/png"]}}
+    sesion={{kind: "chat", id: "chat", projectId: "project", agent: "claude", agentName: "Claude",
+      directory: "/project", running: true}}
+    onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+
+  const caja = await screen.findByRole("textbox", {name: "Mensaje"});
+  const captura = new File(["png"], "captura.png", {type: "image/png"});
+  // Con texto en el portapapeles (celdas de Excel) no se adjunta la imagen que lo acompaña.
+  fireEvent.paste(caja, {clipboardData: {files: [captura], getData: () => "a1	b1"}});
+  expect(screen.queryByRole("button", {name: "Quitar captura.png"})).toBeNull();
+  fireEvent.paste(caja, {clipboardData: {files: [captura], getData: () => ""}});
+  await screen.findByRole("button", {name: "Quitar captura.png"});
+  fireEvent.click(screen.getByRole("button", {name: "Enviar"}));
+  await vi.waitFor(() => expect(fetcher.mock.calls.some(([route]) => route.endsWith("/send"))).toBe(true));
+  const [, request] = fetcher.mock.calls.find(([route]) => route.endsWith("/send"))!;
+  expect(JSON.parse(String(request?.body))).toEqual({projectId: "project", id: "chat", text: "",
+    attachments: [{name: "captura.png", data: "cG5n"}]});
+});

@@ -98,6 +98,7 @@ func (d Driver) Agent() model.Agent { return model.AgentClaude }
 
 func (d Driver) Capabilities() drivers.Capabilities {
 	caps := drivers.Capabilities{Chat: true, Approvals: d.edit, Diff: d.edit, Usage: true}
+	caps.Attachments = slices.Clone(attachmentTypes)
 	if d.edit {
 		caps.PermissionModes = PermissionModes()
 	}
@@ -229,6 +230,7 @@ type conversation struct {
 
 type action struct {
 	answers   map[string]string
+	files     []drivers.Attachment
 	text      string
 	requestID string
 	decision  drivers.Decision
@@ -262,14 +264,14 @@ func (s *conversation) request(ctx context.Context, a action) error {
 }
 
 func (s *conversation) Send(ctx context.Context, msg drivers.Message) error {
-	if strings.TrimSpace(msg.Text) == "" || len(msg.Text) > maxMessage {
+	if (strings.TrimSpace(msg.Text) == "" && len(msg.Attachments) == 0) || len(msg.Text) > maxMessage {
 		return drivers.ErrInvalid
 	}
 	s.awaitCatalog(ctx, msg.Text)
 	if !s.allowedSlash(msg.Text) {
 		return drivers.ErrInvalid
 	}
-	return s.request(ctx, action{text: msg.Text})
+	return s.request(ctx, action{text: msg.Text, files: msg.Attachments})
 }
 
 func (s *conversation) Decide(ctx context.Context, id string, d drivers.Decision) error {

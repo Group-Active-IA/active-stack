@@ -31,3 +31,17 @@ describe("adjuntos", () => {
     expect(conAdjuntos("solo texto", [])).toBe("solo texto");
   });
 });
+
+describe("imágenes y PDF", () => {
+  const pdf = new File(["%PDF-"], "informe.pdf", {type: "application/pdf"});
+
+  it("los acepta en base64 solo si el agente los recibe", async () => {
+    expect(await leerAdjunto(pdf, [])).toBe("noAdmitido");
+    const aceptado = await leerAdjunto(pdf, [], ["application/pdf"]);
+    expect(aceptado).toMatchObject({nombre: "informe.pdf", datos: "JVBERi0=", tipo: "application/pdf", texto: ""});
+  });
+
+  it("no mete su contenido dentro del texto del mensaje", () => {
+    expect(conAdjuntos("mirá", [{nombre: "informe.pdf", texto: "", datos: "JVBERi0="}])).toBe("mirá");
+  });
+});

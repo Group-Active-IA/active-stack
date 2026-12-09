@@ -25,15 +25,25 @@ type chatInput struct {
 	Level       string            `json:"level"`
 	Confirm     bool              `json:"confirm"`
 	Answers     map[string]string `json:"answers"`
+	// Attachments are accepted only by /chat/send. The bytes arrive in base64.
+	Attachments []struct {
+		Name string `json:"name"`
+		Data []byte `json:"data"`
+	} `json:"attachments"`
 }
 
 // ServeChat is exposed by the authenticated loopback router only.
 func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 	var input chatInput
 	if r.Method == http.MethodPost {
-		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 160<<10))
+		limit := int64(160 << 10)
+		if r.URL.Path == "/api/v1/chat/send" {
+			limit += (drivers.MaxAttachmentBytes + 2) / 3 * 4
+		}
+		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 		decoder.DisallowUnknownFields()
-		if decoder.Decode(&input) != nil || decoder.Decode(new(any)) != io.EOF {
+		if decoder.Decode(&input) != nil || decoder.Decode(new(any)) != io.EOF ||
+			(len(input.Attachments) != 0 && r.URL.Path != "/api/v1/chat/send") {
 			writeReply(w, nil, ErrInvalid)
 			return
 		}
@@ -119,7 +129,14 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 		if err == nil {
 			switch r.URL.Path {
 			case "/api/v1/chat/send":
-				err = c.session.Send(r.Context(), drivers.Message{Text: input.Text})
+				names, contents := make([]string, len(input.Attachments)), make([][]byte, len(input.Attachments))
+				for i, file := range input.Attachments {
+					names[i], contents[i] = file.Name, file.Data
+				}
+				var files []drivers.Attachment
+				if files, err = drivers.NewAttachments(names, contents); err == nil {
+					err = c.session.Send(r.Context(), drivers.Message{Text: input.Text, Attachments: files})
+				}
 			case "/api/v1/chat/decision":
 				if len(input.Answers) > 0 {
 					err = c.answer(r.Context(), input.RequestID, input.Answers)
