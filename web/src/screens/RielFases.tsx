@@ -17,6 +17,8 @@ const resuelta = (fase: Fase) => fase.display === "present" || fase.display === 
   ((fase.display === "skipped" || fase.display === "deferred") && fase.required === false);
 
 const ESPERA_FASES = 5000;
+const CLAVE_PLEGADO = "active-stack.recorrido";
+const leerPlegado = () => { try { return localStorage.getItem(CLAVE_PLEGADO) === "plegado"; } catch { return false; } };
 
 /**
  * Recorrido del proyecto, englobado en un solo bloque. Mientras la fundación se arma, muestra
@@ -31,6 +33,11 @@ export function RielFases({ projectId, enviar = fetch }: { projectId: string; en
   const [fichas, guardarFichas] = useState<Ficha[]>();
   const [abierto, setAbierto] = useState(false);
   const [esperando, setEsperando] = useState(false);
+  const [plegado, setPlegado] = useState(leerPlegado);
+  const plegar = (valor: boolean) => {
+    setPlegado(valor);
+    try { localStorage.setItem(CLAVE_PLEGADO, valor ? "plegado" : "abierto"); } catch { /* sin almacenamiento: vale hasta salir */ }
+  };
 
   useEffect(() => {
     const control = new AbortController();
@@ -116,8 +123,17 @@ export function RielFases({ projectId, enviar = fetch }: { projectId: string; en
     })}
   </ol>;
 
+  if (plegado) return <nav aria-label={t("riel.titulo")} className={estilos.plegado}>
+    <Boton variante="fantasma" tamano="sm" aria-expanded={false} aria-label={t("riel.mostrar")} title={t("riel.mostrar")} onClick={() => plegar(false)}>
+      {`${hechas}/${fases.length}`}
+    </Boton>
+  </nav>;
+
   return <nav aria-label={t("riel.titulo")} className={estilos.riel}>
-    <h2 className={estilos.titulo}>{t("riel.titulo")}</h2>
+    <div className={estilos.cabecera}>
+      <h2 className={estilos.titulo}>{t("riel.titulo")}</h2>
+      <Boton variante="enlace" tamano="sm" aria-expanded={true} onClick={() => plegar(true)}>{t("riel.ocultar")}</Boton>
+    </div>
     {completa ? <>
       <div className={estilos.completada} role="status">
         <Icono nombre="correcto" clase={estilos.iconoOk} />

@@ -257,6 +257,8 @@ export const en: Diccionario = {
   "chat.chipEsfuerzo": "Effort",
   "chat.chipModelo": "Model",
   "riel.fueraDelPlan": (n: string) => `${n} optional ${n === "1" ? "phase is" : "phases are"} outside the plan. You can add them later.`,
+  "riel.ocultar": "Hide",
+  "riel.mostrar": "Show the project path",
   "riel.opcional": "Optional: can be skipped.",
   "chat.placeholderMaqueta": "Write your message · Enter sends · / commands · drop files here",
   "chat.permisos.nota": "These are the agent's own modes. Each agent shows its own.",

@@ -114,3 +114,16 @@ it("vuelve a consultar las fases y refleja el avance sin recargar", async () => 
   display = "present";
   expect(await screen.findByText("Fundación completada", {}, {timeout: 8000})).toBeDefined();
 }, 12000);
+
+it("se puede ocultar con la fundación en curso y recuerda la elección", async () => {
+  const cuerpo = {status: "available", phases: [{id: "discovery", display: "present"}, {id: "kb", display: "in_progress"}]};
+  montar(cuerpo);
+  fireEvent.click(await screen.findByRole("button", {name: "Ocultar"}));
+  expect(screen.getByRole("button", {name: "Mostrar el recorrido"}).textContent).toBe("1/2");
+  expect(screen.queryByRole("listitem")).toBeNull();
+
+  cleanup();
+  montar(cuerpo);
+  fireEvent.click(await screen.findByRole("button", {name: "Mostrar el recorrido"}));
+  expect(screen.getAllByRole("listitem")).toHaveLength(2);
+});

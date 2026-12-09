@@ -1,7 +1,7 @@
 /* Conversación a lo ancho, con el inspector a la derecha solo en Detallado. */
 .chat {
   --ancho-lectura: 46rem;
-  --ancho-inspector: 22rem;
+  --ancho-inspector: clamp(16rem, 21vw, 22rem); /* en 1360 px deja lugar a la conversación */
   display: flex;
   gap: var(--as-space-4);
   min-width: 0;
