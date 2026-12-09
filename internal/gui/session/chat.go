@@ -52,6 +52,7 @@ type chat struct {
 	// readOnly refuses every edit request without showing it. Set from the chat
 	// permissions control; it only ever makes the chat stricter.
 	readOnly bool
+	turns    uint64
 	// models is what the agent said it offers; empty until it reports.
 	models []drivers.ModelOption
 	// permissionMode is the agent's own mode last applied from the chat ("" = how it started).
@@ -89,7 +90,10 @@ type chatSession struct {
 	Isolated  bool   `json:"isolated,omitempty"`
 	Running   bool   `json:"running"`
 	// Activity is working, blocked (waiting for the person) or idle. Empty when closed.
-	Activity string   `json:"activity,omitempty"`
+	Activity string `json:"activity,omitempty"`
+	// Turns counts the turns that ended, so a turn shorter than the interval at
+	// which the panel asks is still noticed.
+	Turns    uint64   `json:"turns,omitempty"`
 	WorkItem WorkItem `json:"workItem,omitzero"`
 }
 
@@ -177,7 +181,7 @@ func (m *Manager) listChats(project string) []chatSession {
 		}
 		c.mu.Lock()
 		meta := c.metadata(c.running)
-		meta.Activity = c.activity()
+		meta.Activity, meta.Turns = c.activity(), c.turns
 		out = append(out, meta)
 		c.mu.Unlock()
 	}
@@ -475,6 +479,7 @@ func (c *chat) appendEvent(event drivers.Event) {
 		c.busy = true
 	case "turn.completed", "turn.failed", "turn.cancelled":
 		c.busy = false
+		c.turns++
 	}
 	c.sequence++
 	size := chatTextSize(event)

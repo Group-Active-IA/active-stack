@@ -52,6 +52,14 @@ func (m *Manager) ServeTerminals(w http.ResponseWriter, r *http.Request) {
 			writeReply(w, nil, ErrUnavailable)
 			return
 		}
+		if r.URL.Query().Get("only") == "chats" {
+			// The alert watcher asks often: skip describing the folder, which runs git.
+			root.Close()
+			writeReply(w, struct {
+				ChatSessions []chatSession `json:"chatSessions"`
+			}{m.listChats(id)}, nil)
+			return
+		}
 		workspace := m.describeWorkspace(root.Name())
 		root.Close()
 		programs := m.Programs()
