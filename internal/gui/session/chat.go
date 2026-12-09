@@ -414,6 +414,11 @@ events:
 			c.mu.Unlock()
 			continue
 		}
+		if event.Type == "session.failed" {
+			// Why the chat ended, so the next report can be explained.
+			diagnostics.Record(diag.Entry{Agent: c.agent, Kind: event.Type, Code: event.Text})
+			continue
+		}
 		if event.Type == "protocol.warning" {
 			diagnostics.Record(diag.Entry{Agent: c.agent, Kind: event.Type, Code: event.Text})
 		}

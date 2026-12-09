@@ -4,7 +4,9 @@ Rama de trabajo de G14: `ui33-chat-layout-y-cierre-datos-UI` (y `ui32-ocultar-co
 
 ## Fallas del documento de prueba (2026-12-08)
 
-Se corrigen en ramas apiladas desde `main-UI`, una por bloque: `ui40-permisos-chat-UI`, `ui41-arreglos-chat-UI`, `ui42-disposicion-chat-UI` y las siguientes. Se integran en ese orden. El chat de Claude arranca en el modo del perfil de la persona.
+Se corrigen en ramas apiladas desde `main-UI`, una por bloque: `ui40-permisos-chat-UI`, `ui41-arreglos-chat-UI`, `ui42-disposicion-chat-UI`, `ui43-adjuntos-chat-UI`, `ui44-notificaciones-chat-UI` y `ui45-paridad-codex-UI`. Se integran en ese orden (PR #167 y siguientes). El chat de Claude arranca en el modo del perfil de la persona.
+
+**Falta probar a mano:** sonido de aviso; arranque con perfil «Omitir permisos»; salir y volver a una sesión; y todo lo de Codex con un Codex instalado (skills, `/compact`, preguntas).
 
 ## Punto de reanudación anterior (2026-12-07, rama `ui39-contrato-eventos-UI`)
 

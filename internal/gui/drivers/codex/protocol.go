@@ -26,8 +26,12 @@ func (c *conversation) Send(ctx context.Context, msg drivers.Message) error {
 		return drivers.ErrUnsupported
 	}
 	text := strings.TrimSpace(msg.Text)
-	if text == "" || strings.HasPrefix(text, "/") || len(text) > 64<<10 {
+	if text == "" || len(text) > 64<<10 {
 		return drivers.ErrInvalid
+	}
+	call, err := c.parseCall(ctx, text)
+	if err != nil {
+		return err
 	}
 	c.mu.Lock()
 	if c.closing || c.ctx.Err() != nil {
@@ -47,12 +51,24 @@ func (c *conversation) Send(ctx context.Context, msg drivers.Message) error {
 	mode := c.mode
 	c.emit(drivers.Event{Type: "user.message", Text: msg.Text})
 	c.emit(drivers.Event{Type: "turn.started"})
+	for _, skill := range call.skills {
+		c.emit(drivers.Event{Type: "tool.used", Text: "Skill", Reason: skill.name})
+	}
 	c.mu.Unlock()
 
-	params := map[string]any{
-		"threadId": thread,
-		"input":    []any{map[string]any{"type": "text", "text": msg.Text, "text_elements": []string{}}},
+	if call.compact {
+		// Compaction is its own request; its turn arrives by notification.
+		if err := c.request(ctx, "thread/compact/start", map[string]any{"threadId": thread}, nil); err != nil {
+			c.stop()
+			return drivers.ErrUnavailable
+		}
+		return nil
 	}
+	input := []any{map[string]any{"type": "text", "text": call.text, "text_elements": []string{}}}
+	for _, skill := range call.skills {
+		input = append(input, map[string]any{"type": "skill", "name": skill.name, "path": skill.path})
+	}
+	params := map[string]any{"threadId": thread, "input": input}
 	if effort != "" {
 		params["effort"] = effort
 	}
@@ -81,6 +97,13 @@ func (c *conversation) Decide(ctx context.Context, id string, decision drivers.D
 	defer c.mu.Unlock()
 	if c.closing || c.ctx.Err() != nil {
 		return drivers.ErrClosed
+	}
+	if q := c.question; q != nil && q.id == id {
+		// A question is answered, never allowed; refusing sends no answers.
+		if decision != drivers.Deny {
+			return drivers.ErrInvalid
+		}
+		return c.reply(nil)
 	}
 	p := c.pending
 	if p == nil || p.id != id {
@@ -114,6 +137,10 @@ func (c *conversation) resolve(decision drivers.Decision) error {
 }
 
 func (c *conversation) invalidate(reason string) {
+	if q := c.question; q != nil && reason == "turnEnded" {
+		_ = c.reply(nil)
+		c.emit(drivers.Event{Type: "approval.resolved", RequestID: q.id, Decision: drivers.Deny, Reason: reason})
+	}
 	if c.pending == nil {
 		return
 	}
@@ -139,6 +166,9 @@ type notification struct {
 		Type    string
 		Text    string
 		Changes []fileChange
+		Server  string
+		Tool    string
+		Path    string
 	}
 	GrantRoot  *string
 	TokenUsage struct {
@@ -202,6 +232,9 @@ func (c *conversation) handleNotification(method string, n notification) {
 	key := itemKey{n.ThreadID, n.TurnID, n.Item.ID}
 	switch method {
 	case "item/started":
+		if tool, target, ok := toolUsed(n); ok {
+			c.emit(drivers.Event{Type: "tool.used", Text: tool, Reason: target})
+		}
 		if n.Item.Type != "fileChange" || n.Item.ID == "" || len(c.changes) >= 64 || len(c.seen) >= 64 {
 			return
 		}
@@ -281,6 +314,8 @@ func (c *conversation) handleRequest(msg rpcMessage, n notification) {
 		})
 		c.pending = p
 		c.emit(drivers.Event{Type: "approval.requested", Approval: &preview})
+	case "item/tool/requestUserInput":
+		c.askPerson(msg, n)
 	case "item/commandExecution/requestApproval":
 		_ = c.respond(msg.ID, "decline")
 	case "item/permissions/requestApproval":

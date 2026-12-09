@@ -169,7 +169,7 @@ exit 7
 			t.Fatal("usage must preserve missing values")
 		}
 	}
-	want := "user.message,turn.started,assistant.completed,usage.reported,turn.completed,turn.failed"
+	want := "user.message,turn.started,assistant.completed,usage.reported,turn.completed,turn.failed,session.failed"
 	if strings.Join(types, ",") != want {
 		t.Fatalf("events = %v", types)
 	}

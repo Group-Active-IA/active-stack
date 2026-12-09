@@ -245,7 +245,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const opcionesMenu = menuCerrado ? [] : comandosFiltrados(comandos, message);
   const idMenu = `${logId}-menu`;
   function elegirComando(c: ComandoChat) {
-    setMessage(`/${c.name} `);
+    setMessage(`${c.trigger ?? "/"}${c.name} `);
     setIndiceMenu(0);
   }
 
@@ -282,7 +282,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
           {loaded && events.length === 0 && <p className={styles.empty}>{t("chat.vacio")}</p>}
           {events.map((event, indice) => {
             if (event.type === "tool.used") {
-              const accion = t(`chat.herramienta.${["Read", "Edit", "Write", "Glob", "Bash", "Task", "TaskCreate", "TaskUpdate", "AskUserQuestion", "Monitor", "TaskStop"].includes(event.text ?? "") ? event.text : "otra"}` as ClaveTexto);
+              const accion = t(`chat.herramienta.${["Read", "Edit", "Write", "Glob", "Bash", "Task", "TaskCreate", "TaskUpdate", "AskUserQuestion", "Monitor", "TaskStop", "Skill", "WebSearch", "Compact"].includes(event.text ?? "") ? event.text : "otra"}` as ClaveTexto);
               return <p key={event.sequence} className={styles.herramienta}>
                 <Icono nombre="herramienta" clase={styles.herramientaIcono} />
                 {modo === "detallado" ? [event.text, event.reason].filter(Boolean).join(" · ") : `${accion} ${nombreArchivo(event.reason)}`}

@@ -358,3 +358,17 @@ it("adjunta una imagen pegada y la manda aparte del texto, aun sin escribir nada
   expect(JSON.parse(String(request?.body))).toEqual({projectId: "project", id: "chat", text: "",
     attachments: [{name: "captura.png", data: "cG5n"}]});
 });
+
+it("con «$» ofrece las skills que el agente llama así y las escribe con su signo", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({events: [], running: true, dropped: false, commands: [
+    {name: "sdd-apply", kind: "skill", stack: true, trigger: "$"},
+    {name: "compact", kind: "command", stack: false},
+  ]})));
+  chatClaude();
+
+  const caja = await screen.findByRole("textbox", {name: "Mensaje"});
+  fireEvent.change(caja, {target: {value: "$"}});
+  expect(within(await screen.findByRole("listbox")).getAllByRole("option")).toHaveLength(1);
+  fireEvent.keyDown(caja, {key: "Enter"});
+  expect((caja as HTMLTextAreaElement).value).toBe("$sdd-apply ");
+});

@@ -133,6 +133,8 @@ type Catalog struct {
 	Commands []string      `json:"commands"`
 	Skills   []string      `json:"skills"`
 	Models   []ModelOption `json:"models,omitempty"`
+	// SkillTrigger is what the person types to call a skill when it is not "/".
+	SkillTrigger string `json:"skillTrigger,omitempty"`
 }
 
 type FileOperation string

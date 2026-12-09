@@ -5,9 +5,11 @@ import estilos from "./MenuComandos.module.css";
 
 /** Comandos que el agente informó, filtrados por lo que se escribe tras «/». Los de Active Stack van aparte. */
 export function comandosFiltrados(comandos: ComandoChat[], texto: string): ComandoChat[] {
-  if (!texto.startsWith("/") || /\s/.test(texto)) return [];
+  const signo = texto[0];
+  if ((signo !== "/" && signo !== "$") || /\s/.test(texto)) return [];
   const consulta = texto.slice(1).toLowerCase();
-  return comandos.filter(c => c.name.toLowerCase().includes(consulta));
+  // «/» muestra todo; «$» solo lo que el agente llama así (las skills de Codex).
+  return comandos.filter(c => (signo === "/" || c.trigger === "$") && c.name.toLowerCase().includes(consulta));
 }
 
 export function MenuComandos({lista, activo, alElegir, id}: {
@@ -31,7 +33,7 @@ export function MenuComandos({lista, activo, alElegir, id}: {
         const indice = lista.indexOf(c);
         return <div key={c.name} id={`${id}-${indice}`} role="option" aria-selected={indice === activo}
           className={estilos.opcion} onMouseDown={e => { e.preventDefault(); alElegir(c); }}>
-          <span className={estilos.nombre}>/{c.name}</span>
+          <span className={estilos.nombre}>{c.trigger ?? "/"}{c.name}</span>
           <span className={estilos.tipo}>{t(c.kind === "skill" ? "comandos.skill" : "comandos.comando")}</span>
         </div>;
       })}

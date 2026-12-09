@@ -80,7 +80,7 @@ func DiscoverModels(ctx context.Context, binary string) ([]drivers.ModelOption, 
 	}
 	reader := bufio.NewReaderSize(out, 64<<10)
 	for {
-		line, _, err := readLine(reader, maxLine)
+		line, _, err := drivers.ReadLine(reader, maxLine)
 		var event wireEvent
 		if json.Unmarshal(line, &event) == nil && event.Type == "control_response" && event.Response.RequestID == catalogRequestID {
 			if models := modelOptions(event.Response.Body.Models); len(models) != 0 {
