@@ -156,20 +156,64 @@ func toolUsed(n notification) (tool, target string, ok bool) {
 }
 
 // programName keeps the first word of a command line without its folder, for
-// example "npm" from "/usr/bin/npm test --token=…".
+// example "npm" from "/usr/bin/npm test --token=…". Leading variable
+// assignments ("TOKEN=… npm test") and "env" are skipped: they may hold a
+// secret. A word that still looks like an assignment is never shown.
 func programName(command string) string {
-	command = strings.TrimSpace(command)
-	var name string
-	if quote := command[:min(1, len(command))]; quote == `"` || quote == "'" {
-		// A quoted program may have spaces in its folder.
-		name, _, _ = strings.Cut(command[1:], quote)
-	} else if fields := strings.Fields(command); len(fields) > 0 {
-		name = fields[0]
+	rest := command
+	for {
+		var word string
+		word, rest = nextWord(rest)
+		if word == "" {
+			return ""
+		}
+		if word == "env" || isAssignment(word) {
+			continue
+		}
+		if i := strings.LastIndexAny(word, `/\`); i >= 0 {
+			word = word[i+1:]
+		}
+		if strings.Contains(word, "=") {
+			return ""
+		}
+		return word
 	}
-	if i := strings.LastIndexAny(name, `/\`); i >= 0 {
-		name = name[i+1:]
+}
+
+// nextWord reads one shell word, joining quoted parts so a quoted folder with
+// spaces stays one word.
+func nextWord(s string) (word, rest string) {
+	s = strings.TrimLeft(s, " \t\r\n")
+	var b strings.Builder
+	for len(s) > 0 {
+		c := s[0]
+		switch {
+		case c == ' ' || c == '\t' || c == '\r' || c == '\n':
+			return b.String(), s
+		case c == '"' || c == '\'':
+			quoted, after, _ := strings.Cut(s[1:], string(c))
+			b.WriteString(quoted)
+			s = after
+		default:
+			b.WriteByte(c)
+			s = s[1:]
+		}
 	}
-	return name
+	return b.String(), s
+}
+
+// isAssignment matches NAME=value, as the shell reads it before a command.
+func isAssignment(word string) bool {
+	name, _, ok := strings.Cut(word, "=")
+	if !ok || name == "" {
+		return false
+	}
+	for i, r := range name {
+		if r != '_' && !(r >= 'A' && r <= 'Z') && !(r >= 'a' && r <= 'z') && (i == 0 || !(r >= '0' && r <= '9')) {
+			return false
+		}
+	}
+	return true
 }
 
 type question struct {

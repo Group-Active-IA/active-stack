@@ -87,6 +87,11 @@ func TestToolUsedHidesFreeText(t *testing.T) {
 	}{
 		{`{"type":"commandExecution","command":"/usr/bin/curl -H \"Authorization: Bearer sk-secreto\" https://x"}`, "Bash", "curl"},
 		{`{"type":"commandExecution","command":"\"C:\\Program Files\\nodejs\\npm.cmd\" test"}`, "Bash", "npm.cmd"},
+		{`{"type":"commandExecution","command":"TOKEN=sk-secreto npm test"}`, "Bash", "npm"},
+		{`{"type":"commandExecution","command":"API_KEY=abc123 /usr/bin/curl https://x"}`, "Bash", "curl"},
+		{`{"type":"commandExecution","command":"env A=1 B=\"dos palabras\" node app.js"}`, "Bash", "node"},
+		{`{"type":"commandExecution","command":"TOKEN=sk-secreto"}`, "Bash", ""},
+		{`{"type":"commandExecution","command":"./run=sk-secreto"}`, "Bash", ""},
 		{`{"type":"collabAgentToolCall","prompt":"usa el token sk-secreto"}`, "Task", ""},
 		{`{"type":"webSearch","query":"sk-secreto"}`, "WebSearch", ""},
 		{`{"type":"imageView","path":"docs/plano.png"}`, "Read", "docs/plano.png"},
