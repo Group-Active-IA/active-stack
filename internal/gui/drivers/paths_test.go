@@ -21,6 +21,9 @@ func TestProtectedPaths(t *testing.T) {
 		{".husky/pre-commit", false, true},
 		{".devcontainer/devcontainer.json", false, true},
 		{".mcp.json", false, true},
+		{".githooks/pre-push", false, true},
+		{".agents/skills/x/SKILL.md", false, true},
+		{"app/.envrc", false, true},
 	}
 	for _, c := range cases {
 		if got := ForbiddenPath(c.path); got != c.forbidden {

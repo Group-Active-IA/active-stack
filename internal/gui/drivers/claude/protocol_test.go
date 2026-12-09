@@ -140,6 +140,7 @@ func TestStartedProcessCanRespondAndUnexpectedExitClosesSession(t *testing.T) {
 	dir := t.TempDir()
 	cli := filepath.Join(dir, "claude")
 	script := `#!/bin/sh
+IFS= read -r init || exit 5
 IFS= read -r prompt || exit 9
 case "$prompt" in
   *'"role":"user"'*'"type":"user"'*) ;;
@@ -181,6 +182,7 @@ func TestFixtureOnlyWritesFollowingAnExplicitAllow(t *testing.T) {
 	dir := t.TempDir()
 	cli := filepath.Join(dir, "claude")
 	script := `#!/bin/sh
+IFS= read -r init || exit 5
 IFS= read -r prompt || exit 6
 printf '%s\n' '{"type":"control_request","request_id":"change","request":{"subtype":"can_use_tool","tool_name":"Write","input":{"file_path":"created.txt","content":"approved"}}}'
 IFS= read -r decision || exit 7

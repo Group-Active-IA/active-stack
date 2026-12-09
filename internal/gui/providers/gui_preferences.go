@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"os/exec"
+	"slices"
 
 	"github.com/Group-Active-IA/active-stack/internal/gui/preferences"
 	"github.com/Group-Active-IA/active-stack/internal/gui/session"
@@ -74,7 +75,12 @@ func (p guiPreferences) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	out := guiPreferenceReply{Values: values, Agents: make([]guiAgentOptions, 0, len(p.programs))}
 	for _, program := range p.programs {
 		_, err := exec.LookPath(program.Bin)
-		out.Agents = append(out.Agents, guiAgentOptions{ID: program.ID, Name: program.Name, Available: err == nil, Models: preferences.Models(program.ID), ModelNames: preferences.ModelNames(program.ID)})
+		models := preferences.Models(program.ID)
+		if values.Agent == program.ID && values.Model != "" && !slices.Contains(models, values.Model) {
+			// Saved, and waiting for the agent's list: still offered so it is not lost.
+			models = append(models, values.Model)
+		}
+		out.Agents = append(out.Agents, guiAgentOptions{ID: program.ID, Name: program.Name, Available: err == nil, Models: models, ModelNames: preferences.ModelNames(program.ID)})
 	}
 	writeModelAssignments(w, http.StatusOK, out)
 }
