@@ -24,6 +24,7 @@ import { TarjetaSegura } from "./TarjetaSegura";
 import styles from "./ChatAgente.module.css";
 
 const MAX_COLA = 5;
+type MensajeEnCola = {texto: string; archivos: Adjunto[]};
 
 /** En Calmo se nombra el archivo, no toda su ruta; la ruta completa queda para Detallado. */
 function nombreArchivo(ruta?: string) {
@@ -75,7 +76,8 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const [adjuntos, setAdjuntos] = useState<Adjunto[]>([]);
   const [rechazo, setRechazo] = useState<{nombre: string; motivo: MotivoRechazo}>();
   const entrada = useRef<HTMLInputElement>(null);
-  const [cola, setCola] = useState<{texto: string; archivos: Adjunto[]}[]>([]);
+  const [cola, setCola] = useState<MensajeEnCola[]>([]);
+  const [falloCola, setFalloCola] = useState(false);
   const [instalado, setInstalado] = useState<string>();
   const [sinPdf, setSinPdf] = useState(false);
   const [niveles, setNiveles] = useState<NivelPermiso[]>([]);
@@ -86,6 +88,8 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   // Sondeo rápido solo mientras el agente trabaja; en reposo, espaciado para no gastar CPU.
   const activo = useRef(false);
   const [sending, setSending] = useState(false);
+  const [esperandoInicio, setEsperandoInicio] = useState(false);
+  const [eventosPendientes, setEventosPendientes] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [desconectado, setDesconectado] = useState(false);
   const [reintento, setReintento] = useState(0);
@@ -129,6 +133,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
           if (event.type === "turn.started") {
             activo.current = true;
             setBusy(true);
+            setEsperandoInicio(false);
             setError(undefined);
           }
           if (["turn.completed", "turn.failed", "turn.cancelled"].includes(event.type)) { setBusy(false); setInterrumpiendo(false); setResultado(undefined); }
@@ -143,6 +148,8 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
           setSalidas(previous => aplicarSalidas(previous, next.events));
         }
         if (next.busy !== undefined) { setBusy(next.busy); if (!next.busy) setInterrumpiendo(false); }
+        if (next.busy || next.dropped || !next.running) setEsperandoInicio(false);
+        setEventosPendientes(next.hasMore === true);
         activo.current = next.busy ?? activo.current;
         if (next.commands) setComandos(next.commands);
         setNiveles(next.permissionLevels ?? []);
@@ -185,19 +192,28 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
     if (visible && seguir.current && log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [events, visible]);
 
-  async function enviarTexto(texto: string, escrito = texto, archivos: Adjunto[] = []) {
+  // Al enviar desde la cola no hay un borrador asociado para limpiar o restaurar.
+  async function enviarTexto(pedido: MensajeEnCola, escrito?: string) {
+    const {texto, archivos} = pedido;
     setSending(true);
+    // El HTTP confirma el envío. El sondeo confirma que ese turno ya llegó al gestor.
+    setEsperandoInicio(true);
     setError(undefined);
     try {
       const binarios = archivos.flatMap(a => a.datos ? [{name: a.nombre, data: a.datos}] : []);
       await chatAPI.enviar(projectId, id, texto, binarios.length ? binarios : undefined);
       seguir.current = true;
-      setMessage(current => current === escrito ? "" : current);
+      if (escrito === undefined) setCola(actual => actual.filter(entrada => entrada !== pedido));
+      else setMessage(current => current === escrito ? "" : current);
       if (initialMessage) onSendInitial();
     } catch {
+      setEsperandoInicio(false);
       setError("errorEnvio");
-      setMessage(current => current || escrito);
-      if (archivos.length) setAdjuntos(actual => actual.length ? actual : archivos);
+      if (escrito === undefined) setFalloCola(true);
+      else {
+        setMessage(current => current || escrito);
+        if (archivos.length) setAdjuntos(actual => actual.length ? actual : archivos);
+      }
     } finally { setSending(false); }
   }
 
@@ -216,7 +232,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   useEffect(() => {
     if (!enviarAlAbrir || !initialMessage || inicialEnviado || !visible || !sesion.running || !loaded || desconectado || sending) return;
     setInicialEnviado(true);
-    void enviarTexto(initialMessage);
+    void enviarTexto({texto: initialMessage, archivos: []}, initialMessage);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enviarAlAbrir, initialMessage, inicialEnviado, visible, sesion.running, loaded, desconectado, sending]);
 
@@ -246,22 +262,30 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
     const texto = conAdjuntos(message, adjuntos);
     const archivos = adjuntos;
     setAdjuntos([]);
-    if (busy) {
+    if (busy || esperandoInicio || eventosPendientes || cola.length > 0) {
       if (cola.length < MAX_COLA) setCola(actual => [...actual, {texto, archivos}]);
       else setAdjuntos(archivos);
       if (cola.length < MAX_COLA) setMessage("");
       return;
     }
-    void enviarTexto(texto, message, archivos);
+    void enviarTexto({texto, archivos}, message);
   }
 
+  const colaOcupada = busy || sending || esperandoInicio || eventosPendientes || !loaded || !sesion.running || desconectado;
   useEffect(() => {
-    if (busy || sending || !cola.length || !loaded || !sesion.running || desconectado) return;
-    const [siguiente, ...resto] = cola;
-    setCola(resto);
-    void enviarTexto(siguiente!.texto, siguiente!.texto, siguiente!.archivos);
+    const siguiente = cola[0];
+    if (colaOcupada || falloCola || !siguiente) return;
+    void enviarTexto(siguiente);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [busy, sending, cola, loaded, desconectado, sesion.running]);
+  }, [colaOcupada, falloCola, cola]);
+
+  function quitarDeLaCola(pedido: MensajeEnCola) {
+    if (falloCola && cola[0] === pedido) {
+      setFalloCola(false);
+      setError(undefined);
+    }
+    setCola(actual => actual.filter(entrada => entrada !== pedido));
+  }
 
   const nombreModelo = modelos?.find(m => m.id === details?.model)?.name ?? details?.model;
   const opcionesMenu = menuCerrado ? [] : comandosFiltrados(comandos, message);
@@ -357,9 +381,11 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
         {cola.length > 0 && <ul className={styles.cola} aria-label={t("chat.cola")}>
           {cola.map((pedido, i) => <li key={i}>
             <span>{pedido.texto || pedido.archivos.map(a => a.nombre).join(", ")}</span>
-            <Boton variante="fantasma" tamano="sm" icono={<Icono nombre="cerrar" />}
+            {falloCola && i === 0 && <Boton variante="fantasma" tamano="sm" disabled={colaOcupada}
+              onClick={() => setFalloCola(false)}>{t("chat.colaReintentar")}</Boton>}
+            <Boton variante="fantasma" tamano="sm" icono={<Icono nombre="cerrar" />} disabled={sending && i === 0}
               aria-label={t("chat.colaQuitar")} title={t("chat.colaQuitar")}
-              onClick={() => setCola(actual => actual.filter((_, j) => j !== i))} />
+              onClick={() => quitarDeLaCola(pedido)} />
           </li>)}
         </ul>}
         <Campo como="textarea" aria-label={t("chat.mensaje")} aria-describedby={`${datosEnvioId} ${ayudaId}`} placeholder={t("chat.placeholderMaqueta")}

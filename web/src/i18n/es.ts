@@ -362,6 +362,7 @@ export const es = {
   "chat.tier.bypass": "Sin pedir permisos",
   "chat.sinPdf": "Para que el agente lea PDF hace falta instalar poppler-utils (herramienta pdftoppm). Sin eso, un PDF puede fallar.",
   "chat.cola": "Mensajes en espera",
+  "chat.colaReintentar": "Reintentar envío",
   "chat.colaQuitar": "Quitar de la espera",
   "transcripciones.titulo": "Conversaciones anteriores",
   "transcripciones.volver": "Volver a la lista",

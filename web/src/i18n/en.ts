@@ -364,6 +364,7 @@ export const en: Diccionario = {
   "chat.tier.bypass": "No prompts",
   "chat.sinPdf": "For the agent to read PDFs, poppler-utils (the pdftoppm tool) must be installed. Without it, a PDF may fail.",
   "chat.cola": "Queued messages",
+  "chat.colaReintentar": "Retry sending",
   "chat.colaQuitar": "Remove from queue",
   "transcripciones.titulo": "Earlier conversations",
   "transcripciones.volver": "Back to the list",
