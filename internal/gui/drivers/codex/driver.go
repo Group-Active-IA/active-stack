@@ -24,7 +24,7 @@ func New(binary string) Driver { return Driver{binary} }
 func (Driver) Agent() model.Agent { return model.AgentCodex }
 
 func (Driver) Capabilities() drivers.Capabilities {
-	return drivers.Capabilities{Chat: true, Approvals: true, Diff: true, Usage: true, Quota: true, Effort: true, AuthProvider: "ChatGPT", PermissionModes: PermissionModes()}
+	return drivers.Capabilities{Chat: true, Approvals: true, Diff: true, Usage: true, Quota: true, Effort: true, AuthProvider: "ChatGPT", PermissionModes: PermissionModes(), Attachments: imageTypes}
 }
 
 func (d Driver) Start(ctx context.Context, spec drivers.SessionSpec) (drivers.Session, error) {
@@ -390,15 +390,33 @@ func (c *conversation) writeTo(output io.WriteCloser) {
 	}
 }
 
+// Codex can echo every image in a userMessage notification. Reserve space
+// for the encoded attachment budget, per-image padding and the normal envelope.
+const maxWireWithImages = drivers.MaxWireLine + ((drivers.MaxAttachmentBytes+2)/3+drivers.MaxAttachments)*4
+
+func ignoresOversizedEcho(line []byte) bool {
+	var envelope struct {
+		ID     json.RawMessage
+		Method string
+		Params struct {
+			Item struct{ Type string }
+		}
+	}
+	return json.Unmarshal(line, &envelope) == nil && len(envelope.ID) == 0 &&
+		(envelope.Method == "item/started" || envelope.Method == "item/completed") &&
+		envelope.Params.Item.Type == "userMessage"
+}
+
 func (c *conversation) readFrom(input io.ReadCloser) {
 	reader := bufio.NewReaderSize(input, 64<<10)
 	for {
-		line, tooLong, err := drivers.ReadLine(reader, drivers.MaxWireLine)
-		if tooLong {
+		line, tooLong, err := drivers.ReadLine(reader, maxWireWithImages)
+		oversized := len(line) > drivers.MaxWireLine
+		if tooLong || (oversized && !ignoresOversizedEcho(line)) {
 			c.mu.Lock()
 			c.emit(drivers.Event{Type: "protocol.warning"})
 			c.mu.Unlock()
-		} else if len(line) > 0 {
+		} else if !oversized && len(line) > 0 {
 			var msg rpcMessage
 			if json.Unmarshal(line, &msg) != nil {
 				// A stray line from the program is noted and skipped, as for Claude.

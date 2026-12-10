@@ -347,11 +347,15 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
             }
             if (event.type === "tool.used") {
               const accion = t(`chat.herramienta.${["Read", "Edit", "Write", "Glob", "Bash", "Task", "TaskCreate", "TaskUpdate", "AskUserQuestion", "Monitor", "TaskStop", "Skill", "WebSearch", "Compact", "ImageGen"].includes(event.text ?? "") ? event.text : "otra"}` as ClaveTexto);
+              const salida = event.id ? salidas[event.id] : undefined;
+              const etiqueta = modo === "detallado"
+                ? [event.text, event.reason].filter(Boolean).join(" · ")
+                : `${accion} ${nombreArchivo(event.reason)}`;
               const linea = <>
                 <Icono nombre="herramienta" clase={styles.herramientaIcono} />
-                {modo === "detallado" ? [event.text, event.reason].filter(Boolean).join(" · ") : `${accion} ${nombreArchivo(event.reason)}`}
+                {salida?.commandStatus ? t(`chat.comando.${salida.commandStatus}`) : etiqueta}
+                {salida?.exitCode !== undefined && ` · ${t("chat.comando.codigo", String(salida.exitCode))}`}
               </>;
-              const salida = event.id ? salidas[event.id] : undefined;
               const clase = `${styles.herramienta} ${event.parent ? styles.subagente : ""}`;
               if (!event.detail && !salida?.output && !salida?.images?.length && !salida?.textArtifacts?.length && !salida?.artifactUnavailable) return <p key={event.sequence} className={clase}>{linea}</p>;
               const diferir = sesion.agent === "codex" && Boolean(salida?.images?.length || salida?.textArtifacts?.length);

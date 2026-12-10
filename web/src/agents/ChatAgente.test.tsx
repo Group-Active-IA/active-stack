@@ -520,3 +520,21 @@ it("muestra y amplía una imagen de Codex y abre recursos embebidos como texto p
   fireEvent(recurso, new Event("toggle"));
   await vi.waitFor(() => expect(revocar.mock.calls.map(([url]) => url).sort()).toEqual(["blob:imagen", "blob:texto"]));
 });
+
+it("muestra el estado y retorno de comandos de Codex sin texto de salida", async () => {
+  const events: EventoChat[] = [
+    {sequence: 1, type: "tool.used", id: "ok", text: "Bash"},
+    {sequence: 2, type: "tool.result", id: "ok", commandStatus: "completed", exitCode: 0},
+    {sequence: 3, type: "tool.used", id: "declined", text: "Bash"},
+    {sequence: 4, type: "tool.result", id: "declined", commandStatus: "declined"},
+  ];
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({events, running: true, dropped: false})));
+  render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+    perfil={{chat: true, approvals: true, diff: true}}
+    sesion={{kind: "chat", id: "chat", projectId: "project", agent: "codex", agentName: "Codex",
+      directory: "/project", running: true}} onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+
+  expect(await screen.findByText("Comando finalizado · Código de salida 0")).toBeDefined();
+  expect(await screen.findByText("Comando rechazado")).toBeDefined();
+  expect(screen.queryByText(/Está ejecutando un comando/)).toBeNull();
+});
