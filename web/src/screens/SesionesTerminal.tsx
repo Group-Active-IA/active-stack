@@ -7,6 +7,7 @@ import { etiquetaEsfuerzo, OpcionesChatCodex, useCatalogoCodex } from "../agents
 import { CambiarModelo } from "./CambiarModelo";
 import { ChatAgente } from "../agents/ChatAgente";
 import { chatAPI, ErrorInicioChat, type PerfilChat, type SesionChat, type TranscripcionResumen } from "../agents/chatApi";
+import { TrasladoChat } from "./TrasladoChat";
 import { PanelSesion } from "./PanelSesion";
 import { GrillaBloques } from "../grilla/GrillaBloques";
 import { GuardarSesion } from "./GuardarSesion";
@@ -100,6 +101,7 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState(false);
   const [workspace, setWorkspace] = useState<CarpetaTrabajo>();
+  const [recuperacionTraslado, setRecuperacionTraslado] = useState<{id:string; path:string}>();
   const [carpeta, setCarpeta] = useState<DirectorioSesion>("current");
   const [captura,setCaptura] = useState(false);
   const [cupoDisponible, setCupoDisponible] = useState(false);
@@ -680,10 +682,22 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
     </dl>}
     {seleccionada?.directory && seleccionada.directory !== workspace?.directory &&
       <p className={estilos.rutaSesion}>{t("sesiones.carpeta")} <strong>{seleccionada.directory}</strong></p>}
+    {recuperacionTraslado && seleccionada?.id === recuperacionTraslado.id && <Aviso tono="info">
+      {t("traslado.recuperacion")} <strong>{recuperacionTraslado.path}</strong>
+    </Aviso>}
     {seleccionada?.kind === "chat" && seleccionada.agent === "codex" && !seleccionada.running && !mostrando && !falloChat && !arrancandoChat &&
       (seleccionada.persisted && seleccionada.agentSessionId
-        ? <div className={estilos.sesiones}><Boton tamano="sm" disabled={ocupado}
+        ? <div>
+          <div className={estilos.sesiones}><Boton tamano="sm" disabled={ocupado}
             onClick={() => retomarChatGuardado(seleccionada)}>{t("sesiones.retomarGuardada")}</Boton></div>
+          <TrasladoChat key={seleccionada.id} projectId={proyecto} id={seleccionada.id} ocupado={ocupado}
+            alTrasladar={(nueva, recuperacion) => {
+              setRecuperacionTraslado(recuperacion ? {id:nueva.id, path:recuperacion} : undefined);
+              setLista(actuales => (actuales ?? []).map(s => s.id === seleccionada.id ? nueva : s));
+              setVisitadas(anteriores => new Set([...anteriores].filter(id => id !== seleccionada.id).concat(nueva.id)));
+              seleccionar(nueva.id);
+            }} />
+        </div>
         : <Aviso tono="info">{t("sesiones.retomarEfimera")}</Aviso>)}
     {lista.map(s => s.kind === "chat" && visitadas.has(s.id) && <ChatAgente key={s.id} sesion={s} perfil={perfiles[s.agent]}
       opciones={{modelos: modelos[s.agent] ?? [], esfuerzos: esfuerzos[s.agent] ?? []}}
