@@ -22,4 +22,10 @@ El chat SHALL mostrar en Agentes los intentos de delegación vinculados a su tur
 #### Scenario: Interrumpir el turno que inició los subagentes
 
 - **WHEN** el turno padre termina interrumpido o falla
-- **THEN** el inspector finaliza los intentos ligados a ese turno que aún estaban en curso y los eventos tardíos no los reactivan
+- **THEN** el inspector cierra el seguimiento de las ejecuciones ligadas a ese turno que aún estaban en curso y los eventos tardíos no las reactivan
+
+
+#### Scenario: Observar una nueva delegación después de detener o fallar el padre
+
+- **WHEN** el siguiente turno padre identifica al receptor con un evento de colaboración v1 o v2 y el App Server emite el turno de ese hijo antes o después del vínculo
+- **THEN** el inspector muestra la nueva ejecución y habilita las respuestas solo al confirmar un turno hijo sin ambigüedad, el padre directo y el directorio de trabajo

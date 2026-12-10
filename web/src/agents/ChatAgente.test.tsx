@@ -357,15 +357,15 @@ it("muestra cada intento de un subagente de Codex y permite volver al chat padre
     fireEvent.click(await screen.findByRole("tab", {name: "Agentes"}));
     const panel = within(screen.getByRole("tabpanel", {name: "Agentes"}));
     expect(await panel.findByText("Falló")).toBeDefined();
-    expect(panel.getByText("Intento 1")).toBeDefined();
+    expect(panel.getByText("Ejecución 1")).toBeDefined();
     expect(panel.getAllByText("Revisar criterio")).toHaveLength(2);
     expect(panel.queryByRole("button", {name: "Abrir hilo de Volta"})).toBeNull();
-    fireEvent.click(panel.getByRole("button", {name: "Abrir hilo de Hume, intento 2"}));
+    fireEvent.click(panel.getByRole("button", {name: "Abrir hilo de Hume, ejecución 2"}));
     expect(panel.getByText("Observación inicial")).toBeDefined();
     expect(panel.getByText("Criterio verificado")).toBeDefined();
     expect(document.activeElement).toBe(panel.getByRole("heading", {name: "Hume"}));
     fireEvent.click(panel.getByRole("button", {name: "Volver a Agentes"}));
-    expect(document.activeElement).toBe(panel.getByRole("button", {name: "Abrir hilo de Hume, intento 2"}));
+    expect(document.activeElement).toBe(panel.getByRole("button", {name: "Abrir hilo de Hume, ejecución 2"}));
     expect(screen.getByRole("textbox", {name: "Mensaje"})).toBeDefined();
   } finally {
     cambiarModo("calmo");
@@ -503,4 +503,22 @@ it("marca los modelos anteriores en el selector", async () => {
     onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
   fireEvent.click(await screen.findByRole("button", {name: "Modelo"}));
   expect(await screen.findByText("Viejo (anterior)")).toBeDefined();
+});
+
+it("muestra el estado y retorno de comandos de Codex sin texto de salida", async () => {
+  const events: EventoChat[] = [
+    {sequence: 1, type: "tool.used", id: "ok", text: "Bash"},
+    {sequence: 2, type: "tool.result", id: "ok", commandStatus: "completed", exitCode: 0},
+    {sequence: 3, type: "tool.used", id: "declined", text: "Bash"},
+    {sequence: 4, type: "tool.result", id: "declined", commandStatus: "declined"},
+  ];
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({events, running: true, dropped: false})));
+  render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+    perfil={{chat: true, approvals: true, diff: true}}
+    sesion={{kind: "chat", id: "chat", projectId: "project", agent: "codex", agentName: "Codex",
+      directory: "/project", running: true}} onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+
+  expect(await screen.findByText("Comando finalizado · Código de salida 0")).toBeDefined();
+  expect(await screen.findByText("Comando rechazado")).toBeDefined();
+  expect(screen.queryByText(/Está ejecutando un comando/)).toBeNull();
 });

@@ -93,18 +93,18 @@ function InspectorSubagentes({trabajos}: {trabajos: TrabajoChat[]}) {
       </Boton>
     </> : <>
       <h3 id={tituloId} className={styles.titulo}>{t("seguimiento.subagentes")}</h3>
-      {!trabajos.length && <p>{t("seguimiento.sinIntentos")}</p>}
+      {!trabajos.length && <p>{t("seguimiento.sinEjecuciones")}</p>}
       {trabajos.length > 0 && <ul className={styles.listaAgentes}>
         {trabajos.map(j => {
           const sub = j.subagent;
-          const intento = sub ? t("seguimiento.intento", sub.attempt) : undefined;
-          const nombre = sub?.name || j.description || intento || t("seguimiento.trabajoSinDescripcion");
+          const ejecucion = sub ? t("seguimiento.ejecucion", sub.attempt) : undefined;
+          const nombre = sub?.name || j.description || ejecucion || t("seguimiento.trabajoSinDescripcion");
           const resultado = sub?.transcript?.at(-1);
           return <li key={j.id}>
             <div className={styles.cabeceraAgente}>
               <strong>{nombre}</strong>
               {sub && <span className={styles.estadoAgente}>{t(`seguimiento.subagente.${sub.status}`)}</span>}
-              {intento && intento !== nombre && <span className={styles.estadoAgente}>{intento}</span>}
+              {ejecucion && ejecucion !== nombre && <span className={styles.estadoAgente}>{ejecucion}</span>}
             </div>
             {sub?.name && j.description && <p className={styles.texto}>{j.description}</p>}
             {resultado && <p className={styles.resumen}>{resultado}</p>}

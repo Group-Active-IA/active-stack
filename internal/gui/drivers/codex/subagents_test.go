@@ -114,7 +114,7 @@ func TestSubagentForeignMessagesNeverAppearBeforeMetadataAndCannotLeakOnMismatch
 	}
 }
 
-func TestSubagentAttemptsRemainSeparateAndCancelWithTheirParent(t *testing.T) {
+func TestSubagentAttemptsRemainSeparateAndStopTrackingWithTheirParent(t *testing.T) {
 	c := parityFixture()
 	defer c.stop()
 	c.waiting = make(map[int64]chan rpcMessage)
@@ -139,7 +139,7 @@ func TestSubagentAttemptsRemainSeparateAndCancelWithTheirParent(t *testing.T) {
 	}
 	receiveJSON(t, c, `{"method":"turn/completed","params":{"threadId":"t","turn":{"id":"u","status":"interrupted"}}}`)
 	jobs := nextSubagentJobs(t, c)
-	if jobs[0].Subagent.Status != "failed" || jobs[1].Subagent.Status != "cancelled" {
+	if jobs[0].Subagent.Status != "failed" || jobs[1].Subagent.Status != "detached" {
 		t.Fatalf("interruption changed the wrong attempt: %+v / %+v", jobs[0].Subagent, jobs[1].Subagent)
 	}
 	if event := <-c.events; event.Type != "turn.cancelled" {
@@ -165,7 +165,7 @@ func TestSubagentAttemptsRemainSeparateAndCancelWithTheirParent(t *testing.T) {
 	wire = nextWireMessage(t, c)
 	replyChildMetadata(t, c, wire, "second-child", "t", c.dir)
 	jobs = nextSubagentJobs(t, c)
-	if len(jobs) != 3 || jobs[1].Subagent.Status != "cancelled" || jobs[2].Subagent.Status != "running" ||
+	if len(jobs) != 3 || jobs[1].Subagent.Status != "detached" || jobs[2].Subagent.Status != "running" ||
 		!jobs[2].Subagent.Openable || jobs[2].Description != "/root/synthetic_task" {
 		t.Fatalf("explicit retry did not remain separate: %+v", jobs)
 	}
@@ -202,5 +202,74 @@ func TestSubagentVerificationStaysBoundToTheOriginalChild(t *testing.T) {
 	wireJob, err := json.Marshal(jobs)
 	if err != nil || jobs[0].Subagent.Status != "failed" || strings.Contains(string(wireJob), "No debe salir") {
 		t.Fatalf("native failure was not normalized: %+v", jobs[0].Subagent)
+	}
+}
+
+func TestSubagentDispatchAfterInterruptedOrFailedParent(t *testing.T) {
+	const childStarted = `{"method":"turn/started","params":{"threadId":"new-child","turn":{"id":"new-child-turn"}}}`
+	const childReply = `{"method":"item/completed","params":{"threadId":"new-child","turnId":"new-child-turn","item":{"id":"answer","type":"agentMessage","text":"Resultado nuevo"}}}`
+	const childCompleted = `{"method":"turn/completed","params":{"threadId":"new-child","turn":{"id":"new-child-turn","status":"completed"}}}`
+	for _, tc := range []struct{ name, parentEnded, parentEvent, dispatch string }{
+		{"v2 after Stop", "interrupted", "turn.cancelled", `{"id":"spawn","type":"subAgentActivity","kind":"started","agentThreadId":"new-child","agentPath":"/root/worker"}`},
+		{"v1 after failure", "failed", "turn.failed", `{"id":"spawn","type":"collabAgentToolCall","tool":"spawnAgent","status":"completed","senderThreadId":"t","receiverThreadIds":["new-child"]}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, order := range []string{"parent first", "child first"} {
+				t.Run(order, func(t *testing.T) {
+					c := parityFixture()
+					defer c.stop()
+					c.waiting = make(map[int64]chan rpcMessage)
+					c.dir = t.TempDir()
+					receiveJSON(t, c, `{"method":"turn/completed","params":{"threadId":"t","turn":{"id":"u","status":"`+tc.parentEnded+`"}}}`)
+					if event := <-c.events; event.Type != tc.parentEvent {
+						t.Fatalf("parent event: %+v", event)
+					}
+					c.turn = newTurn()
+					c.turn.identify("next")
+					// A late child of the old parent must remain unbound, even if
+					// that parent's explicit item also arrives during this turn.
+					receiveJSON(t, c, `{"method":"turn/started","params":{"threadId":"old-child","turn":{"id":"old-child-turn"}}}`)
+					receiveJSON(t, c, `{"method":"item/completed","params":{"threadId":"t","turnId":"u","item":{"id":"old-spawn","type":"subAgentActivity","kind":"started","agentThreadId":"old-child","agentPath":"/root/old"}}}`)
+					if order == "child first" {
+						receiveJSON(t, c, childStarted)
+						receiveJSON(t, c, childReply)
+						receiveJSON(t, c, childCompleted)
+					}
+					if len(c.events) != 0 || len(c.send) != 0 {
+						t.Fatal("unbound child was published or queried")
+					}
+					currentDispatch := `{"method":"item/completed","params":{"threadId":"t","turnId":"next","item":` + tc.dispatch + `}}`
+					receiveJSON(t, c, currentDispatch)
+					if jobs := nextSubagentJobs(t, c); len(jobs) != 1 || jobs[0].Subagent.Openable || len(jobs[0].Subagent.Transcript) != 0 {
+						t.Fatalf("dispatch surfaced an unverified child: %+v", jobs)
+					}
+					if order == "parent first" {
+						receiveJSON(t, c, childStarted)
+						receiveJSON(t, c, childReply)
+						receiveJSON(t, c, childCompleted)
+					}
+					wire := nextWireMessage(t, c)
+					replyChildMetadata(t, c, wire, "new-child", "t", c.dir)
+					jobs := nextSubagentJobs(t, c)
+					if len(jobs) != 1 || !jobs[0].Subagent.Openable || jobs[0].Subagent.Status != "completed" ||
+						len(jobs[0].Subagent.Transcript) != 1 || jobs[0].Subagent.Transcript[0] != "Resultado nuevo" {
+						t.Fatalf("new child was not restored: %+v", jobs)
+					}
+				})
+			}
+		})
+	}
+}
+
+func TestSubagentDispatchRejectsTwoUnassignedTurnsForSameReceiver(t *testing.T) {
+	c := parityFixture()
+	defer c.stop()
+	c.subagents.requiresBinding = true
+	receiveJSON(t, c, `{"method":"turn/started","params":{"threadId":"child","turn":{"id":"old"}}}`)
+	receiveJSON(t, c, `{"method":"turn/started","params":{"threadId":"child","turn":{"id":"new"}}}`)
+	receiveJSON(t, c, `{"method":"item/completed","params":{"threadId":"t","turnId":"u","item":{"id":"interaction","type":"subAgentActivity","kind":"interacted","agentThreadId":"child","agentPath":"/root/worker"}}}`)
+	receiveJSON(t, c, `{"method":"turn/started","params":{"threadId":"child","turn":{"id":"new"}}}`)
+	if len(c.send) != 0 || len(c.events) != 0 {
+		t.Fatal("an ambiguous child turn was queried or shown")
 	}
 }

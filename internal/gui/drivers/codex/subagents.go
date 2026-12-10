@@ -20,7 +20,6 @@ const (
 )
 
 type collaborationItem struct {
-	Status          string                        `json:"status"`
 	SenderThreadID  string                        `json:"senderThreadId"`
 	ReceiverThreads []string                      `json:"receiverThreadIds"`
 	AgentsStates    map[string]collaborationState `json:"agentsStates"`
@@ -97,39 +96,17 @@ func (c *conversation) receiveCollaboration(n notification) {
 	}
 	changed := false
 	if dispatchesSubagent(n.Item.Tool) {
-		var attempt *subagentAttempt
-		for _, a := range c.subagents.attempts {
-			if a.owner == owner && a.call == n.Item.ID {
-				attempt = a
-				break
-			}
-		}
 		var child string
 		if len(item.ReceiverThreads) == 1 && validChildID(item.ReceiverThreads[0]) {
 			child = item.ReceiverThreads[0]
 		}
-		if attempt != nil && attempt.childThread != "" && child != "" && attempt.childThread != child {
+		attempt := c.bindSubagent(owner, n.Item.ID, child)
+		if attempt == nil {
 			return
 		}
-		// Some releases announce the child turn before completing spawn.
-		native := c.latestSubagent(child, owner)
-		if native != nil && native != attempt && native.call == "" {
-			if attempt != nil {
-				c.subagents.attempts = slices.DeleteFunc(c.subagents.attempts, func(a *subagentAttempt) bool {
-					return a == attempt
-				})
-			}
-			attempt = native
-		}
-		if attempt == nil {
-			attempt = c.newSubagent(owner)
-		}
-		attempt.reported, attempt.call = true, n.Item.ID
-		if attempt.childThread == "" {
-			attempt.childThread = child
-		}
+		attempt.reported = true
 		if attempt.active() {
-			switch item.Status {
+			switch n.Item.Status {
 			case "failed":
 				attempt.status = "failed"
 			case "interrupted":
@@ -155,6 +132,62 @@ func (c *conversation) receiveCollaboration(n notification) {
 	if changed {
 		c.publishSubagents()
 	}
+}
+
+// Activity items are addressed to the parent turn. A spawn associates a
+// new child with that turn. An interaction may also start a turn, or
+// simply send a message to a child that's already running.
+func (c *conversation) receiveSubagentActivity(n notification) {
+	owner := c.turn
+	child := n.Item.AgentThreadID
+	if owner == nil || owner.subagentsClosed || !validChildID(child) || child == c.thread ||
+		n.Item.ID == "" || len(n.Item.ID) > 128 {
+		return
+	}
+	switch n.Item.SubagentKind {
+	case "started":
+		if a := c.bindSubagent(owner, n.Item.ID, child); a != nil {
+			a.reported = true
+			c.publishSubagents()
+		}
+	case "interacted":
+		if previous := c.latestSubagent(child, nil); previous != nil && previous.childTurn != "" && previous.active() {
+			return
+		}
+		c.bindSubagent(owner, n.Item.ID, child)
+	}
+}
+
+func (c *conversation) bindSubagent(owner *turnState, call, child string) *subagentAttempt {
+	var bound *subagentAttempt
+	for _, a := range c.subagents.attempts {
+		if a.owner == owner && a.call == call {
+			bound = a
+			break
+		}
+	}
+	if bound != nil && bound.childThread != "" && child != "" && bound.childThread != child {
+		return nil
+	}
+	// A native child turn can be observed before the parent item.
+	if native := c.latestSubagent(child, owner); native != nil && native != bound && native.call == "" {
+		if bound != nil {
+			c.subagents.attempts = slices.DeleteFunc(c.subagents.attempts, func(a *subagentAttempt) bool { return a == bound })
+		}
+		bound = native
+	}
+	if bound == nil {
+		bound = c.newSubagent(owner)
+	}
+	bound.call = call
+	if bound.childThread == "" {
+		bound.childThread = child
+	}
+	if pending := owner.pendingChildren[child]; pending != nil && bound.childTurn == "" && c.subagents.readers < maxAgentReaders {
+		delete(owner.pendingChildren, child)
+		c.attachChild(bound, pending)
+	}
+	return bound
 }
 
 func (c *conversation) latestSubagent(child string, owner *turnState) *subagentAttempt {
@@ -190,35 +223,16 @@ func (c *conversation) receiveChild(method string, n notification) {
 	if attempt == nil {
 		if method == "turn/started" {
 			c.startChild(n.ThreadID, turnID)
-		}
-		return
-	}
-	if attempt.owner.subagentsClosed || attempt.childDone {
-		return
-	}
-	switch method {
-	case "item/completed":
-		if n.Item.Type != "agentMessage" || n.Item.ID == "" || len(n.Item.ID) > 128 ||
-			n.Item.ID == attempt.lastItem || strings.TrimSpace(n.Item.Text) == "" {
 			return
 		}
-		text := subagentText(n.Item.Text, 2048)
-		if len(attempt.messages) == maxChildMessages {
-			attempt.messages = slices.Delete(attempt.messages, 0, 1)
+		if c.turn != nil {
+			if candidate := c.turn.pendingChildren[n.ThreadID]; candidate != nil && candidate.childTurn == turnID {
+				candidate.record(method, n)
+			}
 		}
-		attempt.messages = append(attempt.messages, text)
-		attempt.lastItem = n.Item.ID
-	case "turn/completed":
-		attempt.childDone = true
-		switch n.Turn.Status {
-		case "completed":
-			attempt.status = "completed"
-		case "interrupted":
-			attempt.status = "cancelled"
-		default:
-			attempt.status = "failed"
-		}
-	default:
+		return
+	}
+	if attempt.owner.subagentsClosed || !attempt.record(method, n) {
 		return
 	}
 	if attempt.verified {
@@ -226,32 +240,89 @@ func (c *conversation) receiveChild(method string, n notification) {
 	}
 }
 
+func (a *subagentAttempt) record(method string, n notification) bool {
+	if a.childDone {
+		return false
+	}
+	switch method {
+	case "item/completed":
+		if n.Item.Type != "agentMessage" || n.Item.ID == "" || len(n.Item.ID) > 128 ||
+			n.Item.ID == a.lastItem || strings.TrimSpace(n.Item.Text) == "" {
+			return false
+		}
+		text := subagentText(n.Item.Text, 2048)
+		if len(a.messages) == maxChildMessages {
+			a.messages = slices.Delete(a.messages, 0, 1)
+		}
+		a.messages = append(a.messages, text)
+		a.lastItem = n.Item.ID
+	case "turn/completed":
+		a.childDone = true
+		switch n.Turn.Status {
+		case "completed":
+			a.status = "completed"
+		case "interrupted":
+			a.status = "cancelled"
+		default:
+			a.status = "failed"
+		}
+	default:
+		return false
+	}
+	return true
+}
+
 func (c *conversation) startChild(thread, turn string) {
 	owner := c.turn
-	if owner == nil || owner.id == "" || owner.subagentsClosed || c.subagents.readers >= maxAgentReaders {
+	if owner == nil || owner.id == "" || owner.subagentsClosed {
 		return
 	}
-	previous := c.latestSubagent(thread, nil)
-	// The native child metadata identifies its parent thread, not the
-	// dispatching turn. After interruption, require a current turn's
-	// explicit receiver to distinguish new work from a late old launch.
-	if c.subagents.requiresBinding && (previous == nil || previous.owner != owner || previous.call == "") {
+	previous := c.latestSubagent(thread, owner)
+	candidate := &subagentAttempt{childThread: thread, childTurn: turn, status: "running"}
+	bound := previous != nil && previous.call != "" && previous.childTurn == ""
+	pending, buffered := owner.pendingChildren[thread]
+	if buffered && pending == nil {
+		return // Two child turns were observed for the same receiver before binding.
+	}
+	if c.subagents.requiresBinding && !bound {
+		// A thread read proves ownership, but cannot identify the parent turn.
+		// Keep early events private until this parent identifies their receiver.
+		if buffered {
+			if pending.childTurn != turn {
+				owner.pendingChildren[thread] = nil // The receiver is ambiguous.
+			}
+		} else if len(owner.pendingChildren) < maxAgentAttempts {
+			if owner.pendingChildren == nil {
+				owner.pendingChildren = make(map[string]*subagentAttempt)
+			}
+			owner.pendingChildren[thread] = candidate
+		}
 		return
 	}
-	a := previous
-	if a == nil || a.owner != owner || a.childTurn != "" {
-		a = c.newSubagent(owner)
-	}
-	a.childThread, a.childTurn, a.status = thread, turn, "running"
-	if previous != nil && previous.verified {
-		a.name, a.task, a.verified = previous.name, previous.task, true
-		c.publishSubagents()
+	if c.subagents.readers >= maxAgentReaders {
 		return
 	}
-	// Reading metadata only for an observed child candidate keeps the
-	// browser from requesting arbitrary thread IDs or persisted history.
+	if buffered {
+		if pending.childTurn != turn {
+			owner.pendingChildren[thread] = nil
+			return
+		}
+		candidate = pending
+		delete(owner.pendingChildren, thread)
+	}
+	if !bound {
+		previous = c.newSubagent(owner)
+	}
+	c.attachChild(previous, candidate)
+}
+
+func (c *conversation) attachChild(a, candidate *subagentAttempt) {
+	a.childThread, a.childTurn, a.status = candidate.childThread, candidate.childTurn, candidate.status
+	a.lastItem, a.messages, a.childDone = candidate.lastItem, candidate.messages, candidate.childDone
+	// Only observed children with a verified parent and working directory
+	// can expose messages. Neither the item nor the browser can authorize a read.
 	c.subagents.readers++
-	go c.verifyChild(a, c.thread, thread, turn)
+	go c.verifyChild(a, c.thread, a.childThread, a.childTurn)
 }
 
 func (c *conversation) verifyChild(a *subagentAttempt, parent, child, turn string) {

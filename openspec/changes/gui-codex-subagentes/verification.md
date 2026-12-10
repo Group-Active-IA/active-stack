@@ -1,6 +1,12 @@
 # Verificación GUI-38
 
-## App Server y navegador
+## Revisión de la PR #179
+
+- App Server 0.176.0-alpha.10 con colaboración v2 y Chromium contra un proveedor local sintético. Al presionar Detener, la ejecución pendiente pasó a «Seguimiento cerrado» y la completada conservó su respuesta. El siguiente mensaje delegó en un hijo nuevo. Su fila mostró «Completado» y el inspector permitió abrir y leer `RESULTADO-GUI38-DESPUES-STOP`. Sin errores de JavaScript.
+- Las pruebas de protocolo cubren el siguiente turno después de Stop en v2 y de un fallo en v1. En ambos casos se verifican los dos órdenes de llegada del evento padre y los del hijo. Un vínculo tardío de un padre anterior y dos turnos candidatos del mismo receptor quedan excluidos.
+- Pasaron las suites Go con detector de carreras de `drivers/codex`, `session` y `server`, TypeScript, 375 pruebas web, el build y `openspec validate gui-codex-subagentes --strict`.
+
+## App Server y navegador en la revisión inicial
 
 - macOS ARM64, Codex App Server 0.176.0-alpha.10, aplicación compilada y Chromium. Se usó un proveedor Responses local sintético y un `CODEX_HOME` descartable con colaboración v2. La preferencia real del usuario no se modifica.
 - El turno padre inició dos hilos hijos con la misma tarea sintética. Agentes mostró dos intentos, el estado Completado y la respuesta `RESULTADO-GUI38`. Abrir el primero mostró sus respuestas observadas. Volver a Agentes conservó el chat y restituyó el foco al control de apertura.
