@@ -46,17 +46,18 @@ var baseReadDeny = []string{
 // Read denials) keep protected files out of reach. Reads outside the folder are
 // refused by Claude Code, and the driver denies any permission request that is
 // not a reviewable Edit or Write.
-func editSettings(personalDeny []string) string {
+func editSettings(personalDeny []string, hooks bool) string {
 	deny := slices.Clone(baseReadDeny)
 	for _, rule := range personalDeny {
 		if !slices.Contains(deny, rule) {
 			deny = append(deny, rule)
 		}
 	}
-	settings, _ := json.Marshal(map[string]any{
-		"disableAllHooks": true,
-		"permissions":     map[string]any{"ask": []string{"Edit", "Write"}, "deny": deny},
-	})
+	doc := map[string]any{"permissions": map[string]any{"ask": []string{"Edit", "Write"}, "deny": deny}}
+	if !hooks {
+		doc["disableAllHooks"] = true
+	}
+	settings, _ := json.Marshal(doc)
 	return string(settings)
 }
 
@@ -64,10 +65,36 @@ func editSettings(personalDeny []string) string {
 // says whether Read can be offered: it cannot when the person's Read denials
 // could not be loaded, because they would not apply.
 func arguments(edit bool, model string, personalDeny []string, read bool) []string {
-	args := []string{
-		"--print", "--verbose", "--input-format", "stream-json", "--output-format", "stream-json",
-		"--no-session-persistence", "--setting-sources", "user,project", "--include-partial-messages",
+	return buildArguments(edit, model, personalDeny, read, launchOptions{})
+}
+
+// launchOptions are the per-chat choices the person makes. The zero value is the
+// private profile: nothing is saved and no hook or local setting runs.
+type launchOptions struct {
+	// persist keeps the conversation in ~/.claude so it can be resumed later.
+	persist bool
+	// resumeID is a saved conversation to continue; it implies persist.
+	resumeID string
+	// hooks loads the project's hooks and the local settings file, as Claude desktop does.
+	hooks bool
+}
+
+var sessionIDPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+
+func buildArguments(edit bool, model string, personalDeny []string, read bool, opts launchOptions) []string {
+	args := []string{"--print", "--verbose", "--input-format", "stream-json", "--output-format", "stream-json"}
+	resume := sessionIDPattern.MatchString(opts.resumeID)
+	if !opts.persist && !resume {
+		args = append(args, "--no-session-persistence")
 	}
+	if resume {
+		args = append(args, "--resume", opts.resumeID)
+	}
+	sources := "user,project"
+	if opts.hooks {
+		sources = "user,project,local"
+	}
+	args = append(args, "--setting-sources", sources, "--include-partial-messages")
 	if edit {
 		tools := "Edit,Write"
 		if read {
@@ -89,7 +116,7 @@ func arguments(edit bool, model string, personalDeny []string, read bool) []stri
 		// Plan mode: the plan is shown to the person before it is carried out.
 		tools += ",EnterPlanMode,ExitPlanMode"
 		args = append(args, "--permission-mode", "default", "--tools", tools, "--permission-prompt-tool", "stdio",
-			"--settings", editSettings(personalDeny), "--allow-dangerously-skip-permissions")
+			"--settings", editSettings(personalDeny, opts.hooks), "--allow-dangerously-skip-permissions")
 	} else {
 		args = append(args, "--permission-mode", "plan", "--tools", "", "--settings", `{"disableAllHooks":true}`)
 	}
@@ -107,7 +134,7 @@ func NewPermissionVerification(binary string) Driver {
 func (d Driver) Agent() model.Agent { return model.AgentClaude }
 
 func (d Driver) Capabilities() drivers.Capabilities {
-	caps := drivers.Capabilities{Chat: true, Approvals: d.edit, Diff: d.edit, Usage: true, RememberPermissions: d.edit}
+	caps := drivers.Capabilities{Chat: true, Approvals: d.edit, Diff: d.edit, Usage: true, RememberPermissions: d.edit, Resume: d.edit}
 	caps.Attachments = slices.Clone(attachmentTypes)
 	if d.edit {
 		caps.PermissionModes = PermissionModes()
@@ -142,7 +169,8 @@ func (d Driver) StartWithSelection(ctx context.Context, spec drivers.SessionSpec
 	ctx, cancel := context.WithCancel(ctx)
 	home, _ := os.UserHomeDir()
 	personalDeny, read := readDenyRules(home, spec.Directory)
-	args := arguments(d.edit, model, personalDeny, read)
+	args := buildArguments(d.edit, model, personalDeny, read,
+		launchOptions{persist: spec.Persist, resumeID: spec.SessionID, hooks: spec.Hooks})
 	var policy permissionPolicy
 	if d.edit {
 		policy = startPolicy(home, spec.Directory)

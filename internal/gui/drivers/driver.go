@@ -76,6 +76,14 @@ type SessionSpec struct {
 	Directory string
 	// RulesFile is an optional file whose text is appended to the system prompt.
 	RulesFile string
+	// Persist keeps the conversation on disk (Claude: ~/.claude) so it can be
+	// resumed later. Off by default: the chat is private.
+	Persist bool
+	// SessionID is a saved conversation to continue. It implies Persist.
+	SessionID string
+	// Hooks loads the project's hooks and local settings. Off by default for a
+	// driver started directly; the session manager passes the project's choice.
+	Hooks bool
 }
 
 type Message struct {
@@ -116,6 +124,8 @@ type Event struct {
 	Decision  Decision  `json:"decision,omitempty"`
 	Reason    string    `json:"reason,omitempty"`
 	Usage     *Usage    `json:"usage,omitempty"`
+	// AgentSessionID is the id the agent gave the conversation (session.commands only).
+	AgentSessionID string `json:"agentSessionId,omitempty"`
 	// Catalog lists what the agent says it can run in this session.
 	Catalog *Catalog `json:"catalog,omitempty"`
 	// Todos is the agent's own task list, replaced whole on every update.

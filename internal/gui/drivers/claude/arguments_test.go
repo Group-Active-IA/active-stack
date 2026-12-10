@@ -49,8 +49,9 @@ func TestEditProfileOffersReadWithSecretDenyRules(t *testing.T) {
 		t.Fatalf("permission mode = %q", got)
 	}
 	// Decision of Juan Cruz (2026-12-07): the chat loads the person's and the project's
-	// skills and context. Local-only settings stay out. The inline settings below keep
-	// Edit and Write on "ask" and hooks off, so a loaded "allow" rule cannot skip the approval.
+	// skills and context. Local-only settings stay out unless the project's hooks switch is
+	// on (see resume_hooks_test.go). The inline settings below keep
+	// Edit and Write on "ask" and hooks off by default, so a loaded "allow" rule cannot skip the approval.
 	if got := flagValue(t, args, "--setting-sources"); got != "user,project" {
 		t.Fatalf("setting sources = %q", got)
 	}

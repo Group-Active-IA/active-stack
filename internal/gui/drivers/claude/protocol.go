@@ -16,6 +16,7 @@ import (
 
 type wireEvent struct {
 	// SlashCommands and Skills come on the init message.
+	SessionID     string   `json:"session_id"`
 	SlashCommands []string `json:"slash_commands"`
 	Skills        []string `json:"skills"`
 	Type          string   `json:"type"`
@@ -515,7 +516,7 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 		return p.stream(s, e)
 	case "system":
 		if e.Subtype == "init" {
-			return s.emit(drivers.Event{Type: "session.commands", Catalog: s.learnCatalog(e)})
+			return s.emit(drivers.Event{Type: "session.commands", Catalog: s.learnCatalog(e), AgentSessionID: validSessionID(e.SessionID)})
 		}
 		if e.Subtype == "background_tasks_changed" {
 			return s.emit(drivers.Event{Type: "background.updated", Jobs: parseJobs(e)})
@@ -950,4 +951,12 @@ func (p *protocolState) applyTaskResult(raw json.RawMessage) bool {
 		}
 	}
 	return false
+}
+
+// validSessionID keeps an agent-reported id only when it has the UUID shape.
+func validSessionID(id string) string {
+	if sessionIDPattern.MatchString(id) {
+		return id
+	}
+	return ""
 }

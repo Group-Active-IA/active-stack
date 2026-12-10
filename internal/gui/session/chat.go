@@ -70,6 +70,11 @@ type chat struct {
 	tokens *TokenTotals
 	// commands is the "/" menu, built from what the agent reported.
 	commands []ChatCommand
+	// persisted: the conversation is saved by the agent, so it can be resumed.
+	// hooks: the chat runs the project's hooks and local settings.
+	// agentSessionID is the id the agent gave the conversation, once it reports it.
+	persisted, hooks bool
+	agentSessionID   string
 }
 
 type chatEvent struct {
@@ -129,6 +134,11 @@ type chatOutput struct {
 	// Commands is the agent's own list of "/" commands and skills, Active Stack ones marked.
 	Commands []ChatCommand `json:"commands,omitempty"`
 	Activity string        `json:"activity,omitempty"`
+	// Persisted says the conversation is saved by the agent (resumable); AgentSessionID is its id.
+	Persisted      bool   `json:"persisted,omitempty"`
+	AgentSessionID string `json:"agentSessionId,omitempty"`
+	// Hooks says the chat runs the project's hooks and local settings.
+	Hooks bool `json:"hooks,omitempty"`
 	// PermissionLevels lists what this chat's agent lets the person choose.
 	// Empty means the agent cannot edit, so there is nothing to choose.
 	PermissionLevels []string `json:"permissionLevels,omitempty"`
@@ -238,7 +248,51 @@ type selectionChatStarter interface {
 	StartWithSelection(context.Context, drivers.SessionSpec, drivers.ModelSelection) (drivers.Session, error)
 }
 
+// chatOptions are the person's choices about what a Claude chat keeps and runs.
+type chatOptions struct {
+	persist      bool
+	resumeID     string
+	hooks        *bool
+	confirmHooks bool
+}
+
+// errHooksConfirmation: the project has not yet confirmed that chats run its hooks and local rules.
+var errHooksConfirmation = errors.New("hooks need confirmation")
+
 func (m *Manager) startChat(request context.Context, project, agent string, choice DirectoryChoice, allowShared bool, item *WorkItem, selection drivers.ModelSelection) (*chat, error) {
+	return m.startChatWith(request, project, agent, choice, allowShared, item, selection, chatOptions{})
+}
+
+// resolveHooks decides whether this chat runs the project's hooks and local
+// settings. Without a preference store the chat keeps the private profile.
+func (m *Manager) resolveHooks(project string, opts chatOptions) (bool, error) {
+	if m.preferences == nil {
+		return false, nil
+	}
+	saved, err := m.preferences.ProjectChat(project)
+	if err != nil {
+		return false, nil
+	}
+	changed := false
+	if opts.hooks != nil && (saved.Hooks == nil || *saved.Hooks != *opts.hooks) {
+		value := *opts.hooks
+		saved.Hooks, changed = &value, true
+	}
+	hooks := saved.HooksEnabled()
+	if hooks && !saved.HooksConfirmed {
+		if !opts.confirmHooks {
+			return false, errHooksConfirmation
+		}
+		saved.HooksConfirmed, changed = true, true
+	}
+	if changed {
+		// The choice holds for this chat even when it cannot be stored.
+		_ = m.preferences.SaveProjectChat(project, saved)
+	}
+	return hooks, nil
+}
+
+func (m *Manager) startChatWith(request context.Context, project, agent string, choice DirectoryChoice, allowShared bool, item *WorkItem, selection drivers.ModelSelection, opts chatOptions) (*chat, error) {
 	workItem, err := item.validated()
 	if err != nil {
 		return nil, err
@@ -250,6 +304,16 @@ func (m *Manager) startChat(request context.Context, project, agent string, choi
 	defer root.Close()
 	if err := m.validateChatModel(request, agent, selection); err != nil {
 		return nil, err
+	}
+	hooks := false
+	if agent == "claude" {
+		if hooks, err = m.resolveHooks(project, opts); err != nil {
+			return nil, err
+		}
+	}
+	if opts.resumeID != "" && (agent != "claude" || choice != DirectoryCurrent || !agentSessionPattern.MatchString(opts.resumeID) ||
+		!slices.ContainsFunc(listTranscripts(root.Name()), func(t TranscriptInfo) bool { return t.ID == opts.resumeID })) {
+		return nil, ErrInvalid
 	}
 	var random [16]byte
 	if _, err := rand.Read(random[:]); err != nil {
@@ -275,6 +339,10 @@ func (m *Manager) startChat(request context.Context, project, agent string, choi
 		cancel()
 	}
 	spec := drivers.SessionSpec{Directory: reservation.directory}
+	if agent == "claude" {
+		spec.Hooks, spec.SessionID = hooks, opts.resumeID
+		spec.Persist = opts.persist || opts.resumeID != ""
+	}
 	var rules *ChatRules
 	var rulesDir string
 	if agent == "claude" {
@@ -304,7 +372,8 @@ func (m *Manager) startChat(request context.Context, project, agent string, choi
 		}
 		c := &chat{id: id, project: project, agent: agent, agentName: name, directory: reservation.directory,
 			branch: reservation.branch, workItem: workItem, isolated: choice == DirectoryIsolated, running: true, session: session, cancel: cancel,
-			capabilities: driver.Capabilities(), approvalTTL: approvalLifetime, approvalsSeen: make(map[string]struct{}), done: make(chan struct{}), rules: rules, rulesDir: rulesDir}
+			capabilities: driver.Capabilities(), approvalTTL: approvalLifetime, approvalsSeen: make(map[string]struct{}), done: make(chan struct{}), rules: rules, rulesDir: rulesDir,
+			persisted: spec.Persist, hooks: spec.Hooks, agentSessionID: spec.SessionID}
 		if reporting, ok := session.(drivers.ModeReportingSession); ok {
 			c.permissionMode = reporting.PermissionMode()
 		}
@@ -394,6 +463,9 @@ events:
 			built := buildCommands(event.Catalog, managedSkills(c.agent))
 			c.mu.Lock()
 			c.commands = built
+			if c.persisted && event.AgentSessionID != "" && agentSessionPattern.MatchString(event.AgentSessionID) {
+				c.agentSessionID = event.AgentSessionID
+			}
 			var models []drivers.ModelOption
 			if event.Catalog != nil {
 				models = event.Catalog.Models
@@ -567,7 +639,8 @@ func (c *chat) output(after uint64) (chatOutput, error) {
 		}
 	}
 	return chatOutput{ID: c.id, Events: append([]chatEvent{}, c.events[offset:end]...),
-		Pending: c.pending, Running: c.running, Busy: c.busy, HasMore: end < uint64(len(c.events)), Dropped: dropped, Details: details, Rules: c.rules, ReadOnly: c.readOnly, PermissionMode: c.permissionMode, Models: c.models, Todos: c.todos, CostUSD: c.costUSD, Jobs: c.jobs, Tokens: c.tokens.copy(), Commands: c.commands, Activity: c.activity(), PermissionLevels: c.permissionLevels()}, nil
+		Pending: c.pending, Running: c.running, Busy: c.busy, HasMore: end < uint64(len(c.events)), Dropped: dropped, Details: details, Rules: c.rules, ReadOnly: c.readOnly, PermissionMode: c.permissionMode, Models: c.models, Todos: c.todos, CostUSD: c.costUSD, Jobs: c.jobs, Tokens: c.tokens.copy(), Commands: c.commands, Activity: c.activity(), PermissionLevels: c.permissionLevels(),
+		Persisted: c.persisted, AgentSessionID: c.agentSessionID, Hooks: c.hooks}, nil
 }
 
 // haltChat ends the chat's process but keeps it listed (not running).

@@ -6,7 +6,7 @@ import { borrarObjetivo, leerObjetivo } from "./preferenciasGUI";
 import { etiquetaEsfuerzo, OpcionesChatCodex, useCatalogoCodex } from "../agents/modelosCodex";
 import { CambiarModelo } from "./CambiarModelo";
 import { ChatAgente } from "../agents/ChatAgente";
-import { chatAPI, ErrorInicioChat, type PerfilChat, type SesionChat } from "../agents/chatApi";
+import { chatAPI, ErrorInicioChat, type PerfilChat, type SesionChat, type TranscripcionResumen } from "../agents/chatApi";
 import { PanelSesion } from "./PanelSesion";
 import { GrillaBloques } from "../grilla/GrillaBloques";
 import { GuardarSesion } from "./GuardarSesion";
@@ -34,6 +34,10 @@ interface SolicitudSesion {
   compartir: boolean;
   ruta: string;
   borrador?: {texto: string; ficha?: string};
+  persist?: boolean;
+  resumeId?: string;
+  hooks?: boolean;
+  confirmHooks?: boolean;
 }
 
 function sesionesDe(datos: Awaited<ReturnType<typeof terminalAPI.listar>>): Sesion[] {
@@ -112,6 +116,14 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
   const chatCodex = usarChat && agente === "codex" && perfiles.codex?.chat;
   const catalogoCodex = useCatalogoCodex(mostrando && chatCodex ? projectId : undefined);
   const [arrancandoChat, setArrancandoChat] = useState(false);
+  // Claude: qué se guarda y qué se ejecuta. Retomar es opcional; los hooks vienen encendidos y se pueden apagar.
+  const [guardarChat, setGuardarChat] = useState(false);
+  const [retomarId, setRetomarId] = useState("");
+  const [guardadas, setGuardadas] = useState<TranscripcionResumen[]>();
+  const [hooksChat, setHooksChat] = useState(true);
+  const [hooksProyecto, setHooksProyecto] = useState(true);
+  const [confirmarHooks, setConfirmarHooks] = useState<SolicitudSesion>();
+  const opcionesClaude = mostrando && usarChat && agente === "claude" && Boolean(perfiles.claude?.chat);
   const [falloChat, setFalloChat] = useState<{solicitud: SolicitudSesion; razon: string; clave: ClaveErrorChat}>();
   const [borradorObjetivo, setBorradorObjetivo] = useState<{id: string; texto: string; ficha?: string; auto?: boolean}>();
   const clave = `active-stack.terminal-selection.${projectId ?? ""}`;
@@ -126,6 +138,24 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
     if (id) setVisitadas(anteriores => anteriores.has(id) ? anteriores : new Set(anteriores).add(id));
     sessionStorage.setItem(clave,id);
   }
+
+  useEffect(() => {
+    if (!opcionesClaude || !projectId) return;
+    const control = new AbortController();
+    setGuardadas(undefined);
+    chatAPI.ajustesProyecto(projectId, control.signal).then(datos => {
+      if (!datos || datos.available === false) return;
+      setHooksChat(datos.hooks); setHooksProyecto(datos.hooks);
+    }).catch(() => undefined);
+    return () => control.abort();
+  }, [opcionesClaude, projectId]);
+
+  useEffect(() => {
+    if (!opcionesClaude || !guardarChat || !projectId) return;
+    const control = new AbortController();
+    chatAPI.transcripciones(projectId, control.signal).then(lista => setGuardadas(Array.isArray(lista) ? lista : [])).catch(() => setGuardadas([]));
+    return () => control.abort();
+  }, [opcionesClaude, guardarChat, projectId]);
 
   useLayoutEffect(() => {
     if (!restaurarFoco.current) return;
@@ -270,14 +300,16 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
   }
 
   async function iniciarChat(solicitud: SolicitudSesion) {
-    setOcupado(true); setArrancandoChat(true); setMostrando(false); setFalloChat(undefined); setError(false);
+    setOcupado(true); setArrancandoChat(true); setMostrando(false); setFalloChat(undefined); setConfirmarHooks(undefined); setError(false);
     try {
-      const {id, running, session} = await chatAPI.iniciar(proyecto, solicitud.agente, solicitud.carpeta, solicitud.compartir, solicitud.workItem, solicitud.model, solicitud.effort);
+      const {id, running, session} = await chatAPI.iniciar(proyecto, solicitud.agente, solicitud.carpeta, solicitud.compartir, solicitud.workItem, solicitud.model, solicitud.effort,
+        {persist: solicitud.persist, resumeId: solicitud.resumeId, hooks: solicitud.hooks, confirmHooks: solicitud.confirmHooks});
       if (solicitud.borrador) setBorradorObjetivo({id, ...solicitud.borrador});
       incorporar({kind:"chat", ...(session ?? {id, running, projectId:proyecto,
         directory:solicitud.ruta, agent:solicitud.agente, agentName:solicitud.nombre, workItem:solicitud.workItem, isolated:solicitud.carpeta === "isolated"})});
     } catch (e) {
       const razon = e instanceof ErrorInicioChat ? e.razon : "agent_start";
+      if (razon === "confirm_hooks") { setConfirmarHooks(solicitud); return; }
       const clave = `sesiones.causasChat.${razon}` as const;
       setFalloChat({solicitud, razon, clave: esClaveTexto(clave) ? clave : "sesiones.causasChat.agent_start"});
     } finally { setOcupado(false); setArrancandoChat(false); }
@@ -350,7 +382,10 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
       carpeta: workspace ? carpeta : "current" as const,
       nombre: programas.find(p => p.id === agente)?.name ?? agente, ruta: workspace?.directory ?? "",
       compartir: Boolean(workspace && carpeta === "current" && workspace.shared > 0),
-      borrador: desdeObjetivo && problemaPendiente ? {texto: problemaPendiente, ficha: fichaVisible} : undefined};
+      borrador: desdeObjetivo && problemaPendiente ? {texto: problemaPendiente, ficha: fichaVisible} : undefined,
+      persist: opcionesClaude && guardarChat && !retomarId ? true : undefined,
+      resumeId: opcionesClaude && retomarId ? retomarId : undefined,
+      hooks: opcionesClaude && hooksChat !== hooksProyecto ? hooksChat : undefined};
     if (usarChat && perfiles[agente]?.chat) await iniciarChat(solicitud);
     else await abrirTerminal(solicitud);
   }
@@ -477,6 +512,15 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
         <Boton disabled={ocupado} onClick={() => setFalloChat(undefined)}>{t("accion.cancelar")}</Boton>
       </div>
     </section>}
+    {confirmarHooks && <section className={estilos.panel} role="alertdialog" aria-labelledby="confirmar-hooks-titulo">
+      <h2 id="confirmar-hooks-titulo">{t("sesiones.hooksConfirmarTitulo")}</h2>
+      <Aviso tono="atencion">{t("sesiones.hooksConfirmar")}</Aviso>
+      <div className={estilos.sesiones}>
+        <Boton variante="primario" disabled={ocupado} onClick={() => void iniciarChat({...confirmarHooks, confirmHooks: true})}>{t("sesiones.hooksConfirmarSi")}</Boton>
+        <Boton disabled={ocupado} onClick={() => void iniciarChat({...confirmarHooks, hooks: false})}>{t("sesiones.hooksConfirmarNo")}</Boton>
+        <Boton disabled={ocupado} onClick={() => setConfirmarHooks(undefined)}>{t("accion.cancelar")}</Boton>
+      </div>
+    </section>}
     {fichaVisible && !consultaFicha && <EstadoCarga etiqueta={t("sesiones.buscandoFicha")} />}
     {fichaVisible && consultaFicha && !ficha && <Aviso tono="atencion">{t("sesiones.fichaNoDisponible", fichaVisible)}</Aviso>}
     {problemaPendiente && (!chatActivo || (ficha && !enSesionFicha)) && !mostrando &&
@@ -533,6 +577,20 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
         </div>
       </details>}
       {perfiles[agente]?.chat && usarChat && <Aviso tono="info">{t("sesiones.ventana")}</Aviso>}
+      {opcionesClaude && <fieldset className={estilos.opciones}>
+        <label><input type="checkbox" checked={hooksChat} onChange={e => setHooksChat(e.target.checked)} disabled={ocupado} />{t("sesiones.hooksChat")}</label>
+        <p>{t("sesiones.hooksChatAyuda")}</p>
+        <label><input type="checkbox" checked={guardarChat || Boolean(retomarId)} disabled={ocupado || Boolean(retomarId)}
+          onChange={e => {setGuardarChat(e.target.checked); if (!e.target.checked) setRetomarId("");}} />{t("sesiones.guardarChat")}</label>
+        {(guardarChat || retomarId) && <>
+          <Aviso tono="info">{t("sesiones.guardarChatAviso")}</Aviso>
+          {guardadas === undefined ? <p>{t("sesiones.retomarCarga")}</p> : guardadas.length > 0 &&
+            <Campo como="select" etiqueta={t("sesiones.retomar")} value={retomarId} onChange={e => setRetomarId(e.target.value)} disabled={ocupado}>
+              <option value="">{t("sesiones.retomarNueva")}</option>
+              {guardadas.map(item => <option key={item.id} value={item.id}>{item.preview ? item.preview.slice(0, 60) : item.id.slice(0, 8)} · {new Date(item.modified).toLocaleString(idioma)}</option>)}
+            </Campo>}
+        </>}
+      </fieldset>}
       {automatico && carpeta === "isolated" && <Aviso tono="info">{t(workspace && workspace.shared > 0 ? "carpetaTrabajo.automaticaOcupada" : "carpetaTrabajo.automaticaElegida")}</Aviso>}
       {automatico && carpeta === "current" && workspace && workspace.shared > 0 && <Aviso tono="atencion">{t("carpetaTrabajo.avisar")}</Aviso>}
       {decidirAMano && workspace && <SeleccionCarpeta estado={workspace} seleccion={carpeta} cambiar={setCarpeta} ocupado={ocupado || consultandoSeleccionCodex} continuar={abrir} />}
