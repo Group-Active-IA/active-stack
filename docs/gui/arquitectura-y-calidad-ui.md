@@ -190,3 +190,9 @@ Cambios de tokens aplicados: `--as-size-touch` 44→28 px, `--as-size-control-co
 **Dónde va el control (corrección del mismo día).** La primera versión lo puso en la franja de contexto, lejos de donde se escribe, y no parecía un chat. La referencia que señaló el responsable (ChatGPT, Claude Code, OpenCode) es poner todo lo del chat **junto al cuadro de texto**. Decisión: el chat muestra el modelo y el esfuerzo como dos selectores compactos justo debajo del cuadro de texto; cada elección vale desde el próximo mensaje, sin botón «Aplicar», y si falla vuelve al valor anterior con un aviso. El catálogo de Codex se pide recién cuando la persona toca un selector, para no abrir un proceso por cada chat. La terminal, que no tiene cuadro de texto, conserva el control en la franja con su confirmación. No se hizo búsqueda web: la referencia es la que indicó el responsable.
 
 **Pendiente (TBD).** Los chats de OpenCode/ACP no cambian en caliente (no implementan `ConfigurableSession`); el control no se ofrece. No se probó Codex en vivo.
+
+## 17. Plan de Codex
+
+El compositor ofrece el modo Plan cuando el App Server anuncia los modos de colaboración necesarios. La referencia funcional es el flujo de Codex con lista de pasos, preguntas estructuradas y propuesta explícita. Se probó con Codex App Server 0.176.0-alpha.10 en un directorio temporal. El agente pidió elegir un lenguaje mediante una pregunta estructurada y devolvió la propuesta tras recibir la respuesta. [Documentación del App Server](https://learn.chatgpt.com/docs/app-server)
+
+La interfaz muestra los pasos y la propuesta del turno en la conversación junto a la tarjeta de preguntas compartida. Los pasos tienen estados en texto. Durante Plan, el driver aplica solo lectura y deniega solicitudes de escritura. El botón «Pasar a implementación» recupera el perfil de permisos elegido para el próximo mensaje. [Diseño de GUI-33](../../openspec/changes/gui-codex-modo-plan/design.md)

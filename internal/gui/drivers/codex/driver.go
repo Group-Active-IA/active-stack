@@ -24,7 +24,8 @@ func New(binary string) Driver { return Driver{binary} }
 func (Driver) Agent() model.Agent { return model.AgentCodex }
 
 func (Driver) Capabilities() drivers.Capabilities {
-	return drivers.Capabilities{Chat: true, Approvals: true, Diff: true, Usage: true, Quota: true, Effort: true, Resume: true, AuthProvider: "ChatGPT", PermissionModes: PermissionModes()}
+	return drivers.Capabilities{Chat: true, Approvals: true, Diff: true, Usage: true, Quota: true, Effort: true, Resume: true,
+		AuthProvider: "ChatGPT", PermissionModes: PermissionModes(), Attachments: imageTypes, PDFText: true}
 }
 
 func (d Driver) Start(ctx context.Context, spec drivers.SessionSpec) (drivers.Session, error) {
@@ -50,6 +51,10 @@ func (d Driver) StartWithSelection(ctx context.Context, spec drivers.SessionSpec
 	if err := session.startThread(startup, spec, selection); err != nil {
 		_ = session.Close()
 		return nil, err
+	}
+	session.loadPlanning(spec.SessionID != "")
+	if session.savedID != "" {
+		go session.loadGoal()
 	}
 	go session.loadSkills()
 	return session, nil
@@ -128,22 +133,29 @@ type conversation struct {
 	done    chan struct{}
 	send    chan any
 
-	mu        sync.Mutex
-	rpcID     int64
-	waiting   map[int64]chan rpcMessage
-	thread    string
-	modelName string
-	provider  string
-	effort    string
-	override  string
-	modelSel  string
-	mode      string
-	turn      *turnState
-	closing   bool
-	changes   map[itemKey]fileChange
-	seen      map[itemKey]bool
-	pending   *permission
-	question  *question
+	mu              sync.Mutex
+	rpcID           int64
+	waiting         map[int64]chan rpcMessage
+	thread          string
+	modelName       string
+	provider        string
+	effort          string
+	override        string
+	modelSel        string
+	mode            string
+	appliedGoalMode string
+	appliedGoalPlan bool
+	goalState       drivers.ThreadGoalState
+	goalChanging    bool
+	turn            *turnState
+	planning        *drivers.PlanningState
+	planItem        string
+	resetPlanMode   bool
+	closing         bool
+	changes         map[itemKey]fileChange
+	seen            map[itemKey]bool
+	pending         *permission
+	question        *question
 	// These fields are set at startup, before the caller receives the session.
 	savedID     string
 	savedSource string
@@ -233,6 +245,8 @@ func (c *conversation) Interrupt(ctx context.Context) error {
 	// The GUI can show the stop control before Codex assigns the turn ID.
 	select {
 	case <-turn.ready:
+	case <-turn.done:
+		return nil
 	case <-ctx.Done():
 		return ctx.Err()
 	case <-c.ctx.Done():
@@ -405,6 +419,11 @@ func (c *conversation) startThread(ctx context.Context, spec drivers.SessionSpec
 		if saved.Directory != c.dir || !unchangedDirectory(c.dir) {
 			return drivers.ErrSavedThreadNotFound
 		}
+		// A saved active goal can start a turn as soon as Codex resumes its thread.
+		c.mu.Lock()
+		c.thread = spec.SessionID
+		c.setGoalState("checking", nil)
+		c.mu.Unlock()
 		method = "thread/resume"
 		threadOptions["threadId"] = spec.SessionID
 		threadOptions["excludeTurns"] = true
@@ -440,6 +459,9 @@ func (c *conversation) startThread(ctx context.Context, spec drivers.SessionSpec
 	}
 	c.mu.Lock()
 	c.thread = started.Thread.ID
+	if persist && c.goalState.Availability == "" {
+		c.setGoalState("checking", nil)
+	}
 	c.modelName, c.provider, c.override = started.Model, started.ModelProvider, selection.Effort
 	if selection.Effort == "" || selection.Effort == started.ReasoningEffort {
 		c.effort = started.ReasoningEffort

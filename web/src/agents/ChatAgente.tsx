@@ -11,8 +11,13 @@ import { comandosFiltrados, MenuComandos } from "./MenuComandos";
 import { bytesUtf8, conAdjuntos, leerAdjunto, limitesTexto, type Adjunto, type MotivoRechazo } from "./adjuntos";
 import { Miniatura } from "./Miniatura";
 import { SelectorPermisos } from "./SelectorPermisos";
+import { ProgresoPlanCodex, SelectorPlanCodex } from "./PlanCodex";
+import { ObjetivoCodex, type EdicionObjetivo } from "./ObjetivoCodex";
+import type { CambioObjetivoCodex, ObjetivoCodexEstado } from "./chatApi";
+import type { ModoColaboracionCodex, PlanCodexEstado } from "./chatApi";
 import { Aviso, Boton, Campo, EstadoCarga, Icono, Insignia, Pestanas } from "../ui";
 import { aplicarEventos, aplicarSalidas } from "./eventosChat";
+import { TurnoCambio } from "./chatApi";
 import { chatAPI, type DecisionChat, type ComandoChat, type NivelPermiso, type SolicitudPendiente, type DetallesChat, type EventoChat, type PerfilChat, type ReglasChat, type SesionChat, type TareaChat, type TrabajoChat } from "./chatApi";
 import { useModo } from "../shell/modo";
 import type { ClaveTexto } from "../i18n/es";
@@ -22,6 +27,10 @@ import { CambiosChat } from "./CambiosChat";
 import { Seguimiento } from "./Seguimiento";
 import { TarjetaSegura } from "./TarjetaSegura";
 import styles from "./ChatAgente.module.css";
+
+function recibirEstadoPlan(actual?: PlanCodexEstado, nuevo?: PlanCodexEstado) {
+  return nuevo && (!actual || nuevo.revision > actual.revision) ? nuevo : actual;
+}
 
 const MAX_COLA = 5;
 type MensajeEnCola = {texto: string; archivos: Adjunto[]};
@@ -37,6 +46,7 @@ const CLAVE_RECHAZO = {
   sensible: "adjuntos.rechazo.sensible", noAdmitido: "adjuntos.rechazo.noAdmitido", imagenGrande: "adjuntos.rechazo.imagenGrande",
   pdfGrande: "adjuntos.rechazo.pdfGrande", totalBinario: "adjuntos.rechazo.totalBinario", binario: "adjuntos.rechazo.binario", grande: "adjuntos.rechazo.grande",
   documento: "adjuntos.rechazo.documento", total: "adjuntos.rechazo.total", cantidad: "adjuntos.rechazo.cantidad", ilegible: "adjuntos.rechazo.ilegible",
+  pdfSinTexto: "adjuntos.rechazo.pdfSinTexto", pdfPaginas: "adjuntos.rechazo.pdfPaginas", mensaje: "adjuntos.rechazo.mensaje",
 } as const;
 
 export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initialMessage, enviarAlAbrir, onSendInitial, onStop}: {
@@ -63,6 +73,10 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const seguir = useRef(true);
   const completa = useRef(false);
   const [message, setMessage] = useState(initialMessage ?? "");
+  const [objetivo, setObjetivo] = useState<ObjetivoCodexEstado>();
+  const [edicionObjetivo, setEdicionObjetivo] = useState<EdicionObjetivo>();
+  const [mostrarObjetivo, setMostrarObjetivo] = useState(false);
+  const [cambiandoObjetivo, setCambiandoObjetivo] = useState(false);
   const [events, setEvents] = useState<EventoChat[]>([]);
   const [salidas, setSalidas] = useState<Record<string, EventoChat>>({});
   const [approval, setApproval] = useState<SolicitudPendiente>();
@@ -74,6 +88,8 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const [indiceMenu, setIndiceMenu] = useState(0);
   const [menuCerrado, setMenuCerrado] = useState(false);
   const [adjuntos, setAdjuntos] = useState<Adjunto[]>([]);
+  const [leyendoArchivos, setLeyendoArchivos] = useState(false);
+  const leyendoArchivosRef = useRef(false);
   const [rechazo, setRechazo] = useState<{nombre: string; motivo: MotivoRechazo}>();
   const entrada = useRef<HTMLInputElement>(null);
   const [cola, setCola] = useState<MensajeEnCola[]>([]);
@@ -93,12 +109,16 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const [loaded, setLoaded] = useState(false);
   const [desconectado, setDesconectado] = useState(false);
   const [reintento, setReintento] = useState(0);
-  const [error, setError] = useState<"error" | "errorEnvio" | "errorInterrupcion" | "errorPermisos">();
+  const [error, setError] = useState<"error" | "errorEnvio" | "errorInterrupcion" | "errorPermisos" | "errorRedireccion" | "turnoCambio" | "errorPlan">();
+  const [turnoActivo, setTurnoActivo] = useState<string>();
   const [dropped, setDropped] = useState(false);
   const [ilegibles, setIlegibles] = useState(false);
   const [details, setDetails] = useState<DetallesChat>();
   const [reglas, setReglas] = useState<ReglasChat>();
   const [tareas, setTareas] = useState<TareaChat[]>();
+  const [plan, setPlan] = useState<PlanCodexEstado>();
+  const [cambiandoPlan, setCambiandoPlan] = useState(false);
+  const solicitudPlan = useRef(false);
   const [costo, setCosto] = useState<number>();
   const [trabajos, setTrabajos] = useState<TrabajoChat[]>();
   const [contexto, setContexto] = useState<{used: number; window: number}>();
@@ -148,6 +168,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
           setSalidas(previous => aplicarSalidas(previous, next.events));
         }
         if (next.busy !== undefined) { setBusy(next.busy); if (!next.busy) setInterrumpiendo(false); }
+        setTurnoActivo(next.activeTurnId);
         if (next.busy || next.dropped || !next.running) setEsperandoInicio(false);
         setEventosPendientes(next.hasMore === true);
         activo.current = next.busy ?? activo.current;
@@ -160,6 +181,8 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
         setDetails(next.details);
         setReglas(next.rules);
         setTareas(next.todos);
+        if (next.planning) setPlan(actual => recibirEstadoPlan(actual, next.planning));
+        actualizarObjetivo(next.goal);
         setCosto(next.costUsd);
         setTrabajos(next.jobs);
         setTokens(next.tokens);
@@ -190,7 +213,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
 
   useLayoutEffect(() => {
     if (visible && seguir.current && log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [events, visible]);
+  }, [events, plan?.revision, visible]);
 
   // Al enviar desde la cola no hay un borrador asociado para limpiar o restaurar.
   async function enviarTexto(pedido: MensajeEnCola, escrito?: string) {
@@ -218,13 +241,26 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   }
 
   async function agregarArchivos(lista: FileList | File[]) {
+    if (leyendoArchivosRef.current) return;
+    leyendoArchivosRef.current = true;
+    setLeyendoArchivos(true);
     setRechazo(undefined);
     let actuales = adjuntos;
-    for (const archivo of Array.from(lista)) {
-      const resultado = await leerAdjunto(archivo, actuales, perfil?.attachments, sesion.agent);
-      if (typeof resultado === "string") { setRechazo({nombre: archivo.name, motivo: resultado}); continue; }
-      actuales = [...actuales, resultado];
-      setAdjuntos(actuales);
+    try {
+      for (const archivo of Array.from(lista)) {
+        const resultado = await leerAdjunto(archivo, actuales, perfil?.attachments, sesion.agent, perfil?.pdfText);
+        if (typeof resultado === "string") { setRechazo({nombre: archivo.name, motivo: resultado}); continue; }
+        const combinados = [...actuales, resultado];
+        if (bytesUtf8(conAdjuntos(message, combinados)) > limitesTexto(sesion.agent).mensaje) {
+          setRechazo({nombre: archivo.name, motivo: "mensaje"});
+          continue;
+        }
+        actuales = combinados;
+        setAdjuntos(actuales);
+      }
+    } finally {
+      leyendoArchivosRef.current = false;
+      setLeyendoArchivos(false);
     }
   }
 
@@ -232,17 +268,41 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   useEffect(() => {
     if (!enviarAlAbrir || !initialMessage || inicialEnviado || !visible || !sesion.running || !loaded || desconectado || sending) return;
     setInicialEnviado(true);
-    void enviarTexto({texto: initialMessage, archivos: []}, initialMessage);
+    if (sesion.agent === "codex" && initialMessage.trim() === "/plan") void cambiarPlan("plan", true);
+    else if (!comandoObjetivo(initialMessage)) void enviarTexto({texto: initialMessage, archivos: []}, initialMessage);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enviarAlAbrir, initialMessage, inicialEnviado, visible, sesion.running, loaded, desconectado, sending]);
 
   // Una imagen o un PDF se pueden mandar sin texto.
-  const hayQueEnviar = Boolean(message.trim()) || adjuntos.some(a => a.datos);
+  const hayQueEnviar = !leyendoArchivos &&
+    (Boolean(message.trim()) || adjuntos.some(a => a.datos || a.tipo === "application/pdf")) &&
+    bytesUtf8(conAdjuntos(message, adjuntos)) <= limitesTexto(sesion.agent).mensaje;
 
   function interrumpir() {
     if (!busy || interrumpiendo) return;
     setInterrumpiendo(true);
     chatAPI.interrumpir(projectId, id).catch(() => { setInterrumpiendo(false); setError("errorInterrupcion"); });
+  }
+
+  async function redirigir() {
+    if (!turnoActivo || sending || interrumpiendo || !hayQueEnviar || desconectado || cambiandoObjetivo) return;
+    if (comandoObjetivo(message)) return;
+    const escrito = message;
+    const adjuntosEnviados = adjuntos;
+    const texto = conAdjuntos(escrito, adjuntosEnviados);
+    const archivos = adjuntosEnviados.flatMap(a => a.datos ? [{name: a.nombre, data: a.datos}] : []);
+    setSending(true);
+    setError(undefined);
+    try {
+      await chatAPI.redirigir(projectId, id, turnoActivo, texto, archivos.length ? archivos : undefined);
+      seguir.current = true;
+      setMessage(actual => actual === escrito ? "" : actual);
+      setAdjuntos(actual => actual.filter(archivo => !adjuntosEnviados.includes(archivo)));
+    } catch (err) {
+      setError(err instanceof TurnoCambio ? "turnoCambio" : "errorRedireccion");
+    } finally {
+      setSending(false);
+    }
   }
   // Esc interrumpe la respuesta, salvo que cierre antes el menú de comandos.
   const interrumpirRef = useRef(interrumpir);
@@ -256,13 +316,70 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
     return () => window.removeEventListener("keydown", alTeclear);
   }, [busy]);
 
+  const colaOcupada = busy || sending || esperandoInicio || eventosPendientes || !loaded || !sesion.running || desconectado || cambiandoPlan || cambiandoObjetivo;
+  const modoBloqueadoPorObjetivo = cambiandoObjetivo || objetivo?.availability === "checking" || objetivo?.goal?.status === "active";
+  const planBloqueado = colaOcupada || cola.length > 0 || modoBloqueadoPorObjetivo;
+
+  async function cambiarPlan(modo: ModoColaboracionCodex, limpiarComando = false) {
+    if (!plan?.available || planBloqueado || solicitudPlan.current) {
+      setError("errorPlan");
+      return;
+    }
+    solicitudPlan.current = true;
+    setCambiandoPlan(true);
+    setError(undefined);
+    try {
+      const estado = await chatAPI.planificar(projectId, id, modo);
+      setPlan(actual => recibirEstadoPlan(actual, estado));
+      if (limpiarComando) {
+        setMessage(actual => actual.trim() === "/plan" ? "" : actual);
+        if (initialMessage?.trim() === "/plan") onSendInitial();
+      }
+    } catch {
+      setError("errorPlan");
+    } finally {
+      solicitudPlan.current = false;
+      setCambiandoPlan(false);
+    }
+  }
+
+  function actualizarObjetivo(nuevo?: ObjetivoCodexEstado) {
+    if (nuevo) setObjetivo(actual => !actual || nuevo.revision >= actual.revision ? nuevo : actual);
+  }
+
+  function comandoObjetivo(entrada: string) {
+    if (sesion.agent !== "codex") return false;
+    const coincidencia = /^\/goal(?:\s+([\s\S]+))?$/.exec(entrada.trim());
+    if (!coincidencia) return false;
+    setMostrarObjetivo(true);
+    if (coincidencia[1] || !objetivo?.goal) {
+      setEdicionObjetivo({texto: coincidencia[1] ?? "", presupuesto: objetivo?.goal?.tokenBudget?.toString() ?? ""});
+    }
+    setMessage(actual => actual === entrada ? "" : actual);
+    return true;
+  }
+
+  async function cambiarObjetivo(cambio: CambioObjetivoCodex) {
+    setCambiandoObjetivo(true);
+    try {
+      actualizarObjetivo(await chatAPI.objetivo(projectId, id, cambio));
+    } finally {
+      setCambiandoObjetivo(false);
+    }
+  }
+
   function send() {
-    if (sending || !hayQueEnviar || !sesion.running || desconectado || !loaded) return;
+    if (sending || solicitudPlan.current || !hayQueEnviar || !sesion.running || desconectado || !loaded) return;
+    if (comandoObjetivo(message)) return;
+    if (sesion.agent === "codex" && message.trim() === "/plan" && adjuntos.length === 0) {
+      void cambiarPlan("plan", true);
+      return;
+    }
     // Con el agente trabajando, el mensaje espera su turno en vez de perderse.
     const texto = conAdjuntos(message, adjuntos);
     const archivos = adjuntos;
     setAdjuntos([]);
-    if (busy || esperandoInicio || eventosPendientes || cola.length > 0) {
+    if (busy || esperandoInicio || eventosPendientes || cambiandoObjetivo || cola.length > 0) {
       if (cola.length < MAX_COLA) setCola(actual => [...actual, {texto, archivos}]);
       else setAdjuntos(archivos);
       if (cola.length < MAX_COLA) setMessage("");
@@ -271,7 +388,6 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
     void enviarTexto({texto, archivos}, message);
   }
 
-  const colaOcupada = busy || sending || esperandoInicio || eventosPendientes || !loaded || !sesion.running || desconectado;
   useEffect(() => {
     const siguiente = cola[0];
     if (colaOcupada || falloCola || !siguiente) return;
@@ -288,9 +404,17 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   }
 
   const nombreModelo = modelos?.find(m => m.id === details?.model)?.name ?? details?.model;
-  const opcionesMenu = menuCerrado ? [] : comandosFiltrados(comandos, message);
+  const comandosDisponibles: ComandoChat[] = sesion.agent === "codex" && !comandos.some(c => c.name === "goal" && c.trigger !== "$")
+    ? [...comandos, {name: "goal", kind: "command", stack: false, description: t("goal.comando")}]
+    : comandos;
+  const opcionesMenu = menuCerrado ? [] : comandosFiltrados(comandosDisponibles, message);
   const idMenu = `${logId}-menu`;
   function elegirComando(c: ComandoChat) {
+    if (c.name === "goal" && c.trigger !== "$" && comandoObjetivo("/goal")) {
+      setMessage("");
+      setIndiceMenu(0);
+      return;
+    }
     setMessage(`${c.trigger ?? "/"}${c.name} `);
     setIndiceMenu(0);
   }
@@ -320,6 +444,9 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
       {ilegibles && <Aviso tono="atencion">{t("chat.formatoDesconocido")}</Aviso>}
       {sesion.running && (nivelActual === "bypassPermissions" || nivelActual === "danger-full-access") &&
         <Aviso tono="atencion">{t("chat.permisos.avisoOmitir")}</Aviso>}
+      {sesion.agent === "codex" && <ObjetivoCodex estado={objetivo} conectado={loaded && sesion.running && !desconectado}
+        ocupado={colaOcupada || cola.length > 0} edicion={edicionObjetivo} actualizarEdicion={setEdicionObjetivo}
+        mostrar={mostrarObjetivo} cerrar={() => { setMostrarObjetivo(false); setEdicionObjetivo(undefined); }} cambiar={cambiarObjetivo} />}
       <div id={logId} ref={log} className={styles.messages} role="log" aria-label={t("chat.conversacion")} tabIndex={0}
         onScroll={e => {
           const area = e.currentTarget;
@@ -366,6 +493,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
           {busy && !revisarPermiso && events.at(-1)?.type !== "assistant.completed" && events.at(-1)?.type !== "assistant.delta" && <div className={`${styles.message} ${styles.escribiendo}`} role="status" aria-label={t("chat.escribiendo")}>
             <span /><span /><span />
           </div>}
+          {plan && <ProgresoPlanCodex plan={plan} bloqueado={planBloqueado} cambiar={modo => void cambiarPlan(modo)} />}
           {pedidos}
         </div></ContextoMedia.Provider>
       </div>
@@ -426,13 +554,18 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
               <span>{a.nombre}</span>
               <Boton variante="fantasma" tamano="sm" icono={<Icono nombre="cerrar" />}
                 aria-label={t("adjuntos.quitar", a.nombre)} title={t("adjuntos.quitar", a.nombre)}
+                disabled={leyendoArchivos}
                 onClick={() => setAdjuntos(actual => actual.filter(x => x !== a))} />
             </li>)}
           </ul>
           <p role="note">{t("adjuntos.aviso", details?.provider ?? t("chat.proveedorSinInformar"))}</p>
+          {adjuntos.some(a => a.tipo === "application/pdf" && !a.datos) && <p>{t("adjuntos.avisoPdfTexto")}</p>}
         </div>}
         {rechazo && <div className={styles.rechazo}>
-          <Aviso tono="atencion">{t(CLAVE_RECHAZO[rechazo.motivo], rechazo.nombre)}</Aviso>
+          <Aviso tono="atencion">{rechazo.motivo === "grande" || rechazo.motivo === "total" || rechazo.motivo === "mensaje"
+            ? t(CLAVE_RECHAZO[rechazo.motivo], rechazo.nombre,
+              limitesTexto(sesion.agent)[rechazo.motivo === "grande" ? "archivo" : rechazo.motivo] >> 10)
+            : t(CLAVE_RECHAZO[rechazo.motivo], rechazo.nombre)}</Aviso>
           <Boton variante="fantasma" tamano="sm" icono={<Icono nombre="cerrar" />}
             aria-label={t("adjuntos.cerrarAviso")} title={t("adjuntos.cerrarAviso")} onClick={() => setRechazo(undefined)} />
         </div>}
@@ -443,15 +576,23 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
           {conHooks && <Insignia tono="atencion">{t("sesiones.chatHooks")}</Insignia>}
         </div>}
         <div className={styles.fila}>
-          <Boton tamano="sm" className={styles.chipBoton} icono={<Icono nombre="clip" />} disabled={desconectado} onClick={() => entrada.current?.click()}>{t("adjuntos.boton")}</Boton>
+          <Boton tamano="sm" className={styles.chipBoton} icono={<Icono nombre="clip" />} disabled={desconectado}
+            enCurso={leyendoArchivos} onClick={() => entrada.current?.click()}>{t("adjuntos.boton")}</Boton>
           <SelectorModeloChat projectId={projectId} id={id} agente={sesion.agent} detalles={details} opciones={opciones} informados={modelos} bloqueado={desconectado} />
           {niveles.length > 1 && <SelectorPermisos projectId={projectId} id={id} niveles={niveles} actual={nivelActual}
-            bloqueado={desconectado} alCambiar={setNivelActual} alFallar={() => setError("errorPermisos")} />}
+            bloqueado={desconectado || modoBloqueadoPorObjetivo} alCambiar={setNivelActual} alFallar={() => setError("errorPermisos")} />}
+          {plan && <SelectorPlanCodex plan={plan} bloqueado={planBloqueado} cambiar={modo => void cambiarPlan(modo)} />}
+          {busy && sesion.agent === "codex" && <>
+            <Boton tamano="sm" type="submit" disabled={desconectado || sending || !hayQueEnviar || cola.length >= MAX_COLA}>{t("chat.encolar")}</Boton>
+            <Boton tamano="sm" disabled={desconectado || sending || !turnoActivo || !hayQueEnviar || interrumpiendo}
+              onClick={() => void redirigir()}>{t("chat.redirigir")}</Boton>
+          </>}
           {busy ? <Boton className={styles.send} disabled={desconectado || interrumpiendo} title={t("chat.detenerAtajo")}
             onClick={interrumpir}>{interrumpiendo ? t("chat.interrumpiendo") : t("chat.detener")}</Boton>
             : <Boton className={styles.send} type="submit" variante="primario" enCurso={sending}
-              disabled={desconectado || !hayQueEnviar}>{t("chat.envio")}</Boton>}
+              disabled={desconectado || cambiandoPlan || !hayQueEnviar}>{t("chat.envio")}</Boton>}
         </div>
+        {plan?.mode === "plan" && <p role="note" className={styles.meta}>{t("chat.planSoloLectura")}</p>}
         <p className={styles.soloLectores} id={ayudaId}>{t("chat.teclado")}</p>
         {busy && !revisarPermiso && <p role="status" className={styles.meta}>{t("chat.esperando")}</p>}
         <details className={styles.datos}>

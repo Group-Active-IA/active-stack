@@ -1,0 +1,29 @@
+.objetivo, .entrada {
+  inline-size: 100%;
+  max-inline-size: var(--ancho-lectura);
+  margin-inline: auto;
+}
+
+.objetivo {
+  --alto-texto-objetivo: 7em;
+  display: grid;
+  gap: var(--as-space-2);
+  padding: var(--as-space-3);
+  border: 1px solid var(--as-color-line);
+  border-radius: var(--as-radius-md);
+  background: var(--as-color-surface-subtle);
+}
+
+.objetivo h3, .objetivo p { margin: 0; }
+.texto { white-space: pre-wrap; overflow-wrap: anywhere; max-block-size: var(--alto-texto-objetivo); overflow: auto; }
+.contadores { color: var(--as-color-text-secondary); }
+
+.acciones {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--as-space-2);
+}
+
+.editor { --alto-minimo-editor: 4em; display: grid; gap: var(--as-space-2); }
+.editor textarea { min-block-size: var(--alto-minimo-editor); resize: vertical; }

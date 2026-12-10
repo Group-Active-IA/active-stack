@@ -265,6 +265,48 @@ it.each([false, true])("al interrumpir, conserva el orden de los seguimientos (p
   expect(fetcher.mock.calls.some(([route]) => route.endsWith("/decision"))).toBe(false);
 });
 
+it.each([false, true])("distingue redirigir de encolar y conserva el borrador si cambia el turno (%s)", async (cambiaTurno) => {
+  let busy = true;
+  const mensajes: {text: string; expectedTurnId?: string}[] = [];
+  const fetcher = vi.fn(async (route: string, init?: RequestInit) => {
+    if (route.endsWith("/send")) {
+      const {text, expectedTurnId} = JSON.parse(String(init?.body));
+      mensajes.push({text, expectedTurnId});
+      if (expectedTurnId && cambiaTurno) return Response.json({code: "turn_changed"}, {status: 409});
+      return new Response(null, {status: 204});
+    }
+    const pending = busy ? {id: "review", operation: "edit", path: "work.md", before: "Antes", after: "Después",
+      expiresAt: new Date(Date.now() + 60_000).toISOString()} : undefined;
+    return Response.json({events: [], running: true, busy, activeTurnId: busy ? "turn-active" : undefined, pending});
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+    perfil={{chat: true, approvals: true, diff: true}}
+    sesion={{kind: "chat", id: "chat", projectId: "project", agent: "codex", agentName: "Codex",
+      directory: "/project", running: true}}
+    onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+
+  const caja = await screen.findByRole("textbox", {name: "Mensaje"}) as HTMLTextAreaElement;
+  expect(screen.getByLabelText("Cambios solicitados")).toBeDefined();
+  fireEvent.change(caja, {target: {value: "Redirección"}});
+  fireEvent.click(await screen.findByRole("button", {name: "Redirigir turno"}));
+  if (cambiaTurno) {
+    expect(await screen.findByText(/El turno terminó o cambió/)).toBeDefined();
+    expect(caja.value).toBe("Redirección");
+  } else await vi.waitFor(() => expect(caja.value).toBe(""));
+  expect(mensajes).toEqual([{text: "Redirección", expectedTurnId: "turn-active"}]);
+
+  fireEvent.change(caja, {target: {value: "Seguimiento en cola"}});
+  fireEvent.click(screen.getByRole("button", {name: "Enviar a la cola"}));
+  expect(within(await screen.findByRole("list", {name: "Mensajes en espera"})).getByText("Seguimiento en cola")).toBeDefined();
+  expect(mensajes).toHaveLength(1);
+  busy = false;
+  await vi.waitFor(() => expect(mensajes).toEqual([
+    {text: "Redirección", expectedTurnId: "turn-active"},
+    {text: "Seguimiento en cola", expectedTurnId: undefined},
+  ]));
+});
+
 it("al escribir «/» muestra solo los comandos del agente, con los de Active Stack aparte", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({events: [], running: true, dropped: false, commands: [
     {name: "sdd-orchestrator", kind: "skill", stack: true},

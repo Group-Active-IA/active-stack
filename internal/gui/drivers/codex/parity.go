@@ -71,8 +71,12 @@ func (c *conversation) loadSkills() {
 	c.skills = skills
 	close(c.skillsReady)
 	if !c.closing && c.ctx.Err() == nil {
+		commands := slices.Clone(codexCommands)
+		if c.planning != nil && c.planning.Available {
+			commands = append(commands, "plan")
+		}
 		c.emit(drivers.Event{Type: "session.commands", Catalog: &drivers.Catalog{
-			Commands: slices.Clone(codexCommands), Skills: names, SkillTrigger: "$"}})
+			Commands: commands, Skills: names, SkillTrigger: "$"}})
 	}
 }
 

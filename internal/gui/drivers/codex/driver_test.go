@@ -230,6 +230,8 @@ func runAppServerFixture(fixture string) int {
 			}
 		case "skills/list":
 			result = map[string]any{"data": []any{}}
+		case "collaborationMode/list":
+			result = map[string]any{"data": []any{}}
 		case "turn/start":
 			var params struct{ ThreadID, Effort string }
 			effort := ""
