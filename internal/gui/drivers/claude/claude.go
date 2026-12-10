@@ -21,6 +21,9 @@ import (
 
 const maxMessage = 64 << 10
 
+// approvalTTL is how long a request waits for the person before it is denied.
+const approvalTTL = 5 * time.Minute
+
 // Driver defaults to conversation only. The edit verification profile is opt-in.
 type Driver struct {
 	binary             string
@@ -98,7 +101,7 @@ func NewPermissionVerification(binary string) Driver {
 func (d Driver) Agent() model.Agent { return model.AgentClaude }
 
 func (d Driver) Capabilities() drivers.Capabilities {
-	caps := drivers.Capabilities{Chat: true, Approvals: d.edit, Diff: d.edit, Usage: true}
+	caps := drivers.Capabilities{Chat: true, Approvals: d.edit, Diff: d.edit, Usage: true, RememberPermissions: d.edit}
 	caps.Attachments = slices.Clone(attachmentTypes)
 	if d.edit {
 		caps.PermissionModes = PermissionModes()
@@ -189,7 +192,7 @@ func (d Driver) StartWithSelection(ctx context.Context, spec drivers.SessionSpec
 	s := &conversation{
 		ctx: ctx, cancel: cancel, events: make(chan drivers.Event, 128), requests: make(chan action),
 		done: make(chan struct{}), output: make(chan wireEvent), write: make(chan any, 16),
-		edit: d.edit, directory: spec.Directory, approvalTTL: time.Minute,
+		edit: d.edit, directory: spec.Directory, approvalTTL: approvalTTL,
 		model: model, effort: selection.Effort, waiters: make(map[string]chan error),
 		catalogReady: make(chan struct{}),
 		mode:         policy.mode, asksForFiles: policy.asksForFiles,
@@ -235,6 +238,7 @@ type action struct {
 	text      string
 	requestID string
 	decision  drivers.Decision
+	interrupt bool
 	reply     chan error
 }
 
@@ -276,7 +280,7 @@ func (s *conversation) Send(ctx context.Context, msg drivers.Message) error {
 }
 
 func (s *conversation) Decide(ctx context.Context, id string, d drivers.Decision) error {
-	if d != drivers.Allow && d != drivers.Deny {
+	if d != drivers.Allow && d != drivers.Deny && !d.Remembers() {
 		return drivers.ErrInvalid
 	}
 	return s.request(ctx, action{requestID: id, decision: d})
@@ -286,10 +290,9 @@ func (s *conversation) Interrupt(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	// Stop the process as the safe interruption primitive. A new chat can
-	// start afterwards without replaying the interrupted turn.
-	s.cancel()
-	return nil
+	// Ask the CLI to end the turn and keep the session. The actor stops the
+	// process if the CLI does not answer in time.
+	return s.request(ctx, action{interrupt: true})
 }
 
 func (s *conversation) Close() error {

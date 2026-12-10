@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -94,25 +95,41 @@ func (c *contentParts) UnmarshalJSON(data []byte) error {
 }
 
 type protocolState struct {
+	// pending is the request the person sees now; waiting holds the ones that
+	// arrived meanwhile, in order. Each one is answered by its own id.
 	pending *approval
+	waiting []*approval
 	seen    map[string]bool
 	turn    bool
+	// interruptAt is set while an interruption waits for the CLI to end the turn.
+	interruptAt time.Time
+	interrupts  int
 	// tasks is the agent's task list, built from TaskCreate and TaskUpdate results.
 	tasks []drivers.Todo
 }
 
 type approval struct {
 	id      string
+	tool    string
+	kind    string
 	input   json.RawMessage
 	expires time.Time
 	// questions is set when the agent asked the person something.
 	questions []drivers.Question
 }
 
-func controlResponse(id string, decision drivers.Decision, input json.RawMessage) any {
-	response := map[string]any{"behavior": string(decision)}
-	if decision == drivers.Allow {
+// interruptGrace is how long the CLI has to end an interrupted turn before the
+// process is stopped instead.
+const interruptGrace = 10 * time.Second
+
+func controlResponse(id string, decision drivers.Decision, input json.RawMessage, rules []any) any {
+	response := map[string]any{"behavior": "deny"}
+	if decision.Allows() {
+		response["behavior"] = "allow"
 		response["updatedInput"] = input
+		if len(rules) > 0 {
+			response["updatedPermissions"] = rules
+		}
 	} else {
 		response["message"] = "The user did not authorize this change."
 	}
@@ -121,24 +138,93 @@ func controlResponse(id string, decision drivers.Decision, input json.RawMessage
 	}}
 }
 
-func (p *protocolState) resolve(s *conversation, d drivers.Decision) error {
-	return p.resolveWith(s, d, nil)
+// riskyPrefix are commands whose first word does not bound what they run; for
+// them a remembered rule matches the exact command only.
+var riskyPrefix = map[string]bool{
+	"sudo": true, "su": true, "sh": true, "bash": true, "zsh": true, "fish": true, "cmd": true, "powershell": true,
+	"pwsh": true, "eval": true, "exec": true, "env": true, "xargs": true, "ssh": true, "curl": true, "wget": true,
+	"python": true, "python3": true, "node": true, "npx": true, "perl": true, "ruby": true, "rm": true, "dd": true,
+	"find": true, "nohup": true, "time": true, "watch": true,
 }
 
-// resolveWith answers the pending request. For a question, answers are the
-// person's replies keyed by question text, merged into the original input.
-func (p *protocolState) resolveWith(s *conversation, d drivers.Decision, answers map[string]string) error {
-	a := p.pending
-	p.pending = nil
+// rememberedRule is the permission rule stored for a call the person allowed
+// "for the session" or "always". Fixed deny rules stay in force: the CLI gives
+// deny rules precedence over allow rules.
+func rememberedRule(a *approval, d drivers.Decision) []any {
+	if !d.Remembers() {
+		return nil
+	}
+	rule := map[string]any{"toolName": a.tool}
+	if a.tool == "Bash" {
+		var in struct {
+			Command string `json:"command"`
+		}
+		if json.Unmarshal(a.input, &in) != nil || strings.TrimSpace(in.Command) == "" || strings.ContainsAny(in.Command, "\n\r") {
+			return nil
+		}
+		command := strings.TrimSpace(in.Command)
+		first, _, more := strings.Cut(command, " ")
+		switch {
+		case riskyPrefix[first] || strings.ContainsAny(command, ";&|`$<>()\\\"'*?"):
+			rule["ruleContent"] = command
+		case more:
+			rule["ruleContent"] = first + ":*"
+		default:
+			rule["ruleContent"] = command
+		}
+	}
+	destination := "session"
+	if d == drivers.AllowAlways {
+		// The CLI writes it to .claude/settings.local.json of the project.
+		destination = "localSettings"
+	}
+	return []any{map[string]any{"type": "addRules", "behavior": "allow", "destination": destination, "rules": []any{rule}}}
+}
+
+func (p *protocolState) find(id string) *approval {
+	if p.pending != nil && p.pending.id == id {
+		return p.pending
+	}
+	for _, a := range p.waiting {
+		if a.id == id {
+			return a
+		}
+	}
+	return nil
+}
+
+// remove takes a request out of the line; the next waiting one becomes the current.
+func (p *protocolState) remove(target *approval) {
+	if p.pending == target {
+		p.pending = nil
+		if len(p.waiting) > 0 {
+			p.pending, p.waiting = p.waiting[0], p.waiting[1:]
+		}
+		return
+	}
+	p.waiting = slices.DeleteFunc(p.waiting, func(a *approval) bool { return a == target })
+}
+
+func (p *protocolState) resolve(s *conversation, target *approval, d drivers.Decision) error {
+	return p.resolveWith(s, target, d, nil)
+}
+
+// resolveWith answers one request. For a question, answers are the person's
+// replies keyed by question text, merged into the original input.
+func (p *protocolState) resolveWith(s *conversation, a *approval, d drivers.Decision, answers map[string]string) error {
+	if d.Remembers() && (a.kind != drivers.KindTool || rememberedRule(a, d) == nil) {
+		return drivers.ErrInvalid
+	}
 	input := a.input
-	if d == drivers.Allow && a.questions != nil {
+	if d.Allows() && a.questions != nil {
 		merged, err := json.Marshal(map[string]any{"questions": a.questions, "answers": answers})
 		if err != nil {
 			return drivers.ErrInvalid
 		}
 		input = merged
 	}
-	if err := s.enqueue(controlResponse(a.id, d, input)); err != nil {
+	p.remove(a)
+	if err := s.enqueue(controlResponse(a.id, d, input, rememberedRule(a, d))); err != nil {
 		return err
 	}
 	s.emit(drivers.Event{Type: "approval.resolved", RequestID: a.id, Decision: d})
@@ -146,30 +232,62 @@ func (p *protocolState) resolveWith(s *conversation, d drivers.Decision, answers
 }
 
 func (p *protocolState) expire(s *conversation) {
-	if p.pending != nil && !time.Now().Before(p.pending.expires) {
-		_ = p.resolve(s, drivers.Deny)
+	now := time.Now()
+	for _, a := range slices.Clone(append([]*approval{p.pending}, p.waiting...)) {
+		if a != nil && !now.Before(a.expires) {
+			_ = p.resolve(s, a, drivers.Deny)
+		}
+	}
+	if p.turn && !p.interruptAt.IsZero() && now.After(p.interruptAt) {
+		// The CLI did not end the interrupted turn: stop the process.
+		s.cancel()
 	}
 }
 
+// interrupt asks the CLI to stop the current turn and keeps the session. Every
+// request still waiting for the person is denied, because the turn that asked
+// for it is over.
+func (p *protocolState) interrupt(s *conversation) error {
+	if !p.turn {
+		return nil
+	}
+	for _, a := range slices.Clone(append([]*approval{p.pending}, p.waiting...)) {
+		if a != nil {
+			_ = p.resolve(s, a, drivers.Deny)
+		}
+	}
+	p.interrupts++
+	id := "interrupt-" + strconv.Itoa(p.interrupts)
+	if err := s.enqueue(map[string]any{"type": "control_request", "request_id": id, "request": map[string]any{"subtype": "interrupt"}}); err != nil {
+		return err
+	}
+	p.interruptAt = time.Now().Add(interruptGrace)
+	return nil
+}
+
 func (p *protocolState) handle(s *conversation, a action) error {
+	if a.interrupt {
+		return p.interrupt(s)
+	}
 	if a.decision != "" {
 		if !s.edit {
 			return drivers.ErrUnsupported
 		}
 		p.expire(s)
-		if p.pending == nil || a.requestID != p.pending.id {
+		target := p.find(a.requestID)
+		if target == nil {
 			return drivers.ErrRequestGone
 		}
 		if a.answers != nil {
-			if p.pending.questions == nil || !validAnswers(p.pending.questions, a.answers) {
+			if target.questions == nil || !validAnswers(target.questions, a.answers) {
 				return drivers.ErrInvalid
 			}
-			return p.resolveWith(s, drivers.Allow, a.answers)
+			return p.resolveWith(s, target, drivers.Allow, a.answers)
 		}
-		if p.pending.questions != nil && a.decision == drivers.Allow {
+		if target.questions != nil && a.decision.Allows() {
 			return drivers.ErrInvalid // a question is answered, not approved
 		}
-		return p.resolve(s, a.decision)
+		return p.resolve(s, target, a.decision)
 	}
 	if p.turn {
 		return drivers.ErrPending
@@ -253,7 +371,8 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 		if !p.turn || p.pending != nil {
 			return false
 		}
-		p.turn = false
+		interrupted := !p.interruptAt.IsZero()
+		p.turn, p.interruptAt = false, time.Time{}
 		if e.Usage != nil {
 			s.emit(drivers.Event{Type: "usage.reported", Usage: &drivers.Usage{
 				InputTokens: e.Usage.Input, OutputTokens: e.Usage.Output,
@@ -262,6 +381,9 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 		}
 		if e.CostUSD != nil && *e.CostUSD >= 0 {
 			s.emit(drivers.Event{Type: "cost.reported", CostUSD: e.CostUSD})
+		}
+		if interrupted {
+			return s.emit(drivers.Event{Type: "turn.cancelled"})
 		}
 		if e.IsError || e.Subtype != "success" {
 			return s.emit(drivers.Event{Type: "turn.failed"})
@@ -277,7 +399,7 @@ func (p *protocolState) permission(s *conversation, e wireEvent) bool {
 	}
 	// Answered before the prompt limit: an automatic mode can edit many times.
 	if s.automaticChange(e) {
-		return s.enqueue(controlResponse(e.RequestID, drivers.Allow, e.Request.Input)) == nil
+		return s.enqueue(controlResponse(e.RequestID, drivers.Allow, e.Request.Input, nil)) == nil
 	}
 	if len(p.seen) >= 256 {
 		return false
@@ -287,12 +409,18 @@ func (p *protocolState) permission(s *conversation, e wireEvent) bool {
 	}
 	p.seen[e.RequestID] = true
 	request, ok := reviewableApproval(s.directory, e)
-	if !ok || p.pending != nil {
-		return s.enqueue(controlResponse(e.RequestID, drivers.Deny, nil)) == nil
+	if !ok || len(p.waiting) >= maxWaiting || !p.interruptAt.IsZero() {
+		return s.enqueue(controlResponse(e.RequestID, drivers.Deny, nil, nil)) == nil
 	}
-	p.pending = &approval{id: e.RequestID, input: e.Request.Input, expires: time.Now().Add(s.approvalTTL), questions: request.Questions}
+	queued := &approval{id: e.RequestID, tool: e.Request.Tool, kind: request.Kind, input: e.Request.Input,
+		expires: time.Now().Add(s.approvalTTL), questions: request.Questions}
 	if request.Kind == drivers.KindQuestion {
-		p.pending.expires = time.Now().Add(s.approvalTTL * drivers.QuestionTTLFactor)
+		queued.expires = time.Now().Add(s.approvalTTL * drivers.QuestionTTLFactor)
+	}
+	if p.pending == nil {
+		p.pending = queued
+	} else {
+		p.waiting = append(p.waiting, queued)
 	}
 	return s.emit(drivers.Event{Type: "approval.requested", Approval: &request})
 }
@@ -368,6 +496,9 @@ func reviewableApproval(dir string, e wireEvent) (drivers.Approval, bool) {
 	}
 	return result, true
 }
+
+// maxWaiting bounds the requests that can wait behind the current one.
+const maxWaiting = 16
 
 // maxReply is the largest agent reply kept whole; a longer one is cut with an ellipsis.
 const maxReply = 256 << 10

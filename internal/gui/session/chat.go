@@ -43,6 +43,7 @@ type chat struct {
 	eventText     int
 	sequence      uint64
 	pending       *pendingChatApproval
+	queue         []*drivers.Approval
 	capabilities  drivers.Capabilities
 	approvalsSeen map[string]struct{}
 	approvalTTL   time.Duration
@@ -451,13 +452,15 @@ events:
 			if c.pending != nil && c.pending.ID == event.RequestID {
 				c.clearApproval()
 				c.recordDecision(event.RequestID, event.Decision, "driver")
+				c.nextApproval()
+			} else if n := len(c.queue); n > 0 {
+				c.queue = slices.DeleteFunc(c.queue, func(q *drivers.Approval) bool { return q.ID == event.RequestID })
+				if len(c.queue) != n {
+					c.recordDecision(event.RequestID, event.Decision, "driver")
+				}
 			}
 		case "turn.completed", "turn.failed", "turn.cancelled":
-			if c.pending != nil {
-				id := c.pending.ID
-				c.clearApproval()
-				c.recordDecision(id, "", "turnEnded")
-			}
+			c.dropApprovals("turnEnded")
 			c.appendEvent(event)
 		default:
 			c.appendEvent(event)
@@ -467,11 +470,7 @@ events:
 	c.mu.Lock()
 	c.running = false
 	c.busy = false
-	if c.pending != nil {
-		id := c.pending.ID
-		c.clearApproval()
-		c.recordDecision(id, "", "closed")
-	}
+	c.dropApprovals("closed")
 	c.mu.Unlock()
 	_ = c.session.Close()
 }

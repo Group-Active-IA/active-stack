@@ -124,9 +124,11 @@ export function PreguntaPendiente({solicitud, responder, rechazar}: {
 }
 
 /** Herramienta de otro programa (MCP) que el agente quiere usar: se muestra con sus parámetros antes de dejarla actuar. */
-export function HerramientaPendiente({solicitud, decidir}: {
+export function HerramientaPendiente({solicitud, decidir, recordar = false}: {
   solicitud: SolicitudHerramienta;
-  decidir: (id: string, decision: "allow" | "deny") => Promise<void>;
+  decidir: (id: string, decision: "allow" | "deny" | "allow_session" | "allow_always") => Promise<void>;
+  /** El agente puede recordar la regla: se ofrecen «en esta sesión» y «siempre». */
+  recordar?: boolean;
 }) {
   const { t } = useIdioma();
   const titulo = useId();
@@ -134,7 +136,7 @@ export function HerramientaPendiente({solicitud, decidir}: {
   const [enviando, setEnviando] = useState(false);
   const [fallo, setFallo] = useState(false);
 
-  async function resolver(decision: "allow" | "deny") {
+  async function resolver(decision: "allow" | "deny" | "allow_session" | "allow_always") {
     if (consumida.current || vencida) return;
     consumida.current = true;
     setEnviando(true);
@@ -170,6 +172,8 @@ export function HerramientaPendiente({solicitud, decidir}: {
     {fallo && <EstadoDecision resultado={{reason: "deliveryFailed"}} />}
     <div className={styles.acciones}>
       <Boton variante="primario" disabled={vencida || enviando} onClick={() => void resolver("allow")}>{t("permiso.aprobar")}</Boton>
+      {recordar && <Boton disabled={vencida || enviando} onClick={() => void resolver("allow_session")}>{t("permiso.aprobarSesion")}</Boton>}
+      {recordar && <Boton disabled={vencida || enviando} onClick={() => void resolver("allow_always")}>{t("permiso.aprobarSiempre")}</Boton>}
       <Boton disabled={vencida || enviando} onClick={() => void resolver("deny")}>{t("permiso.rechazar")}</Boton>
     </div>
   </section>;

@@ -61,6 +61,8 @@ type Capabilities struct {
 	Effort           bool `json:"effort"`
 	Resume           bool `json:"resume"`
 	BroadPermissions bool `json:"broadPermissions,omitempty"`
+	// RememberPermissions: a tool call can be allowed for the session or for good (AllowSession, AllowAlways).
+	RememberPermissions bool `json:"rememberPermissions,omitempty"`
 	// PermissionModes are the agent's own permission modes the person may switch to
 	// while chatting, exactly as the agent names them. Empty: only the manager's
 	// ask/read levels apply.
@@ -89,7 +91,18 @@ type Decision string
 const (
 	Allow Decision = "allow"
 	Deny  Decision = "deny"
+	// AllowSession and AllowAlways allow this call and remember a rule for the
+	// same tool, for the rest of the session or for the project. Only tool calls
+	// (KindTool) can be remembered; file changes keep being reviewed one by one.
+	AllowSession Decision = "allow_session"
+	AllowAlways  Decision = "allow_always"
 )
+
+// Allows says whether the decision lets the call run.
+func (d Decision) Allows() bool { return d == Allow || d == AllowSession || d == AllowAlways }
+
+// Remembers says whether the decision also stores a permission rule.
+func (d Decision) Remembers() bool { return d == AllowSession || d == AllowAlways }
 
 // Event contains normalized data. The GUI manager supplies the session,
 // sequence, and timestamp envelope independently of the native protocol.

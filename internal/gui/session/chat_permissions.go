@@ -55,15 +55,23 @@ func (c *chat) setPermissions(ctx context.Context, level string, confirmed bool)
 		return drivers.ErrClosed
 	}
 	c.readOnly = level == "read"
-	var denied string
-	if c.readOnly && c.pending != nil {
-		denied = c.pending.ID
-		c.clearApproval()
-		c.recordDecision(denied, drivers.Deny, "readOnly")
+	var denied []string
+	if c.readOnly {
+		for _, q := range c.queue {
+			denied = append(denied, q.ID)
+			c.recordDecision(q.ID, drivers.Deny, "readOnly")
+		}
+		c.queue = nil
+		if c.pending != nil {
+			id := c.pending.ID
+			denied = append(denied, id)
+			c.clearApproval()
+			c.recordDecision(id, drivers.Deny, "readOnly")
+		}
 	}
 	c.mu.Unlock()
-	if denied != "" {
-		denyChatApproval(c.session, denied)
+	for _, id := range denied {
+		denyChatApproval(c.session, id)
 	}
 	return nil
 }

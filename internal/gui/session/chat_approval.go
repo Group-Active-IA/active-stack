@@ -19,10 +19,11 @@ import (
 )
 
 const (
-	approvalLifetime = 45 * time.Second
-	maxApprovalText  = 32 << 10
-	maxApprovalFile  = 1 << 20
-	maxApprovalIDs   = 1024
+	approvalLifetime   = 5 * time.Minute
+	maxQueuedApprovals = 16
+	maxApprovalText    = 32 << 10
+	maxApprovalFile    = 1 << 20
+	maxApprovalIDs     = 1024
 )
 
 var approvalID = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$`)
@@ -108,9 +109,25 @@ func (c *chat) trackApproval(a *drivers.Approval) (register, deny bool) {
 		c.appendEvent(drivers.Event{Type: "approval.decision", RequestID: a.ID, Decision: drivers.Deny, Reason: "readOnly"})
 		return false, true
 	}
-	if !c.capabilities.Approvals || !c.capabilities.Diff || c.pending != nil || !validApproval(c.directory, *a) {
+	if !c.capabilities.Approvals || !c.capabilities.Diff || !validApproval(c.directory, *a) {
 		return false, true
 	}
+	if c.pending != nil {
+		// Another request is on screen: this one waits its turn instead of being refused.
+		if len(c.queue) >= maxQueuedApprovals {
+			return false, true
+		}
+		queued := *a
+		c.queue = append(c.queue, &queued)
+		return false, false
+	}
+	c.activate(a)
+	return true, false
+}
+
+// activate makes a request the one the person sees and starts its time limit.
+// Called with the chat mutex held and no request pending.
+func (c *chat) activate(a *drivers.Approval) {
 	ttl := c.approvalTTL
 	if a.Kind == drivers.KindQuestion {
 		ttl *= drivers.QuestionTTLFactor
@@ -125,10 +142,42 @@ func (c *chat) trackApproval(a *drivers.Approval) (register, deny bool) {
 		}
 		c.clearApproval()
 		c.recordDecision(a.ID, drivers.Deny, "expired")
+		c.nextApproval()
 		c.mu.Unlock()
 		denyChatApproval(c.session, a.ID)
 	})
-	return true, false
+}
+
+// nextApproval shows the next waiting request, if any, once the current one is
+// settled. Called with the chat mutex held.
+func (c *chat) nextApproval() {
+	for c.pending == nil && len(c.queue) > 0 {
+		next := c.queue[0]
+		c.queue = c.queue[1:]
+		if !validApproval(c.directory, *next) {
+			// The file changed while it waited: refuse it. The driver may be waiting
+			// for the event stream, so the refusal goes out on its own.
+			c.recordDecision(next.ID, drivers.Deny, "changed")
+			go denyChatApproval(c.session, next.ID)
+			continue
+		}
+		c.activate(next)
+		c.appendEvent(drivers.Event{Type: "approval.requested", RequestID: next.ID})
+	}
+}
+
+// dropApprovals forgets the current request and the waiting ones: the turn
+// that asked for them is over.
+func (c *chat) dropApprovals(reason string) {
+	for _, q := range c.queue {
+		c.recordDecision(q.ID, "", reason)
+	}
+	c.queue = nil
+	if c.pending != nil {
+		id := c.pending.ID
+		c.clearApproval()
+		c.recordDecision(id, "", reason)
+	}
 }
 
 func denyChatApproval(session drivers.Session, id string) {
@@ -177,11 +226,13 @@ func (c *chat) answer(ctx context.Context, id string, answers map[string]string)
 	if !time.Now().Before(pending.ExpiresAt) {
 		c.clearApproval()
 		c.recordDecision(id, drivers.Deny, "expired")
+		c.nextApproval()
 		c.mu.Unlock()
 		denyChatApproval(c.session, id)
 		return drivers.ErrRequestGone
 	}
 	c.clearApproval()
+	c.nextApproval()
 	c.mu.Unlock()
 	delivery, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
@@ -197,7 +248,8 @@ func (c *chat) answer(ctx context.Context, id string, answers map[string]string)
 }
 
 func (c *chat) decide(ctx context.Context, id string, decision drivers.Decision) error {
-	if !approvalID.MatchString(id) || (decision != drivers.Allow && decision != drivers.Deny) {
+	if !approvalID.MatchString(id) || (decision != drivers.Allow && decision != drivers.Deny && !decision.Remembers()) ||
+		(decision.Remembers() && !c.capabilities.RememberPermissions) {
 		return drivers.ErrInvalid
 	}
 	if !c.capabilities.Approvals || !c.capabilities.Diff {
@@ -217,11 +269,17 @@ func (c *chat) decide(ctx context.Context, id string, decision drivers.Decision)
 		c.mu.Unlock()
 		return err
 	}
+	if decision.Remembers() && pending.Kind != drivers.KindTool {
+		// Only tool calls are remembered; a file change is reviewed every time.
+		c.mu.Unlock()
+		return drivers.ErrInvalid
+	}
 	c.clearApproval()
+	c.nextApproval()
 	reason := ""
 	if !time.Now().Before(pending.ExpiresAt) {
 		reason = "expired"
-	} else if decision == drivers.Allow && !validApproval(c.directory, pending.Approval) {
+	} else if decision.Allows() && !validApproval(c.directory, pending.Approval) {
 		reason = "changed"
 	}
 	if reason != "" {

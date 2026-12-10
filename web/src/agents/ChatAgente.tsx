@@ -11,7 +11,7 @@ import { conAdjuntos, leerAdjunto, type Adjunto, type MotivoRechazo } from "./ad
 import { Miniatura } from "./Miniatura";
 import { SelectorPermisos } from "./SelectorPermisos";
 import { Aviso, Boton, Campo, EstadoCarga, Icono, Pestanas } from "../ui";
-import { chatAPI, type ComandoChat, type NivelPermiso, type SolicitudPendiente, type DetallesChat, type EventoChat, type PerfilChat, type ReglasChat, type SesionChat, type TareaChat, type TrabajoChat } from "./chatApi";
+import { chatAPI, type DecisionChat, type ComandoChat, type NivelPermiso, type SolicitudPendiente, type DetallesChat, type EventoChat, type PerfilChat, type ReglasChat, type SesionChat, type TareaChat, type TrabajoChat } from "./chatApi";
 import { useModo } from "../shell/modo";
 import type { ClaveTexto } from "../i18n/es";
 import { Transcripciones } from "./Transcripciones";
@@ -86,6 +86,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const [modelos, setModelos] = useState<{id: string; name: string}[]>();
   const [nivelActual, setNivelActual] = useState<NivelPermiso>("ask");
   const [busy, setBusy] = useState(false);
+  const [interrumpiendo, setInterrumpiendo] = useState(false);
   // Sondeo rápido solo mientras el agente trabaja; en reposo, espaciado para no gastar CPU.
   const activo = useRef(false);
   const [sending, setSending] = useState(false);
@@ -131,7 +132,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
             setBusy(true);
             setError(undefined);
           }
-          if (["turn.completed", "turn.failed", "turn.cancelled"].includes(event.type)) { setBusy(false); setResultado(undefined); }
+          if (["turn.completed", "turn.failed", "turn.cancelled"].includes(event.type)) { setBusy(false); setInterrumpiendo(false); setResultado(undefined); }
           if (event.type === "turn.failed") setError("error");
           if (event.type === "protocol.warning") setIlegibles(true);
           if (event.type === "approval.decision") setResultado(event);
@@ -140,7 +141,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
         const messages = next.events.filter(event => event.type === "user.message" || event.type === "assistant.completed" || event.type === "tool.used");
         // Mirror the manager's bounded replay window instead of accumulating a second unbounded transcript.
         if (messages.length) setEvents(previous => [...previous, ...messages].slice(-1024));
-        if (next.busy !== undefined) setBusy(next.busy);
+        if (next.busy !== undefined) { setBusy(next.busy); if (!next.busy) setInterrumpiendo(false); }
         activo.current = next.busy ?? activo.current;
         if (next.commands) setComandos(next.commands);
         setNiveles(next.permissionLevels ?? []);
@@ -218,6 +219,23 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   // Una imagen o un PDF se pueden mandar sin texto.
   const hayQueEnviar = Boolean(message.trim()) || adjuntos.some(a => a.datos);
 
+  function interrumpir() {
+    if (!busy || interrumpiendo) return;
+    setInterrumpiendo(true);
+    chatAPI.interrumpir(projectId, id).catch(() => { setInterrumpiendo(false); setError("errorInterrupcion"); });
+  }
+  // Esc interrumpe la respuesta, salvo que cierre antes el menú de comandos.
+  const interrumpirRef = useRef(interrumpir);
+  interrumpirRef.current = interrumpir;
+  useEffect(() => {
+    if (!busy) return;
+    const alTeclear = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) interrumpirRef.current();
+    };
+    window.addEventListener("keydown", alTeclear);
+    return () => window.removeEventListener("keydown", alTeclear);
+  }, [busy]);
+
   function send() {
     if (sending || !hayQueEnviar || !sesion.running || desconectado || !loaded) return;
     // Con el agente trabajando, el mensaje espera su turno en vez de perderse.
@@ -251,13 +269,13 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
 
   const textoReglas = !reglas ? undefined : !reglas.present ? t("chat.reglasSin")
     : t(reglas.truncated ? "chat.reglasRecortadas" : "chat.reglasEnUso", reglas.file, String(Math.max(1, Math.round((reglas.bytes ?? 0) / 1024))));
-  const decidir = (requestId: string, decision: "allow" | "deny") => chatAPI.decidir(projectId, id, requestId, decision);
+  const decidir = (requestId: string, decision: DecisionChat) => chatAPI.decidir(projectId, id, requestId, decision);
   // Los pedidos del agente van dentro de la conversación, donde la persona está mirando.
   const pedidos = <>
     {revisarPermiso && approval.kind === "question" && <PreguntaPendiente key={approval.id} solicitud={approval}
       responder={(requestId, respuestas) => chatAPI.responder(projectId, id, requestId, respuestas)}
       rechazar={requestId => decidir(requestId, "deny")} />}
-    {revisarPermiso && approval.kind === "tool" && <HerramientaPendiente key={approval.id} solicitud={approval} decidir={decidir} />}
+    {revisarPermiso && approval.kind === "tool" && <HerramientaPendiente key={approval.id} solicitud={approval} decidir={decidir} recordar={sesion.agent === "claude"} />}
     {revisarPermiso && !approval.kind && <PermisoPendiente key={approval.id} solicitud={approval} decidir={decidir} />}
     {resultado && (ultimoPedido.current === "question" && resultado.decision === "allow"
       ? <Aviso tono="info">{t("pregunta.enviada")}</Aviso> : <EstadoDecision resultado={resultado} />)}
@@ -373,8 +391,8 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
           <SelectorModeloChat projectId={projectId} id={id} agente={sesion.agent} detalles={details} opciones={opciones} informados={modelos} bloqueado={desconectado} />
           {niveles.length > 1 && <SelectorPermisos projectId={projectId} id={id} niveles={niveles} actual={nivelActual}
             bloqueado={desconectado} alCambiar={setNivelActual} alFallar={() => setError("errorPermisos")} />}
-          {busy ? <Boton className={styles.send} disabled={desconectado}
-            onClick={() => void chatAPI.interrumpir(projectId, id).catch(() => setError("errorInterrupcion"))}>{t("chat.detener")}</Boton>
+          {busy ? <Boton className={styles.send} disabled={desconectado || interrumpiendo} title={t("chat.detenerAtajo")}
+            onClick={interrumpir}>{interrumpiendo ? t("chat.interrumpiendo") : t("chat.detener")}</Boton>
             : <Boton className={styles.send} type="submit" variante="primario" enCurso={sending}
               disabled={desconectado || !hayQueEnviar}>{t("chat.envio")}</Boton>}
         </div>

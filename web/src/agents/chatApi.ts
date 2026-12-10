@@ -106,6 +106,9 @@ function enviar<T>(route: string, body: object) {
   return pedir<T>(route, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
 }
 
+/** Allow/deny, o permitir y recordar la regla (solo para herramientas). */
+export type DecisionChat = "allow" | "deny" | "allow_session" | "allow_always";
+
 export const chatAPI = {
   modelosCodex: async (projectId: string, signal: AbortSignal) => {
     const respuesta = await pedir<{models: ModeloCodex[]}>(`/drivers?${new URLSearchParams({projectId, catalog:"codex"})}`, {signal});
@@ -119,7 +122,7 @@ export const chatAPI = {
   enviar: (projectId: string, id: string, text: string, attachments?: {name: string; data: string}[]) =>
     enviar<void>("/send", {projectId, id, text, attachments}),
   interrumpir: (projectId: string, id: string) => enviar<void>("/interrupt", {projectId, id}),
-  decidir: (projectId: string, id: string, requestId: string, decision: "allow" | "deny") =>
+  decidir: (projectId: string, id: string, requestId: string, decision: DecisionChat) =>
     enviar<void>("/decision", {projectId, id, requestId, decision}),
   responder: (projectId: string, id: string, requestId: string, answers: Record<string, string>) =>
     enviar<void>("/decision", {projectId, id, requestId, answers}),

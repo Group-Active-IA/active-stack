@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ProveedorIdioma } from "../../i18n/idioma";
 import { HerramientaPendiente, PreguntaPendiente, type SolicitudPregunta } from "./SolicitudesAgente";
@@ -68,4 +68,15 @@ it("un comando de Bash se muestra como comando, no como JSON", () => {
   expect(screen.getByText("El agente quiere ejecutar un comando")).toBeDefined();
   expect(screen.getByText("npm test")).toBeDefined();
   expect(screen.getByText("Corre las pruebas")).toBeDefined();
+});
+
+it("ofrece permitir en la sesión y siempre solo cuando el agente puede recordar la regla", async () => {
+  const decidir = vi.fn(async () => {});
+  const { unmount } = montar(<HerramientaPendiente solicitud={{kind: "tool", id: "b2", tool: "Bash", input: '{"command":"npm test"}', expiresAt: vence()}} decidir={decidir} />);
+  expect(screen.queryByRole("button", {name: "Permitir siempre"})).toBeNull();
+  unmount();
+  montar(<HerramientaPendiente recordar solicitud={{kind: "tool", id: "b3", tool: "Bash", input: '{"command":"npm test"}', expiresAt: vence()}} decidir={decidir} />);
+  expect(screen.getByRole("button", {name: "Permitir en esta sesión"})).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", {name: "Permitir siempre"}));
+  await waitFor(() => expect(decidir).toHaveBeenCalledWith("b3", "allow_always"));
 });
