@@ -522,6 +522,8 @@ export const en: Diccionario = {
   "permiso.rechazar": "Deny",
   "permiso.aprobarSesion": "Allow for this session",
   "permiso.aprobarSiempre": "Always allow",
+  "permiso.reglaGuardada": "Rule saved when you allow:",
+  "permiso.siempreNoPersiste": "With hooks and local settings off, \"always\" is not kept: only \"this session\" applies.",
   "permiso.aviso": "With broad permissions, the agent can write without asking for approval.",
   "permiso.informativo": "This approval applies to this change. The agent controls its own permissions.",
   "permiso.permite": "Approval sent.",

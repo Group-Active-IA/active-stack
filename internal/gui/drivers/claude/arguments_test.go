@@ -251,8 +251,9 @@ func TestReadPermissionRequestIsDeniedWithoutApproval(t *testing.T) {
 		t.Fatal("deny should preserve the session")
 	}
 	expectDecision(t, s, drivers.Deny)
-	if len(s.events) != 0 {
-		t.Fatal("a Read request raised an approval")
+	// The refusal is shown as a failed tool result, never as an approval.
+	if got := <-s.events; got.Approval != nil || got.Type != "tool.result" || !got.Failed {
+		t.Fatalf("a Read request raised %+v", got)
 	}
 }
 

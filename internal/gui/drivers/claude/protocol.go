@@ -35,6 +35,8 @@ type wireEvent struct {
 		Subtype string          `json:"subtype"`
 		Tool    string          `json:"tool_name"`
 		Input   json.RawMessage `json:"input"`
+		// ToolUseID names the tool call the request is about, when the CLI says it.
+		ToolUseID string `json:"tool_use_id"`
 	} `json:"request"`
 	Response struct {
 		Subtype   string `json:"subtype"`
@@ -369,16 +371,7 @@ func rememberedRule(a *approval, d drivers.Decision) []any {
 		if json.Unmarshal(a.input, &in) != nil || strings.TrimSpace(in.Command) == "" || strings.ContainsAny(in.Command, "\n\r") {
 			return nil
 		}
-		command := strings.TrimSpace(in.Command)
-		first, _, more := strings.Cut(command, " ")
-		switch {
-		case riskyPrefix[first] || strings.ContainsAny(command, ";&|`$<>()\\\"'*?"):
-			rule["ruleContent"] = command
-		case more:
-			rule["ruleContent"] = first + ":*"
-		default:
-			rule["ruleContent"] = command
-		}
+		rule["ruleContent"] = bashRule(strings.TrimSpace(in.Command))
 	}
 	destination := "session"
 	if d == drivers.AllowAlways {
@@ -419,7 +412,7 @@ func (p *protocolState) resolve(s *conversation, target *approval, d drivers.Dec
 // resolveWith answers one request. For a question, answers are the person's
 // replies keyed by question text, merged into the original input.
 func (p *protocolState) resolveWith(s *conversation, a *approval, d drivers.Decision, answers map[string]string) error {
-	if d.Remembers() && (a.kind != drivers.KindTool || rememberedRule(a, d) == nil) {
+	if d.Remembers() && (a.kind != drivers.KindTool || rememberedRule(a, d) == nil || (d == drivers.AllowAlways && !s.hooks)) {
 		return drivers.ErrInvalid
 	}
 	input := a.input
@@ -554,9 +547,8 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 		// A line the reader could not use. The session keeps running.
 		return s.emit(drivers.Event{Type: "protocol.warning", Text: e.Subtype})
 	case "assistant":
-		if !p.turn {
-			return false
-		}
+		// Also valid after the result: a background subagent or task notification
+		// can speak once the turn has ended. It is shown like any other message.
 		if u := e.Message.Usage; u != nil && e.ParentToolUseID == "" {
 			p.lastContext = u.Input + u.CacheRead + u.CacheWrite + u.Output
 		}
@@ -671,8 +663,14 @@ func (p *protocolState) permission(s *conversation, e wireEvent) bool {
 		return true
 	}
 	p.seen[e.RequestID] = true
+	if s.planFileWrite(e) {
+		return s.enqueue(controlResponse(e.RequestID, drivers.Allow, e.Request.Input, nil)) == nil
+	}
 	request, ok := reviewableApproval(s.directory, e)
-	if !ok || len(p.waiting) >= maxWaiting || !p.interruptAt.IsZero() {
+	if !ok {
+		return s.denyUnreviewable(e)
+	}
+	if len(p.waiting) >= maxWaiting || !p.interruptAt.IsZero() {
 		return s.enqueue(controlResponse(e.RequestID, drivers.Deny, nil, nil)) == nil
 	}
 	queued := &approval{id: e.RequestID, tool: e.Request.Tool, kind: request.Kind, input: e.Request.Input,
@@ -681,6 +679,12 @@ func (p *protocolState) permission(s *conversation, e wireEvent) bool {
 		queued.expires = time.Now().Add(s.approvalTTL * drivers.QuestionTTLFactor)
 	}
 	request.Deadline = queued.expires
+	if request.Kind == drivers.KindTool {
+		if rules := rememberedRule(queued, drivers.AllowAlways); rules != nil {
+			request.Rule = ruleText(rules)
+			request.AlwaysPersists = s.hooks
+		}
+	}
 	if p.pending == nil {
 		p.pending = queued
 	} else {
@@ -824,8 +828,11 @@ func validExtraToolInput(dir, tool string, raw json.RawMessage) bool {
 			Query   string   `json:"query"`
 			Allowed []string `json:"allowed_domains"`
 			Blocked []string `json:"blocked_domains"`
+			// Mode is how deep the CLI searches ("extended"); it changes no target.
+			Mode string `json:"mode"`
 		}
-		return strict(&in) && short(in.Query, 500) && len(in.Allowed) <= 20 && len(in.Blocked) <= 20
+		return strict(&in) && short(in.Query, 500) && len(in.Allowed) <= 20 && len(in.Blocked) <= 20 &&
+			len(in.Mode) <= 32 && catalogLabel.MatchString(in.Mode)
 	case "WebFetch":
 		var in struct {
 			URL    string `json:"url"`

@@ -208,7 +208,7 @@ func validApproval(directory string, a drivers.Approval) bool {
 		return a.Tool == "ExitPlanMode" && strings.TrimSpace(a.Plan) != "" && len(a.Plan) <= maxApprovalText && utf8.ValidString(a.Plan) &&
 			a.Path == "" && a.Before == "" && a.After == "" && a.Input == ""
 	case drivers.KindTool:
-		return a.Tool != "" && len(a.Tool) <= 200 && len(a.Input) <= 4<<10 && utf8.ValidString(a.Tool+a.Input)
+		return a.Tool != "" && len(a.Tool) <= 200 && len(a.Input) <= 4<<10 && len(a.Rule) <= 4<<10 && utf8.ValidString(a.Tool+a.Input+a.Rule)
 	default:
 		return validateApproval(directory, a)
 	}

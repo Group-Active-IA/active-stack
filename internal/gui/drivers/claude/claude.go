@@ -226,7 +226,7 @@ func (d Driver) StartWithSelection(ctx context.Context, spec drivers.SessionSpec
 	s := &conversation{
 		ctx: ctx, cancel: cancel, events: make(chan drivers.Event, 128), requests: make(chan action),
 		done: make(chan struct{}), output: make(chan wireEvent), write: make(chan any, 16),
-		edit: d.edit, directory: spec.Directory, approvalTTL: approvalTTL,
+		edit: d.edit, directory: spec.Directory, approvalTTL: approvalTTL, hooks: spec.Hooks,
 		model: model, effort: selection.Effort, waiters: make(map[string]chan error),
 		catalogReady: make(chan struct{}),
 		mode:         policy.mode, asksForFiles: policy.asksForFiles,
@@ -250,6 +250,8 @@ type conversation struct {
 	edit        bool
 	directory   string
 	approvalTTL time.Duration
+	// hooks: the project's local settings are loaded, so a rule saved there applies.
+	hooks bool
 
 	// configMu guards what the chat currently uses and the pending
 	// confirmations of live changes; the CLI answers them on its output.

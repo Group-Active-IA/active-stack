@@ -520,6 +520,8 @@ export const es = {
   "permiso.rechazar": "Rechazar",
   "permiso.aprobarSesion": "Permitir en esta sesión",
   "permiso.aprobarSiempre": "Permitir siempre",
+  "permiso.reglaGuardada": "Regla que se guarda al permitir:",
+  "permiso.siempreNoPersiste": "Con los hooks y la configuración local apagados, «siempre» no se conserva: solo vale «en esta sesión».",
   "permiso.aviso": "Con permisos amplios el agente puede escribir sin pedir aprobación.",
   "permiso.informativo": "La autorización se aplica a este cambio. El agente controla sus propios permisos.",
   "permiso.permite": "Se envió la aprobación.",

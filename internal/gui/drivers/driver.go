@@ -263,6 +263,11 @@ type Approval struct {
 	// Overwrite marks an EditFile that comes from a Write replacing the whole file:
 	// the file must still equal Before, byte for byte, when the person approves.
 	Overwrite bool `json:"overwrite,omitempty"`
+	// Rule is the exact permission rule "Allow always" would save for a tool call
+	// (empty when it cannot be remembered); AlwaysPersists says that the chat
+	// loads that saved rule again, so "always" really outlasts the session.
+	Rule           string `json:"rule,omitempty"`
+	AlwaysPersists bool   `json:"alwaysPersists,omitempty"`
 	// Deadline is when the driver itself denies the request, if it set one. The
 	// manager honors it instead of starting a new time limit when it shows the request.
 	Deadline time.Time `json:"-"`

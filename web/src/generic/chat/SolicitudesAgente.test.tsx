@@ -113,3 +113,14 @@ it("el plan se muestra en markdown y se aprueba o se sigue planificando", async 
   fireEvent.click(screen.getByRole("button", {name: "Seguir planificando"}));
   await vi.waitFor(() => expect(decidir).toHaveBeenCalledWith("p1", "deny"));
 });
+
+it("muestra la regla exacta que se guarda y oculta «siempre» si no se conserva", () => {
+  const base = {kind: "tool" as const, id: "r1", tool: "Bash", input: '{"command":"git status"}', rule: "Bash(git status:*)", expiresAt: vence()};
+  const { unmount } = montar(<HerramientaPendiente recordar solicitud={base} decidir={async () => {}} />);
+  expect(screen.getByText("Bash(git status:*)")).toBeTruthy();
+  expect(screen.queryByRole("button", {name: "Permitir siempre"})).toBeNull();
+  expect(screen.getByText(/«siempre» no se conserva/)).toBeTruthy();
+  unmount();
+  montar(<HerramientaPendiente recordar solicitud={{...base, alwaysPersists: true}} decidir={async () => {}} />);
+  expect(screen.getByRole("button", {name: "Permitir siempre"})).toBeTruthy();
+});

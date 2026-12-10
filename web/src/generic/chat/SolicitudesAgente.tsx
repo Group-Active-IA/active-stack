@@ -23,6 +23,9 @@ export interface SolicitudHerramienta {
   id: string;
   tool: string;
   input?: string;
+  /** La regla exacta que «Permitir siempre» guardaría, y si el chat la vuelve a cargar. */
+  rule?: string;
+  alwaysPersists?: boolean;
   expiresAt: string;
 }
 
@@ -207,12 +210,13 @@ export function HerramientaPendiente({solicitud, decidir, recordar = false}: {
       <pre className={styles.diff} tabIndex={0}>{parametros || t("herramienta.sinParametros")}</pre>
     </figure>
     <p>{t(`herramienta.informativo.${clase}`)}</p>
+    {recordar && solicitud.rule && <p className={styles.destino}>{t("permiso.reglaGuardada")} <code>{solicitud.rule}</code>{!solicitud.alwaysPersists && <> {t("permiso.siempreNoPersiste")}</>}</p>}
     {vencida && <EstadoDecision resultado={{reason: "expired", decision: "deny"}} />}
     {fallo && <EstadoDecision resultado={{reason: "deliveryFailed"}} />}
     <div className={styles.acciones}>
       <Boton variante="primario" disabled={vencida || enviando} onClick={() => void resolver("allow")}>{t("permiso.aprobar")}</Boton>
       {recordar && clase !== "cuaderno" && clase !== "planear" && <Boton disabled={vencida || enviando} onClick={() => void resolver("allow_session")}>{t("permiso.aprobarSesion")}</Boton>}
-      {recordar && clase !== "cuaderno" && clase !== "planear" && <Boton disabled={vencida || enviando} onClick={() => void resolver("allow_always")}>{t("permiso.aprobarSiempre")}</Boton>}
+      {recordar && clase !== "cuaderno" && clase !== "planear" && (!solicitud.rule || solicitud.alwaysPersists) && <Boton disabled={vencida || enviando} onClick={() => void resolver("allow_always")}>{t("permiso.aprobarSiempre")}</Boton>}
       <Boton disabled={vencida || enviando} onClick={() => void resolver("deny")}>{t("permiso.rechazar")}</Boton>
     </div>
   </section>;

@@ -114,13 +114,14 @@ func TestApprovalsWaitFiveMinutes(t *testing.T) {
 
 func TestAllowAlwaysSendsARuleOnlyForToolCalls(t *testing.T) {
 	s, p, file := fixture(t)
+	s.hooks = true
 	p.decode(s, request(t, "b1", "Bash", `{"command":"git status"}`))
 	<-s.events
 	if err := p.handle(s, action{requestID: "b1", decision: drivers.AllowSession}); err != nil {
 		t.Fatal(err)
 	}
 	got := written(t, s)
-	for _, want := range []string{`"behavior":"allow"`, `"updatedPermissions"`, `"destination":"session"`, `"ruleContent":"git:*"`, `"toolName":"Bash"`} {
+	for _, want := range []string{`"behavior":"allow"`, `"updatedPermissions"`, `"destination":"session"`, `"ruleContent":"git status:*"`, `"toolName":"Bash"`} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("missing %s in %s", want, got)
 		}
