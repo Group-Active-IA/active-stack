@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -24,6 +25,8 @@ type codexHistoryFixture struct {
 	readIDs    []string
 	listedDirs []string
 	cursor     string
+	pages      map[string]drivers.SavedThreadPage
+	itemPages  map[string]map[string]drivers.SavedHistoryPage
 }
 
 func (*codexHistoryFixture) Agent() model.Agent { return model.AgentCodex }
@@ -51,6 +54,9 @@ func (d *codexHistoryFixture) Start(_ context.Context, spec drivers.SessionSpec)
 func (d *codexHistoryFixture) List(_ context.Context, dirs []string, cursor string) (drivers.SavedThreadPage, error) {
 	d.listedDirs = slices.Clone(dirs)
 	d.cursor = cursor
+	if d.pages != nil {
+		return d.pages[cursor], nil
+	}
 	page := drivers.SavedThreadPage{Cursor: "next"}
 	for _, thread := range d.threads {
 		page.Threads = append(page.Threads, thread)
@@ -64,8 +70,11 @@ func (d *codexHistoryFixture) Get(_ context.Context, id string) (drivers.SavedTh
 	}
 	return thread, nil
 }
-func (d *codexHistoryFixture) History(_ context.Context, id, _ string) (drivers.SavedHistoryPage, error) {
+func (d *codexHistoryFixture) History(_ context.Context, id, cursor string) (drivers.SavedHistoryPage, error) {
 	d.readIDs = append(d.readIDs, id)
+	if d.itemPages != nil {
+		return d.itemPages[id][cursor], nil
+	}
 	return drivers.SavedHistoryPage{Events: d.history}, nil
 }
 func (*codexHistoryFixture) Close() error { return nil }
@@ -198,8 +207,13 @@ func TestCodexTranscriptEndpointsFilterTheProject(t *testing.T) {
 		m.ServeChat(w, httptest.NewRequest(http.MethodGet, "/api/v1/chat/transcripts?projectId=p&agent=codex"+suffix, nil))
 		return w
 	}
-	list := request("&cursor=previous")
-	if list.Code != http.StatusOK || strings.Contains(list.Body.String(), `"preview":"private"`) || !strings.Contains(list.Body.String(), `"nextCursor":"next"`) ||
+	cursor, _ := decodeCodexSavedCursor("", "p", "", "")
+	cursor.Page = "previous"
+	list := request("&cursor=" + cursor.encode())
+	var listed struct{ NextCursor string }
+	_ = json.Unmarshal(list.Body.Bytes(), &listed)
+	next, err := decodeCodexSavedCursor(listed.NextCursor, "p", "", "")
+	if list.Code != http.StatusOK || strings.Contains(list.Body.String(), `"preview":"private"`) || err != nil || next.Page != "next" ||
 		!slices.Equal(d.listedDirs, []string{repo}) || d.cursor != "previous" {
 		t.Fatalf("list: %d %s", list.Code, list.Body.String())
 	}
@@ -215,5 +229,89 @@ func TestCodexTranscriptEndpointsFilterTheProject(t *testing.T) {
 	}
 	if entries, err := os.ReadDir(m.workspacePolicy.home); err != nil || len(entries) != 0 {
 		t.Fatalf("history reads should leave the GUI home untouched: %v %v", entries, err)
+	}
+}
+
+func TestCodexHistorySearchResumesInsideThreadAndContinuesToNextPage(t *testing.T) {
+	const directory = "registered"
+	first := drivers.SavedThread{ID: "first", Directory: directory, Preview: "title"}
+	second := drivers.SavedThread{ID: "second", Directory: directory, Branch: "feature/FIND"}
+	foreign := drivers.SavedThread{ID: "foreign", Directory: "other", Preview: "find"}
+	pages := make(map[string]drivers.SavedHistoryPage)
+	cursor := ""
+	for i := range codexSearchReadLimit {
+		next := strings.Repeat("x", i+1)
+		pages[cursor] = drivers.SavedHistoryPage{Cursor: next, Events: []drivers.Event{{Type: "tool.used", Text: "must not find"}}}
+		cursor = next
+	}
+	pages[cursor] = drivers.SavedHistoryPage{Events: []drivers.Event{{Type: "assistant.completed", Text: "Finally FIND this message"}}}
+	driver := &codexHistoryFixture{
+		pages: map[string]drivers.SavedThreadPage{
+			"":         {Threads: []drivers.SavedThread{foreign, first}, Cursor: "page-two"},
+			"page-two": {Threads: []drivers.SavedThread{second}},
+		},
+		itemPages: map[string]map[string]drivers.SavedHistoryPage{first.ID: pages},
+	}
+	initial, _ := decodeCodexSavedCursor("", "p", "find", "")
+	threads, next, err := searchCodexSavedPage(t.Context(), driver, []string{directory}, "find", initial)
+	if err != nil || len(threads) != 0 || next.Thread != first.ID || next.Items != cursor ||
+		len(driver.readIDs) != codexSearchReadLimit {
+		t.Fatalf("first page: %+v %+v %v reads=%v", threads, next, err, driver.readIDs)
+	}
+	threads, listNext, err := searchCodexSavedPage(t.Context(), driver, []string{directory}, "find", next)
+	if err != nil || !slices.Equal(threads, []drivers.SavedThread{first}) || listNext.Page != "page-two" || listNext.Thread != "" {
+		t.Fatalf("continuation: %+v %+v %v", threads, listNext, err)
+	}
+	threads, done, err := searchCodexSavedPage(t.Context(), driver, []string{directory}, "find", listNext)
+	if err != nil || !slices.Equal(threads, []drivers.SavedThread{second}) || done.encode() != "" ||
+		len(driver.readIDs) != codexSearchReadLimit+1 {
+		t.Fatalf("branch match: %+v %+v %v reads=%v", threads, done, err, driver.readIDs)
+	}
+	if _, err := decodeCodexSavedCursor(next.encode(), "other", "find", ""); err == nil {
+		t.Fatal("cursor accepted for a different project")
+	}
+	if _, err := decodeCodexSavedCursor(next.encode(), "p", "different", ""); err == nil {
+		t.Fatal("cursor accepted for a different query")
+	}
+}
+
+func TestCodexHistoryPaginatesTextAndRejectsOtherThreadCursor(t *testing.T) {
+	repo, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := NewManager(chatStartProjects{"p": repo}, nil)
+	t.Cleanup(m.Close)
+	driver := &codexHistoryFixture{
+		threads: map[string]drivers.SavedThread{
+			"a": {ID: "a", Directory: repo},
+			"b": {ID: "b", Directory: repo},
+		},
+		itemPages: map[string]map[string]drivers.SavedHistoryPage{
+			"a": {
+				"":      {Events: []drivers.Event{{Type: "assistant.completed", Text: "newer"}}, Cursor: "older"},
+				"older": {Events: []drivers.Event{{Type: "user.message", Text: "older"}}},
+			},
+		},
+	}
+	m.AddDriver(driver)
+	request := func(id, cursor string) (int, TranscriptView) {
+		params := url.Values{"projectId": {"p"}, "agent": {"codex"}, "id": {id}, "cursor": {cursor}}
+		w := httptest.NewRecorder()
+		m.ServeChat(w, httptest.NewRequest(http.MethodGet, "/api/v1/chat/transcripts?"+params.Encode(), nil))
+		var result TranscriptView
+		_ = json.Unmarshal(w.Body.Bytes(), &result)
+		return w.Code, result
+	}
+	code, page := request("a", "")
+	if code != http.StatusOK || page.NextCursor == "" || len(page.Messages) != 1 || page.Messages[0].Text != "newer" {
+		t.Fatalf("first page: %d %+v", code, page)
+	}
+	if code, _ := request("b", page.NextCursor); code != http.StatusBadRequest || len(driver.readIDs) != 1 {
+		t.Fatalf("foreign thread cursor read history: %d %v", code, driver.readIDs)
+	}
+	code, page = request("a", page.NextCursor)
+	if code != http.StatusOK || page.NextCursor != "" || len(page.Messages) != 1 || page.Messages[0].Text != "older" {
+		t.Fatalf("older page: %d %+v", code, page)
 	}
 }
