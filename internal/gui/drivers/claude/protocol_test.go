@@ -2,6 +2,7 @@ package claude
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"os"
@@ -375,5 +376,45 @@ func TestToolResultCarriesBoundedOutputAndSubagentParent(t *testing.T) {
 	}
 	if small.Output != "boom" || small.Truncated || !small.Failed {
 		t.Fatalf("small = %+v", small)
+	}
+}
+
+func TestToolResultImagesAreStoredAside(t *testing.T) {
+	s := &conversation{events: make(chan drivers.Event, 8), cancel: func() {}}
+	p := protocolState{seen: map[string]bool{}, turn: true}
+	png := base64.StdEncoding.EncodeToString([]byte("\x89PNG\r\n\x1a\n" + strings.Repeat("x", 20)))
+	html := base64.StdEncoding.EncodeToString([]byte("<script>alert(1)</script>"))
+	line := `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":[` +
+		`{"type":"image","source":{"type":"base64","media_type":"image/png","data":"` + png + `"}},` +
+		`{"type":"image","source":{"type":"base64","media_type":"image/png","data":"` + html + `"}},` +
+		`{"type":"image","source":{"type":"base64","media_type":"image/svg+xml","data":"` + png + `"}},` +
+		`{"type":"image","source":{"type":"url","media_type":"image/png","data":"` + png + `"}}]}]}}`
+	decodeLine(t, s, &p, line)
+	ev := <-s.events
+	if len(ev.Images) != 1 || ev.Images[0].Mime != "image/png" {
+		t.Fatalf("images = %+v", ev.Images)
+	}
+	data, mime, ok := s.Media(ev.Images[0].ID)
+	if !ok || mime != "image/png" || len(data) != 28 {
+		t.Fatalf("media = %d %q %v", len(data), mime, ok)
+	}
+	if _, _, ok := s.Media("nope"); ok {
+		t.Fatal("unknown id served")
+	}
+}
+
+func TestMediaStoreEvictsOldest(t *testing.T) {
+	var m mediaStore
+	first, _ := m.add("image/png", []byte("a"))
+	for i := 0; i < maxMediaEntries; i++ {
+		m.add("image/png", []byte("b"))
+	}
+	if len(m.items) != maxMediaEntries {
+		t.Fatalf("items = %d", len(m.items))
+	}
+	for _, it := range m.items {
+		if it.id == first {
+			t.Fatal("oldest kept")
+		}
 	}
 }

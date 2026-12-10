@@ -238,6 +238,7 @@ type conversation struct {
 	effort       string
 	waiters      map[string]chan error
 	changes      int
+	media        mediaStore
 }
 
 type action struct {

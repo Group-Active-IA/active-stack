@@ -99,6 +99,8 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 		}
 		data, err := c.output(after)
 		writeReply(w, data, err)
+	case "/api/v1/chat/media":
+		m.serveMedia(w, r)
 	case "/api/v1/chat/transcripts":
 		m.ServeTranscripts(w, r)
 	case "/api/v1/chat/install":

@@ -143,7 +143,25 @@ type Event struct {
 	// Parent is the id of the tool call (a subagent) that produced this event,
 	// when the agent reports it.
 	Parent string `json:"parent,omitempty"`
+	// Images are the pictures a tool returned. The bytes stay in the session
+	// (see MediaSession); the event carries only an id and the type.
+	Images []Image `json:"images,omitempty"`
 }
+
+// Image names a picture held by the session; fetch it with MediaSession.Media.
+type Image struct {
+	ID   string `json:"id"`
+	Mime string `json:"mime"`
+}
+
+// MediaSession is implemented by sessions that keep tool images aside from the
+// event buffer. Media returns the bytes and a MIME type from MediaTypes.
+type MediaSession interface {
+	Media(id string) (data []byte, mime string, ok bool)
+}
+
+// MediaTypes is the allowlist of image types a session may keep and serve.
+var MediaTypes = map[string]bool{"image/png": true, "image/jpeg": true, "image/gif": true, "image/webp": true}
 
 // Job is one background command or subagent. Kind is "command", "agent" or "other".
 type Job struct {

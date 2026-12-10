@@ -3,7 +3,7 @@ import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { EstadoDecision, PermisoPendiente, type DecisionCambio } from "../generic/chat/PermisoPendiente";
 import { HerramientaPendiente, PlanPendiente, PreguntaPendiente } from "../generic/chat/SolicitudesAgente";
-import { componentesMarkdown } from "../generic/chat/markdownSeguro";
+import { componentesMarkdown, ContextoMedia, ImagenMedia, transformarUrl } from "../generic/chat/markdownSeguro";
 import { useIdioma } from "../i18n/idioma";
 import { etiquetaEsfuerzo } from "./modelosCodex";
 import { SelectorModeloChat, type OpcionesModeloChat } from "./SelectorModeloChat";
@@ -295,7 +295,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
           const area = e.currentTarget;
           seguir.current = area.scrollHeight - area.scrollTop - area.clientHeight < 32;
         }}>
-        <div className={styles.columna}>
+        <ContextoMedia.Provider value={{projectId, chatId: id}}><div className={styles.columna}>
           {loaded && events.length === 0 && <p className={styles.empty}>{t("chat.vacio")}</p>}
           {events.map((event, indice) => {
             if (event.type === "thinking") {
@@ -312,13 +312,15 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
               </>;
               const salida = event.id ? salidas[event.id] : undefined;
               const clase = `${styles.herramienta} ${event.parent ? styles.subagente : ""}`;
-              if (!event.detail && !salida?.output) return <p key={event.sequence} className={clase}>{linea}</p>;
+              if (!event.detail && !salida?.output && !salida?.images?.length) return <p key={event.sequence} className={clase}>{linea}</p>;
               return <details key={event.sequence} className={`${clase} ${styles.herramientaDetalle}`}>
                 <summary>{linea}</summary>
                 {event.detail && <pre className={styles.salida} aria-label={t("chat.herramientaComando")}>{event.detail}</pre>}
                 {salida?.output && <pre className={`${styles.salida} ${salida.failed ? styles.salidaError : ""}`} aria-label={t("chat.herramientaSalida")}>
                   {salida.output}{salida.truncated ? `\n${t("chat.herramientaRecortada")}` : ""}
                 </pre>}
+                {salida?.images?.map((imagen, n) => <ImagenMedia key={imagen.id} id={imagen.id} projectId={projectId} chatId={id}
+                  alt={t("chat.herramientaImagen", String(n + 1))} />)}
               </details>;
             }
             const user = event.type === "user.message";
@@ -327,7 +329,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
               {!seguido && <strong className={`${styles.author} ${styles.soloLectores}`}>{user ? t("chat.usuario") : agentName}</strong>}
               <TarjetaSegura aviso={t("chat.pasoNoMostrado")}>
                 {user ? <p className={styles.literal}>{event.text}</p>
-                  : <Markdown skipHtml remarkPlugins={[remarkGfm]} components={componentesMarkdown}>{event.text}</Markdown>}
+                  : <Markdown skipHtml remarkPlugins={[remarkGfm]} components={componentesMarkdown} urlTransform={transformarUrl}>{event.text}</Markdown>}
               </TarjetaSegura>
             </div>;
           })}
@@ -335,7 +337,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
             <span /><span /><span />
           </div>}
           {pedidos}
-        </div>
+        </div></ContextoMedia.Provider>
       </div>
       {loaded && !sesion.running && <p className={styles.meta} role="status">{t("chat.terminado")}</p>}
       {loaded && sesion.running && <form className={styles.composer} onSubmit={event => {event.preventDefault(); send();}}

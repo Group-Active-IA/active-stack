@@ -527,7 +527,7 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 			}
 			output, truncated := cut(resultText(part.Content), maxToolOutput)
 			if !s.emit(drivers.Event{Type: "tool.result", ID: part.ToolUseID, Output: output, Truncated: truncated,
-				Failed: part.IsError, Parent: shortID(e.ParentToolUseID)}) {
+				Failed: part.IsError, Parent: shortID(e.ParentToolUseID), Images: s.keepImages(part.Content)}) {
 				return false
 			}
 		}

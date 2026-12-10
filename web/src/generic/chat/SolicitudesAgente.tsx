@@ -3,7 +3,7 @@ import remarkGfm from "remark-gfm";
 import { useEffect, useId, useRef, useState } from "react";
 import { useIdioma } from "../../i18n/idioma";
 import { Aviso, Boton, Campo } from "../../ui";
-import { componentesMarkdown } from "./markdownSeguro";
+import { componentesMarkdown, transformarUrl } from "./markdownSeguro";
 import { EstadoDecision } from "./PermisoPendiente";
 import styles from "./PermisoPendiente.module.css";
 
@@ -239,7 +239,7 @@ export function PlanPendiente({solicitud, decidir}: {
   return <section className={styles.permiso} aria-labelledby={titulo}>
     <h3 id={titulo}>{t("plan.titulo")}</h3>
     <div className={styles.plan} tabIndex={0}>
-      <Markdown skipHtml remarkPlugins={[remarkGfm]} components={componentesMarkdown}>{solicitud.plan}</Markdown>
+      <Markdown skipHtml remarkPlugins={[remarkGfm]} components={componentesMarkdown} urlTransform={transformarUrl}>{solicitud.plan}</Markdown>
     </div>
     {solicitud.planTruncated && <Aviso tono="atencion">{t("plan.recortado")}</Aviso>}
     <p>{t("plan.informativo")}</p>
