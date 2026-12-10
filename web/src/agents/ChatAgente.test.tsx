@@ -474,3 +474,50 @@ it("marca los modelos anteriores en el selector", async () => {
   fireEvent.click(await screen.findByRole("button", {name: "Modelo"}));
   expect(await screen.findByText("Viejo (anterior)")).toBeDefined();
 });
+
+it("Codex resuelve los cuatro comandos de inspección sin enviar otro turno", async () => {
+  const fetcher = vi.fn(async (route: string) => {
+    if (route.includes("/review?")) return Response.json({available: true, diff: ""});
+    if (route.includes("/catalog?") && route.includes("kind=mcp")) {
+      return Response.json({servers: [{name: "engram", status: "ready", tools: ["search"]},
+        {name: "figma", status: "authenticationRequired"}, {name: "drive", status: "failed"}]});
+    }
+    if (route.includes("/catalog?") && route.includes("kind=memories")) return Response.json({status: "unsupported"});
+    return Response.json({events: [], running: true, dropped: false, details: {provider: "Proveedor sintético"},
+      permissionMode: "read-only", commands: [{name: "compact", kind: "command", stack: false}]});
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+    perfil={{chat: true, approvals: true, diff: true}}
+    sesion={{kind: "chat", id: "chat", projectId: "project", agent: "codex", agentName: "Codex",
+      directory: "/project/isolated", running: true}}
+    onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+  const editor = await screen.findByRole("textbox", {name: "Mensaje"});
+  const ejecutar = (comando: string) => {
+    fireEvent.change(editor, {target: {value: comando}});
+    fireEvent.keyDown(editor, {key: "Enter"});
+  };
+  ejecutar("/mcp");
+  const mcp = await screen.findByRole("region", {name: "Servidores MCP observados"});
+  expect(await within(mcp).findByText("engram")).toBeDefined();
+  expect(within(mcp).getByText("Herramientas observadas: search")).toBeDefined();
+  expect(within(mcp).getByText("Requiere conexión de la cuenta")).toBeDefined();
+  expect(within(mcp).getByText("Error")).toBeDefined();
+  expect(editor).toHaveProperty("value", "");
+  fireEvent.click(within(mcp).getByRole("button", {name: "Cerrar inspección"}));
+  expect(document.activeElement).toBe(editor);
+
+  ejecutar("/status");
+  const status = await screen.findByRole("region", {name: "Estado de la sesión"});
+  expect(within(status).getByText("Proveedor sintético")).toBeDefined();
+  expect(within(status).getByText("Solo lectura")).toBeDefined();
+
+  ejecutar("/review");
+  const review = await screen.findByRole("region", {name: "Revisar cambios locales"});
+  expect(await within(review).findByText(/Compara la carpeta de la sesión con el último commit/)).toBeDefined();
+
+  ejecutar("/memories");
+  const memories = await screen.findByRole("region", {name: "Memoria nativa de Codex"});
+  expect(await within(memories).findByText("El App Server no ofrece esta operación.")).toBeDefined();
+  expect(fetcher.mock.calls.map(([route]) => route).some(route => route.endsWith("/send"))).toBe(false);
+});

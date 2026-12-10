@@ -131,6 +131,7 @@ type conversation struct {
 	seen      map[itemKey]bool
 	pending   *permission
 	question  *question
+	mcp       mcpObservations
 	// skills maps each enabled skill to the file Codex reported for it.
 	skills      map[string]string
 	skillsReady chan struct{}
@@ -304,6 +305,12 @@ func (c *conversation) request(ctx context.Context, method string, params, resul
 		return drivers.ErrClosed
 	case reply := <-response:
 		if len(reply.Error) != 0 || len(reply.Result) == 0 {
+			if method == memoryStatusMethod {
+				var failure struct{ Code int }
+				if json.Unmarshal(reply.Error, &failure) == nil && failure.Code == -32601 {
+					return drivers.ErrUnsupported
+				}
+			}
 			return drivers.ErrUnavailable
 		}
 		if result != nil && json.Unmarshal(reply.Result, result) != nil {
