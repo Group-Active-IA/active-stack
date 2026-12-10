@@ -28,8 +28,13 @@ func (c *conversation) expectsLargeHistoryReply(line []byte) bool {
 
 func (c *conversation) receiveWireLine(line []byte, tooLong bool) {
 	var msg rpcMessage
-	if tooLong || (len(line) > drivers.MaxWireLine && !c.expectsLargeHistoryReply(line)) ||
-		(len(line) != 0 && json.Unmarshal(line, &msg) != nil) {
+	if len(line) > drivers.MaxWireLine && !c.expectsLargeHistoryReply(line) {
+		if len(line) <= maxWireWithImages && ignoresOversizedEcho(line) {
+			return
+		}
+		tooLong = true
+	}
+	if tooLong || (len(line) != 0 && json.Unmarshal(line, &msg) != nil) {
 		c.mu.Lock()
 		c.emit(drivers.Event{Type: "protocol.warning"})
 		c.mu.Unlock()

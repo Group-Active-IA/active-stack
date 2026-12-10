@@ -24,7 +24,7 @@ func New(binary string) Driver { return Driver{binary} }
 func (Driver) Agent() model.Agent { return model.AgentCodex }
 
 func (Driver) Capabilities() drivers.Capabilities {
-	return drivers.Capabilities{Chat: true, Approvals: true, Diff: true, Usage: true, Quota: true, Effort: true, Resume: true, AuthProvider: "ChatGPT", PermissionModes: PermissionModes()}
+	return drivers.Capabilities{Chat: true, Approvals: true, Diff: true, Usage: true, Quota: true, Effort: true, Resume: true, AuthProvider: "ChatGPT", PermissionModes: PermissionModes(), Attachments: imageTypes}
 }
 
 func (d Driver) Start(ctx context.Context, spec drivers.SessionSpec) (drivers.Session, error) {
@@ -469,10 +469,27 @@ func (c *conversation) writeTo(output io.WriteCloser) {
 	}
 }
 
+// Codex can echo every image in a userMessage notification. Reserve space
+// for the encoded attachment budget, per-image padding and the normal envelope.
+const maxWireWithImages = drivers.MaxWireLine + ((drivers.MaxAttachmentBytes+2)/3+drivers.MaxAttachments)*4
+
+func ignoresOversizedEcho(line []byte) bool {
+	var envelope struct {
+		ID     json.RawMessage
+		Method string
+		Params struct {
+			Item struct{ Type string }
+		}
+	}
+	return json.Unmarshal(line, &envelope) == nil && len(envelope.ID) == 0 &&
+		(envelope.Method == "item/started" || envelope.Method == "item/completed") &&
+		envelope.Params.Item.Type == "userMessage"
+}
+
 func (c *conversation) readFrom(input io.ReadCloser) {
 	reader := bufio.NewReaderSize(input, 64<<10)
 	for {
-		line, tooLong, err := drivers.ReadLine(reader, maxHistoryWireLine)
+		line, tooLong, err := drivers.ReadLine(reader, max(maxHistoryWireLine, maxWireWithImages))
 		c.receiveWireLine(line, tooLong)
 		if err != nil {
 			break
