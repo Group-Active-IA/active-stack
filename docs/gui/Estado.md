@@ -14,6 +14,10 @@ Rama `ui47-paridad-claude-UI`, desde `main-UI` (`c43fecc`). Informe: `paridad-cl
 - G6 retomar chats (opt-in), hooks y config local por proyecto, contexto usado, modelos anteriores `[revisar]`.
 - G7 descripciones en el menú «/», topes de adjuntos por bytes y por agente.
 
+### Skill sin pedir permiso en Manual (investigado 2026-12-10, sin cambios de código)
+
+Nuestro código no la deja pasar: `editSettings` solo pone `ask: [Edit, Write]` y `deny`; no hay reglas `allow`, y `reviewableApproval` manda `Skill` a aprobación cuando el CLI la consulta. Con `--setting-sources user,project` el CLI sí lee `~/.claude/settings.json` del usuario: en esta máquina tiene `permissions.defaultMode: "bypassPermissions"` y `allow: []` (sin regla `Skill`), y `startPolicy` respeta ese modo porque viene de la configuración propia. Causa probable si la pantalla decía Manual: el CLI (2.1.340) decide por su cuenta no preguntar por ciertas skills. No se pudo confirmar en vivo: la sesión OAuth del CLI estaba vencida (`Failed to authenticate`). Pendiente: repetir con el CLI autenticado y un `--permission-mode default` mirando si llega `can_use_tool` para `Skill`.
+
 **Falta:** probar todo en vivo con el CLI autenticado (stream_event, tool_result con imágenes, interrupt, updatedPermissions, ExitPlanMode, session_id y --resume, hooks y Engram, ToolSearch difiriendo MCP); PR a `main-UI` con revisión de otra persona. Sin implementar: modo rápido (no disponible en stream-json), binarios en adjuntos, dictado por voz, herramientas del host. La salida de herramientas no enmascara secretos (tope de 8 KiB).
 
 ## Fallas del documento de prueba (2026-12-08)

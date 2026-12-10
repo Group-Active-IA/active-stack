@@ -157,6 +157,8 @@ type Event struct {
 	// Images are the pictures a tool returned. The bytes stay in the session
 	// (see MediaSession); the event carries only an id and the type.
 	Images []Image `json:"images,omitempty"`
+	// History marks a message loaded from a resumed conversation, not a live one.
+	History bool `json:"history,omitempty"`
 }
 
 // Image names a picture held by the session; fetch it with MediaSession.Media.

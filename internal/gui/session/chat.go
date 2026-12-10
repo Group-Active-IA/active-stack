@@ -368,6 +368,13 @@ func (m *Manager) startChatWith(request context.Context, project, agent string, 
 	}
 	stopRequest()
 
+	var history []drivers.Event
+	if err == nil && opts.resumeID != "" {
+		if transcripts, openErr := openTranscriptRoot(reservation.directory); openErr == nil {
+			history = readHistory(transcripts, opts.resumeID)
+			transcripts.Close()
+		}
+	}
 	m.mu.Lock()
 	if err == nil && request.Err() == nil && !m.closed {
 		name := m.programs[agent].Name
@@ -383,6 +390,11 @@ func (m *Manager) startChatWith(request context.Context, project, agent string, 
 		}
 		delete(m.startingChats, id)
 		m.chats[id] = c
+		// Not shared yet, so no chat lock is needed. The agent remembers the
+		// conversation; this shows the person what was said.
+		for _, event := range history {
+			c.appendEvent(event)
+		}
 		m.consumption.Observe(id, agent, nil, time.Now())
 		go m.watchChat(c)
 		m.mu.Unlock()
