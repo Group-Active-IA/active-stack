@@ -10,7 +10,7 @@ import (
 func (c *conversation) ActiveTurnID() string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.turn == nil || c.turn.interrupting || c.closing || c.ctx.Err() != nil {
+	if c.turn == nil || c.turn.interrupting || c.turn.compaction || c.closing || c.ctx.Err() != nil {
 		return ""
 	}
 	return c.turn.id
@@ -39,6 +39,7 @@ func (c *conversation) Steer(ctx context.Context, expectedTurn string, msg drive
 		c.mu.Unlock()
 		return drivers.ErrTurnChanged
 	}
+	turn := c.turn
 	thread := c.thread
 	c.mu.Unlock()
 
@@ -56,8 +57,11 @@ func (c *conversation) Steer(ctx context.Context, expectedTurn string, msg drive
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if turn.interrupting {
+		return drivers.ErrTurnChanged
+	}
 	if !c.closing && c.ctx.Err() == nil {
-		c.emit(drivers.Event{Type: "user.message", Text: msg.Text})
+		c.emit(drivers.Event{Type: "user.message", Text: shownTurnInput(msg), Reason: "steerAccepted"})
 		for _, skill := range call.skills {
 			c.emit(drivers.Event{Type: "tool.used", Text: "Skill", Reason: skill.name})
 		}

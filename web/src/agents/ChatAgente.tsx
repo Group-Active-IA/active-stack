@@ -383,7 +383,10 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
             return <div key={event.id ?? event.sequence} className={`${styles.message} ${event.parent ? styles.subagente : ""} ${user ? styles.user : ""} ${seguido ? styles.seguido : ""}`}>
               {!seguido && <strong className={`${styles.author} ${styles.soloLectores}`}>{user ? t("chat.usuario") : agentName}</strong>}
               <TarjetaSegura aviso={t("chat.pasoNoMostrado")}>
-                {user ? <p className={styles.literal}>{event.text}</p>
+                {user ? <>
+                  {event.reason === "steerAccepted" && <p className={styles.literal}>{t("chat.redireccionAceptada")}</p>}
+                  <p className={styles.literal}>{event.text}</p>
+                </>
                   : <Markdown skipHtml remarkPlugins={[remarkGfm]} components={componentesMarkdown} urlTransform={transformarUrl}>{event.text}</Markdown>}
               </TarjetaSegura>
             </div>;
@@ -474,8 +477,8 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
             bloqueado={desconectado} alCambiar={setNivelActual} alFallar={() => setError("errorPermisos")} />}
           {busy && sesion.agent === "codex" && <>
             <Boton tamano="sm" type="submit" disabled={desconectado || sending || !hayQueEnviar || cola.length >= MAX_COLA}>{t("chat.encolar")}</Boton>
-            <Boton tamano="sm" disabled={desconectado || sending || !turnoActivo || !hayQueEnviar || interrumpiendo}
-              onClick={() => void redirigir()}>{t("chat.redirigir")}</Boton>
+            {turnoActivo && <Boton tamano="sm" disabled={desconectado || sending || !hayQueEnviar || interrumpiendo}
+              onClick={() => void redirigir()}>{t("chat.redirigir")}</Boton>}
           </>}
           {busy ? <Boton className={styles.send} disabled={desconectado || interrumpiendo} title={t("chat.detenerAtajo")}
             onClick={interrumpir}>{interrumpiendo ? t("chat.interrumpiendo") : t("chat.detener")}</Boton>

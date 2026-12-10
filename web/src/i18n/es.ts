@@ -231,6 +231,7 @@ export const es = {
   "chat.usuario": "Vos",
   "chat.detener": "Interrumpir",
   "chat.encolar": "Enviar a la cola",
+  "chat.redireccionAceptada": "Redirección aceptada por Codex. Al interrumpir, puede quedar sin aplicar.",
   "chat.redirigir": "Redirigir turno",
   "chat.errorRedireccion": "Codex no pudo redirigir el turno. Tu mensaje sigue en el borrador.",
   "chat.turnoCambio": "El turno terminó o cambió. Tu mensaje sigue en el borrador.",

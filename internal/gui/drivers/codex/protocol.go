@@ -19,6 +19,7 @@ type turnState struct {
 	ready        chan struct{}
 	done         chan struct{}
 	interrupting bool
+	compaction   bool
 }
 
 func newTurn() *turnState {
@@ -56,6 +57,7 @@ func (c *conversation) Send(ctx context.Context, msg drivers.Message) error {
 		return drivers.ErrPending
 	}
 	turn := newTurn()
+	turn.compaction = call.compact
 	c.turn = turn
 	clear(c.changes)
 	clear(c.seen)
@@ -98,25 +100,6 @@ func (c *conversation) Send(ctx context.Context, msg drivers.Message) error {
 	}
 	c.mu.Unlock()
 	return nil
-}
-
-func (c *conversation) prepareTurnInput(ctx context.Context, msg drivers.Message) (call, []any, error) {
-	if len(msg.Attachments) != 0 {
-		return call{}, nil, drivers.ErrUnsupported
-	}
-	text := strings.TrimSpace(msg.Text)
-	if text == "" || len(text) > 64<<10 {
-		return call{}, nil, drivers.ErrInvalid
-	}
-	parsed, err := c.parseCall(ctx, text)
-	if err != nil {
-		return call{}, nil, err
-	}
-	input := []any{map[string]any{"type": "text", "text": parsed.text, "text_elements": []string{}}}
-	for _, skill := range parsed.skills {
-		input = append(input, map[string]any{"type": "skill", "name": skill.name, "path": skill.path})
-	}
-	return parsed, input, nil
 }
 
 func (c *conversation) Decide(ctx context.Context, id string, decision drivers.Decision) error {

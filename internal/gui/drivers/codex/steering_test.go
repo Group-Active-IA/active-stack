@@ -38,7 +38,7 @@ func TestSteerSendsToTheObservedTurn(t *testing.T) {
 		t.Fatal(err)
 	}
 	event := <-c.events
-	if event.Type != "user.message" || event.Text != "focus here" || len(c.events) != 0 || c.ActiveTurnID() != "u" {
+	if event.Type != "user.message" || event.Text != "focus here" || event.Reason != "steerAccepted" || len(c.events) != 0 || c.ActiveTurnID() != "u" {
 		t.Fatalf("steering opened a new turn or lost the user message: %+v", event)
 	}
 }
@@ -68,5 +68,35 @@ func TestSteerDoesNotRetryOrPublishRejectedInput(t *testing.T) {
 				t.Fatal("rejected input changed the active turn, transcript or queue")
 			}
 		})
+	}
+}
+
+func TestSteerUnavailableDuringCompaction(t *testing.T) {
+	c := parityFixture()
+	defer c.stop()
+	c.turn.compaction = true
+	if c.ActiveTurnID() != "" {
+		t.Fatal("compaction advertised a steerable turn")
+	}
+	if err := c.Steer(t.Context(), "u", drivers.Message{Text: "keep in draft"}); !errors.Is(err, drivers.ErrTurnChanged) || len(c.send) != 0 {
+		t.Fatalf("compaction accepted steering: %v", err)
+	}
+}
+
+func TestSteerKeepsDraftWhenInterruptWinsBeforeAcknowledgement(t *testing.T) {
+	c := parityFixture()
+	defer c.stop()
+	c.waiting = make(map[int64]chan rpcMessage)
+	result := make(chan error, 1)
+	go func() {
+		result <- c.Steer(t.Context(), "u", drivers.Message{Text: "keep in draft"})
+	}()
+	msg := nextWireMessage(t, c)
+	c.mu.Lock()
+	c.turn.interrupting = true
+	c.mu.Unlock()
+	c.receive(rpcMessage{ID: msg.ID, Result: json.RawMessage(`{"turnId":"u"}`)})
+	if err := <-result; !errors.Is(err, drivers.ErrTurnChanged) || len(c.events) != 0 {
+		t.Fatalf("steering reached the transcript after Stop: %v", err)
 	}
 }

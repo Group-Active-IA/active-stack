@@ -233,6 +233,7 @@ export const en: Diccionario = {
   "chat.usuario": "You",
   "chat.detener": "Interrupt",
   "chat.encolar": "Queue message",
+  "chat.redireccionAceptada": "Codex accepted the redirect. Interrupting may discard it.",
   "chat.redirigir": "Steer turn",
   "chat.errorRedireccion": "Codex could not steer the turn. Your message is still in the draft.",
   "chat.turnoCambio": "The turn ended or changed. Your message is still in the draft.",
