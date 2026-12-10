@@ -88,6 +88,7 @@ func (d Driver) connect(ctx context.Context, directory string, selection *driver
 		return nil, err
 	}
 	if selection != nil {
+		client.loadPlanning(false)
 		go client.loadSkills()
 	}
 	return client, nil
@@ -134,6 +135,11 @@ type conversation struct {
 	subagents subagentTracker
 	mcp       mcpObservations
 	media     drivers.ImageStore
+
+	planning      *drivers.PlanningState
+	planItem      string
+	resetPlanMode bool
+
 	// skills maps each enabled skill to the file Codex reported for it.
 	skills      map[string]string
 	skillsReady chan struct{}
@@ -219,6 +225,8 @@ func (c *conversation) Interrupt(ctx context.Context) error {
 	// The GUI can show the stop control before Codex assigns the turn ID.
 	select {
 	case <-turn.ready:
+	case <-turn.done:
+		return nil
 	case <-ctx.Done():
 		return ctx.Err()
 	case <-c.ctx.Done():

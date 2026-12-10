@@ -21,18 +21,19 @@ type chatInput struct {
 	// Persist keeps the conversation in the agent's own store so it can be resumed;
 	// ResumeID continues a saved one. Hooks switches the project's hooks and local
 	// settings; ConfirmHooks is the person's explicit yes the first time.
-	Persist        bool              `json:"persist"`
-	ResumeID       string            `json:"resumeId"`
-	Hooks          *bool             `json:"hooks"`
-	ConfirmHooks   bool              `json:"confirmHooks"`
-	ID             string            `json:"id"`
-	Text           string            `json:"text"`
-	ExpectedTurnID string            `json:"expectedTurnId"`
-	RequestID      string            `json:"requestId"`
-	Decision       drivers.Decision  `json:"decision"`
-	Level          string            `json:"level"`
-	Confirm        bool              `json:"confirm"`
-	Answers        map[string]string `json:"answers"`
+	Persist           bool              `json:"persist"`
+	ResumeID          string            `json:"resumeId"`
+	Hooks             *bool             `json:"hooks"`
+	ConfirmHooks      bool              `json:"confirmHooks"`
+	ID                string            `json:"id"`
+	Text              string            `json:"text"`
+	ExpectedTurnID    string            `json:"expectedTurnId"`
+	RequestID         string            `json:"requestId"`
+	Decision          drivers.Decision  `json:"decision"`
+	Level             string            `json:"level"`
+	Confirm           bool              `json:"confirm"`
+	Answers           map[string]string `json:"answers"`
+	CollaborationMode string            `json:"mode"`
 	// Attachments are accepted only by /chat/send. The bytes arrive in base64.
 	Attachments []struct {
 		Name string `json:"name"`
@@ -146,6 +147,7 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 		writeReply(w, c.changes(r.Context()), nil)
 	default:
 		c, err := m.getChat(input.Project, input.ID)
+		var planning *drivers.PlanningState
 		if err == nil {
 			switch r.URL.Path {
 			case "/api/v1/chat/send":
@@ -174,6 +176,12 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 				err = m.configureChat(r.Context(), c, drivers.ModelSelection{Model: input.Model, Effort: input.Effort})
 			case "/api/v1/chat/permissions":
 				err = c.setPermissions(r.Context(), input.Level, input.Confirm)
+			case "/api/v1/chat/collaboration":
+				if session, ok := c.session.(drivers.PlanningSession); ok {
+					planning, err = session.SetPlanningMode(r.Context(), input.CollaborationMode)
+				} else {
+					err = drivers.ErrUnsupported
+				}
 			case "/api/v1/chat/interrupt":
 				err = c.session.Interrupt(r.Context())
 			case "/api/v1/chat/stop":
@@ -196,6 +204,10 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 			return
 		case errors.Is(err, drivers.ErrPending), errors.Is(err, drivers.ErrRequestGone), errors.Is(err, drivers.ErrUnsupported):
 			err = ErrBusy
+		}
+		if planning != nil {
+			writeReply(w, planning, err)
+			return
 		}
 		writeReply(w, nil, err)
 	}
