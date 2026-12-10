@@ -18,6 +18,7 @@ import { useModo } from "../shell/modo";
 import type { ClaveTexto } from "../i18n/es";
 import { Transcripciones } from "./Transcripciones";
 import { RevisionChat } from "./RevisionChat";
+import { INSPECCIONES_CODEX, InspeccionCodex, inspeccionCodex, type TipoInspeccionCodex } from "./InspeccionCodex";
 import { CambiosChat } from "./CambiosChat";
 import { Seguimiento } from "./Seguimiento";
 import { TarjetaSegura } from "./TarjetaSegura";
@@ -64,6 +65,8 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const seguir = useRef(true);
   const completa = useRef(false);
   const [message, setMessage] = useState(initialMessage ?? "");
+  const editorMensaje = useRef<HTMLTextAreaElement>(null);
+  const [inspeccion, setInspeccion] = useState<{tipo: TipoInspeccionCodex; version: number}>();
   const [events, setEvents] = useState<EventoChat[]>([]);
   const [salidas, setSalidas] = useState<Record<string, EventoChat>>({});
   const [approval, setApproval] = useState<SolicitudPendiente>();
@@ -248,6 +251,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   useEffect(() => {
     if (!enviarAlAbrir || !initialMessage || inicialEnviado || !visible || !sesion.running || !loaded || desconectado || sending) return;
     setInicialEnviado(true);
+    if (abrirInspeccion(initialMessage)) { onSendInitial(); return; }
     void enviarTexto({texto: initialMessage, archivos: []}, initialMessage);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enviarAlAbrir, initialMessage, inicialEnviado, visible, sesion.running, loaded, desconectado, sending]);
@@ -274,8 +278,17 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
     return () => window.removeEventListener("keydown", alTeclear);
   }, [busy]);
 
+  function abrirInspeccion(texto: string) {
+    const tipo = sesion.agent === "codex" ? inspeccionCodex(texto) : undefined;
+    if (!tipo) return false;
+    setInspeccion(actual => ({tipo, version: (actual?.version ?? 0) + 1}));
+    setMessage("");
+    return true;
+  }
+
   function send() {
     if (sending || !hayQueEnviar || !sesion.running || desconectado || !loaded) return;
+    if (abrirInspeccion(message)) return;
     // Con el agente trabajando, el mensaje espera su turno en vez de perderse.
     const texto = conAdjuntos(message, adjuntos);
     const archivos = adjuntos;
@@ -306,9 +319,13 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   }
 
   const nombreModelo = modelos?.find(m => m.id === details?.model)?.name ?? details?.model;
-  const opcionesMenu = menuCerrado ? [] : comandosFiltrados(comandos, message);
+  const comandosLocales: ComandoChat[] = sesion.agent === "codex" ? INSPECCIONES_CODEX.map(name => ({
+    name, kind: "command", stack: false, description: t(`inspeccionCodex.${name}`),
+  })) : [];
+  const opcionesMenu = menuCerrado ? [] : comandosFiltrados([...comandosLocales, ...comandos], message);
   const idMenu = `${logId}-menu`;
   function elegirComando(c: ComandoChat) {
+    if (c.kind === "command" && abrirInspeccion(`/${c.name}`)) return;
     setMessage(`${c.trigger ?? "/"}${c.name} `);
     setIndiceMenu(0);
   }
@@ -391,6 +408,11 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
           {pedidos}
         </div></ContextoMedia.Provider>
       </div>
+      {inspeccion && <InspeccionCodex key={inspeccion.version} tipo={inspeccion.tipo} projectId={projectId} id={id}
+        proveedor={details?.provider} modelo={nombreModelo} carpeta={sesion.directory} trabajando={busy}
+        permiso={nivelActual === "read-only" || nivelActual === "workspace-write" || nivelActual === "danger-full-access"
+          ? t(`chat.permisos.${nivelActual}`) : t("chat.proveedorSinInformar")}
+        cerrar={() => { setInspeccion(undefined); editorMensaje.current?.focus(); }} />}
       {loaded && !sesion.running && <p className={styles.meta} role="status">{t("chat.terminado")}</p>}
       {loaded && sesion.running && <form className={styles.composer} onSubmit={event => {event.preventDefault(); send();}}
         onDragOver={event => { if (event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
@@ -410,7 +432,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
               onClick={() => quitarDeLaCola(pedido)} />
           </li>)}
         </ul>}
-        <Campo como="textarea" aria-label={t("chat.mensaje")} aria-describedby={`${datosEnvioId} ${ayudaId}`} placeholder={t("chat.placeholderMaqueta")}
+        <Campo como="textarea" ref={editorMensaje} aria-label={t("chat.mensaje")} aria-describedby={`${datosEnvioId} ${ayudaId}`} placeholder={t("chat.placeholderMaqueta")}
           className={styles.input} value={message} rows={1}
           onChange={event => {
             // El límite se cuenta en bytes UTF-8 (lo que mide el servidor), junto con los archivos adjuntos.

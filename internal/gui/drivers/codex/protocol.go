@@ -176,15 +176,16 @@ type notification struct {
 		Status string
 	}
 	Item struct {
-		ID       string
-		Type     string
-		Text     string
-		Changes  []fileChange
-		Server   string
-		Tool     string
-		Path     string
-		Status   string
-		ExitCode *int32
+		ID            string
+		Type          string
+		Text          string
+		Changes       []fileChange
+		Server        string
+		Tool          string
+		EnvironmentID string
+		Path          string
+		Status        string
+		ExitCode      *int32
 	}
 	GrantRoot  *string
 	TokenUsage struct {
@@ -206,6 +207,10 @@ func (c *conversation) receive(msg rpcMessage) {
 			c.waiting[id] <- msg
 			delete(c.waiting, id)
 		}
+		return
+	}
+	if len(msg.ID) == 0 && msg.Method == mcpStartupStatusMethod {
+		c.observeMCPStartup(msg.Params)
 		return
 	}
 	var n notification
@@ -249,6 +254,9 @@ func (c *conversation) handleNotification(method string, n notification) {
 	key := itemKey{n.ThreadID, n.TurnID, n.Item.ID}
 	switch method {
 	case "item/started":
+		if n.Item.Type == "mcpToolCall" {
+			c.observeMCPTool(n)
+		}
 		if tool, target, ok := toolUsed(n); ok {
 			c.emit(drivers.Event{Type: "tool.used", ID: commandEventID(n), Text: tool, Reason: target})
 		}
