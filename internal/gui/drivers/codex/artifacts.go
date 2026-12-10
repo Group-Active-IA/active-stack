@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	maxArtifactImage  = 512 << 10 // Leave room for the JSON envelope in the wire limit.
+	maxArtifactImage  = 2 << 20
 	maxArtifactPixels = 16 << 20
 	maxArtifactText   = 16 << 10
 	maxArtifacts      = 4
@@ -29,9 +29,7 @@ const (
 func artifactToolID(n notification) string {
 	switch n.Item.Type {
 	case "mcpToolCall", "dynamicToolCall", "imageView", "imageGeneration":
-		if n.Item.ID != "" && len(n.Item.ID) <= 128 && len(n.TurnID) <= 128 {
-			return "artifact:" + n.TurnID + ":" + n.Item.ID
-		}
+		return toolItemEventID(n)
 	}
 	return ""
 }
@@ -57,6 +55,9 @@ func (c *conversation) publishArtifacts(n notification) {
 			c.addArtifactImage(&result, "", data)
 		}
 	case "mcpToolCall":
+		if n.Item.Status == "failed" {
+			return // The MCP failure is handled by the tool status event.
+		}
 		var tool struct{ Content []artifactContent }
 		if json.Unmarshal(n.Item.Result, &tool) == nil {
 			c.addArtifactContent(&result, tool.Content)

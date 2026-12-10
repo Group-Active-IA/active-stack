@@ -10,3 +10,10 @@ Se compiló la GUI y se probó en Chrome con Codex App Server 0.176.0-alpha.10 i
 Los fixtures Go cubren el resultado de generación en línea, la imagen de herramienta dinámica, asociación al turno, referencia de archivo sin acceso, MIME incorrecto, dimensiones excesivas y artefacto interactivo no disponible. JPEG y GIF se admiten con validación por tamaño y dimensiones. Su flujo individual con App Server queda sin verificar. WebP, PDF, Office, hojas binarias, presentaciones y apps interactivas no tienen vista activa en esta ficha. No se probó una generación de imágenes real del proveedor ni una captura que llegue solo por ruta.
 
 Pasaron las pruebas Go de los drivers y del panel con detector de carreras, 374 pruebas web, typecheck, build web y validación estricta del change.
+
+### Revisión de la PR 178
+
+- Un fixture del protocolo `imageGeneration` sirvió PNG de 704.918 y 922.138 bytes en Chrome, a 1440×900 y 390×844. Ambas tarjetas abrieron la imagen y devolvieron por el endpoint autenticado la cantidad exacta de bytes. El segundo mensaje supera 1 MiB en el transporte. La prueba unitaria también verifica el aviso con un PNG mayor a 2 MiB y que un resultado genérico con el mismo tamaño de mensaje mantenga el límite anterior.
+- Un proveedor Responses sintético no produjo eventos nativos de generación en App Server 0.176.0-alpha.10. La prueba de Chrome usó notificaciones sintéticas del mismo contrato, con el hilo y turno activos de App Server.
+- En la prueba MCP con App Server y la misma imagen de 922.138 bytes, la herramienta devolvió el PNG pero App Server sustituyó su imagen por texto antes de emitir el resultado. La GUI recibió un aviso de protocolo y el turno terminó. El límite ampliado permite la imagen nativa en línea y no recupera datos eliminados en el transporte MCP.
+- Pasaron Go con detector de carreras en los drivers, sesiones y servidor, el chequeo de tipos, las 375 pruebas web y la validación estricta de OpenSpec.

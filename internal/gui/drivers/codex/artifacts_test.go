@@ -1,6 +1,7 @@
 package codex
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/base64"
 	"encoding/binary"
@@ -62,6 +63,87 @@ func TestArtifactMediaMatchesToolAndStaysInConversation(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestLargeGeneratedImagesOverWire(t *testing.T) {
+	for _, tc := range []struct {
+		name                        string
+		width                       int
+		oversizedFrame, unavailable bool
+	}{
+		{name: "689KiB", width: 587},
+		{name: "900KiB", width: 768, oversizedFrame: true},
+		{name: "over 2MiB", width: 1800, oversizedFrame: true, unavailable: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := parityFixture()
+			defer c.stop()
+			bitmap := image.NewNRGBA(image.Rect(0, 0, tc.width, 400))
+			for i := 3; i < len(bitmap.Pix); i += 4 {
+				bitmap.Pix[i] = 0xff
+			}
+			var pngBytes bytes.Buffer
+			if err := (&png.Encoder{CompressionLevel: png.NoCompression}).Encode(&pngBytes, bitmap); err != nil {
+				t.Fatal(err)
+			}
+			if pngBytes.Len() <= 512<<10 || (pngBytes.Len() > maxArtifactImage) != tc.unavailable {
+				t.Fatalf("unexpected fixture weight: %d", pngBytes.Len())
+			}
+			encoded := base64.StdEncoding.EncodeToString(pngBytes.Bytes())
+			sendArtifactItem(t, c, "item/started", "t", "u", `{"type":"imageGeneration","id":"gen"}`)
+			used := <-c.events
+			wire := fmt.Sprintf(`{"method":"item/completed","params":{"threadId":"t","turnId":"u","item":{"type":"imageGeneration","id":"gen","status":"completed","result":"data:image/png;base64,%s"}}}`, encoded)
+			if got := len(wire) > drivers.MaxWireLine; got != tc.oversizedFrame {
+				t.Fatalf("fixture wire has %d bytes, oversized=%v", len(wire), got)
+			}
+			if tc.oversizedFrame {
+				// An unrelated result with identical size must still warn and skip.
+				c.receiveWireLine([]byte(strings.Replace(wire, "imageGeneration", "dynamicToolCall", 1)), false)
+				if event := <-c.events; event.Type != "protocol.warning" {
+					t.Fatalf("unexpected event for oversized ordinary result: %+v", event)
+				}
+			}
+			line, tooLong, err := drivers.ReadLine(bufio.NewReader(strings.NewReader(wire+"\n")), max(maxWireWithImages, maxWireWithGeneratedImage))
+			if err != nil || tooLong {
+				t.Fatalf("failed to read %d-byte native frame: tooLong=%v, err=%v", len(wire), tooLong, err)
+			}
+			c.receiveWireLine(line, tooLong)
+			select {
+			case result := <-c.events:
+				if result.Type != "tool.result" || result.ID != used.ID || result.ArtifactUnavailable != tc.unavailable {
+					t.Fatalf("unexpected result: %+v", result)
+				}
+				if tc.unavailable {
+					if len(result.Images) != 0 {
+						t.Fatal("an image above the artifact limit was exposed")
+					}
+					return
+				}
+				if len(result.Images) != 1 {
+					t.Fatalf("expected a media reference: %+v", result)
+				}
+				data, _, ok := c.Media(result.Images[0].ID)
+				if !ok || !bytes.Equal(data, pngBytes.Bytes()) {
+					t.Fatalf("content mismatch: %d vs %d bytes", len(data), pngBytes.Len())
+				}
+			default:
+				t.Fatal("the native result produced no visible event")
+			}
+		})
+	}
+}
+
+func TestMCPArtifactResultDoesNotOverrideFailure(t *testing.T) {
+	c := parityFixture()
+	defer c.stop()
+	sendArtifactItem(t, c, "item/started", "t", "u", `{"type":"mcpToolCall","id":"mcp","server":"fixture","tool":"capture"}`)
+	if started := <-c.events; started.ID != "mcpToolCall:1:umcp" {
+		t.Fatalf("unexpected MCP event ID: %q", started.ID)
+	}
+	sendArtifactItem(t, c, "item/completed", "t", "u", `{"type":"mcpToolCall","id":"mcp","status":"failed","mcpAppUi":{}}`)
+	if len(c.events) != 0 {
+		t.Fatal("a failed MCP invocation also emitted an artifact event")
 	}
 }
 
