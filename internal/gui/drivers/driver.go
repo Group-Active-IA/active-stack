@@ -71,6 +71,8 @@ type Capabilities struct {
 	AuthProvider    string   `json:"authProvider,omitempty"`
 	// Attachments are the media types the agent can receive with a message.
 	Attachments []string `json:"attachments,omitempty"`
+	// PDFText allows the composer to extract selectable PDF text before sending.
+	PDFText bool `json:"pdfText,omitempty"`
 }
 
 type SessionSpec struct {
@@ -162,10 +164,22 @@ type Event struct {
 	// Images are the pictures a tool returned. The bytes stay in the session
 	// (see MediaSession); the event carries only an id and the type.
 	Images []Image `json:"images,omitempty"`
+	// WebSearch is present when a completed search was reported, even without sources.
+	WebSearch *WebSearch `json:"webSearch,omitempty"`
 	// History marks a message loaded from a resumed conversation, not a live one.
 	History bool `json:"history,omitempty"`
 	// HistoryImage identifies a saved attachment without publishing bytes or a path.
 	HistoryImage bool `json:"historyImage,omitempty"`
+}
+
+type WebSearch struct {
+	Sources []WebSource `json:"sources,omitempty"`
+}
+
+type WebSource struct {
+	URL   string `json:"url,omitempty"`
+	Host  string `json:"host"`
+	Title string `json:"title,omitempty"`
 }
 
 // Image names a picture held by the session; fetch it with MediaSession.Media.
@@ -185,9 +199,19 @@ var MediaTypes = map[string]bool{"image/png": true, "image/jpeg": true, "image/g
 
 // Job is one background command or subagent. Kind is "command", "agent" or "other".
 type Job struct {
-	ID          string `json:"id"`
-	Kind        string `json:"kind"`
-	Description string `json:"description,omitempty"`
+	ID          string       `json:"id"`
+	Kind        string       `json:"kind"`
+	Description string       `json:"description,omitempty"`
+	Subagent    *SubagentJob `json:"subagent,omitempty"`
+}
+
+// SubagentJob is an observed attempt in the scope of the parent chat.
+type SubagentJob struct {
+	Attempt    int      `json:"attempt"`
+	Name       string   `json:"name,omitempty"`
+	Status     string   `json:"status"`
+	Transcript []string `json:"transcript,omitempty"`
+	Openable   bool     `json:"openable,omitempty"`
 }
 
 // Todo is one line of the agent's task list. Status is pending, in_progress or completed.

@@ -265,6 +265,48 @@ it.each([false, true])("al interrumpir, conserva el orden de los seguimientos (p
   expect(fetcher.mock.calls.some(([route]) => route.endsWith("/decision"))).toBe(false);
 });
 
+it.each([false, true])("distingue redirigir de encolar y conserva el borrador si cambia el turno (%s)", async (cambiaTurno) => {
+  let busy = true;
+  const mensajes: {text: string; expectedTurnId?: string}[] = [];
+  const fetcher = vi.fn(async (route: string, init?: RequestInit) => {
+    if (route.endsWith("/send")) {
+      const {text, expectedTurnId} = JSON.parse(String(init?.body));
+      mensajes.push({text, expectedTurnId});
+      if (expectedTurnId && cambiaTurno) return Response.json({code: "turn_changed"}, {status: 409});
+      return new Response(null, {status: 204});
+    }
+    const pending = busy ? {id: "review", operation: "edit", path: "work.md", before: "Antes", after: "Después",
+      expiresAt: new Date(Date.now() + 60_000).toISOString()} : undefined;
+    return Response.json({events: [], running: true, busy, activeTurnId: busy ? "turn-active" : undefined, pending});
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+    perfil={{chat: true, approvals: true, diff: true}}
+    sesion={{kind: "chat", id: "chat", projectId: "project", agent: "codex", agentName: "Codex",
+      directory: "/project", running: true}}
+    onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+
+  const caja = await screen.findByRole("textbox", {name: "Mensaje"}) as HTMLTextAreaElement;
+  expect(screen.getByLabelText("Cambios solicitados")).toBeDefined();
+  fireEvent.change(caja, {target: {value: "Redirección"}});
+  fireEvent.click(await screen.findByRole("button", {name: "Redirigir turno"}));
+  if (cambiaTurno) {
+    expect(await screen.findByText(/El turno terminó o cambió/)).toBeDefined();
+    expect(caja.value).toBe("Redirección");
+  } else await vi.waitFor(() => expect(caja.value).toBe(""));
+  expect(mensajes).toEqual([{text: "Redirección", expectedTurnId: "turn-active"}]);
+
+  fireEvent.change(caja, {target: {value: "Seguimiento en cola"}});
+  fireEvent.click(screen.getByRole("button", {name: "Enviar a la cola"}));
+  expect(within(await screen.findByRole("list", {name: "Mensajes en espera"})).getByText("Seguimiento en cola")).toBeDefined();
+  expect(mensajes).toHaveLength(1);
+  busy = false;
+  await vi.waitFor(() => expect(mensajes).toEqual([
+    {text: "Redirección", expectedTurnId: "turn-active"},
+    {text: "Seguimiento en cola", expectedTurnId: undefined},
+  ]));
+});
+
 it("al escribir «/» muestra solo los comandos del agente, con los de Active Stack aparte", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({events: [], running: true, dropped: false, commands: [
     {name: "sdd-orchestrator", kind: "skill", stack: true},
@@ -340,6 +382,36 @@ it("el inspector con sus pestañas aparece solo en modo Detallado", async () => 
   const inspector = await screen.findByRole("complementary", {name: "Inspector"});
   for (const nombre of ["Cambios", "Todo", "Agentes", "Jobs", "Revisión", "Sesión", "Anteriores"]) expect(within(inspector).getByRole("tab", {name: nombre})).toBeDefined();
   cambiarModo("calmo");
+});
+
+it("muestra cada intento de un subagente de Codex y permite volver al chat padre", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({events: [], running: true, dropped: false, jobs: [
+    {id: "intento-1", kind: "agent", description: "Revisar criterio", subagent: {attempt: 1, name: "Volta", status: "failed"}},
+    {id: "intento-2", kind: "agent", description: "Revisar criterio", subagent: {attempt: 2, name: "Hume", status: "completed", transcript: ["Observación inicial", "Criterio verificado"], openable: true}},
+  ]})));
+  cambiarModo("detallado");
+  try {
+    render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+      perfil={{chat: true, approvals: true, diff: true, subagents: true}}
+      sesion={{kind: "chat", id: "chat", projectId: "project", agent: "codex", agentName: "Codex",
+        directory: "/project", running: true}}
+      onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+    fireEvent.click(await screen.findByRole("tab", {name: "Agentes"}));
+    const panel = within(screen.getByRole("tabpanel", {name: "Agentes"}));
+    expect(await panel.findByText("Falló")).toBeDefined();
+    expect(panel.getByText("Ejecución 1")).toBeDefined();
+    expect(panel.getAllByText("Revisar criterio")).toHaveLength(2);
+    expect(panel.queryByRole("button", {name: "Abrir hilo de Volta"})).toBeNull();
+    fireEvent.click(panel.getByRole("button", {name: "Abrir hilo de Hume, ejecución 2"}));
+    expect(panel.getByText("Observación inicial")).toBeDefined();
+    expect(panel.getByText("Criterio verificado")).toBeDefined();
+    expect(document.activeElement).toBe(panel.getByRole("heading", {name: "Hume"}));
+    fireEvent.click(panel.getByRole("button", {name: "Volver a Agentes"}));
+    expect(document.activeElement).toBe(panel.getByRole("button", {name: "Abrir hilo de Hume, ejecución 2"}));
+    expect(screen.getByRole("textbox", {name: "Mensaje"})).toBeDefined();
+  } finally {
+    cambiarModo("calmo");
+  }
 });
 
 it("manda solo, una vez, el mensaje inicial ya confirmado (fase de la fundación)", async () => {
@@ -490,6 +562,63 @@ it("muestra una imagen guardada aunque el mensaje no tenga texto", async () => {
   expect(screen.queryByRole("img")).toBeNull();
 });
 
+it("Codex resuelve los cuatro comandos de inspección sin enviar otro turno", async () => {
+  let memoriaDisponible = false;
+  const fetcher = vi.fn(async (route: string) => {
+    if (route.includes("/review?")) return Response.json({available: true, diff: ""});
+    if (route.includes("/catalog?") && route.includes("kind=mcp")) {
+      return Response.json({servers: [{name: "engram", status: "ready", tools: ["search"]},
+        {name: "figma", status: "authenticationRequired"}, {name: "drive", status: "failed"}]});
+    }
+    if (route.includes("/catalog?") && route.includes("kind=memories")) {
+      return Response.json(memoriaDisponible ? {ready: true, consolidatedThreads: 20} : {status: "unsupported"});
+    }
+    return Response.json({events: [], running: true, dropped: false, details: {provider: "Proveedor sintético"},
+      permissionMode: "read-only", commands: [{name: "compact", kind: "command", stack: false}]});
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+    perfil={{chat: true, approvals: true, diff: true}}
+    sesion={{kind: "chat", id: "chat", projectId: "project", agent: "codex", agentName: "Codex",
+      directory: "/project/isolated", running: true}}
+    onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+  const editor = await screen.findByRole("textbox", {name: "Mensaje"});
+  const ejecutar = (comando: string) => {
+    fireEvent.change(editor, {target: {value: comando}});
+    fireEvent.keyDown(editor, {key: "Enter"});
+  };
+  ejecutar("/mcp");
+  const mcp = await screen.findByRole("region", {name: "Servidores MCP observados"});
+  expect(await within(mcp).findByText("engram")).toBeDefined();
+  expect(within(mcp).getByText("Herramientas observadas: search")).toBeDefined();
+  expect(within(mcp).getByText("Requiere conexión de la cuenta")).toBeDefined();
+  expect(within(mcp).getByText("Error")).toBeDefined();
+  expect(editor).toHaveProperty("value", "");
+  fireEvent.click(within(mcp).getByRole("button", {name: "Cerrar inspección"}));
+  expect(document.activeElement).toBe(editor);
+
+  ejecutar("/status");
+  const status = await screen.findByRole("region", {name: "Estado de la sesión"});
+  expect(within(status).getByText("Proveedor sintético")).toBeDefined();
+  expect(within(status).getByText("Solo lectura")).toBeDefined();
+
+  ejecutar("/review");
+  const review = await screen.findByRole("region", {name: "Revisar cambios locales"});
+  expect(await within(review).findByText(/Compara la carpeta de la sesión con el último commit/)).toBeDefined();
+
+  ejecutar("/memories");
+  const memories = await screen.findByRole("region", {name: "Preparación de memoria v2"});
+  expect(await within(memories).findByText("El App Server no ofrece esta operación.")).toBeDefined();
+  fireEvent.click(within(memories).getByRole("button", {name: "Cerrar inspección"}));
+  memoriaDisponible = true;
+  ejecutar("/memories");
+  const memoria = await screen.findByRole("region", {name: "Preparación de memoria v2"});
+  expect(await within(memoria).findByText("Codex alcanzó el umbral de preparación de memoria v2.")).toBeDefined();
+  expect(within(memoria).getByText("Hilos consolidados: 20")).toBeDefined();
+  expect(within(memoria).getByText(/La activación de la función se configura por separado/)).toBeDefined();
+  expect(fetcher.mock.calls.map(([route]) => route).some(route => route.endsWith("/send"))).toBe(false);
+});
+
 it("muestra el estado y retorno de comandos de Codex sin texto de salida", async () => {
   const events: EventoChat[] = [
     {sequence: 1, type: "tool.used", id: "ok", text: "Bash"},
@@ -506,4 +635,43 @@ it("muestra el estado y retorno de comandos de Codex sin texto de salida", async
   expect(await screen.findByText("Comando finalizado · Código de salida 0")).toBeDefined();
   expect(await screen.findByText("Comando rechazado")).toBeDefined();
   expect(screen.queryByText(/Está ejecutando un comando/)).toBeNull();
+});
+
+it("muestra fuentes informadas por Codex y separa las búsquedas sin fuentes de una falla MCP", async () => {
+  const events: EventoChat[] = [
+    {sequence: 1, type: "tool.used", id: "web", text: "WebSearch"},
+    {sequence: 2, type: "tool.result", id: "web", webSearch: {sources: [
+      {url: "https://docs.example.org/reference", host: "docs.example.org", title: "<Referencia>"},
+      {url: "javascript:alert(1)", host: "ejemplo.org"},
+      {host: "youtube.com"},
+      {host: "youtube.com"},
+    ]}},
+    {sequence: 3, type: "tool.used", id: "no-sources", text: "WebSearch"},
+    {sequence: 4, type: "tool.result", id: "no-sources", webSearch: {}},
+    {sequence: 5, type: "tool.used", id: "mcp", text: "browser.inspect"},
+    {sequence: 6, type: "tool.result", id: "mcp", failed: true},
+    {sequence: 7, type: "approval.decision", decision: "deny"},
+  ];
+  const fetcher = vi.fn(async (_: string) => Response.json({events, running: true, dropped: false}));
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+    perfil={{chat: true, approvals: true, diff: true}}
+    sesion={{kind: "chat", id: "chat", projectId: "project", agent: "codex", agentName: "Codex",
+      directory: "/project", running: true}} onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+
+  const list = await screen.findByLabelText("Fuentes informadas por Codex");
+  expect(list.closest("details")?.open).toBe(false);
+  expect(await screen.findByText("Codex no informó fuentes disponibles.")).toBeDefined();
+  expect(await screen.findByText("Falló la herramienta")).toBeDefined();
+  expect(await screen.findByText("Se rechazó el cambio.")).toBeDefined();
+  const source = within(list).getByText("<Referencia>");
+  expect(source.tagName).toBe("A");
+  expect(source.getAttribute("href")).toBe("https://docs.example.org/reference");
+  expect(source.getAttribute("rel")).toBe("noreferrer");
+  expect(source.getAttribute("target")).toBe("_blank");
+  expect(within(list).getByText("ejemplo.org").tagName).toBe("SPAN");
+  expect(within(list).getAllByText("youtube.com").every(source => source.tagName === "SPAN")).toBe(true);
+  expect(within(list).getAllByText("Dirección completa omitida por privacidad.")).toHaveLength(2);
+  expect(list.querySelectorAll("a")).toHaveLength(1);
+  expect(fetcher.mock.calls.every(([route]) => route.startsWith("/api/v1/"))).toBe(true);
 });

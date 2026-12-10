@@ -1,0 +1,30 @@
+.panel {
+  --as-altura-inspeccion: 40vh;
+  max-block-size: var(--as-altura-inspeccion);
+  overflow: auto;
+  inline-size: min(100%, var(--ancho-lectura));
+  margin-inline: auto;
+  scrollbar-width: thin;
+  border: 1px solid var(--as-color-line);
+  border-radius: var(--as-radius-md);
+  background: var(--as-color-surface);
+  color: var(--as-color-text);
+  padding: var(--as-space-3);
+  overflow-wrap: anywhere;
+}
+
+.panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--as-space-2);
+}
+
+.panel h2 { margin: 0; font-size: var(--as-text-base); }
+.contenido { margin-block-start: var(--as-space-2); }
+.estado { display: grid; gap: var(--as-space-2); margin: 0; }
+.estado dt, .servidores span { color: var(--as-color-text-muted); }
+.estado dd { margin: 0; }
+.servidores { list-style: none; margin: 0; padding: 0; }
+.servidores li { padding-block: var(--as-space-2); }
+.servidores p { margin: 0; }

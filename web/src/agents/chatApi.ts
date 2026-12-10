@@ -6,7 +6,7 @@ import type { SolicitudHerramienta, SolicitudPlan, SolicitudPregunta } from "../
 export type SolicitudPendiente = (SolicitudCambio & {kind?: undefined}) | SolicitudPregunta | SolicitudHerramienta | SolicitudPlan;
 import type { DirectorioSesion, UnidadTrabajo } from "../screens/terminalApi";
 
-export interface PerfilChat {chat: boolean; approvals: boolean; diff: boolean; resume?: boolean; broadPermissions?: boolean; authProvider?: string; attachments?: string[]}
+export interface PerfilChat {chat: boolean; approvals: boolean; diff: boolean; resume?: boolean; broadPermissions?: boolean; authProvider?: string; attachments?: string[]; subagents?: boolean; pdfText?: boolean}
 export interface SesionChat {
   kind: "chat";
   id: string;
@@ -38,6 +38,7 @@ export interface EventoChat extends DecisionCambio {
   failed?: boolean;
   commandStatus?: "completed" | "failed" | "declined";
   exitCode?: number;
+  webSearch?: {sources?: {url?: string; host: string; title?: string}[]};
   /** Imágenes que devolvió la herramienta; los bytes se piden aparte con `chatAPI.media`. */
   images?: {id: string; mime: string}[];
   /** Llamada de herramienta (subagente) que originó este evento. */
@@ -61,6 +62,14 @@ export interface CambiosChatDatos {
   changes: {status: "added" | "modified" | "deleted" | "renamed" | "untracked" | "conflict"; path: string}[];
 }
 
+export type EstadoServidorMCP = "starting" | "ready" | "failed" | "authenticationRequired" | "disconnected" | "observed";
+export interface InventarioMCP {
+  servers: {name: string; status: EstadoServidorMCP; tools?: string[]}[];
+  truncated?: boolean;
+}
+export interface MemoriasCodex {ready: boolean; consolidatedThreads: number}
+export type CatalogoCodex = InventarioMCP | MemoriasCodex | {status: "unsupported"};
+
 export interface RevisionChatDatos { available: boolean; truncated?: boolean; diff: string }
 
 export interface TranscripcionResumen { id: string; modified: string; preview?: string; directory?: string; branch?: string }
@@ -73,7 +82,18 @@ export type NivelPermiso = string;
 
 /** Una línea de la lista de tareas del propio agente. */
 /** Un comando o subagente que el agente tiene corriendo en segundo plano. */
-export interface TrabajoChat { id: string; kind: "command" | "agent" | "other"; description?: string; }
+export interface TrabajoChat {
+  id: string;
+  kind: "command" | "agent" | "other";
+  description?: string;
+  subagent?: {
+    attempt: number;
+    name?: string;
+    status: "pending" | "running" | "completed" | "failed" | "cancelled" | "detached" | "unavailable";
+    transcript?: string[];
+    openable?: boolean;
+  };
+}
 
 export interface TareaChat { text: string; status: "pending" | "in_progress" | "completed"; }
 
@@ -84,6 +104,7 @@ interface Frame {
   running: boolean;
   dropped: boolean;
   busy?: boolean;
+  activeTurnId?: string;
   hasMore?: boolean;
   details?: DetallesChat;
   rules?: ReglasChat;
@@ -120,6 +141,8 @@ export class ErrorInicioChat extends Error {
   constructor(readonly razon: string) { super(razon); }
 }
 
+export class TurnoCambio extends Error {}
+
 async function pedir<T>(route: string, init?: RequestInit): Promise<T> {
   const response = await fetchAPI("/api/v1/chat" + route, init);
   if (!response.ok) {
@@ -129,6 +152,10 @@ async function pedir<T>(route: string, init?: RequestInit): Promise<T> {
       const reason = data?.code === "unavailable" ? data.reason : data?.code;
       const fallback = response.status === 404 ? "not_found" : response.status === 409 ? "conflict" : "agent_start";
       throw new ErrorInicioChat(typeof reason === "string" ? reason : fallback);
+    }
+    if (route === "/send" && response.status === 409) {
+      const result: {code?: unknown} | undefined = await response.json().catch(() => undefined);
+      if (result?.code === "turn_changed") throw new TurnoCambio();
     }
     if (route === "/config") throw new ErrorCambioChat(response.status === 409);
     throw new Error("Chat unavailable");
@@ -156,8 +183,12 @@ export const chatAPI = {
     pedir<AjustesProyectoChat>(`/project?${new URLSearchParams({projectId})}`, {signal}),
   eventos: (projectId: string, id: string, after: number, signal: AbortSignal) =>
     pedir<Frame>(`/events?${new URLSearchParams({projectId, id, after: String(after)})}`, {signal}),
+  inspeccionCodex: (projectId: string, id: string, kind: "mcp" | "memories", signal: AbortSignal) =>
+    pedir<CatalogoCodex>(`/catalog?${new URLSearchParams({projectId, id, kind})}`, {signal}),
   enviar: (projectId: string, id: string, text: string, attachments?: {name: string; data: string}[]) =>
     enviar<void>("/send", {projectId, id, text, attachments}),
+  redirigir: (projectId: string, id: string, expectedTurnId: string, text: string, attachments?: {name: string; data: string}[]) =>
+    enviar<void>("/send", {projectId, id, expectedTurnId, text, attachments}),
   interrumpir: (projectId: string, id: string) => enviar<void>("/interrupt", {projectId, id}),
   decidir: (projectId: string, id: string, requestId: string, decision: DecisionChat) =>
     enviar<void>("/decision", {projectId, id, requestId, decision}),

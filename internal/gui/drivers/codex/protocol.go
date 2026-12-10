@@ -15,10 +15,13 @@ type itemKey struct{ thread, turn, item string }
 // turnState identifies one submission, including the time before Codex
 // announces its ID. Its fields are protected by the conversation mutex.
 type turnState struct {
-	id           string
-	ready        chan struct{}
-	done         chan struct{}
-	interrupting bool
+	id              string
+	ready           chan struct{}
+	done            chan struct{}
+	interrupting    bool
+	subagentsClosed bool
+	pendingChildren map[string]*subagentAttempt
+	compaction      bool
 }
 
 func newTurn() *turnState {
@@ -56,6 +59,7 @@ func (c *conversation) Send(ctx context.Context, msg drivers.Message) error {
 		return drivers.ErrPending
 	}
 	turn := newTurn()
+	turn.compaction = call.compact
 	c.turn = turn
 	clear(c.changes)
 	clear(c.seen)
@@ -176,15 +180,21 @@ type notification struct {
 		Status string
 	}
 	Item struct {
-		ID       string
-		Type     string
-		Text     string
-		Changes  []fileChange
-		Server   string
-		Tool     string
-		Path     string
-		Status   string
-		ExitCode *int32
+		ID            string
+		Type          string
+		Text          string
+		Changes       []fileChange
+		Server        string
+		Tool          string
+		EnvironmentID string
+		Path          string
+		Status        string
+		SearchAction  json.RawMessage   `json:"action"`
+		SearchResults []json.RawMessage `json:"results"`
+		ExitCode      *int32
+		SubagentKind  string `json:"kind"`
+		AgentThreadID string
+		collaborationItem
 	}
 	GrantRoot  *string
 	TokenUsage struct {
@@ -210,6 +220,10 @@ func (c *conversation) receive(msg rpcMessage) {
 		}
 		return
 	}
+	if len(msg.ID) == 0 && msg.Method == mcpStartupStatusMethod {
+		c.observeMCPStartup(msg.Params)
+		return
+	}
 	var n notification
 	if len(msg.ID) != 0 {
 		if json.Unmarshal(msg.Params, &n) != nil {
@@ -220,7 +234,14 @@ func (c *conversation) receive(msg rpcMessage) {
 		return
 	}
 	turn := c.turn
-	if json.Unmarshal(msg.Params, &n) != nil || turn == nil || n.ThreadID != c.thread {
+	if json.Unmarshal(msg.Params, &n) != nil {
+		return
+	}
+	if n.ThreadID != c.thread {
+		c.receiveChild(msg.Method, n)
+		return
+	}
+	if turn == nil {
 		return
 	}
 	switch msg.Method {
@@ -230,12 +251,15 @@ func (c *conversation) receive(msg rpcMessage) {
 		if turn.id != "" && n.Turn.ID == turn.id {
 			c.invalidate("turnEnded")
 			c.turn = nil
+			turn.pendingChildren = nil
 			switch n.Turn.Status {
 			case "completed":
 				c.emit(drivers.Event{Type: "turn.completed"})
 			case "interrupted":
+				c.endSubagents(turn, "detached")
 				c.emit(drivers.Event{Type: "turn.cancelled"})
 			default:
+				c.endSubagents(turn, "detached")
 				c.emit(drivers.Event{Type: "turn.failed"})
 			}
 			close(turn.done)
@@ -249,10 +273,25 @@ func (c *conversation) receive(msg rpcMessage) {
 
 func (c *conversation) handleNotification(method string, n notification) {
 	key := itemKey{n.ThreadID, n.TurnID, n.Item.ID}
+	if method == "item/started" || method == "item/completed" {
+		switch n.Item.Type {
+		case "collabAgentToolCall":
+			c.receiveCollaboration(n)
+		case "subAgentActivity":
+			c.receiveSubagentActivity(n)
+		}
+	}
 	switch method {
 	case "item/started":
+		if n.Item.Type == "mcpToolCall" {
+			c.observeMCPTool(n)
+		}
 		if tool, target, ok := toolUsed(n); ok {
-			c.emit(drivers.Event{Type: "tool.used", ID: commandEventID(n), Text: tool, Reason: target})
+			id := commandEventID(n)
+			if id == "" {
+				id = webToolID(n)
+			}
+			c.emit(drivers.Event{Type: "tool.used", ID: id, Text: tool, Reason: target})
 		}
 		if n.Item.Type != "fileChange" || n.Item.ID == "" || len(c.changes) >= 64 || len(c.seen) >= 64 {
 			return
@@ -279,6 +318,7 @@ func (c *conversation) handleNotification(method string, n notification) {
 		if event, ok := commandResult(n); ok {
 			c.emit(event)
 		}
+		c.publishWebToolResult(n)
 		delete(c.changes, key)
 		if c.pending != nil && c.pending.key == key {
 			c.invalidate("closed")
