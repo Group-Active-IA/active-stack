@@ -116,16 +116,17 @@ type chatSession struct {
 }
 
 type chatOutput struct {
-	ID      string                  `json:"id"`
-	Session *chatSession            `json:"session,omitempty"`
-	Events  []chatEvent             `json:"events"`
-	Pending *pendingChatApproval    `json:"pending,omitempty"`
-	Running bool                    `json:"running"`
-	Busy    bool                    `json:"busy"`
-	HasMore bool                    `json:"hasMore"`
-	Dropped bool                    `json:"dropped"`
-	Details *drivers.SessionDetails `json:"details,omitempty"`
-	Rules   *ChatRules              `json:"rules,omitempty"`
+	ID           string                  `json:"id"`
+	Session      *chatSession            `json:"session,omitempty"`
+	Events       []chatEvent             `json:"events"`
+	Pending      *pendingChatApproval    `json:"pending,omitempty"`
+	Running      bool                    `json:"running"`
+	Busy         bool                    `json:"busy"`
+	ActiveTurnID string                  `json:"activeTurnId,omitempty"`
+	HasMore      bool                    `json:"hasMore"`
+	Dropped      bool                    `json:"dropped"`
+	Details      *drivers.SessionDetails `json:"details,omitempty"`
+	Rules        *ChatRules              `json:"rules,omitempty"`
 	// ReadOnly reports the permission level the person chose in this chat.
 	ReadOnly bool `json:"readOnly"`
 	// PermissionMode is the agent's own mode last applied from the chat; empty means its starting mode.
@@ -659,7 +660,11 @@ func (c *chat) output(after uint64) (chatOutput, error) {
 			details = &current
 		}
 	}
-	return chatOutput{ID: c.id, Events: append([]chatEvent{}, c.events[offset:end]...),
+	activeTurn := ""
+	if steering, ok := c.session.(drivers.SteeringSession); ok && c.busy {
+		activeTurn = steering.ActiveTurnID()
+	}
+	return chatOutput{ID: c.id, Events: append([]chatEvent{}, c.events[offset:end]...), ActiveTurnID: activeTurn,
 		Pending: c.pending, Running: c.running, Busy: c.busy, HasMore: end < uint64(len(c.events)), Dropped: dropped, Details: details, Rules: c.rules, ReadOnly: c.readOnly, PermissionMode: c.permissionMode, Models: c.models, Todos: c.todos, CostUSD: c.costUSD, Jobs: c.jobs, Tokens: c.tokens.copy(), Context: c.context.copy(), Commands: c.commands, Activity: c.activity(), PermissionLevels: c.permissionLevels(),
 		Persisted: c.persisted, AgentSessionID: c.agentSessionID, Hooks: c.hooks}, nil
 }

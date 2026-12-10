@@ -21,17 +21,18 @@ type chatInput struct {
 	// Persist keeps the conversation in the agent's own store so it can be resumed;
 	// ResumeID continues a saved one. Hooks switches the project's hooks and local
 	// settings; ConfirmHooks is the person's explicit yes the first time.
-	Persist      bool              `json:"persist"`
-	ResumeID     string            `json:"resumeId"`
-	Hooks        *bool             `json:"hooks"`
-	ConfirmHooks bool              `json:"confirmHooks"`
-	ID           string            `json:"id"`
-	Text         string            `json:"text"`
-	RequestID    string            `json:"requestId"`
-	Decision     drivers.Decision  `json:"decision"`
-	Level        string            `json:"level"`
-	Confirm      bool              `json:"confirm"`
-	Answers      map[string]string `json:"answers"`
+	Persist        bool              `json:"persist"`
+	ResumeID       string            `json:"resumeId"`
+	Hooks          *bool             `json:"hooks"`
+	ConfirmHooks   bool              `json:"confirmHooks"`
+	ID             string            `json:"id"`
+	Text           string            `json:"text"`
+	ExpectedTurnID string            `json:"expectedTurnId"`
+	RequestID      string            `json:"requestId"`
+	Decision       drivers.Decision  `json:"decision"`
+	Level          string            `json:"level"`
+	Confirm        bool              `json:"confirm"`
+	Answers        map[string]string `json:"answers"`
 	// Attachments are accepted only by /chat/send. The bytes arrive in base64.
 	Attachments []struct {
 		Name string `json:"name"`
@@ -51,7 +52,7 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 		decoder.DisallowUnknownFields()
 		if decoder.Decode(&input) != nil || decoder.Decode(new(any)) != io.EOF ||
-			(len(input.Attachments) != 0 && r.URL.Path != "/api/v1/chat/send") {
+			((len(input.Attachments) != 0 || input.ExpectedTurnID != "") && r.URL.Path != "/api/v1/chat/send") {
 			writeReply(w, nil, ErrInvalid)
 			return
 		}
@@ -154,7 +155,14 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 				}
 				var files []drivers.Attachment
 				if files, err = drivers.NewAttachments(names, contents); err == nil {
-					err = c.session.Send(r.Context(), drivers.Message{Text: input.Text, Attachments: files})
+					message := drivers.Message{Text: input.Text, Attachments: files}
+					if input.ExpectedTurnID == "" {
+						err = c.session.Send(r.Context(), message)
+					} else if steering, ok := c.session.(drivers.SteeringSession); ok {
+						err = steering.Steer(r.Context(), input.ExpectedTurnID, message)
+					} else {
+						err = drivers.ErrUnsupported
+					}
 				}
 			case "/api/v1/chat/decision":
 				if len(input.Answers) > 0 {
@@ -181,6 +189,11 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 			err = ErrInvalid
 		case errors.Is(err, drivers.ErrClosed):
 			err = ErrNotFound
+		case errors.Is(err, drivers.ErrTurnChanged):
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusConflict)
+			_ = json.NewEncoder(w).Encode(map[string]string{"code": "turn_changed"})
+			return
 		case errors.Is(err, drivers.ErrPending), errors.Is(err, drivers.ErrRequestGone), errors.Is(err, drivers.ErrUnsupported):
 			err = ErrBusy
 		}

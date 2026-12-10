@@ -21,6 +21,7 @@ type turnState struct {
 	interrupting    bool
 	subagentsClosed bool
 	pendingChildren map[string]*subagentAttempt
+	compaction      bool
 }
 
 func newTurn() *turnState {
@@ -58,6 +59,7 @@ func (c *conversation) Send(ctx context.Context, msg drivers.Message) error {
 		return drivers.ErrPending
 	}
 	turn := newTurn()
+	turn.compaction = call.compact
 	c.turn = turn
 	clear(c.changes)
 	clear(c.seen)

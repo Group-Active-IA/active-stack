@@ -146,6 +146,15 @@ type rpcMessage struct {
 	Error  json.RawMessage `json:"error"`
 }
 
+// Keep Codex's error details private. They can include local paths and text.
+type rpcFailure struct {
+	Code    int
+	Message string
+}
+
+func (*rpcFailure) Error() string { return drivers.ErrUnavailable.Error() }
+func (*rpcFailure) Unwrap() error { return drivers.ErrUnavailable }
+
 func (c *conversation) Events() <-chan drivers.Event { return c.events }
 
 func (c *conversation) Details() drivers.SessionDetails {
@@ -305,10 +314,17 @@ func (c *conversation) request(ctx context.Context, method string, params, resul
 	case <-c.ctx.Done():
 		return drivers.ErrClosed
 	case reply := <-response:
-		if len(reply.Error) != 0 || len(reply.Result) == 0 {
+		if len(reply.Error) != 0 {
 			if method == memoryStatusMethod && memoryStatusUnsupported(reply.Error) {
 				return drivers.ErrUnsupported
 			}
+			var failure rpcFailure
+			if json.Unmarshal(reply.Error, &failure) == nil {
+				return &failure
+			}
+			return drivers.ErrUnavailable
+		}
+		if len(reply.Result) == 0 {
 			return drivers.ErrUnavailable
 		}
 		if result != nil && json.Unmarshal(reply.Result, result) != nil {
