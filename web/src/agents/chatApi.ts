@@ -61,7 +61,9 @@ export interface CambiosChatDatos {
 export interface RevisionChatDatos { available: boolean; truncated?: boolean; diff: string }
 
 export interface TranscripcionResumen { id: string; modified: string; preview?: string; directory?: string; branch?: string }
-export interface TranscripcionVista { id: string; messages: {role: "user" | "assistant"; text: string}[]; truncated?: boolean }
+export interface TranscripcionVista { id: string; messages: {role: "user" | "assistant"; text: string}[]; truncated?: boolean; nextCursor?: string }
+export interface PaginaTranscripciones { transcripts: TranscripcionResumen[]; nextCursor?: string }
+interface ConsultaTranscripciones { agent?: "codex"; cursor?: string; signal?: AbortSignal }
 
 // "ask" y "read" son los niveles del servidor; el resto son los modos propios del agente (por ejemplo Claude).
 export interface ComandoChat { trigger?: string; name: string; kind: "skill" | "command"; stack: boolean; description?: string; hint?: string }
@@ -117,6 +119,8 @@ export class ErrorInicioChat extends Error {
   constructor(readonly razon: string) { super(razon); }
 }
 
+export class TranscripcionNoDisponible extends Error {}
+
 async function pedir<T>(route: string, init?: RequestInit): Promise<T> {
   const response = await fetchAPI("/api/v1/chat" + route, init);
   if (!response.ok) {
@@ -127,6 +131,7 @@ async function pedir<T>(route: string, init?: RequestInit): Promise<T> {
       const fallback = response.status === 404 ? "not_found" : response.status === 409 ? "conflict" : "agent_start";
       throw new ErrorInicioChat(typeof reason === "string" ? reason : fallback);
     }
+    if (route.startsWith("/transcripts?") && response.status === 404) throw new TranscripcionNoDisponible();
     if (route === "/config") throw new ErrorCambioChat(response.status === 409);
     throw new Error("Chat unavailable");
   }
@@ -170,13 +175,19 @@ export const chatAPI = {
     pedir<RevisionChatDatos>(`/review?${new URLSearchParams({projectId, id})}`, {signal}),
   instalacion: (projectId: string, id: string, signal: AbortSignal) =>
     pedir<{installed: boolean; tier?: string; pdfReader?: boolean}>(`/install?${new URLSearchParams({projectId, id})}`, {signal}),
-  transcripciones: async (projectId: string, signal: AbortSignal, agent?: "codex") => {
+  transcripciones: (projectId: string, {agent, cursor, query, signal}: ConsultaTranscripciones & {query?: string} = {}) => {
     const params = new URLSearchParams({projectId});
     if (agent) params.set("agent", agent);
-    return (await pedir<{transcripts: TranscripcionResumen[]}>(`/transcripts?${params}`, {signal})).transcripts;
+    if (query) params.set("query", query);
+    if (cursor) params.set("cursor", cursor);
+    return pedir<PaginaTranscripciones>(`/transcripts?${params}`, {signal});
   },
-  transcripcion: (projectId: string, id: string) =>
-    pedir<TranscripcionVista>(`/transcripts?${new URLSearchParams({projectId, id})}`),
+  transcripcion: (projectId: string, id: string, {agent, cursor, signal}: ConsultaTranscripciones = {}) => {
+    const params = new URLSearchParams({projectId, id});
+    if (agent) params.set("agent", agent);
+    if (cursor) params.set("cursor", cursor);
+    return pedir<TranscripcionVista>(`/transcripts?${params}`, {signal});
+  },
   detener: (projectId: string, id: string) => enviar<void>("/stop", {projectId, id}),
   cerrar: (projectId: string, id: string) => enviar<void>("/forget", {projectId, id}),
 };
