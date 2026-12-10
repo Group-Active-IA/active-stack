@@ -35,7 +35,7 @@ El planificador MUST exigir un perfil desatendido previamente aprobado, con raí
 
 ### Requirement: Revalidar la autorización antes de cada ejecución
 
-Antes de reservar cada ejecución, el planificador MUST revalidar el prompt, agente, proyecto, directorio canónico, perfil, hooks, reglas locales y permisos recordados, incluidos «Permitir siempre». La ejecución desatendida MUST excluir hooks y permisos recordados y MUST suspenderse si esa exclusión no se puede verificar.
+Antes de reservar cada ejecución, el planificador MUST revalidar el prompt, agente, proyecto, directorio canónico, perfil, hooks, ajustes locales, reglas locales y permisos recordados, incluidos «Permitir siempre». La ejecución desatendida MUST excluir hooks y permisos recordados y MUST suspenderse si esa exclusión no se puede verificar.
 
 #### Scenario: Cambia el contexto de ejecución
 
