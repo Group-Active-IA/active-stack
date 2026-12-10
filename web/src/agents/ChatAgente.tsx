@@ -20,6 +20,7 @@ import { Transcripciones } from "./Transcripciones";
 import { RevisionChat } from "./RevisionChat";
 import { CambiosChat } from "./CambiosChat";
 import { Seguimiento } from "./Seguimiento";
+import { useDictado } from "./useDictado";
 import { TarjetaSegura } from "./TarjetaSegura";
 import styles from "./ChatAgente.module.css";
 
@@ -76,6 +77,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const [adjuntos, setAdjuntos] = useState<Adjunto[]>([]);
   const [rechazo, setRechazo] = useState<{nombre: string; motivo: MotivoRechazo}>();
   const entrada = useRef<HTMLInputElement>(null);
+  const compositor = useRef<HTMLTextAreaElement>(null);
   const [cola, setCola] = useState<MensajeEnCola[]>([]);
   const [falloCola, setFalloCola] = useState(false);
   const [instalado, setInstalado] = useState<string>();
@@ -107,6 +109,20 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const [tokens, setTokens] = useState<{input: number; output: number}>();
   const canEdit = perfil?.approvals && perfil.diff;
   const revisarPermiso = canEdit && !desconectado && approval;
+  const habilitarDictado = sesion.agent === "codex" && visible && !suspendida && sesion.running && loaded && !desconectado;
+  const dictado = useDictado({
+    habilitado: habilitarDictado, sesionId: id, idioma,
+    alCompletar(texto) {
+      const actual = compositor.current?.value ?? message;
+      const borrador = actual && !/\s$/.test(actual) ? `${actual} ${texto}` : actual + texto;
+      if (bytesUtf8(conAdjuntos(borrador, adjuntos)) > limitesTexto(sesion.agent).mensaje) return false;
+      setMessage(borrador);
+      setIndiceMenu(0);
+      setMenuCerrado(false);
+      return true;
+    },
+    enfocar: () => compositor.current?.focus(),
+  });
   const parar = useEffectEvent(onStop);
 
   useEffect(() => {
@@ -257,7 +273,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   }, [busy]);
 
   function send() {
-    if (sending || !hayQueEnviar || !sesion.running || desconectado || !loaded) return;
+    if (dictado.enCurso || sending || !hayQueEnviar || !sesion.running || desconectado || !loaded) return;
     // Con el agente trabajando, el mensaje espera su turno en vez de perderse.
     const texto = conAdjuntos(message, adjuntos);
     const archivos = adjuntos;
@@ -371,6 +387,13 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
       </div>
       {loaded && !sesion.running && <p className={styles.meta} role="status">{t("chat.terminado")}</p>}
       {loaded && sesion.running && <form className={styles.composer} onSubmit={event => {event.preventDefault(); send();}}
+        onKeyDownCapture={event => {
+          if (dictado.enCurso && event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
+            dictado.cancelar();
+          }
+        }}
         onDragOver={event => { if (event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
         onDrop={event => {
           if (!event.dataTransfer.files.length) return;
@@ -388,7 +411,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
               onClick={() => quitarDeLaCola(pedido)} />
           </li>)}
         </ul>}
-        <Campo como="textarea" aria-label={t("chat.mensaje")} aria-describedby={`${datosEnvioId} ${ayudaId}`} placeholder={t("chat.placeholderMaqueta")}
+        <Campo como="textarea" ref={compositor} aria-label={t("chat.mensaje")} aria-describedby={`${datosEnvioId} ${ayudaId}`} placeholder={t("chat.placeholderMaqueta")}
           className={styles.input} value={message} rows={1}
           onChange={event => {
             // El límite se cuenta en bytes UTF-8 (lo que mide el servidor), junto con los archivos adjuntos.
@@ -444,14 +467,22 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
         </div>}
         <div className={styles.fila}>
           <Boton tamano="sm" className={styles.chipBoton} icono={<Icono nombre="clip" />} disabled={desconectado} onClick={() => entrada.current?.click()}>{t("adjuntos.boton")}</Boton>
+          {sesion.agent === "codex" && <>
+            <Boton tamano="sm" className={styles.chipBoton} disabled={!habilitarDictado || (dictado.enCurso && dictado.estado !== "escuchando")}
+              onClick={dictado.estado === "escuchando" ? dictado.terminar : () => void dictado.iniciar()}>
+              {t(dictado.enCurso ? "dictado.terminar" : "dictado.iniciar")}
+            </Boton>
+            {dictado.enCurso && <Boton tamano="sm" variante="fantasma" onClick={dictado.cancelar}>{t("dictado.cancelar")}</Boton>}
+          </>}
           <SelectorModeloChat projectId={projectId} id={id} agente={sesion.agent} detalles={details} opciones={opciones} informados={modelos} bloqueado={desconectado} />
           {niveles.length > 1 && <SelectorPermisos projectId={projectId} id={id} niveles={niveles} actual={nivelActual}
             bloqueado={desconectado} alCambiar={setNivelActual} alFallar={() => setError("errorPermisos")} />}
           {busy ? <Boton className={styles.send} disabled={desconectado || interrumpiendo} title={t("chat.detenerAtajo")}
             onClick={interrumpir}>{interrumpiendo ? t("chat.interrumpiendo") : t("chat.detener")}</Boton>
             : <Boton className={styles.send} type="submit" variante="primario" enCurso={sending}
-              disabled={desconectado || !hayQueEnviar}>{t("chat.envio")}</Boton>}
+              disabled={desconectado || !hayQueEnviar || dictado.enCurso}>{t("chat.envio")}</Boton>}
         </div>
+        {dictado.estado !== "inactivo" && <p role="status" className={styles.meta}>{t(`dictado.${dictado.estado}`)}</p>}
         <p className={styles.soloLectores} id={ayudaId}>{t("chat.teclado")}</p>
         {busy && !revisarPermiso && <p role="status" className={styles.meta}>{t("chat.esperando")}</p>}
         <details className={styles.datos}>
