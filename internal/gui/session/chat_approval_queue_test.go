@@ -47,3 +47,42 @@ func TestApprovalsWaitFiveMinutesInTheSession(t *testing.T) {
 		t.Fatal(approvalLifetime)
 	}
 }
+
+func toolRequest(id, rule string, persists bool) drivers.Event {
+	return drivers.Event{Type: "approval.requested", Approval: &drivers.Approval{
+		ID: id, Kind: drivers.KindTool, Tool: "Bash", Input: `{"command":"git add -A\ngit commit -m x"}`,
+		Rule: rule, AlwaysPersists: persists,
+	}}
+}
+
+func TestRememberingWithoutARuleKeepsTheRequestDecidable(t *testing.T) {
+	_, c, f := newApprovalFixture(t, time.Minute, true)
+	c.capabilities.RememberPermissions = true
+	f.events <- toolRequest("1", "", false)
+	waitForApproval(t, c, "1")
+	for _, d := range []drivers.Decision{drivers.AllowSession, drivers.AllowAlways} {
+		if err := c.decide(context.Background(), "1", d); !errors.Is(err, drivers.ErrInvalid) {
+			t.Fatalf("%s without a rule: %v", d, err)
+		}
+		waitForApproval(t, c, "1") // still on screen
+	}
+	if err := c.decide(context.Background(), "1", drivers.Allow); err != nil {
+		t.Fatalf("plain allow after a refused remember: %v", err)
+	}
+	fixtureDecision(t, f, drivers.Allow)
+}
+
+func TestAllowAlwaysNeedsARuleThatPersists(t *testing.T) {
+	_, c, f := newApprovalFixture(t, time.Minute, true)
+	c.capabilities.RememberPermissions = true
+	f.events <- toolRequest("1", "Bash(git status:*)", false)
+	waitForApproval(t, c, "1")
+	if err := c.decide(context.Background(), "1", drivers.AllowAlways); !errors.Is(err, drivers.ErrInvalid) {
+		t.Fatalf("always without local settings: %v", err)
+	}
+	waitForApproval(t, c, "1")
+	if err := c.decide(context.Background(), "1", drivers.AllowSession); err != nil {
+		t.Fatalf("session rule: %v", err)
+	}
+	fixtureDecision(t, f, drivers.AllowSession)
+}

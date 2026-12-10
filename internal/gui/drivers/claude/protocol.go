@@ -325,8 +325,6 @@ func controlResponse(id string, decision drivers.Decision, input json.RawMessage
 	}}
 }
 
-// riskyPrefix are commands whose first word does not bound what they run; for
-// them a remembered rule matches the exact command only.
 // rememberedRule is the permission rule stored for a call the person allowed
 // "for the session" or "always". Fixed deny rules stay in force: the CLI gives
 // deny rules precedence over allow rules.

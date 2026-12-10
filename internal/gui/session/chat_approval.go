@@ -280,8 +280,11 @@ func (c *chat) decide(ctx context.Context, id string, decision drivers.Decision)
 		c.mu.Unlock()
 		return err
 	}
-	if decision.Remembers() && pending.Kind != drivers.KindTool {
-		// Only tool calls are remembered; a file change is reviewed every time.
+	if decision.Remembers() && (pending.Kind != drivers.KindTool || pending.Rule == "" ||
+		(decision == drivers.AllowAlways && !pending.AlwaysPersists)) {
+		// Only a tool call with a rule to save is remembered; a file change is
+		// reviewed every time. The request stays on screen so the person can still
+		// allow or deny it once.
 		c.mu.Unlock()
 		return drivers.ErrInvalid
 	}

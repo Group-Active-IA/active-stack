@@ -75,10 +75,18 @@ it("ofrece permitir en la sesión y siempre solo cuando el agente puede recordar
   const { unmount } = montar(<HerramientaPendiente solicitud={{kind: "tool", id: "b2", tool: "Bash", input: '{"command":"npm test"}', expiresAt: vence()}} decidir={decidir} />);
   expect(screen.queryByRole("button", {name: "Permitir siempre"})).toBeNull();
   unmount();
-  montar(<HerramientaPendiente recordar solicitud={{kind: "tool", id: "b3", tool: "Bash", input: '{"command":"npm test"}', expiresAt: vence()}} decidir={decidir} />);
+  montar(<HerramientaPendiente recordar solicitud={{kind: "tool", id: "b3", tool: "Bash", input: '{"command":"npm test"}', rule: "Bash(npm test)", alwaysPersists: true, expiresAt: vence()}} decidir={decidir} />);
   expect(screen.getByRole("button", {name: "Permitir en esta sesión"})).toBeTruthy();
   fireEvent.click(screen.getByRole("button", {name: "Permitir siempre"}));
   await waitFor(() => expect(decidir).toHaveBeenCalledWith("b3", "allow_always"));
+});
+
+it("sin regla que guardar (un comando de varias líneas) solo ofrece aprobar o rechazar", () => {
+  montar(<HerramientaPendiente recordar solicitud={{kind: "tool", id: "b4", tool: "Bash", input: '{"command":"git add -A\\ngit commit -m x"}', alwaysPersists: true, expiresAt: vence()}} decidir={async () => {}} />);
+  expect(screen.queryByRole("button", {name: "Permitir en esta sesión"})).toBeNull();
+  expect(screen.queryByRole("button", {name: "Permitir siempre"})).toBeNull();
+  expect(screen.getByRole("button", {name: "Aprobar"})).toBeTruthy();
+  expect(screen.getByRole("button", {name: "Rechazar"})).toBeTruthy();
 });
 
 it("la búsqueda, la página, la habilidad y el cuaderno se muestran con sus datos y no como JSON", () => {
@@ -89,7 +97,7 @@ it("la búsqueda, la página, la habilidad y el cuaderno se muestran con sus dat
     ["NotebookEdit", '{"notebook_path":"n.ipynb","new_source":"print(1)","edit_mode":"insert"}', "El agente quiere modificar un cuaderno", /n\.ipynb \(insert\)/],
   ];
   for (const [tool, input, titulo, dato] of casos) {
-    const { unmount } = montar(<HerramientaPendiente recordar solicitud={{kind: "tool", id: tool, tool, input, expiresAt: vence()}} decidir={async () => {}} />);
+    const { unmount } = montar(<HerramientaPendiente recordar solicitud={{kind: "tool", id: tool, tool, input, rule: tool, alwaysPersists: true, expiresAt: vence()}} decidir={async () => {}} />);
     expect(screen.getByText(titulo)).toBeDefined();
     expect(screen.getByText(dato)).toBeDefined();
     // Un cuaderno se aprueba cada vez: no ofrece recordar la regla.

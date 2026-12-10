@@ -215,8 +215,9 @@ export function HerramientaPendiente({solicitud, decidir, recordar = false}: {
     {fallo && <EstadoDecision resultado={{reason: "deliveryFailed"}} />}
     <div className={styles.acciones}>
       <Boton variante="primario" disabled={vencida || enviando} onClick={() => void resolver("allow")}>{t("permiso.aprobar")}</Boton>
-      {recordar && clase !== "cuaderno" && clase !== "planear" && <Boton disabled={vencida || enviando} onClick={() => void resolver("allow_session")}>{t("permiso.aprobarSesion")}</Boton>}
-      {recordar && clase !== "cuaderno" && clase !== "planear" && (!solicitud.rule || solicitud.alwaysPersists) && <Boton disabled={vencida || enviando} onClick={() => void resolver("allow_always")}>{t("permiso.aprobarSiempre")}</Boton>}
+      {/* Sin regla (p. ej. un comando de varias líneas) no hay nada que recordar: solo aprobar o rechazar. */}
+      {recordar && solicitud.rule && clase !== "cuaderno" && clase !== "planear" && <Boton disabled={vencida || enviando} onClick={() => void resolver("allow_session")}>{t("permiso.aprobarSesion")}</Boton>}
+      {recordar && solicitud.rule && solicitud.alwaysPersists && clase !== "cuaderno" && clase !== "planear" && <Boton disabled={vencida || enviando} onClick={() => void resolver("allow_always")}>{t("permiso.aprobarSiempre")}</Boton>}
       <Boton disabled={vencida || enviando} onClick={() => void resolver("deny")}>{t("permiso.rechazar")}</Boton>
     </div>
   </section>;
