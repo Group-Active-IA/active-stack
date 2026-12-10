@@ -3,7 +3,7 @@ import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { EstadoDecision, PermisoPendiente, type DecisionCambio } from "../generic/chat/PermisoPendiente";
 import { HerramientaPendiente, PlanPendiente, PreguntaPendiente } from "../generic/chat/SolicitudesAgente";
-import { componentesMarkdown, ContextoMedia, ImagenMedia, transformarUrl } from "../generic/chat/markdownSeguro";
+import { componentesMarkdown, ContextoMedia, EnlaceExternoChat, ImagenMedia, transformarUrl } from "../generic/chat/markdownSeguro";
 import { useIdioma } from "../i18n/idioma";
 import { etiquetaEsfuerzo } from "./modelosCodex";
 import { SelectorModeloChat, type OpcionesModeloChat } from "./SelectorModeloChat";
@@ -336,19 +336,28 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
             }
             if (event.type === "tool.used") {
               const accion = t(`chat.herramienta.${["Read", "Edit", "Write", "Glob", "Bash", "Task", "TaskCreate", "TaskUpdate", "AskUserQuestion", "Monitor", "TaskStop", "Skill", "WebSearch", "Compact"].includes(event.text ?? "") ? event.text : "otra"}` as ClaveTexto);
+              const salida = event.id ? salidas[event.id] : undefined;
               const linea = <>
                 <Icono nombre="herramienta" clase={styles.herramientaIcono} />
                 {modo === "detallado" ? [event.text, event.reason].filter(Boolean).join(" · ") : `${accion} ${nombreArchivo(event.reason)}`}
+                {salida?.failed && !salida.output && <span className={styles.salidaError}>{t("chat.herramientaFallo")}</span>}
               </>;
-              const salida = event.id ? salidas[event.id] : undefined;
               const clase = `${styles.herramienta} ${event.parent ? styles.subagente : ""}`;
-              if (!event.detail && !salida?.output && !salida?.images?.length) return <p key={event.sequence} className={clase}>{linea}</p>;
+              if (!event.detail && !salida?.output && !salida?.images?.length && !salida?.webSearch) return <p key={event.sequence} className={clase}>{linea}</p>;
               return <details key={event.sequence} className={`${clase} ${styles.herramientaDetalle}`}>
                 <summary>{linea}</summary>
                 {event.detail && <pre className={styles.salida} aria-label={t("chat.herramientaComando")}>{event.detail}</pre>}
                 {salida?.output && <pre className={`${styles.salida} ${salida.failed ? styles.salidaError : ""}`} aria-label={t("chat.herramientaSalida")}>
                   {salida.output}{salida.truncated ? `\n${t("chat.herramientaRecortada")}` : ""}
                 </pre>}
+                {salida?.webSearch && (salida.webSearch.sources?.length
+                  ? <ul className={styles.fuentesWeb} aria-label={t("chat.fuentesWeb")}>
+                    {salida.webSearch.sources.map(({url, host, title}) => <li key={url}>
+                      <EnlaceExternoChat href={url}>{title || host}</EnlaceExternoChat>
+                      {title && <span>{host}</span>}
+                    </li>)}
+                  </ul>
+                  : <p className={styles.fuentesWeb}>{t("chat.sinFuentesWeb")}</p>)}
                 {salida?.images?.map((imagen, n) => <ImagenMedia key={imagen.id} id={imagen.id} projectId={projectId} chatId={id}
                   alt={t("chat.herramientaImagen", String(n + 1))} />)}
               </details>;
