@@ -24,7 +24,7 @@ func New(binary string) Driver { return Driver{binary} }
 func (Driver) Agent() model.Agent { return model.AgentCodex }
 
 func (Driver) Capabilities() drivers.Capabilities {
-	return drivers.Capabilities{Chat: true, Approvals: true, Diff: true, Usage: true, Quota: true, Effort: true, AuthProvider: "ChatGPT", PermissionModes: PermissionModes(), Attachments: imageTypes}
+	return drivers.Capabilities{Chat: true, Approvals: true, Diff: true, Usage: true, Quota: true, Effort: true, AuthProvider: "ChatGPT", PermissionModes: PermissionModes(), Attachments: imageTypes, PDFText: true}
 }
 
 func (d Driver) Start(ctx context.Context, spec drivers.SessionSpec) (drivers.Session, error) {
@@ -131,6 +131,7 @@ type conversation struct {
 	seen      map[itemKey]bool
 	pending   *permission
 	question  *question
+	mcp       mcpObservations
 	// skills maps each enabled skill to the file Codex reported for it.
 	skills      map[string]string
 	skillsReady chan struct{}
@@ -313,6 +314,9 @@ func (c *conversation) request(ctx context.Context, method string, params, resul
 		return drivers.ErrClosed
 	case reply := <-response:
 		if len(reply.Error) != 0 {
+			if method == memoryStatusMethod && memoryStatusUnsupported(reply.Error) {
+				return drivers.ErrUnsupported
+			}
 			var failure rpcFailure
 			if json.Unmarshal(reply.Error, &failure) == nil {
 				return &failure
