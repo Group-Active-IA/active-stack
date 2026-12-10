@@ -54,8 +54,10 @@ func TestReviewableChangeRequiresExactLocalPreimage(t *testing.T) {
 func TestRequestsRequireMatchingItemAndDenyEscalationAndDuplicates(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	turn := newTurn()
+	turn.identify("turn")
 	c := &conversation{
-		ctx: ctx, stop: cancel, dir: t.TempDir(), thread: "thread", turn: "turn", active: true,
+		ctx: ctx, stop: cancel, dir: t.TempDir(), thread: "thread", turn: turn,
 		send: make(chan any, 16), events: make(chan drivers.Event, 16),
 		changes: make(map[itemKey]fileChange), seen: make(map[itemKey]bool),
 	}

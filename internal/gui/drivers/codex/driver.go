@@ -125,8 +125,7 @@ type conversation struct {
 	override  string
 	modelSel  string
 	mode      string
-	turn      string
-	active    bool
+	turn      *turnState
 	closing   bool
 	changes   map[itemKey]fileChange
 	seen      map[itemKey]bool
@@ -167,7 +166,7 @@ func (c *conversation) Configure(ctx context.Context, selection drivers.ModelSel
 	if c.closing || c.ctx.Err() != nil {
 		return drivers.ErrClosed
 	}
-	if c.active {
+	if c.turn != nil {
 		return drivers.ErrPending
 	}
 	if selection.Model != "" {
@@ -191,14 +190,73 @@ func (c *conversation) Interrupt(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
+
 	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.closing {
+	if c.closing || c.ctx.Err() != nil {
+		c.mu.Unlock()
 		return drivers.ErrClosed
 	}
-	c.emit(drivers.Event{Type: "turn.cancelled"})
-	c.stop()
-	return nil
+	turn := c.turn
+	c.mu.Unlock()
+	if turn == nil {
+		return nil
+	}
+
+	// The GUI can show the stop control before Codex assigns the turn ID.
+	select {
+	case <-turn.ready:
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-c.ctx.Done():
+		return drivers.ErrClosed
+	}
+
+	c.mu.Lock()
+	if c.turn != turn {
+		c.mu.Unlock()
+		return nil
+	}
+	if c.closing || c.ctx.Err() != nil {
+		c.mu.Unlock()
+		return drivers.ErrClosed
+	}
+	if err := ctx.Err(); err != nil {
+		c.mu.Unlock()
+		return err
+	}
+	send := !turn.interrupting
+	turn.interrupting = true
+	params := map[string]string{"threadId": c.thread, "turnId": turn.id}
+	c.invalidate("interrupted")
+	c.mu.Unlock()
+
+	if send {
+		defer func() {
+			c.mu.Lock()
+			turn.interrupting = false
+			c.mu.Unlock()
+		}()
+		if err := c.request(ctx, "turn/interrupt", params, nil); err != nil {
+			select {
+			case <-turn.done:
+				return nil
+			default:
+				return err
+			}
+		}
+	}
+
+	// The acknowledgement only means the server received the request.
+	select {
+	case <-turn.done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-c.ctx.Done():
+		return drivers.ErrClosed
+	}
 }
 
 func (c *conversation) emit(event drivers.Event) {
@@ -331,15 +389,33 @@ func (c *conversation) writeTo(output io.WriteCloser) {
 	}
 }
 
+// Codex can echo every image in a userMessage notification. Reserve space
+// for the encoded attachment budget, per-image padding and the normal envelope.
+const maxWireWithImages = drivers.MaxWireLine + ((drivers.MaxAttachmentBytes+2)/3+drivers.MaxAttachments)*4
+
+func ignoresOversizedEcho(line []byte) bool {
+	var envelope struct {
+		ID     json.RawMessage
+		Method string
+		Params struct {
+			Item struct{ Type string }
+		}
+	}
+	return json.Unmarshal(line, &envelope) == nil && len(envelope.ID) == 0 &&
+		(envelope.Method == "item/started" || envelope.Method == "item/completed") &&
+		envelope.Params.Item.Type == "userMessage"
+}
+
 func (c *conversation) readFrom(input io.ReadCloser) {
 	reader := bufio.NewReaderSize(input, 64<<10)
 	for {
-		line, tooLong, err := drivers.ReadLine(reader, drivers.MaxWireLine)
-		if tooLong {
+		line, tooLong, err := drivers.ReadLine(reader, maxWireWithImages)
+		oversized := len(line) > drivers.MaxWireLine
+		if tooLong || (oversized && !ignoresOversizedEcho(line)) {
 			c.mu.Lock()
 			c.emit(drivers.Event{Type: "protocol.warning"})
 			c.mu.Unlock()
-		} else if len(line) > 0 {
+		} else if !oversized && len(line) > 0 {
 			var msg rpcMessage
 			if json.Unmarshal(line, &msg) != nil {
 				// A stray line from the program is noted and skipped, as for Claude.
