@@ -24,7 +24,7 @@ func New(binary string) Driver { return Driver{binary} }
 func (Driver) Agent() model.Agent { return model.AgentCodex }
 
 func (Driver) Capabilities() drivers.Capabilities {
-	return drivers.Capabilities{Chat: true, Approvals: true, Diff: true, Usage: true, Quota: true, Effort: true, AuthProvider: "ChatGPT", PermissionModes: PermissionModes(), Attachments: imageTypes}
+	return drivers.Capabilities{Chat: true, Approvals: true, Diff: true, Usage: true, Quota: true, Effort: true, AuthProvider: "ChatGPT", PermissionModes: PermissionModes(), Attachments: imageTypes, PDFText: true}
 }
 
 func (d Driver) Start(ctx context.Context, spec drivers.SessionSpec) (drivers.Session, error) {
