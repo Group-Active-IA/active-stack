@@ -1,8 +1,9 @@
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
-import Markdown, { type Components } from "react-markdown";
+import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { EstadoDecision, PermisoPendiente, type DecisionCambio } from "../generic/chat/PermisoPendiente";
-import { HerramientaPendiente, PreguntaPendiente } from "../generic/chat/SolicitudesAgente";
+import { HerramientaPendiente, PlanPendiente, PreguntaPendiente } from "../generic/chat/SolicitudesAgente";
+import { componentesMarkdown } from "../generic/chat/markdownSeguro";
 import { useIdioma } from "../i18n/idioma";
 import { etiquetaEsfuerzo } from "./modelosCodex";
 import { SelectorModeloChat, type OpcionesModeloChat } from "./SelectorModeloChat";
@@ -36,13 +37,6 @@ const CLAVE_RECHAZO = {
   pdfGrande: "adjuntos.rechazo.pdfGrande", totalBinario: "adjuntos.rechazo.totalBinario", binario: "adjuntos.rechazo.binario", grande: "adjuntos.rechazo.grande",
   total: "adjuntos.rechazo.total", cantidad: "adjuntos.rechazo.cantidad", ilegible: "adjuntos.rechazo.ilegible",
 } as const;
-
-const componentesMarkdown: Components = {
-  img: ({alt}) => <span>{alt}</span>,
-  a: ({href, children}) => href && /^https?:\/\//i.test(href)
-    ? <a href={href} target="_blank" rel="noreferrer">{children}</a>
-    : <span>{children}</span>,
-};
 
 export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initialMessage, enviarAlAbrir, onSendInitial, onStop}: {
   sesion: SesionChat;
@@ -280,6 +274,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
       responder={(requestId, respuestas) => chatAPI.responder(projectId, id, requestId, respuestas)}
       rechazar={requestId => decidir(requestId, "deny")} />}
     {revisarPermiso && approval.kind === "tool" && <HerramientaPendiente key={approval.id} solicitud={approval} decidir={decidir} recordar={sesion.agent === "claude"} />}
+    {revisarPermiso && approval.kind === "plan" && <PlanPendiente key={approval.id} solicitud={approval} decidir={decidir} />}
     {revisarPermiso && !approval.kind && <PermisoPendiente key={approval.id} solicitud={approval} decidir={decidir} />}
     {resultado && (ultimoPedido.current === "question" && resultado.decision === "allow"
       ? <Aviso tono="info">{t("pregunta.enviada")}</Aviso> : <EstadoDecision resultado={resultado} />)}

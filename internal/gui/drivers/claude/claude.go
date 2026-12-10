@@ -86,6 +86,8 @@ func arguments(edit bool, model string, personalDeny []string, read bool) []stri
 		// ToolSearch lets the CLI defer MCP tools; web, skills and notebooks each go
 		// through the panel's approval.
 		tools += ",ToolSearch,WebSearch,WebFetch,Skill,NotebookEdit"
+		// Plan mode: the plan is shown to the person before it is carried out.
+		tools += ",EnterPlanMode,ExitPlanMode"
 		args = append(args, "--permission-mode", "default", "--tools", tools, "--permission-prompt-tool", "stdio",
 			"--settings", editSettings(personalDeny), "--allow-dangerously-skip-permissions")
 	} else {
@@ -226,7 +228,9 @@ type conversation struct {
 	configMu     sync.Mutex
 	mode         string
 	asksForFiles bool
-	known        map[string]bool
+	// modeBeforePlan is where the person goes back to when a plan is approved.
+	modeBeforePlan string
+	known          map[string]bool
 	// catalogReady closes once the CLI has reported its commands.
 	catalogReady chan struct{}
 	catalogOnce  sync.Once

@@ -1,6 +1,9 @@
+import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { useEffect, useId, useRef, useState } from "react";
 import { useIdioma } from "../../i18n/idioma";
 import { Aviso, Boton, Campo } from "../../ui";
+import { componentesMarkdown } from "./markdownSeguro";
 import { EstadoDecision } from "./PermisoPendiente";
 import styles from "./PermisoPendiente.module.css";
 
@@ -20,6 +23,15 @@ export interface SolicitudHerramienta {
   id: string;
   tool: string;
   input?: string;
+  expiresAt: string;
+}
+
+export interface SolicitudPlan {
+  kind: "plan";
+  id: string;
+  tool: string;
+  plan: string;
+  planTruncated?: boolean;
   expiresAt: string;
 }
 
@@ -123,7 +135,7 @@ export function PreguntaPendiente({solicitud, responder, rechazar}: {
   </section>;
 }
 
-type ClaseHerramienta = "comando" | "subagente" | "busqueda" | "web" | "habilidad" | "cuaderno" | "mcp";
+type ClaseHerramienta = "comando" | "subagente" | "busqueda" | "web" | "habilidad" | "cuaderno" | "planear" | "mcp";
 
 function claseHerramienta(tool: string): ClaseHerramienta {
   switch (tool) {
@@ -133,6 +145,7 @@ function claseHerramienta(tool: string): ClaseHerramienta {
     case "WebFetch": return "web";
     case "Skill": return "habilidad";
     case "NotebookEdit": return "cuaderno";
+    case "EnterPlanMode": return "planear";
     default: return "mcp";
   }
 }
@@ -198,9 +211,43 @@ export function HerramientaPendiente({solicitud, decidir, recordar = false}: {
     {fallo && <EstadoDecision resultado={{reason: "deliveryFailed"}} />}
     <div className={styles.acciones}>
       <Boton variante="primario" disabled={vencida || enviando} onClick={() => void resolver("allow")}>{t("permiso.aprobar")}</Boton>
-      {recordar && clase !== "cuaderno" && <Boton disabled={vencida || enviando} onClick={() => void resolver("allow_session")}>{t("permiso.aprobarSesion")}</Boton>}
-      {recordar && clase !== "cuaderno" && <Boton disabled={vencida || enviando} onClick={() => void resolver("allow_always")}>{t("permiso.aprobarSiempre")}</Boton>}
+      {recordar && clase !== "cuaderno" && clase !== "planear" && <Boton disabled={vencida || enviando} onClick={() => void resolver("allow_session")}>{t("permiso.aprobarSesion")}</Boton>}
+      {recordar && clase !== "cuaderno" && clase !== "planear" && <Boton disabled={vencida || enviando} onClick={() => void resolver("allow_always")}>{t("permiso.aprobarSiempre")}</Boton>}
       <Boton disabled={vencida || enviando} onClick={() => void resolver("deny")}>{t("permiso.rechazar")}</Boton>
+    </div>
+  </section>;
+}
+
+/** Plan del agente, mostrado completo en markdown. Aprobarlo lo deja actuar; seguir planificando lo mantiene en modo plan. */
+export function PlanPendiente({solicitud, decidir}: {
+  solicitud: SolicitudPlan;
+  decidir: (id: string, decision: "allow" | "deny") => Promise<void>;
+}) {
+  const { t } = useIdioma();
+  const titulo = useId();
+  const { vencida, consumida } = useVencimiento(solicitud.expiresAt);
+  const [enviando, setEnviando] = useState(false);
+  const [fallo, setFallo] = useState(false);
+
+  async function resolver(decision: "allow" | "deny") {
+    if (consumida.current || vencida) return;
+    consumida.current = true;
+    setEnviando(true);
+    try { await decidir(solicitud.id, decision); } catch { setFallo(true); }
+  }
+
+  return <section className={styles.permiso} aria-labelledby={titulo}>
+    <h3 id={titulo}>{t("plan.titulo")}</h3>
+    <div className={styles.plan} tabIndex={0}>
+      <Markdown skipHtml remarkPlugins={[remarkGfm]} components={componentesMarkdown}>{solicitud.plan}</Markdown>
+    </div>
+    {solicitud.planTruncated && <Aviso tono="atencion">{t("plan.recortado")}</Aviso>}
+    <p>{t("plan.informativo")}</p>
+    {vencida && <EstadoDecision resultado={{reason: "expired", decision: "deny"}} />}
+    {fallo && <EstadoDecision resultado={{reason: "deliveryFailed"}} />}
+    <div className={styles.acciones}>
+      <Boton variante="primario" disabled={vencida || enviando} onClick={() => void resolver("allow")}>{t("plan.aprobar")}</Boton>
+      <Boton disabled={vencida || enviando} onClick={() => void resolver("deny")}>{t("plan.seguir")}</Boton>
     </div>
   </section>;
 }

@@ -420,6 +420,16 @@ events:
 			c.mu.Unlock()
 			continue
 		}
+		if event.Type == "permission.mode" {
+			// The agent changed its own mode (a plan was approved): the selector follows.
+			c.mu.Lock()
+			if slices.Contains(c.capabilities.PermissionModes, event.Text) {
+				c.permissionMode = event.Text
+				c.appendEvent(drivers.Event{Type: event.Type, Text: event.Text})
+			}
+			c.mu.Unlock()
+			continue
+		}
 		if event.Type == "session.failed" {
 			// Why the chat ended, so the next report can be explained.
 			diagnostics.Record(diag.Entry{Agent: c.agent, Kind: event.Type, Code: event.Text})

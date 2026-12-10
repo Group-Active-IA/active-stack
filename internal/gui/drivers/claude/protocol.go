@@ -342,6 +342,9 @@ func rememberedRule(a *approval, d drivers.Decision) []any {
 	case "NotebookEdit":
 		// It writes files without the diff review: always asked, never remembered.
 		return nil
+	case "EnterPlanMode", "ExitPlanMode":
+		// They change the permission mode: decided every time.
+		return nil
 	}
 	if a.tool == "Bash" {
 		var in struct {
@@ -412,10 +415,20 @@ func (p *protocolState) resolveWith(s *conversation, a *approval, d drivers.Deci
 		input = merged
 	}
 	p.remove(a)
-	if err := s.enqueue(controlResponse(a.id, d, input, rememberedRule(a, d))); err != nil {
+	rules, mode := rememberedRule(a, d), ""
+	if d.Allows() && (a.tool == "EnterPlanMode" || a.tool == "ExitPlanMode") {
+		// The CLI moves itself out of (or into) plan mode with this update, and the
+		// session is told so the permission selector shows the new mode.
+		mode = s.planModeChange(a.tool)
+		rules = setModeRule(mode)
+	}
+	if err := s.enqueue(controlResponse(a.id, d, input, rules)); err != nil {
 		return err
 	}
 	s.emit(drivers.Event{Type: "approval.resolved", RequestID: a.id, Decision: d})
+	if mode != "" {
+		s.emit(drivers.Event{Type: "permission.mode", Text: mode})
+	}
 	return nil
 }
 
@@ -639,12 +652,20 @@ func (p *protocolState) permission(s *conversation, e wireEvent) bool {
 }
 
 func reviewableApproval(dir string, e wireEvent) (drivers.Approval, bool) {
-	if e.Request.Subtype != "can_use_tool" || len(e.Request.Input) > 32<<10 {
+	limit := 32 << 10
+	if e.Request.Tool == "ExitPlanMode" {
+		limit = maxPlanInput
+	}
+	if e.Request.Subtype != "can_use_tool" || len(e.Request.Input) > limit {
 		return drivers.Approval{}, false
 	}
 	switch tool := e.Request.Tool; {
 	case tool == "AskUserQuestion":
 		return questionApproval(e)
+	case tool == "ExitPlanMode":
+		return planApproval(e)
+	case tool == "EnterPlanMode":
+		return toolApproval(e)
 	case tool == "Bash" || tool == "Task" || tool == "Monitor" || tool == "TaskStop" || strings.HasPrefix(tool, "mcp__"):
 		// Only tools of the MCP servers the person has configured; a Read or any
 		// built-in tool outside the profile is still refused below.

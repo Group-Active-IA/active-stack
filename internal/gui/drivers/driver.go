@@ -107,7 +107,9 @@ func (d Decision) Remembers() bool { return d == AllowSession || d == AllowAlway
 // Event contains normalized data. The GUI manager supplies the session,
 // sequence, and timestamp envelope independently of the native protocol.
 type Event struct {
-	Type      string    `json:"type"`
+	Type string `json:"type"`
+	// Text is the event's text; for permission.mode it is the new permission mode,
+	// changed by the agent itself (a plan was approved or plan mode was entered).
 	Text      string    `json:"text,omitempty"`
 	Approval  *Approval `json:"approval,omitempty"`
 	RequestID string    `json:"requestId,omitempty"`
@@ -179,6 +181,9 @@ const (
 	KindFile     = ""
 	KindQuestion = "question"
 	KindTool     = "tool"
+	// KindPlan is the agent's plan, shown whole for the person to approve before it
+	// leaves plan mode. Only the text in Plan is shown.
+	KindPlan = "plan"
 )
 
 // QuestionTTLFactor stretches the approval time limit for questions: a person
@@ -210,13 +215,16 @@ type Approval struct {
 	// Questions is set for KindQuestion.
 	Questions []Question `json:"questions,omitempty"`
 	// Input is the tool's parameters, as compact JSON, for KindTool.
-	Input     string        `json:"input,omitempty"`
-	ID        string        `json:"id"`
-	Operation FileOperation `json:"operation"`
-	Tool      string        `json:"tool"`
-	Path      string        `json:"path"`
-	Before    string        `json:"before,omitempty"`
-	After     string        `json:"after,omitempty"`
+	Input string `json:"input,omitempty"`
+	// Plan is the plan text for KindPlan (markdown); PlanTruncated says it was cut.
+	Plan          string        `json:"plan,omitempty"`
+	PlanTruncated bool          `json:"planTruncated,omitempty"`
+	ID            string        `json:"id"`
+	Operation     FileOperation `json:"operation"`
+	Tool          string        `json:"tool"`
+	Path          string        `json:"path"`
+	Before        string        `json:"before,omitempty"`
+	After         string        `json:"after,omitempty"`
 	// ReplaceAll is set when an Edit replaces every occurrence of Before.
 	ReplaceAll bool `json:"replaceAll,omitempty"`
 }

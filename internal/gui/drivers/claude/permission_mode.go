@@ -26,6 +26,9 @@ func (s *conversation) SetPermissionMode(ctx context.Context, mode string) error
 		return err
 	}
 	s.configMu.Lock()
+	if mode == "plan" && s.mode != "plan" {
+		s.modeBeforePlan = s.mode
+	}
 	s.mode = mode
 	s.configMu.Unlock()
 	return nil

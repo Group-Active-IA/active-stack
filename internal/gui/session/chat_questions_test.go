@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -79,6 +80,16 @@ func TestValidApprovalChecksEachKindByWhatItIs(t *testing.T) {
 	}
 	if validApproval(".", drivers.Approval{Kind: drivers.KindTool}) || !validApproval(".", drivers.Approval{Kind: drivers.KindTool, Tool: "mcp__a__b", Input: "{}"}) {
 		t.Fatal("a tool request needs a name")
+	}
+	plan := drivers.Approval{Kind: drivers.KindPlan, Tool: "ExitPlanMode", Plan: "## Plan"}
+	if !validApproval(".", plan) {
+		t.Fatal("a plan with text is valid")
+	}
+	for _, bad := range []drivers.Approval{{Kind: drivers.KindPlan, Tool: "ExitPlanMode"}, {Kind: drivers.KindPlan, Tool: "Bash", Plan: "x"},
+		{Kind: drivers.KindPlan, Tool: "ExitPlanMode", Plan: "x", Path: "a"}, {Kind: drivers.KindPlan, Tool: "ExitPlanMode", Plan: strings.Repeat("x", maxApprovalText+1)}} {
+		if validApproval(".", bad) {
+			t.Fatalf("%+v must be refused", bad)
+		}
 	}
 	if validApproval(".", drivers.Approval{Kind: drivers.KindQuestion, Path: "x", Questions: make([]drivers.Question, 1)}) {
 		t.Fatal("a question must not carry a file")

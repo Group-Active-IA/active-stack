@@ -198,6 +198,9 @@ func validApproval(directory string, a drivers.Approval) bool {
 	switch a.Kind {
 	case drivers.KindQuestion:
 		return len(a.Questions) > 0 && len(a.Questions) <= 4 && a.Path == "" && a.Before == "" && a.After == ""
+	case drivers.KindPlan:
+		return a.Tool == "ExitPlanMode" && strings.TrimSpace(a.Plan) != "" && len(a.Plan) <= maxApprovalText && utf8.ValidString(a.Plan) &&
+			a.Path == "" && a.Before == "" && a.After == "" && a.Input == ""
 	case drivers.KindTool:
 		return a.Tool != "" && len(a.Tool) <= 200 && len(a.Input) <= 4<<10 && utf8.ValidString(a.Tool+a.Input)
 	default:

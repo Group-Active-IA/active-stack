@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ProveedorIdioma } from "../../i18n/idioma";
-import { HerramientaPendiente, PreguntaPendiente, type SolicitudPregunta } from "./SolicitudesAgente";
+import { HerramientaPendiente, PlanPendiente, PreguntaPendiente, type SolicitudPlan, type SolicitudPregunta } from "./SolicitudesAgente";
 
 afterEach(cleanup);
 
@@ -96,4 +96,20 @@ it("la búsqueda, la página, la habilidad y el cuaderno se muestran con sus dat
     expect(screen.queryByRole("button", {name: /siempre/i}) === null).toBe(tool === "NotebookEdit");
     unmount();
   }
+});
+
+it("el plan se muestra en markdown y se aprueba o se sigue planificando", async () => {
+  const decidir = vi.fn(async () => {});
+  const plan: SolicitudPlan = {kind: "plan", id: "p1", tool: "ExitPlanMode", expiresAt: vence(), plan: "## Pasos\n\n1. Hacer **algo**\n\n![x](https://malo.example/i.png)"};
+  montar(<PlanPendiente solicitud={plan} decidir={decidir} />);
+  expect(screen.getByRole("heading", {name: "Pasos"})).toBeDefined();
+  expect(screen.getByText("algo").tagName).toBe("STRONG");
+  expect(document.querySelector("img")).toBeNull();
+  fireEvent.click(screen.getByRole("button", {name: "Aprobar plan"}));
+  await vi.waitFor(() => expect(decidir).toHaveBeenCalledWith("p1", "allow"));
+  cleanup();
+  montar(<PlanPendiente solicitud={{...plan, planTruncated: true}} decidir={decidir} />);
+  expect(screen.getByText(/recortado/)).toBeDefined();
+  fireEvent.click(screen.getByRole("button", {name: "Seguir planificando"}));
+  await vi.waitFor(() => expect(decidir).toHaveBeenCalledWith("p1", "deny"));
 });
