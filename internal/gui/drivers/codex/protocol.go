@@ -42,14 +42,7 @@ type permission struct {
 }
 
 func (c *conversation) Send(ctx context.Context, msg drivers.Message) error {
-	if len(msg.Attachments) != 0 {
-		return drivers.ErrUnsupported
-	}
-	text := strings.TrimSpace(msg.Text)
-	if text == "" || len(text) > 64<<10 {
-		return drivers.ErrInvalid
-	}
-	call, err := c.parseCall(ctx, text)
+	call, input, err := c.prepareTurnInput(ctx, msg)
 	if err != nil {
 		return err
 	}
@@ -84,10 +77,6 @@ func (c *conversation) Send(ctx context.Context, msg drivers.Message) error {
 		}
 		return nil
 	}
-	input := []any{map[string]any{"type": "text", "text": call.text, "text_elements": []string{}}}
-	for _, skill := range call.skills {
-		input = append(input, map[string]any{"type": "skill", "name": skill.name, "path": skill.path})
-	}
 	params := map[string]any{"threadId": thread, "input": input}
 	if effort != "" {
 		params["effort"] = effort
@@ -109,6 +98,25 @@ func (c *conversation) Send(ctx context.Context, msg drivers.Message) error {
 	}
 	c.mu.Unlock()
 	return nil
+}
+
+func (c *conversation) prepareTurnInput(ctx context.Context, msg drivers.Message) (call, []any, error) {
+	if len(msg.Attachments) != 0 {
+		return call{}, nil, drivers.ErrUnsupported
+	}
+	text := strings.TrimSpace(msg.Text)
+	if text == "" || len(text) > 64<<10 {
+		return call{}, nil, drivers.ErrInvalid
+	}
+	parsed, err := c.parseCall(ctx, text)
+	if err != nil {
+		return call{}, nil, err
+	}
+	input := []any{map[string]any{"type": "text", "text": parsed.text, "text_elements": []string{}}}
+	for _, skill := range parsed.skills {
+		input = append(input, map[string]any{"type": "skill", "name": skill.name, "path": skill.path})
+	}
+	return parsed, input, nil
 }
 
 func (c *conversation) Decide(ctx context.Context, id string, decision drivers.Decision) error {

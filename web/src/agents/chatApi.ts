@@ -79,6 +79,7 @@ interface Frame {
   running: boolean;
   dropped: boolean;
   busy?: boolean;
+  activeTurnId?: string;
   hasMore?: boolean;
   details?: DetallesChat;
   rules?: ReglasChat;
@@ -115,6 +116,8 @@ export class ErrorInicioChat extends Error {
   constructor(readonly razon: string) { super(razon); }
 }
 
+export class TurnoCambio extends Error {}
+
 async function pedir<T>(route: string, init?: RequestInit): Promise<T> {
   const response = await fetchAPI("/api/v1/chat" + route, init);
   if (!response.ok) {
@@ -123,6 +126,10 @@ async function pedir<T>(route: string, init?: RequestInit): Promise<T> {
       const data: {code?: unknown; reason?: unknown} | null = await response.json().catch(() => null);
       const reason = data?.code === "unavailable" ? data.reason : data?.code;
       throw new ErrorInicioChat(typeof reason === "string" ? reason : response.status === 409 ? "conflict" : "agent_start");
+    }
+    if (route === "/send" && response.status === 409) {
+      const result: {code?: unknown} | undefined = await response.json().catch(() => undefined);
+      if (result?.code === "turn_changed") throw new TurnoCambio();
     }
     if (route === "/config") throw new ErrorCambioChat(response.status === 409);
     throw new Error("Chat unavailable");
@@ -152,6 +159,8 @@ export const chatAPI = {
     pedir<Frame>(`/events?${new URLSearchParams({projectId, id, after: String(after)})}`, {signal}),
   enviar: (projectId: string, id: string, text: string, attachments?: {name: string; data: string}[]) =>
     enviar<void>("/send", {projectId, id, text, attachments}),
+  redirigir: (projectId: string, id: string, expectedTurnId: string, text: string, attachments?: {name: string; data: string}[]) =>
+    enviar<void>("/send", {projectId, id, expectedTurnId, text, attachments}),
   interrumpir: (projectId: string, id: string) => enviar<void>("/interrupt", {projectId, id}),
   decidir: (projectId: string, id: string, requestId: string, decision: DecisionChat) =>
     enviar<void>("/decision", {projectId, id, requestId, decision}),

@@ -13,7 +13,7 @@ import { Miniatura } from "./Miniatura";
 import { SelectorPermisos } from "./SelectorPermisos";
 import { Aviso, Boton, Campo, EstadoCarga, Icono, Insignia, Pestanas } from "../ui";
 import { aplicarEventos, aplicarSalidas } from "./eventosChat";
-import { chatAPI, type DecisionChat, type ComandoChat, type NivelPermiso, type SolicitudPendiente, type DetallesChat, type EventoChat, type PerfilChat, type ReglasChat, type SesionChat, type TareaChat, type TrabajoChat } from "./chatApi";
+import { TurnoCambio, chatAPI, type DecisionChat, type ComandoChat, type NivelPermiso, type SolicitudPendiente, type DetallesChat, type EventoChat, type PerfilChat, type ReglasChat, type SesionChat, type TareaChat, type TrabajoChat } from "./chatApi";
 import { useModo } from "../shell/modo";
 import type { ClaveTexto } from "../i18n/es";
 import { Transcripciones } from "./Transcripciones";
@@ -93,7 +93,8 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const [loaded, setLoaded] = useState(false);
   const [desconectado, setDesconectado] = useState(false);
   const [reintento, setReintento] = useState(0);
-  const [error, setError] = useState<"error" | "errorEnvio" | "errorInterrupcion" | "errorPermisos">();
+  const [error, setError] = useState<"error" | "errorEnvio" | "errorInterrupcion" | "errorPermisos" | "errorRedireccion" | "turnoCambio">();
+  const [turnoActivo, setTurnoActivo] = useState<string>();
   const [dropped, setDropped] = useState(false);
   const [ilegibles, setIlegibles] = useState(false);
   const [details, setDetails] = useState<DetallesChat>();
@@ -148,6 +149,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
           setSalidas(previous => aplicarSalidas(previous, next.events));
         }
         if (next.busy !== undefined) { setBusy(next.busy); if (!next.busy) setInterrumpiendo(false); }
+        setTurnoActivo(next.activeTurnId);
         if (next.busy || next.dropped || !next.running) setEsperandoInicio(false);
         setEventosPendientes(next.hasMore === true);
         activo.current = next.busy ?? activo.current;
@@ -243,6 +245,25 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
     if (!busy || interrumpiendo) return;
     setInterrumpiendo(true);
     chatAPI.interrumpir(projectId, id).catch(() => { setInterrumpiendo(false); setError("errorInterrupcion"); });
+  }
+  async function redirigir() {
+    if (!turnoActivo || sending || interrumpiendo || !hayQueEnviar || desconectado) return;
+    const escrito = message;
+    const adjuntosEnviados = adjuntos;
+    const texto = conAdjuntos(escrito, adjuntosEnviados);
+    const archivos = adjuntosEnviados.flatMap(a => a.datos ? [{name: a.nombre, data: a.datos}] : []);
+    setSending(true);
+    setError(undefined);
+    try {
+      await chatAPI.redirigir(projectId, id, turnoActivo, texto, archivos.length ? archivos : undefined);
+      seguir.current = true;
+      setMessage(actual => actual === escrito ? "" : actual);
+      setAdjuntos(actual => actual.filter(archivo => !adjuntosEnviados.includes(archivo)));
+    } catch (err) {
+      setError(err instanceof TurnoCambio ? "turnoCambio" : "errorRedireccion");
+    } finally {
+      setSending(false);
+    }
   }
   // Esc interrumpe la respuesta, salvo que cierre antes el menú de comandos.
   const interrumpirRef = useRef(interrumpir);
@@ -447,6 +468,11 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
           <SelectorModeloChat projectId={projectId} id={id} agente={sesion.agent} detalles={details} opciones={opciones} informados={modelos} bloqueado={desconectado} />
           {niveles.length > 1 && <SelectorPermisos projectId={projectId} id={id} niveles={niveles} actual={nivelActual}
             bloqueado={desconectado} alCambiar={setNivelActual} alFallar={() => setError("errorPermisos")} />}
+          {busy && sesion.agent === "codex" && <>
+            <Boton tamano="sm" type="submit" disabled={desconectado || sending || !hayQueEnviar || cola.length >= MAX_COLA}>{t("chat.encolar")}</Boton>
+            <Boton tamano="sm" disabled={desconectado || sending || !turnoActivo || !hayQueEnviar || interrumpiendo}
+              onClick={() => void redirigir()}>{t("chat.redirigir")}</Boton>
+          </>}
           {busy ? <Boton className={styles.send} disabled={desconectado || interrumpiendo} title={t("chat.detenerAtajo")}
             onClick={interrumpir}>{interrumpiendo ? t("chat.interrumpiendo") : t("chat.detener")}</Boton>
             : <Boton className={styles.send} type="submit" variante="primario" enCurso={sending}
