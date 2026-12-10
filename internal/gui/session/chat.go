@@ -86,7 +86,7 @@ type chatEvent struct {
 
 func chatTextSize(event drivers.Event) int {
 	size := len(event.Type) + len(event.Text) + len(event.RequestID) + len(event.Decision) + len(event.Reason) +
-		len(event.ID) + len(event.Detail) + len(event.Output) + len(event.Parent)
+		len(event.ID) + len(event.Detail) + len(event.Output) + len(event.Parent) + len(event.CommandStatus)
 	if event.Usage != nil {
 		size += len(event.Usage.Model)
 	}
