@@ -43,7 +43,7 @@ func nextWireMessage(t *testing.T, c *conversation) rpcMessage {
 func TestInterruptKeepsTheThreadAndIgnoresTheOldTurn(t *testing.T) {
 	c := parityFixture()
 	defer c.stop()
-	c.waiting = make(map[int64]chan rpcMessage)
+	c.waiting = make(map[int64]pendingRPC)
 	ask(c, `{"questions":[{"id":"q","question":"Which one?"}]}`)
 	question := (<-c.events).Approval
 
@@ -126,7 +126,7 @@ func TestInterruptInvalidatesPendingFileApproval(t *testing.T) {
 	c := parityFixture()
 	defer c.stop()
 	c.dir = t.TempDir()
-	c.waiting = make(map[int64]chan rpcMessage)
+	c.waiting = make(map[int64]pendingRPC)
 	c.changes = make(map[itemKey]fileChange)
 	c.seen = make(map[itemKey]bool)
 	key := itemKey{"t", "u", "file-item"}

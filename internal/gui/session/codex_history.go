@@ -148,7 +148,7 @@ func (m *Manager) serveCodexTranscripts(w http.ResponseWriter, r *http.Request, 
 			event := page.Events[i]
 			switch event.Type {
 			case "user.message":
-				view.Messages = append(view.Messages, TranscriptMessage{Role: "user", Text: event.Text})
+				view.Messages = append(view.Messages, TranscriptMessage{Role: "user", Text: event.Text, HistoryImage: event.HistoryImage})
 			case "assistant.completed":
 				view.Messages = append(view.Messages, TranscriptMessage{Role: "assistant", Text: event.Text})
 			}

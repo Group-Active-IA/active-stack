@@ -34,8 +34,9 @@ type TranscriptInfo struct {
 }
 
 type TranscriptMessage struct {
-	Role string `json:"role"`
-	Text string `json:"text"`
+	Role         string `json:"role"`
+	Text         string `json:"text"`
+	HistoryImage bool   `json:"historyImage,omitempty"`
 }
 
 type TranscriptView struct {

@@ -161,6 +161,8 @@ type Event struct {
 	Images []Image `json:"images,omitempty"`
 	// History marks a message loaded from a resumed conversation, not a live one.
 	History bool `json:"history,omitempty"`
+	// HistoryImage identifies a saved attachment without publishing bytes or a path.
+	HistoryImage bool `json:"historyImage,omitempty"`
 }
 
 // Image names a picture held by the session; fetch it with MediaSession.Media.

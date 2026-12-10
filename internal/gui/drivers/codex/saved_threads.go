@@ -149,7 +149,7 @@ func (c *conversation) List(ctx context.Context, directories []string, cursor st
 }
 
 // History reads one descending page. The caller checks project ownership
-// before reading and never receives tool items or non-text attachments.
+// before reading. It receives text and image indicators without copying the media.
 func (c *conversation) History(ctx context.Context, id, cursor string) (drivers.SavedHistoryPage, error) {
 	if len(cursor) > savedCursorMaxBytes {
 		return drivers.SavedHistoryPage{}, drivers.ErrInvalid
@@ -172,8 +172,13 @@ func (item nativeHistoryItem) event() (drivers.Event, bool) {
 		event.Type = "user.message"
 		var text []string
 		for _, part := range item.Content {
-			if part.Type == "text" && part.Text != "" {
-				text = append(text, part.Text)
+			switch part.Type {
+			case "text":
+				if part.Text != "" {
+					text = append(text, part.Text)
+				}
+			case "image", "localImage":
+				event.HistoryImage = true
 			}
 		}
 		event.Text = strings.Join(text, "\n")
@@ -183,7 +188,7 @@ func (item nativeHistoryItem) event() (drivers.Event, bool) {
 	default:
 		return drivers.Event{}, false
 	}
-	if strings.TrimSpace(event.Text) == "" {
+	if !event.HistoryImage && strings.TrimSpace(event.Text) == "" {
 		return drivers.Event{}, false
 	}
 	return event, true
@@ -200,16 +205,25 @@ func (c *conversation) historyPage(ctx context.Context, id, cursor string) (driv
 	}
 	ctx, cancel := context.WithTimeout(ctx, savedPageTimeout)
 	defer cancel()
-	if err := c.request(ctx, "thread/items/list", params, &result); err != nil {
+	if err := c.request(ctx, historyItemsMethod, params, &result); err != nil {
 		return drivers.SavedHistoryPage{}, err
 	}
 	if result.Data == nil || len(result.Data) > savedItemPageSize || invalidNextCursor(result.NextCursor, cursor) {
 		return drivers.SavedHistoryPage{}, drivers.ErrProtocol
 	}
 	page := drivers.SavedHistoryPage{Events: []drivers.Event{}, Cursor: result.NextCursor}
+	remaining := replayByteLimit
 	for _, entry := range result.Data {
 		if event, ok := entry.Item.event(); ok {
-			page.Events = append(page.Events, event)
+			if remaining < len("…") {
+				event.Text = ""
+			} else {
+				event.Text = boundedSavedText(event.Text, remaining)
+			}
+			remaining -= len(event.Text)
+			if event.HistoryImage || event.Text != "" {
+				page.Events = append(page.Events, event)
+			}
 		}
 	}
 	return page, nil

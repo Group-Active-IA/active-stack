@@ -358,7 +358,10 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
             return <div key={event.id ?? event.sequence} className={`${styles.message} ${event.parent ? styles.subagente : ""} ${user ? styles.user : ""} ${seguido ? styles.seguido : ""}`}>
               {!seguido && <strong className={`${styles.author} ${styles.soloLectores}`}>{user ? t("chat.usuario") : agentName}</strong>}
               <TarjetaSegura aviso={t("chat.pasoNoMostrado")}>
-                {user ? <p className={styles.literal}>{event.text}</p>
+                {user ? <>
+                  {event.text && <p className={styles.literal}>{event.text}</p>}
+                  {event.historyImage && <p className={styles.literal}>📎 {t("chat.imagenGuardada")}</p>}
+                </>
                   : <Markdown skipHtml remarkPlugins={[remarkGfm]} components={componentesMarkdown} urlTransform={transformarUrl}>{event.text}</Markdown>}
               </TarjetaSegura>
             </div>;

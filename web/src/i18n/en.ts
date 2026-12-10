@@ -261,6 +261,7 @@ export const en: Diccionario = {
   "chat.herramientaComando": "Command or query",
   "chat.herramientaSalida": "Output",
   "chat.herramientaRecortada": "… output truncated",
+  "chat.imagenGuardada": "Image attached in this conversation",
   "chat.herramientaImagen": (n: string) => `Image ${n} returned by the tool`,
   "chat.imagenCargando": "Loading image…",
   "chat.imagenAmpliar": "Click to enlarge",

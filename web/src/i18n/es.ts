@@ -259,6 +259,7 @@ export const es = {
   "chat.herramientaComando": "Comando o consulta",
   "chat.herramientaSalida": "Salida",
   "chat.herramientaRecortada": "… salida recortada",
+  "chat.imagenGuardada": "Imagen adjunta en esta conversación",
   "chat.herramientaImagen": (n: string) => `Imagen ${n} devuelta por la herramienta`,
   "chat.imagenCargando": "Cargando imagen…",
   "chat.imagenAmpliar": "Tocá para ampliar",

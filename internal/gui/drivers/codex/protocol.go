@@ -211,9 +211,11 @@ func (c *conversation) receive(msg rpcMessage) {
 	defer c.mu.Unlock()
 	if msg.Method == "" {
 		var id int64
-		if json.Unmarshal(msg.ID, &id) == nil && c.waiting[id] != nil {
-			c.waiting[id] <- msg
-			delete(c.waiting, id)
+		if json.Unmarshal(msg.ID, &id) == nil {
+			if pending, ok := c.waiting[id]; ok {
+				pending.reply <- msg
+				delete(c.waiting, id)
+			}
 		}
 		return
 	}

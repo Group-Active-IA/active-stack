@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
@@ -22,7 +23,7 @@ func savedConversationFixture(t *testing.T) *conversation {
 	t.Helper()
 	c := parityFixture()
 	c.turn = nil
-	c.waiting = make(map[int64]chan rpcMessage)
+	c.waiting = make(map[int64]pendingRPC)
 	c.savedSource = projectSavedSource(testProjectID)
 	dir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
@@ -126,7 +127,7 @@ func TestResumeSavedThreadValidatesPolicyAndReplaysTextInOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []drivers.Event{
-		{ID: "user", Type: "user.message", Text: "synthetic request", History: true},
+		{ID: "user", Type: "user.message", Text: "synthetic request", History: true, HistoryImage: true},
 		{ID: "assistant", Type: "assistant.completed", Text: "synthetic response", History: true},
 	}
 	if c.SavedThreadID() != savedFixtureID || !reflect.DeepEqual(c.SavedHistory(), want) {
@@ -251,5 +252,48 @@ func TestResumeKeepsRecentMessagesWhenAnOlderHistoryPageFails(t *testing.T) {
 	}
 	if event := <-c.events; event.Type != "protocol.warning" || event.Text != "saved_history_incomplete" {
 		t.Fatalf("unexpected history warning: %+v", event)
+	}
+}
+
+func TestLargeHistoryReplyReturnsImageMarkerAndTextOnly(t *testing.T) {
+	c := savedConversationFixture(t)
+	type result struct {
+		page drivers.SavedHistoryPage
+		err  error
+	}
+	done := make(chan result, 1)
+	go func() {
+		page, err := c.historyPage(t.Context(), savedFixtureID, "")
+		done <- result{page, err}
+	}()
+	request := nextWireMessage(t, c)
+	if request.Method != historyItemsMethod {
+		t.Fatalf("unexpected RPC %q", request.Method)
+	}
+	data := []any{
+		map[string]any{"item": map[string]string{"type": "commandExecution", "aggregatedOutput": strings.Repeat("x", 3<<20)}},
+		map[string]any{"item": map[string]any{"id": "image-msg", "type": "userMessage", "content": []any{
+			map[string]string{"type": "image", "url": "data:image/png;base64," + strings.Repeat("a", 2<<20)},
+			map[string]string{"type": "localImage", "path": "/private/image.png"},
+		}}},
+		map[string]any{"item": map[string]string{"id": "reply", "type": "agentMessage", "text": "visible response"}},
+	}
+	wire, err := json.Marshal(map[string]any{"id": request.ID, "result": map[string]any{"data": data}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.receiveWireLine(wire, false)
+	got := <-done
+	want := []drivers.Event{
+		{Type: "user.message", ID: "image-msg", History: true, HistoryImage: true},
+		{Type: "assistant.completed", ID: "reply", Text: "visible response", History: true},
+	}
+	if got.err != nil || !reflect.DeepEqual(got.page.Events, want) || len(c.events) != 0 {
+		t.Fatalf("large history result: %+v (%v)", got.page, got.err)
+	}
+	// Once the request is resolved, a large reply with that ID is unrequested.
+	c.receiveWireLine(wire, false)
+	if len(c.events) != 1 || (<-c.events).Type != "protocol.warning" {
+		t.Fatal("unrequested large reply was not rejected")
 	}
 }

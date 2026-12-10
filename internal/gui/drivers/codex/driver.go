@@ -93,7 +93,7 @@ func (d Driver) connect(ctx context.Context, directory string, requireCanonical 
 	}
 	client := &conversation{
 		ctx: procCtx, stop: stop, dir: dir, process: proc, events: make(chan drivers.Event, 128),
-		done: make(chan struct{}), send: make(chan any, 16), waiting: make(map[int64]chan rpcMessage),
+		done: make(chan struct{}), send: make(chan any, 16), waiting: make(map[int64]pendingRPC),
 		changes: make(map[itemKey]fileChange), seen: make(map[itemKey]bool),
 		skillsReady: make(chan struct{}),
 	}
@@ -130,7 +130,7 @@ type conversation struct {
 
 	mu        sync.Mutex
 	rpcID     int64
-	waiting   map[int64]chan rpcMessage
+	waiting   map[int64]pendingRPC
 	thread    string
 	modelName string
 	provider  string
@@ -151,6 +151,11 @@ type conversation struct {
 	// skills maps each enabled skill to the file Codex reported for it.
 	skills      map[string]string
 	skillsReady chan struct{}
+}
+
+type pendingRPC struct {
+	reply   chan rpcMessage
+	history bool
 }
 
 type rpcMessage struct {
@@ -313,7 +318,7 @@ func (c *conversation) request(ctx context.Context, method string, params, resul
 	c.rpcID++
 	id := c.rpcID
 	response := make(chan rpcMessage, 1)
-	c.waiting[id] = response
+	c.waiting[id] = pendingRPC{reply: response, history: method == historyItemsMethod}
 	c.mu.Unlock()
 	defer func() {
 		c.mu.Lock()
@@ -467,22 +472,8 @@ func (c *conversation) writeTo(output io.WriteCloser) {
 func (c *conversation) readFrom(input io.ReadCloser) {
 	reader := bufio.NewReaderSize(input, 64<<10)
 	for {
-		line, tooLong, err := drivers.ReadLine(reader, drivers.MaxWireLine)
-		if tooLong {
-			c.mu.Lock()
-			c.emit(drivers.Event{Type: "protocol.warning"})
-			c.mu.Unlock()
-		} else if len(line) > 0 {
-			var msg rpcMessage
-			if json.Unmarshal(line, &msg) != nil {
-				// A stray line from the program is noted and skipped, as for Claude.
-				c.mu.Lock()
-				c.emit(drivers.Event{Type: "protocol.warning"})
-				c.mu.Unlock()
-			} else {
-				c.receive(msg)
-			}
-		}
+		line, tooLong, err := drivers.ReadLine(reader, maxHistoryWireLine)
+		c.receiveWireLine(line, tooLong)
 		if err != nil {
 			break
 		}

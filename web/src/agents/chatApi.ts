@@ -40,6 +40,7 @@ export interface EventoChat extends DecisionCambio {
   images?: {id: string; mime: string}[];
   /** Llamada de herramienta (subagente) que originó este evento. */
   parent?: string;
+  historyImage?: boolean;
 }
 export interface DetallesChat {provider?: string; model?: string; effort?: string; protocol?: string}
 export interface ModeloCodex {
@@ -61,7 +62,7 @@ export interface CambiosChatDatos {
 export interface RevisionChatDatos { available: boolean; truncated?: boolean; diff: string }
 
 export interface TranscripcionResumen { id: string; modified: string; preview?: string; directory?: string; branch?: string }
-export interface TranscripcionVista { id: string; messages: {role: "user" | "assistant"; text: string}[]; truncated?: boolean }
+export interface TranscripcionVista { id: string; messages: {role: "user" | "assistant"; text: string; historyImage?: boolean}[]; truncated?: boolean }
 
 // "ask" y "read" son los niveles del servidor; el resto son los modos propios del agente (por ejemplo Claude).
 export interface ComandoChat { trigger?: string; name: string; kind: "skill" | "command"; stack: boolean; description?: string; hint?: string }
