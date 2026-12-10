@@ -3,7 +3,7 @@ import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { EstadoDecision, PermisoPendiente, type DecisionCambio } from "../generic/chat/PermisoPendiente";
 import { HerramientaPendiente, PlanPendiente, PreguntaPendiente } from "../generic/chat/SolicitudesAgente";
-import { componentesMarkdown, ContextoMedia, ImagenMedia, transformarUrl } from "../generic/chat/markdownSeguro";
+import { componentesMarkdown, ContextoMedia, EnlaceExternoChat, ImagenMedia, transformarUrl } from "../generic/chat/markdownSeguro";
 import { useIdioma } from "../i18n/idioma";
 import { etiquetaEsfuerzo } from "./modelosCodex";
 import { SelectorModeloChat, type OpcionesModeloChat } from "./SelectorModeloChat";
@@ -408,15 +408,25 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
                 <Icono nombre="herramienta" clase={styles.herramientaIcono} />
                 {salida?.commandStatus ? t(`chat.comando.${salida.commandStatus}`) : etiqueta}
                 {salida?.exitCode !== undefined && ` · ${t("chat.comando.codigo", String(salida.exitCode))}`}
+                {salida?.failed && !salida.commandStatus && !salida.output && <span className={styles.salidaError}>{t("chat.herramientaFallo")}</span>}
               </>;
               const clase = `${styles.herramienta} ${event.parent ? styles.subagente : ""}`;
-              if (!event.detail && !salida?.output && !salida?.images?.length) return <p key={event.sequence} className={clase}>{linea}</p>;
+              if (!event.detail && !salida?.output && !salida?.images?.length && !salida?.webSearch) return <p key={event.sequence} className={clase}>{linea}</p>;
               return <details key={event.sequence} className={`${clase} ${styles.herramientaDetalle}`}>
                 <summary>{linea}</summary>
                 {event.detail && <pre className={styles.salida} aria-label={t("chat.herramientaComando")}>{event.detail}</pre>}
                 {salida?.output && <pre className={`${styles.salida} ${salida.failed ? styles.salidaError : ""}`} aria-label={t("chat.herramientaSalida")}>
                   {salida.output}{salida.truncated ? `\n${t("chat.herramientaRecortada")}` : ""}
                 </pre>}
+                {salida?.webSearch && (salida.webSearch.sources?.length
+                  ? <ul className={styles.fuentesWeb} aria-label={t("chat.fuentesWeb")}>
+                    {salida.webSearch.sources.map(({url, host, title}, index) => <li key={index}>
+                      {url ? <EnlaceExternoChat href={url}>{title || host}</EnlaceExternoChat> : <span>{title || host}</span>}
+                      {title && <span>{host}</span>}
+                      {!url && <span>{t("chat.direccionFuenteOmitida")}</span>}
+                    </li>)}
+                  </ul>
+                  : <p className={styles.fuentesWeb}>{t("chat.sinFuentesWeb")}</p>)}
                 {salida?.images?.map((imagen, n) => <ImagenMedia key={imagen.id} id={imagen.id} projectId={projectId} chatId={id}
                   alt={t("chat.herramientaImagen", String(n + 1))} />)}
               </details>;

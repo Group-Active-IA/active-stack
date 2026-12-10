@@ -101,6 +101,10 @@ Reglas de feeling, aplicables a todo módulo:
 
 Cambios de tokens aplicados: `--as-size-touch` 44→28 px, `--as-size-control-compact` 36→24 px, el espaciado actual ya es múltiplo de 4 y se conserva, borde de control tenue. Se sube a `Revision: 4` y se renuevan las referencias del catálogo.
 
+### Fuentes de búsqueda de Codex
+
+Se tomó como referencia el ciclo de búsqueda del App Server y sus acciones de abrir y buscar dentro de una página. Se reprodujo el flujo en una instancia del App Server instalada, con una respuesta sintética y Chrome. La tarjeta conserva la atribución del dominio y la apertura explícita de la fuente, incluso si el host omite las fuentes en otras búsquedas del turno. [Referencia de búsqueda de OpenAI](https://developers.openai.com/api/docs/guides/tools-web-search) · [Verificación de GUI-40](../../openspec/changes/gui-codex-navegador/verification.md)
+
 ## 9. Pendientes (TBD)
 
 1. **Fuente de los arneses de sesión.** Hoy no existe un registro de qué skill o arnés se ejecutó dentro de una sesión. Sin eso, los módulos de ámbito sesión no pueden mostrar datos reales. Hay que decidir de dónde sale (TBD).

@@ -185,6 +185,8 @@ type notification struct {
 		EnvironmentID string
 		Path          string
 		Status        string
+		SearchAction  json.RawMessage   `json:"action"`
+		SearchResults []json.RawMessage `json:"results"`
 		ExitCode      *int32
 	}
 	GrantRoot  *string
@@ -258,7 +260,11 @@ func (c *conversation) handleNotification(method string, n notification) {
 			c.observeMCPTool(n)
 		}
 		if tool, target, ok := toolUsed(n); ok {
-			c.emit(drivers.Event{Type: "tool.used", ID: commandEventID(n), Text: tool, Reason: target})
+			id := commandEventID(n)
+			if id == "" {
+				id = webToolID(n)
+			}
+			c.emit(drivers.Event{Type: "tool.used", ID: id, Text: tool, Reason: target})
 		}
 		if n.Item.Type != "fileChange" || n.Item.ID == "" || len(c.changes) >= 64 || len(c.seen) >= 64 {
 			return
@@ -285,6 +291,7 @@ func (c *conversation) handleNotification(method string, n notification) {
 		if event, ok := commandResult(n); ok {
 			c.emit(event)
 		}
+		c.publishWebToolResult(n)
 		delete(c.changes, key)
 		if c.pending != nil && c.pending.key == key {
 			c.invalidate("closed")
