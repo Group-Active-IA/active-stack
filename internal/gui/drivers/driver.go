@@ -178,9 +178,19 @@ var MediaTypes = map[string]bool{"image/png": true, "image/jpeg": true, "image/g
 
 // Job is one background command or subagent. Kind is "command", "agent" or "other".
 type Job struct {
-	ID          string `json:"id"`
-	Kind        string `json:"kind"`
-	Description string `json:"description,omitempty"`
+	ID          string       `json:"id"`
+	Kind        string       `json:"kind"`
+	Description string       `json:"description,omitempty"`
+	Subagent    *SubagentJob `json:"subagent,omitempty"`
+}
+
+// SubagentJob is an observed attempt in the scope of the parent chat.
+type SubagentJob struct {
+	Attempt    int      `json:"attempt"`
+	Name       string   `json:"name,omitempty"`
+	Status     string   `json:"status"`
+	Transcript []string `json:"transcript,omitempty"`
+	Openable   bool     `json:"openable,omitempty"`
 }
 
 // Todo is one line of the agent's task list. Status is pending, in_progress or completed.

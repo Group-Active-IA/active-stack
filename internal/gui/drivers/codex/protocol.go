@@ -15,10 +15,11 @@ type itemKey struct{ thread, turn, item string }
 // turnState identifies one submission, including the time before Codex
 // announces its ID. Its fields are protected by the conversation mutex.
 type turnState struct {
-	id           string
-	ready        chan struct{}
-	done         chan struct{}
-	interrupting bool
+	id              string
+	ready           chan struct{}
+	done            chan struct{}
+	interrupting    bool
+	subagentsClosed bool
 }
 
 func newTurn() *turnState {
@@ -194,6 +195,7 @@ type notification struct {
 		Server  string
 		Tool    string
 		Path    string
+		collaborationItem
 	}
 	GrantRoot  *string
 	TokenUsage struct {
@@ -227,7 +229,14 @@ func (c *conversation) receive(msg rpcMessage) {
 		return
 	}
 	turn := c.turn
-	if json.Unmarshal(msg.Params, &n) != nil || turn == nil || n.ThreadID != c.thread {
+	if json.Unmarshal(msg.Params, &n) != nil {
+		return
+	}
+	if n.ThreadID != c.thread {
+		c.receiveChild(msg.Method, n)
+		return
+	}
+	if turn == nil {
 		return
 	}
 	switch msg.Method {
@@ -241,8 +250,10 @@ func (c *conversation) receive(msg rpcMessage) {
 			case "completed":
 				c.emit(drivers.Event{Type: "turn.completed"})
 			case "interrupted":
+				c.endSubagents(turn, "cancelled")
 				c.emit(drivers.Event{Type: "turn.cancelled"})
 			default:
+				c.endSubagents(turn, "failed")
 				c.emit(drivers.Event{Type: "turn.failed"})
 			}
 			close(turn.done)
@@ -256,6 +267,9 @@ func (c *conversation) receive(msg rpcMessage) {
 
 func (c *conversation) handleNotification(method string, n notification) {
 	key := itemKey{n.ThreadID, n.TurnID, n.Item.ID}
+	if n.Item.Type == "collabAgentToolCall" && (method == "item/started" || method == "item/completed") {
+		c.receiveCollaboration(n)
+	}
 	switch method {
 	case "item/started":
 		if tool, target, ok := toolUsed(n); ok {

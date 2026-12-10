@@ -24,7 +24,7 @@ func New(binary string) Driver { return Driver{binary} }
 func (Driver) Agent() model.Agent { return model.AgentCodex }
 
 func (Driver) Capabilities() drivers.Capabilities {
-	return drivers.Capabilities{Chat: true, Approvals: true, Diff: true, Usage: true, Quota: true, Effort: true, AuthProvider: "ChatGPT", PermissionModes: PermissionModes()}
+	return drivers.Capabilities{Chat: true, Approvals: true, Diff: true, Usage: true, Quota: true, Effort: true, Subagents: true, AuthProvider: "ChatGPT", PermissionModes: PermissionModes()}
 }
 
 func (d Driver) Start(ctx context.Context, spec drivers.SessionSpec) (drivers.Session, error) {
@@ -131,6 +131,7 @@ type conversation struct {
 	seen      map[itemKey]bool
 	pending   *permission
 	question  *question
+	subagents subagentTracker
 	// skills maps each enabled skill to the file Codex reported for it.
 	skills      map[string]string
 	skillsReady chan struct{}
@@ -417,6 +418,7 @@ func (c *conversation) readFrom(input io.ReadCloser) {
 	c.closing = true
 	c.clearPermission()
 	c.clearQuestion()
+	c.endSubagents(nil, "unavailable")
 	if c.ctx.Err() == nil {
 		c.emit(drivers.Event{Type: "turn.failed"})
 		c.emit(drivers.Event{Type: "session.failed", Text: "process_exited_or_unreadable"})
