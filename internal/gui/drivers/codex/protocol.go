@@ -12,6 +12,26 @@ import (
 
 type itemKey struct{ thread, turn, item string }
 
+// turnState identifies one submission, including the time before Codex
+// announces its ID. Its fields are protected by the conversation mutex.
+type turnState struct {
+	id           string
+	ready        chan struct{}
+	done         chan struct{}
+	interrupting bool
+}
+
+func newTurn() *turnState {
+	return &turnState{ready: make(chan struct{}), done: make(chan struct{})}
+}
+
+func (t *turnState) identify(id string) {
+	if t.id == "" && id != "" {
+		t.id = id
+		close(t.ready)
+	}
+}
+
 type permission struct {
 	id      string
 	rpcID   json.RawMessage
@@ -38,12 +58,12 @@ func (c *conversation) Send(ctx context.Context, msg drivers.Message) error {
 		c.mu.Unlock()
 		return drivers.ErrClosed
 	}
-	if c.active {
+	if c.turn != nil {
 		c.mu.Unlock()
 		return drivers.ErrPending
 	}
-	c.active = true
-	c.turn = ""
+	turn := newTurn()
+	c.turn = turn
 	clear(c.changes)
 	clear(c.seen)
 	thread := c.thread
@@ -83,6 +103,11 @@ func (c *conversation) Send(ctx context.Context, msg drivers.Message) error {
 		c.stop()
 		return drivers.ErrUnavailable
 	}
+	c.mu.Lock()
+	if c.turn == turn {
+		turn.identify(started.Turn.ID)
+	}
+	c.mu.Unlock()
 	return nil
 }
 
@@ -137,7 +162,7 @@ func (c *conversation) resolve(decision drivers.Decision) error {
 }
 
 func (c *conversation) invalidate(reason string) {
-	if q := c.question; q != nil && reason == "turnEnded" {
+	if q := c.question; q != nil && (reason == "turnEnded" || reason == "interrupted") {
 		_ = c.reply(nil)
 		c.emit(drivers.Event{Type: "approval.resolved", RequestID: q.id, Decision: drivers.Deny, Reason: reason})
 	}
@@ -201,17 +226,17 @@ func (c *conversation) receive(msg rpcMessage) {
 		c.handleRequest(msg, n)
 		return
 	}
-	if json.Unmarshal(msg.Params, &n) != nil || !c.active || n.ThreadID != c.thread {
+	turn := c.turn
+	if json.Unmarshal(msg.Params, &n) != nil || turn == nil || n.ThreadID != c.thread {
 		return
 	}
-	if msg.Method == "turn/started" && c.turn == "" {
-		c.turn = n.Turn.ID
-	}
 	switch msg.Method {
+	case "turn/started":
+		turn.identify(n.Turn.ID)
 	case "turn/completed":
-		if c.turn != "" && n.Turn.ID == c.turn {
+		if turn.id != "" && n.Turn.ID == turn.id {
 			c.invalidate("turnEnded")
-			c.active = false
+			c.turn = nil
 			switch n.Turn.Status {
 			case "completed":
 				c.emit(drivers.Event{Type: "turn.completed"})
@@ -220,9 +245,10 @@ func (c *conversation) receive(msg rpcMessage) {
 			default:
 				c.emit(drivers.Event{Type: "turn.failed"})
 			}
+			close(turn.done)
 		}
 	default:
-		if c.turn != "" && n.TurnID == c.turn {
+		if turn.id != "" && n.TurnID == turn.id {
 			c.handleNotification(msg.Method, n)
 		}
 	}
@@ -291,8 +317,8 @@ func (c *conversation) handleRequest(msg rpcMessage, n notification) {
 			return
 		}
 		change, ok := c.changes[key]
-		if n.GrantRoot != nil || c.pending != nil || !c.active || n.ThreadID != c.thread ||
-			n.TurnID != c.turn || c.turn == "" || !ok || c.seen[key] || len(c.seen) >= 64 {
+		if n.GrantRoot != nil || c.pending != nil || c.turn == nil || c.turn.interrupting || n.ThreadID != c.thread ||
+			n.TurnID != c.turn.id || c.turn.id == "" || !ok || c.seen[key] || len(c.seen) >= 64 {
 			_ = c.respond(msg.ID, "decline")
 			return
 		}

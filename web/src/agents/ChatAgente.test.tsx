@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { ProveedorIdioma } from "../i18n/idioma";
 import { cambiarModo } from "../shell/modo";
 import { ChatAgente } from "./ChatAgente";
+import type { EventoChat, SolicitudPendiente } from "./chatApi";
 
 afterEach(() => {
   cleanup();
@@ -188,6 +189,80 @@ it("guarda en una cola lo que se escribe mientras el agente trabaja y lo envía 
   await vi.waitFor(() => expect(fetcher.mock.calls.some(([route]) => route.endsWith("/send"))).toBe(true), {timeout: 5000});
   const [, request] = fetcher.mock.calls.find(([route]) => route.endsWith("/send"))!;
   expect(JSON.parse(String(request?.body)).text).toBe("Después de esto");
+});
+
+it.each([false, true])("al interrumpir, conserva el orden de los seguimientos (primer POST rechazado: %s)", async (rechazarEnvio) => {
+  const events: EventoChat[] = [{sequence: 1, type: "turn.started"}];
+  let busy = true;
+  let pending: SolicitudPendiente | undefined = {
+    id: "review", operation: "edit", path: "work.md", before: "Antes", after: "Después", tool: "apply_patch",
+    expiresAt: new Date(Date.now() + 60_000).toISOString(),
+  };
+  const enviados: {id: string; text: string}[] = [];
+  const onStop = vi.fn();
+  const fetcher = vi.fn(async (route: string, init?: RequestInit) => {
+    if (route.endsWith("/interrupt")) return new Response(null, {status: 204});
+    if (route.endsWith("/send")) {
+      const {id, text} = JSON.parse(String(init?.body));
+      enviados.push({id, text});
+      if (rechazarEnvio && enviados.length === 1) return new Response(null, {status: 503});
+      return new Response(null, {status: 204});
+    }
+    const after = Number(new URL(route, "http://localhost").searchParams.get("after"));
+    return Response.json({events: events.filter(event => event.sequence > after), running: true, dropped: false, busy, pending});
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+    perfil={{chat: true, approvals: true, diff: true}}
+    sesion={{kind: "chat", id: "chat", projectId: "project", agent: "codex", agentName: "Codex",
+      directory: "/project", running: true}}
+    onSendInitial={() => {}} onStop={onStop} /></ProveedorIdioma>);
+
+  const caja = await screen.findByRole("textbox", {name: "Mensaje"});
+  expect(screen.getByLabelText("Cambios solicitados").textContent).toContain("- Antes\n+ Después");
+  for (const text of ["Primero", "Segundo"]) {
+    fireEvent.change(caja, {target: {value: text}});
+    fireEvent.keyDown(caja, {key: "Enter"});
+  }
+  fireEvent.change(caja, {target: {value: "Borrador sin enviar"}});
+  fireEvent.click(screen.getByRole("button", {name: "Interrumpir"}));
+  expect(fetcher.mock.calls.filter(([route]) => route.endsWith("/interrupt"))).toHaveLength(1);
+  expect(screen.getByLabelText("Cambios solicitados")).toBeDefined();
+  expect(enviados).toEqual([]);
+
+  events.push({sequence: 2, type: "turn.cancelled"});
+  busy = false;
+  pending = undefined;
+  const primero = {id: "chat", text: "Primero"};
+  const intentos = [primero];
+  await vi.waitFor(() => expect(enviados).toEqual(intentos));
+  if (rechazarEnvio) {
+    const reintentar = await screen.findByRole("button", {name: "Reintentar envío"});
+    const cola = screen.getByRole("list", {name: "Mensajes en espera"});
+    expect(within(cola).getAllByRole("listitem").map(item => item.querySelector("span")?.textContent)).toEqual(["Primero", "Segundo"]);
+    expect((caja as HTMLTextAreaElement).value).toBe("Borrador sin enviar");
+    expect(enviados).toEqual(intentos);
+    fireEvent.click(reintentar);
+    intentos.push(primero);
+    await vi.waitFor(() => expect(enviados).toEqual(intentos));
+  }
+  expect(within(screen.getByRole("list", {name: "Mensajes en espera"})).getByText("Segundo")).toBeDefined();
+
+  events.push({sequence: 3, type: "turn.started"});
+  busy = true;
+  await screen.findByRole("button", {name: "Interrumpir"}, {timeout: 3000});
+  expect(enviados).toEqual(intentos);
+  expect(screen.queryByLabelText("Cambios solicitados")).toBeNull();
+
+  events.push({sequence: 4, type: "turn.completed"});
+  busy = false;
+  await vi.waitFor(() => expect(enviados).toEqual([
+    ...intentos,
+    {id: "chat", text: "Segundo"},
+  ]));
+  expect((caja as HTMLTextAreaElement).value).toBe("Borrador sin enviar");
+  expect(onStop).not.toHaveBeenCalled();
+  expect(fetcher.mock.calls.some(([route]) => route.endsWith("/decision"))).toBe(false);
 });
 
 it("al escribir «/» muestra solo los comandos del agente, con los de Active Stack aparte", async () => {

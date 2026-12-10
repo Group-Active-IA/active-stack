@@ -12,9 +12,11 @@ func parityFixture() *conversation {
 	ctx, cancel := context.WithCancel(context.Background())
 	ready := make(chan struct{})
 	close(ready)
+	turn := newTurn()
+	turn.identify("u")
 	return &conversation{
 		ctx: ctx, stop: cancel, events: make(chan drivers.Event, 16), send: make(chan any, 16),
-		thread: "t", turn: "u", active: true, skillsReady: ready,
+		thread: "t", turn: turn, skillsReady: ready,
 		skills: map[string]string{"sdd-apply": "/skills/sdd-apply/SKILL.md"},
 	}
 }
@@ -79,6 +81,16 @@ func TestSecretQuestionsAreRefused(t *testing.T) {
 		t.Fatal("the person was asked for a secret")
 	}
 	<-c.send
+}
+
+func TestQuestionsFromAnEarlierTurnAreRefused(t *testing.T) {
+	c := parityFixture()
+	defer c.stop()
+	receiveJSON(t, c, `{"id":7,"method":"item/tool/requestUserInput","params":{"threadId":"t","turnId":"earlier","questions":[{"id":"q","question":"Which one?"}]}}`)
+	reply := nextWireMessage(t, c)
+	if string(reply.ID) != "7" || len(reply.Error) == 0 || len(c.events) != 0 || c.question != nil {
+		t.Fatalf("stale question reached the current turn: response=%+v", reply)
+	}
 }
 
 func TestToolUsedHidesFreeText(t *testing.T) {
