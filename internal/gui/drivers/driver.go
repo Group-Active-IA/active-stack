@@ -153,6 +153,9 @@ type Event struct {
 	Output    string `json:"output,omitempty"`
 	Truncated bool   `json:"truncated,omitempty"`
 	Failed    bool   `json:"failed,omitempty"`
+	// CommandStatus and ExitCode report a terminal shell result when known.
+	CommandStatus string `json:"commandStatus,omitempty"`
+	ExitCode      *int32 `json:"exitCode,omitempty"`
 	// Parent is the id of the tool call (a subagent) that produced this event,
 	// when the agent reports it.
 	Parent string `json:"parent,omitempty"`
