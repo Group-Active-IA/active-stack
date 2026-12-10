@@ -2,6 +2,9 @@ package claude
 
 import (
 	"encoding/json"
+	"errors"
+	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -10,47 +13,32 @@ import (
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
 )
 
-// destructiveWord marks an argument that makes a command hard to undo; a rule
-// for such a command matches that exact command only.
-var destructiveWord = map[string]bool{
-	"--force": true, "-f": true, "--force-with-lease": true, "--hard": true, "-D": true, "--delete": true,
-	"-rf": true, "-fr": true, "-r": true, "--recursive": true, "--no-verify": true, "--prune": true, "-x": true, "--amend": true,
-}
+// readOnlyGit are the git subcommands whose arguments cannot change anything.
+// log, diff and show are not here: --output writes a file.
+var readOnlyGit = map[string]bool{"status": true, "blame": true, "rev-parse": true, "ls-files": true}
 
-// destructiveSub are subcommands that rewrite or publish work, exact only.
-var destructiveSub = map[string]bool{
-	"push": true, "reset": true, "clean": true, "rebase": true, "checkout": true, "restore": true, "rm": true,
-	"publish": true, "delete": true, "uninstall": true, "remove": true, "prune": true, "apply": true, "install": true,
-}
-
-// bashRule is the narrowest rule that still saves the person a prompt: the
-// command and its subcommand ("git status:*"), never the whole program. A
-// command with shell syntax, a risky program, a destructive flag or subcommand,
-// or no plain subcommand matches itself exactly.
+// bashRule is the rule saved for an allowed command. Only a read-only git
+// subcommand or one package script covers other arguments; everything else
+// matches that exact command.
 func bashRule(command string) string {
 	if strings.ContainsAny(command, ";&|`$<>()\\\"'*?") {
 		return command
 	}
 	words := strings.Fields(command)
-	if len(words) < 2 || riskyPrefix[words[0]] || strings.HasPrefix(words[1], "-") || destructiveSub[words[1]] {
+	if len(words) < 2 {
 		return command
 	}
-	for _, w := range words[1:] {
-		if destructiveWord[w] {
-			return command
-		}
-	}
-	prefix := words[:2]
 	switch words[0] {
+	case "git":
+		if readOnlyGit[words[1]] {
+			return "git " + words[1] + ":*"
+		}
 	case "npm", "pnpm", "yarn", "bun":
-		if words[1] == "run" || words[1] == "exec" {
-			if len(words) < 3 || strings.HasPrefix(words[2], "-") {
-				return command
-			}
-			prefix = words[:3]
+		if words[1] == "run" && len(words) > 2 && !strings.HasPrefix(words[2], "-") {
+			return strings.Join(words[:3], " ") + ":*"
 		}
 	}
-	return strings.Join(prefix, " ") + ":*"
+	return command
 }
 
 // ruleText shows a saved rule the way Claude Code writes it: Tool(content).
@@ -104,7 +92,7 @@ var plansDirFunc = func() string {
 // planFileWrite says whether this is plan mode writing its own plan: a Write or
 // Edit of a markdown file inside the person's ~/.claude/plans, reached without
 // "..", links or protected names. It needs no card; anything else keeps the
-// normal review.
+// normal review. The path is remembered for ExitPlanMode.
 func (s *conversation) planFileWrite(e wireEvent) bool {
 	if e.Request.Subtype != "can_use_tool" || (e.Request.Tool != "Write" && e.Request.Tool != "Edit") {
 		return false
@@ -112,17 +100,56 @@ func (s *conversation) planFileWrite(e wireEvent) bool {
 	s.configMu.Lock()
 	mode := s.mode
 	s.configMu.Unlock()
-	root := plansDirFunc()
-	if mode != "plan" || root == "" {
-		return false
-	}
 	var input struct {
 		Path string `json:"file_path"`
 	}
-	if json.Unmarshal(e.Request.Input, &input) != nil || !filepath.IsAbs(input.Path) ||
-		slices.Contains(strings.FieldsFunc(input.Path, func(r rune) bool { return r == '/' || r == '\\' }), "..") ||
-		!strings.EqualFold(filepath.Ext(input.Path), ".md") {
+	if mode != "plan" || json.Unmarshal(e.Request.Input, &input) != nil || !isPlanFile(input.Path) {
 		return false
 	}
-	return unprotectedProjectFile(root, input.Path)
+	s.planFile = input.Path
+	return true
+}
+
+func isPlanFile(path string) bool {
+	root := plansDirFunc()
+	if root == "" || !filepath.IsAbs(path) ||
+		slices.Contains(strings.FieldsFunc(path, func(r rune) bool { return r == '/' || r == '\\' }), "..") ||
+		!strings.EqualFold(filepath.Ext(path), ".md") {
+		return false
+	}
+	if _, err := os.Lstat(root); errors.Is(err, fs.ErrNotExist) {
+		// Claude Code creates the folder with the first plan: check from ~/.claude.
+		rel, err := filepath.Rel(root, path)
+		return err == nil && filepath.IsLocal(rel) && unprotectedProjectFile(filepath.Dir(root), path)
+	}
+	return unprotectedProjectFile(root, path)
+}
+
+// withPlan gives ExitPlanMode the text to show: Claude Code keeps the plan in
+// the file it wrote and may send none in the request. The person's answer still
+// carries the original input.
+func (s *conversation) withPlan(e wireEvent) wireEvent {
+	if e.Request.Tool != "ExitPlanMode" || s.planFile == "" || !isPlanFile(s.planFile) {
+		return e
+	}
+	var input struct {
+		Plan string `json:"plan"`
+	}
+	if json.Unmarshal(e.Request.Input, &input) == nil && strings.TrimSpace(input.Plan) != "" {
+		return e
+	}
+	file, err := os.Open(s.planFile)
+	if err != nil {
+		return e
+	}
+	defer file.Close()
+	// One byte over the limit, so a longer plan is marked as cut.
+	text, err := io.ReadAll(io.LimitReader(file, maxPlanText+1))
+	if err != nil {
+		return e
+	}
+	if data, err := json.Marshal(map[string]string{"plan": strings.ToValidUTF8(string(text), "")}); err == nil {
+		e.Request.Input = data
+	}
+	return e
 }

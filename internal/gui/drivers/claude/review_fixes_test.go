@@ -21,8 +21,8 @@ func TestAssistantEventAfterTheTurnDoesNotEndTheChat(t *testing.T) {
 	if !p.decode(s, e) {
 		t.Fatal("a late assistant message closed the chat")
 	}
-	if got := <-s.events; got.Type != "assistant.completed" {
-		t.Fatalf("event = %+v", got)
+	if got := strings.Join(eventTypes(s), " "); got != "turn.started assistant.completed" {
+		t.Fatalf("events = %s", got)
 	}
 }
 
@@ -117,6 +117,12 @@ func TestAlwaysRuleIsNarrowAndShownOnTheCard(t *testing.T) {
 		"ls":                      "Bash(ls)",
 		"npm run build":           "Bash(npm run build:*)",
 		"git -C x status":         "Bash(git -C x status)",
+		"git branch prueba174":    "Bash(git branch prueba174)",
+		"git stash list":          "Bash(git stash list)",
+		"git diff --output=f":     "Bash(git diff --output=f)",
+		"gh pr view 1":            "Bash(gh pr view 1)",
+		"go run ./cmd":            "Bash(go run ./cmd)",
+		"/bin/sh x.sh":            "Bash(/bin/sh x.sh)",
 	} {
 		if got := rule(cmd); got != want {
 			t.Errorf("%q -> %q, want %q", cmd, got, want)

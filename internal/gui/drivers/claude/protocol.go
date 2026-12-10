@@ -229,7 +229,7 @@ func blockID(message string, ordinal int) string {
 // stream reads the partial-message events: only text deltas are used, as
 // snapshots of the block so far. Anything else is ignored, never rejected.
 func (p *protocolState) stream(s *conversation, e wireEvent) bool {
-	if !p.turn || e.ParentToolUseID != "" {
+	if e.ParentToolUseID != "" {
 		return true
 	}
 	var payload struct {
@@ -244,6 +244,13 @@ func (p *protocolState) stream(s *conversation, e wireEvent) bool {
 		} `json:"delta"`
 	}
 	if json.Unmarshal(e.StreamEvent, &payload) != nil {
+		return true
+	}
+	// A turn the agent begins by itself starts here, with the message id.
+	if payload.Type == "message_start" && !p.openTurn(s) {
+		return false
+	}
+	if !p.turn {
 		return true
 	}
 	switch payload.Type {
@@ -320,13 +327,6 @@ func controlResponse(id string, decision drivers.Decision, input json.RawMessage
 
 // riskyPrefix are commands whose first word does not bound what they run; for
 // them a remembered rule matches the exact command only.
-var riskyPrefix = map[string]bool{
-	"sudo": true, "su": true, "sh": true, "bash": true, "zsh": true, "fish": true, "cmd": true, "powershell": true,
-	"pwsh": true, "eval": true, "exec": true, "env": true, "xargs": true, "ssh": true, "curl": true, "wget": true,
-	"python": true, "python3": true, "node": true, "npx": true, "perl": true, "ruby": true, "rm": true, "dd": true,
-	"find": true, "nohup": true, "time": true, "watch": true,
-}
-
 // rememberedRule is the permission rule stored for a call the person allowed
 // "for the session" or "always". Fixed deny rules stay in force: the CLI gives
 // deny rules precedence over allow rules.
@@ -454,6 +454,24 @@ func (p *protocolState) expire(s *conversation) {
 	}
 }
 
+// openTurn starts a turn the agent began by itself, if none is open.
+func (p *protocolState) openTurn(s *conversation) bool {
+	if p.turn {
+		return true
+	}
+	p.turn = true
+	return s.emit(drivers.Event{Type: "turn.started"})
+}
+
+// denyAll refuses every request still waiting for the person.
+func (p *protocolState) denyAll(s *conversation) {
+	for _, a := range slices.Clone(append([]*approval{p.pending}, p.waiting...)) {
+		if a != nil {
+			_ = p.resolve(s, a, drivers.Deny)
+		}
+	}
+}
+
 // interrupt asks the CLI to stop the current turn and keeps the session. Every
 // request still waiting for the person is denied, because the turn that asked
 // for it is over.
@@ -461,11 +479,7 @@ func (p *protocolState) interrupt(s *conversation) error {
 	if !p.turn {
 		return nil
 	}
-	for _, a := range slices.Clone(append([]*approval{p.pending}, p.waiting...)) {
-		if a != nil {
-			_ = p.resolve(s, a, drivers.Deny)
-		}
-	}
+	p.denyAll(s)
 	p.interrupts++
 	id := "interrupt-" + strconv.Itoa(p.interrupts)
 	if err := s.enqueue(map[string]any{"type": "control_request", "request_id": id, "request": map[string]any{"subtype": "interrupt"}}); err != nil {
@@ -547,8 +561,11 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 		// A line the reader could not use. The session keeps running.
 		return s.emit(drivers.Event{Type: "protocol.warning", Text: e.Subtype})
 	case "assistant":
-		// Also valid after the result: a background subagent or task notification
-		// can speak once the turn has ended. It is shown like any other message.
+		// The agent can speak after the result, when a background task finishes:
+		// that is a turn of its own and ends with its own result.
+		if e.ParentToolUseID == "" && !p.openTurn(s) {
+			return false
+		}
 		if u := e.Message.Usage; u != nil && e.ParentToolUseID == "" {
 			p.lastContext = u.Input + u.CacheRead + u.CacheWrite + u.Output
 		}
@@ -622,9 +639,10 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 		}
 		s.answered(e)
 	case "result":
-		if !p.turn || p.pending != nil {
-			return false
-		}
+		// A request can still be waiting, from a background task: its turn is over,
+		// so it is refused and the chat goes on.
+		p.denyAll(s)
+		inTurn := p.turn
 		interrupted := !p.interruptAt.IsZero()
 		p.turn, p.interruptAt = false, time.Time{}
 		if e.Usage != nil {
@@ -636,6 +654,9 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 		}
 		if e.CostUSD != nil && *e.CostUSD >= 0 {
 			s.emit(drivers.Event{Type: "cost.reported", CostUSD: e.CostUSD})
+		}
+		if !inTurn {
+			return true
 		}
 		if interrupted {
 			return s.emit(drivers.Event{Type: "turn.cancelled"})
@@ -649,7 +670,11 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 }
 
 func (p *protocolState) permission(s *conversation, e wireEvent) bool {
-	if !s.edit || !p.turn || e.RequestID == "" || len(e.RequestID) > 128 {
+	if !s.edit || e.RequestID == "" || len(e.RequestID) > 128 {
+		return false
+	}
+	// A background task can ask after the turn ended.
+	if e.Request.Subtype == "can_use_tool" && !p.openTurn(s) {
 		return false
 	}
 	// Answered before the prompt limit: an automatic mode can edit many times.
@@ -666,7 +691,7 @@ func (p *protocolState) permission(s *conversation, e wireEvent) bool {
 	if s.planFileWrite(e) {
 		return s.enqueue(controlResponse(e.RequestID, drivers.Allow, e.Request.Input, nil)) == nil
 	}
-	request, ok := reviewableApproval(s.directory, e)
+	request, ok := reviewableApproval(s.directory, s.withPlan(e))
 	if !ok {
 		return s.denyUnreviewable(e)
 	}

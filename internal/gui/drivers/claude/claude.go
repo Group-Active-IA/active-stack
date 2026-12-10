@@ -252,6 +252,8 @@ type conversation struct {
 	approvalTTL time.Duration
 	// hooks: the project's local settings are loaded, so a rule saved there applies.
 	hooks bool
+	// planFile is the plan plan mode wrote last; only the protocol loop uses it.
+	planFile string
 
 	// configMu guards what the chat currently uses and the pending
 	// confirmations of live changes; the CLI answers them on its output.
