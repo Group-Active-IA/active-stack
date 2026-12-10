@@ -1,0 +1,19 @@
+## Why
+
+La interfaz necesita preparar, revisar y supervisar tareas recurrentes de un proyecto. Cada ejecución debe responder a una autorización vigente y quedar asociada a una ocurrencia de calendario.
+
+## What Changes
+
+- Proponer una ficha de tarea con proyecto, prompt, entorno, zona horaria, frecuencia y próxima ocurrencia.
+- Diseñar una ejecución local de alcance acotado y un historial de ocurrencias persistente.
+- Definir pausa, cancelación, reinicio y concurrencia sin ejecutar turnos duplicados.
+
+## Capabilities
+
+### New Capabilities
+
+- `gui-tareas-programadas`: programación y seguimiento de ejecuciones acotadas a un proyecto de Active Stack.
+
+## Impact
+
+Gestor de sesiones, almacenamiento propio de la aplicación y pantalla del proyecto. La ejecución sin supervisión depende de GUI-29 y de un perfil confinable aprobado en GUI-36. La PR #164 queda fuera de este diseño.
