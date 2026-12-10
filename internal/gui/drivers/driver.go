@@ -71,6 +71,8 @@ type Capabilities struct {
 	AuthProvider    string   `json:"authProvider,omitempty"`
 	// Attachments are the media types the agent can receive with a message.
 	Attachments []string `json:"attachments,omitempty"`
+	// PDFText allows the composer to extract selectable PDF text before sending.
+	PDFText bool `json:"pdfText,omitempty"`
 }
 
 type SessionSpec struct {
