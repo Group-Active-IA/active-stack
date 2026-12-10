@@ -24,7 +24,7 @@ func New(binary string) Driver { return Driver{binary} }
 func (Driver) Agent() model.Agent { return model.AgentCodex }
 
 func (Driver) Capabilities() drivers.Capabilities {
-	return drivers.Capabilities{Chat: true, Approvals: true, Diff: true, Usage: true, Quota: true, Effort: true, AuthProvider: "ChatGPT", PermissionModes: PermissionModes()}
+	return drivers.Capabilities{Chat: true, Approvals: true, Diff: true, Usage: true, Quota: true, Effort: true, Resume: true, AuthProvider: "ChatGPT", PermissionModes: PermissionModes()}
 }
 
 func (d Driver) Start(ctx context.Context, spec drivers.SessionSpec) (drivers.Session, error) {
@@ -35,14 +35,27 @@ func (d Driver) StartWithSelection(ctx context.Context, spec drivers.SessionSpec
 	if !selection.Valid() {
 		return nil, drivers.ErrInvalid
 	}
-	session, err := d.connect(ctx, spec.Directory, &selection)
+	if spec.SessionID != "" && !savedThreadIDPattern.MatchString(spec.SessionID) {
+		return nil, drivers.ErrSavedThreadNotFound
+	}
+	if (spec.Persist || spec.SessionID != "") && spec.ProjectID == "" {
+		return nil, drivers.ErrInvalid
+	}
+	session, err := d.connect(ctx, spec.Directory, spec.SessionID != "")
 	if err != nil {
 		return nil, err
 	}
+	startup, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	if err := session.startThread(startup, spec, selection); err != nil {
+		_ = session.Close()
+		return nil, err
+	}
+	go session.loadSkills()
 	return session, nil
 }
 
-func (d Driver) connect(ctx context.Context, directory string, selection *drivers.ModelSelection) (*conversation, error) {
+func (d Driver) connect(ctx context.Context, directory string, requireCanonical bool) (*conversation, error) {
 	path, err := exec.LookPath(d.binary)
 	if err != nil {
 		return nil, drivers.ErrExecutableNotFound
@@ -50,6 +63,9 @@ func (d Driver) connect(ctx context.Context, directory string, selection *driver
 	dir, err := filepath.EvalSymlinks(directory)
 	if err != nil || !filepath.IsAbs(dir) {
 		return nil, drivers.ErrInvalid
+	}
+	if requireCanonical && dir != directory {
+		return nil, drivers.ErrSavedThreadNotFound
 	}
 	startup, finish := context.WithTimeout(ctx, 10*time.Second)
 	defer finish()
@@ -83,12 +99,9 @@ func (d Driver) connect(ctx context.Context, directory string, selection *driver
 	}
 	go client.writeTo(stdin)
 	go client.readFrom(stdout)
-	if err := client.initialize(startup, selection); err != nil {
+	if err := client.initialize(startup); err != nil {
 		_ = client.Close()
 		return nil, err
-	}
-	if selection != nil {
-		go client.loadSkills()
 	}
 	return client, nil
 }
@@ -131,6 +144,10 @@ type conversation struct {
 	seen      map[itemKey]bool
 	pending   *permission
 	question  *question
+	// These fields are set at startup, before the caller receives the session.
+	savedID     string
+	savedSource string
+	history     []drivers.Event
 	// skills maps each enabled skill to the file Codex reported for it.
 	skills      map[string]string
 	skillsReady chan struct{}
@@ -143,6 +160,15 @@ type rpcMessage struct {
 	Result json.RawMessage `json:"result"`
 	Error  json.RawMessage `json:"error"`
 }
+
+// Keep Codex's error details private. They can include local paths and text.
+type rpcFailure struct {
+	Code    int
+	Message string
+}
+
+func (*rpcFailure) Error() string { return drivers.ErrUnavailable.Error() }
+func (*rpcFailure) Unwrap() error { return drivers.ErrUnavailable }
 
 func (c *conversation) Events() <-chan drivers.Event { return c.events }
 
@@ -303,7 +329,14 @@ func (c *conversation) request(ctx context.Context, method string, params, resul
 	case <-c.ctx.Done():
 		return drivers.ErrClosed
 	case reply := <-response:
-		if len(reply.Error) != 0 || len(reply.Result) == 0 {
+		if len(reply.Error) != 0 {
+			var failure rpcFailure
+			if json.Unmarshal(reply.Error, &failure) == nil {
+				return &failure
+			}
+			return drivers.ErrUnavailable
+		}
+		if len(reply.Result) == 0 {
 			return drivers.ErrUnavailable
 		}
 		if result != nil && json.Unmarshal(reply.Result, result) != nil {
@@ -313,7 +346,7 @@ func (c *conversation) request(ctx context.Context, method string, params, resul
 	}
 }
 
-func (c *conversation) initialize(ctx context.Context, selection *drivers.ModelSelection) error {
+func (c *conversation) initialize(ctx context.Context) error {
 	// experimentalApi is what lets the app server send the person a question.
 	params := map[string]any{"clientInfo": map[string]string{"name": "active_stack", "version": "1"},
 		"capabilities": map[string]any{"experimentalApi": true}}
@@ -333,9 +366,10 @@ func (c *conversation) initialize(ctx context.Context, selection *drivers.ModelS
 	if account.Account.Type != "chatgpt" {
 		return drivers.ErrSubscription
 	}
-	if selection == nil {
-		return nil
-	}
+	return nil
+}
+
+func (c *conversation) startThread(ctx context.Context, spec drivers.SessionSpec, selection drivers.ModelSelection) error {
 	var started struct {
 		Cwd               string
 		Model             string
@@ -347,10 +381,14 @@ func (c *conversation) initialize(ctx context.Context, selection *drivers.ModelS
 			Type          string
 			NetworkAccess bool
 		}
-		Thread struct{ ID string }
+		Thread nativeSavedThread
+	}
+	persist := spec.Persist || spec.SessionID != ""
+	if persist {
+		c.savedSource = projectSavedSource(spec.ProjectID)
 	}
 	threadOptions := map[string]any{
-		"cwd": c.dir, "ephemeral": true, "approvalPolicy": "on-request", "sandbox": "read-only", "approvalsReviewer": "user",
+		"cwd": c.dir, "approvalPolicy": "on-request", "sandbox": "read-only", "approvalsReviewer": "user",
 	}
 	if selection.Model != "" {
 		threadOptions["model"] = selection.Model
@@ -358,9 +396,46 @@ func (c *conversation) initialize(ctx context.Context, selection *drivers.ModelS
 	if selection.Effort != "" {
 		threadOptions["config"] = map[string]string{"model_reasoning_effort": selection.Effort}
 	}
-	if err := c.request(ctx, "thread/start", threadOptions, &started); err != nil ||
+	method := "thread/start"
+	if spec.SessionID != "" {
+		saved, err := c.Get(ctx, spec.SessionID)
+		if err != nil {
+			return err
+		}
+		if saved.Directory != c.dir || !unchangedDirectory(c.dir) {
+			return drivers.ErrSavedThreadNotFound
+		}
+		method = "thread/resume"
+		threadOptions["threadId"] = spec.SessionID
+		threadOptions["excludeTurns"] = true
+	} else {
+		threadOptions["ephemeral"] = !persist
+		if persist {
+			threadOptions["threadSource"] = c.savedSource
+		}
+	}
+	if err := c.request(ctx, method, threadOptions, &started); err != nil ||
 		started.Cwd != c.dir || started.ApprovalPolicy != "on-request" || started.ApprovalsReviewer != "user" || started.Sandbox.Type != "readOnly" ||
 		started.Sandbox.NetworkAccess || started.Thread.ID == "" {
+		return drivers.ErrSessionPolicy
+	}
+	if persist {
+		if !started.Thread.isSaved(c.savedSource) || started.Thread.Cwd != c.dir || !unchangedDirectory(c.dir) ||
+			(spec.SessionID != "" && started.Thread.ID != spec.SessionID) {
+			return drivers.ErrSessionPolicy
+		}
+		if spec.SessionID != "" {
+			history, err := c.recentHistory(ctx, started.Thread.ID)
+			if c.ctx.Err() != nil {
+				return drivers.ErrClosed
+			}
+			c.history = history
+			if err != nil {
+				c.emit(drivers.Event{Type: "protocol.warning", Text: "saved_history_incomplete"})
+			}
+		}
+		c.savedID = started.Thread.ID
+	} else if started.Thread.Ephemeral != nil && !*started.Thread.Ephemeral {
 		return drivers.ErrSessionPolicy
 	}
 	c.mu.Lock()

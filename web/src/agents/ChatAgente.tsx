@@ -439,7 +439,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
         <input ref={entrada} type="file" multiple hidden aria-label={t("adjuntos.elegir")}
           onChange={event => { if (event.target.files) void agregarArchivos(event.target.files); event.target.value = ""; }} />
         {(guardada || conHooks) && <div className={styles.insignias}>
-          {guardada && <Insignia tono="info">{t("sesiones.chatGuardado")}</Insignia>}
+          {guardada && <Insignia tono="info">{t(sesion.agent === "codex" ? "sesiones.chatGuardadoCodex" : "sesiones.chatGuardado")}</Insignia>}
           {conHooks && <Insignia tono="atencion">{t("sesiones.chatHooks")}</Insignia>}
         </div>}
         <div className={styles.fila}>

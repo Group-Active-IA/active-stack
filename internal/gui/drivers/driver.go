@@ -75,6 +75,8 @@ type Capabilities struct {
 
 type SessionSpec struct {
 	Directory string
+	// ProjectID identifies the registered GUI project for opt-in saved threads.
+	ProjectID string
 	// RulesFile is an optional file whose text is appended to the system prompt.
 	RulesFile string
 	// Persist keeps the conversation on disk (Claude: ~/.claude) so it can be

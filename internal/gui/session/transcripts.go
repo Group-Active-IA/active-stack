@@ -26,9 +26,11 @@ const (
 )
 
 type TranscriptInfo struct {
-	ID       string    `json:"id"`
-	Modified time.Time `json:"modified"`
-	Preview  string    `json:"preview,omitempty"`
+	ID        string    `json:"id"`
+	Modified  time.Time `json:"modified"`
+	Preview   string    `json:"preview,omitempty"`
+	Directory string    `json:"directory,omitempty"`
+	Branch    string    `json:"branch,omitempty"`
 }
 
 type TranscriptMessage struct {
@@ -205,8 +207,12 @@ func (m *Manager) ServeTranscripts(w http.ResponseWriter, r *http.Request) {
 		writeReply(w, nil, ErrNotFound)
 		return
 	}
+	defer root.Close()
+	if q.Get("agent") == codexAgentID {
+		m.serveCodexTranscripts(w, r, root)
+		return
+	}
 	dir := root.Name()
-	root.Close()
 	if id := q.Get("id"); id != "" {
 		transcripts, err := openTranscriptRoot(dir)
 		if err != nil {

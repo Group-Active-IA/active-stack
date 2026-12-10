@@ -159,12 +159,91 @@ const codexCatalog = {models:[
   {id:"catalog-b",name:"Modelo Beta",efforts:[{id:"medium"},{id:"high"}]},
 ]};
 const chatFrame = {id:"chat", running:true, events:[], dropped:false};
+const guardadaCodex = {
+  id: "01ab2345-6789-7abc-8def-0123456789ab", modified: "2026-12-09T10:00:00Z",
+  directory: "/worktrees/feature", branch: "feature/codex", preview: "Conversación de prueba",
+};
+const guardadasRuta = "/api/v1/chat/transcripts?projectId=project&agent=codex";
+
+function prepararGuardadoCodex(iniciar: (n: number) => Response, chatSessions: object[] = []) {
+  let arranques = 0;
+  const fetcher = vi.fn(async (route: string, _init?: RequestInit) => {
+    if (route.startsWith("/api/v1/sessions?")) return Response.json({...codexVista, chatSessions,
+      chatDrivers:{...codexVista.chatDrivers, codex:{...perfil, resume:true}},
+      workspace:{directory:"/project", branch:"main", shared:1, createAllowed:true}});
+    if (route === catalogRoute) return Response.json(codexCatalog);
+    if (route === guardadasRuta) return Response.json({transcripts:[guardadaCodex]});
+    if (route === "/api/v1/chat/start") return iniciar(++arranques);
+    if (route.includes("/events?")) return Response.json(chatFrame);
+    return new Response(null, {status:204});
+  });
+  vi.stubGlobal("fetch", fetcher);
+  return fetcher;
+}
 
 async function openCodexOptions() {
   render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
   fireEvent.click(await screen.findByRole("button", {name:"Nueva sesión"}));
   fireEvent.change(screen.getByLabelText("Interfaz de sesión"), {target:{value:"chat"}});
 }
+
+it("only persists a new Codex chat when the user opts in for that chat", async () => {
+  const fetcher = prepararGuardadoCodex(n => Response.json({...chatFrame, id: `codex-chat-${n}`}));
+  await openCodexOptions();
+  const consent = screen.getByLabelText(/Guardar la conversación/) as HTMLInputElement;
+  expect(consent.checked).toBe(false);
+  expect(fetcher.mock.calls.some(([route]) => route.includes("/transcripts"))).toBe(false);
+  fireEvent.click(consent);
+  await screen.findByRole("option", {name:/Conversación de prueba/});
+  fireEvent.click(screen.getByRole("button", {name:"Abrir chat"}));
+  await screen.findByLabelText("Mensaje");
+  fireEvent.click(screen.getByRole("button", {name:"Nueva sesión"}));
+  expect((screen.getByLabelText(/Guardar la conversación/) as HTMLInputElement).checked).toBe(false);
+  fireEvent.click(screen.getByRole("button", {name:"Abrir chat"}));
+  await waitFor(() => {
+    const bodies = fetcher.mock.calls.filter(([route]) => route === "/api/v1/chat/start").map(([, init]) => JSON.parse(String(init?.body)));
+    expect(bodies).toHaveLength(2);
+    expect(bodies[0]).toMatchObject({ agent:"codex", persist:true });
+    expect(bodies[1]).not.toHaveProperty("persist");
+    expect(bodies[1]).not.toHaveProperty("resumeId");
+  });
+});
+
+it("keeps the selected saved Codex thread and its worktree when resume is rejected", async () => {
+  const fetcher = prepararGuardadoCodex(() => new Response(null, {status:404}));
+  await openCodexOptions();
+  fireEvent.click(screen.getByLabelText(/Guardar la conversación/));
+  const selector = await screen.findByLabelText("Retomar una conversación anterior");
+  fireEvent.change(selector, {target:{value:guardadaCodex.id}});
+  expect(screen.getByText(guardadaCodex.directory)).toBeDefined();
+  expect(screen.getByText(guardadaCodex.branch)).toBeDefined();
+  fireEvent.click(screen.getByRole("button", {name:"Abrir chat"}));
+  expect((await screen.findByRole("alert")).textContent).toContain("La conversación guardada ya no está disponible");
+  expect(screen.queryByRole("button", {name:"Abrir en terminal"})).toBeNull();
+  fireEvent.click(screen.getByRole("button", {name:"Cambiar opciones"}));
+  await waitFor(() => expect((screen.getByLabelText("Retomar una conversación anterior") as HTMLSelectElement).value).toBe(guardadaCodex.id));
+  const start = fetcher.mock.calls.find(([route]) => route === "/api/v1/chat/start");
+  expect(JSON.parse(String(start?.[1]?.body))).toMatchObject({agent:"codex", resumeId:guardadaCodex.id,
+    directoryChoice:"current", allowShared:false});
+});
+
+it("resumes a stopped saved Codex chat and explains why an ephemeral one is unavailable", async () => {
+  const chat = {projectId:"project", agent:"codex", agentName:"Codex", running:false, directory:"/project"};
+  const fetcher = prepararGuardadoCodex(() => Response.json(chatFrame), [
+    {...chat, id:"ephemeral-codex"},
+    {...chat, id:"saved-codex", persisted:true, agentSessionId:guardadaCodex.id},
+  ]);
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" chatId="ephemeral-codex" /></ProveedorIdioma>);
+  expect(await screen.findByText(/Esta conversación no se guardó/)).toBeDefined();
+  expect(screen.queryByRole("button", {name:"Retomar conversación guardada"})).toBeNull();
+  fireEvent.click(screen.getByRole("button", {name:"Codex · Chat · 2"}));
+  fireEvent.click(await screen.findByRole("button", {name:"Retomar conversación guardada"}));
+  await waitFor(() => {
+    const start = fetcher.mock.calls.find(([route]) => route === "/api/v1/chat/start");
+    expect(start).toBeDefined();
+    expect(JSON.parse(String(start?.[1]?.body))).toMatchObject({agent:"codex", resumeId:guardadaCodex.id, directoryChoice:"current"});
+  });
+});
 
 it("queries the Codex catalog and applies a listed model and its effort only to chat", async () => {
   const fetcher = vi.fn(async (route: string, _init?: RequestInit) => {
