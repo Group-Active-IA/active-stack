@@ -373,15 +373,18 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
     } finally { setOcupado(false); }
   }
 
+  // Retomar una conversación guardada solo funciona en la carpeta actual: el servidor no la reabre en una separada.
+  const carpetaVista: DirectorioSesion = opcionesClaude && retomarId ? "current" : carpeta;
+
   async function abrir() {
     if (ocupado || !agente || consultandoSeleccionCodex) return;
     const solicitud = {agente, workItem: desdeObjetivo ? ficha : undefined,
       model: chatCodex ? modeloCodex?.id : modelosDelAgente.includes(modelo) ? modelo : undefined,
       effort: chatCodex ? esfuerzoCodex?.id : esfuerzosDelAgente.includes(esfuerzo) ? esfuerzo : undefined,
       shareClaudeQuota: ofreceCupo && compartirCupo ? true as const : undefined,
-      carpeta: workspace ? carpeta : "current" as const,
+      carpeta: workspace ? carpetaVista : "current" as const,
       nombre: programas.find(p => p.id === agente)?.name ?? agente, ruta: workspace?.directory ?? "",
-      compartir: Boolean(workspace && carpeta === "current" && workspace.shared > 0),
+      compartir: Boolean(workspace && carpetaVista === "current" && workspace.shared > 0),
       borrador: desdeObjetivo && problemaPendiente ? {texto: problemaPendiente, ficha: fichaVisible} : undefined,
       persist: opcionesClaude && guardarChat && !retomarId ? true : undefined,
       resumeId: opcionesClaude && retomarId ? retomarId : undefined,
@@ -591,9 +594,10 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
             </Campo>}
         </>}
       </fieldset>}
-      {automatico && carpeta === "isolated" && <Aviso tono="info">{t(workspace && workspace.shared > 0 ? "carpetaTrabajo.automaticaOcupada" : "carpetaTrabajo.automaticaElegida")}</Aviso>}
-      {automatico && carpeta === "current" && workspace && workspace.shared > 0 && <Aviso tono="atencion">{t("carpetaTrabajo.avisar")}</Aviso>}
-      {decidirAMano && workspace && <SeleccionCarpeta estado={workspace} seleccion={carpeta} cambiar={setCarpeta} ocupado={ocupado || consultandoSeleccionCodex} continuar={abrir} />}
+      {opcionesClaude && retomarId && carpeta === "isolated" && <Aviso tono="info">{t("sesiones.retomarCarpetaActual")}</Aviso>}
+      {automatico && carpetaVista === "isolated" && <Aviso tono="info">{t(workspace && workspace.shared > 0 ? "carpetaTrabajo.automaticaOcupada" : "carpetaTrabajo.automaticaElegida")}</Aviso>}
+      {automatico && carpetaVista === "current" && workspace && workspace.shared > 0 && <Aviso tono="atencion">{t("carpetaTrabajo.avisar")}</Aviso>}
+      {decidirAMano && workspace && <SeleccionCarpeta estado={workspace} seleccion={carpetaVista} cambiar={setCarpeta} ocupado={ocupado || consultandoSeleccionCodex} continuar={abrir} />}
       <div className={estilos.sesiones}>
         {!decidirAMano && <Boton variante="primario" type="submit" enCurso={ocupado} disabled={consultandoSeleccionCodex}>{usarChat ? t("sesiones.iniciarChat") : t("sesiones.iniciar")}</Boton>}
         <Boton onClick={() => {setDesdeObjetivo(false); setMostrando(false);}} disabled={ocupado}>{t("accion.cancelar")}</Boton>

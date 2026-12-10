@@ -340,7 +340,9 @@ func (s *conversation) Close() error {
 
 // maxLine is the largest wire line the reader keeps. A longer line is
 // skipped and reported as a warning instead of ending the session.
-const maxLine = drivers.MaxWireLine
+// It leaves room for the most pictures a tool result keeps (base64) plus their JSON,
+// so a valid picture is not dropped with the rest of its result.
+const maxLine = drivers.MaxWireLine + maxImagesResult*maxImageBase64
 
 func (s *conversation) read(out io.ReadCloser) {
 	defer close(s.output)

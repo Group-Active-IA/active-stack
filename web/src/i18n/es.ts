@@ -943,6 +943,7 @@ export const es = {
   "sesiones.retomar": "Retomar una conversación anterior",
   "sesiones.retomarNueva": "Empezar una conversación nueva",
   "sesiones.retomarCarga": "Buscando conversaciones guardadas…",
+  "sesiones.retomarCarpetaActual": "Para retomar una conversación se usa la carpeta actual del proyecto, no una carpeta separada.",
   "sesiones.hooksChat": "Ejecutar hooks del repo y reglas locales (como Claude desktop)",
   "sesiones.hooksChatAyuda": "Es lo habitual en Claude desktop. Apagalo si no confiás en el contenido de este repositorio.",
   "sesiones.hooksConfirmarTitulo": "Confirmá antes de abrir el chat",

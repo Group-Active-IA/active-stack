@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
 )
@@ -44,5 +45,40 @@ func TestValidateApprovalOccurrencesAndOverwrite(t *testing.T) {
 	}
 	if validateApproval(dir, drivers.Approval{Operation: drivers.CreateFile, Path: "a.txt", After: "hola"}) {
 		t.Fatal("creating over a file with content must be refused")
+	}
+}
+
+func TestOverwriteNeedsTheFileToEqualWhatWasShown(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "a.txt")
+	if err := os.WriteFile(file, []byte("uno\ndos\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	overwrite := drivers.Approval{Operation: drivers.EditFile, Path: "a.txt", Before: "uno\ndos\n", After: "nuevo", Overwrite: true}
+	if !validateApproval(dir, overwrite) {
+		t.Fatal("an unchanged file must be valid")
+	}
+	// Someone adds text outside the shown diff after the preview: Before still appears once.
+	if err := os.WriteFile(file, []byte("cabecera\nuno\ndos\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if validateApproval(dir, overwrite) {
+		t.Fatal("a file modified after the preview must be refused")
+	}
+	// A plain Edit of the same text is still fine.
+	edit := overwrite
+	edit.Overwrite = false
+	if !validateApproval(dir, edit) {
+		t.Fatal("an Edit only needs its text once")
+	}
+}
+
+func TestActivateKeepsTheDriverDeadline(t *testing.T) {
+	c := &chat{approvalTTL: 5 * time.Minute, session: &approvalFixture{events: make(chan drivers.Event)}, running: true}
+	deadline := time.Now().Add(time.Minute)
+	c.activate(&drivers.Approval{ID: "r1", Operation: drivers.EditFile, Deadline: deadline})
+	defer c.clearApproval()
+	if !c.pending.ExpiresAt.Equal(deadline) {
+		t.Fatalf("expires %v, want the driver's %v", c.pending.ExpiresAt, deadline)
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"io"
 	"errors"
 	"os"
 	"path/filepath"
@@ -437,5 +438,56 @@ func TestMediaStoreEvictsOldest(t *testing.T) {
 		if it.id == first {
 			t.Fatal("oldest kept")
 		}
+	}
+}
+
+func TestPictureOverOneMiBSurvivesTheReaderAndIsServed(t *testing.T) {
+	// A valid 2 MiB picture is ~2.8 MiB of base64: the old 1 MiB line limit dropped it.
+	pic := append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 2<<20)...)
+	line := `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":[` +
+		`{"type":"image","source":{"type":"base64","media_type":"image/png","data":"` + base64.StdEncoding.EncodeToString(pic) + `"}}]}]}}` + "\n"
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	s := &conversation{ctx: ctx, cancel: cancel, events: make(chan drivers.Event, 8), output: make(chan wireEvent)}
+	go s.read(io.NopCloser(strings.NewReader(line)))
+	wire, ok := <-s.output
+	if !ok || wire.Type != "user" {
+		t.Fatalf("the line was dropped: %+v", wire)
+	}
+	p := protocolState{seen: map[string]bool{}, turn: true}
+	if !p.decode(s, wire) {
+		t.Fatal("decode stopped")
+	}
+	ev := <-s.events
+	if len(ev.Images) != 1 {
+		t.Fatalf("images = %+v", ev.Images)
+	}
+	if data, mime, ok := s.Media(ev.Images[0].ID); !ok || mime != "image/png" || len(data) != len(pic) {
+		t.Fatalf("media = %d %q %v", len(data), mime, ok)
+	}
+}
+
+func TestQueuedApprovalKeepsTheDriverDeadline(t *testing.T) {
+	s, p, file := fixture(t)
+	if !p.decode(s, editRequest(t, "edit-one", file)) {
+		t.Fatal("decode")
+	}
+	ev := <-s.events
+	if ev.Approval.Deadline.IsZero() || !ev.Approval.Deadline.Equal(p.pending.expires) {
+		t.Fatalf("deadline = %v, driver expires = %v", ev.Approval.Deadline, p.pending.expires)
+	}
+}
+
+func TestOverwriteWriteIsMarked(t *testing.T) {
+	s, p, file := fixture(t)
+	var event wireEvent
+	event.Type, event.RequestID = "control_request", "w1"
+	event.Request.Subtype, event.Request.Tool = "can_use_tool", "Write"
+	event.Request.Input, _ = json.Marshal(map[string]string{"file_path": file, "content": "all new"})
+	if !p.decode(s, event) {
+		t.Fatal("decode")
+	}
+	if a := (<-s.events).Approval; a.Operation != drivers.EditFile || !a.Overwrite || a.Before != "original" {
+		t.Fatalf("approval = %+v", a)
 	}
 }

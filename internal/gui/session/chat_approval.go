@@ -84,7 +84,7 @@ func validateApproval(directory string, approval drivers.Approval) bool {
 		}
 		content, err := io.ReadAll(io.LimitReader(f, maxApprovalFile+1))
 		return err == nil && len(content) <= maxApprovalFile && utf8.Valid(content) &&
-			!slices.Contains(content, 0) && occurrencesOK(content, approval)
+			!slices.Contains(content, 0) && contentMatches(content, approval)
 	}
 	return false
 }
@@ -134,7 +134,13 @@ func (c *chat) activate(a *drivers.Approval) {
 	if a.Kind == drivers.KindQuestion {
 		ttl *= drivers.QuestionTTLFactor
 	}
-	pending := &pendingChatApproval{Approval: *a, ExpiresAt: time.Now().Add(ttl)}
+	expires := time.Now().Add(ttl)
+	if !a.Deadline.IsZero() {
+		// One time limit: the driver's own, which started when it received the request.
+		expires = a.Deadline
+		ttl = max(time.Until(expires), 0)
+	}
+	pending := &pendingChatApproval{Approval: *a, ExpiresAt: expires}
 	c.pending = pending
 	pending.timer = time.AfterFunc(ttl, func() {
 		c.mu.Lock()
@@ -317,6 +323,14 @@ const maxReplacements = 200
 
 // occurrencesOK: a plain edit needs its text exactly once; a replace-all edit
 // needs it at least once, and not more times than the person can review.
+func contentMatches(content []byte, a drivers.Approval) bool {
+	if a.Overwrite {
+		// A Write replaces everything: what was shown must be all that is there.
+		return !a.ReplaceAll && string(content) == a.Before
+	}
+	return occurrencesOK(content, a)
+}
+
 func occurrencesOK(content []byte, a drivers.Approval) bool {
 	n := bytes.Count(content, []byte(a.Before))
 	if a.ReplaceAll {

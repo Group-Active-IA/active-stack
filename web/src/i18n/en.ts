@@ -945,6 +945,7 @@ export const en: Diccionario = {
   "sesiones.retomar": "Resume an earlier conversation",
   "sesiones.retomarNueva": "Start a new conversation",
   "sesiones.retomarCarga": "Looking for saved conversations…",
+  "sesiones.retomarCarpetaActual": "Resuming a conversation uses the project's current folder, not a separate one.",
   "sesiones.hooksChat": "Run the repo's hooks and local rules (as Claude desktop does)",
   "sesiones.hooksChatAyuda": "This is the usual behaviour in Claude desktop. Turn it off if you do not trust this repository's content.",
   "sesiones.hooksConfirmarTitulo": "Confirm before opening the chat",

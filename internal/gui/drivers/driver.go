@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/Group-Active-IA/active-stack/internal/model"
 )
@@ -259,6 +260,12 @@ type Approval struct {
 	After         string        `json:"after,omitempty"`
 	// ReplaceAll is set when an Edit replaces every occurrence of Before.
 	ReplaceAll bool `json:"replaceAll,omitempty"`
+	// Overwrite marks an EditFile that comes from a Write replacing the whole file:
+	// the file must still equal Before, byte for byte, when the person approves.
+	Overwrite bool `json:"overwrite,omitempty"`
+	// Deadline is when the driver itself denies the request, if it set one. The
+	// manager honors it instead of starting a new time limit when it shows the request.
+	Deadline time.Time `json:"-"`
 }
 
 type Usage struct {

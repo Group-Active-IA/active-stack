@@ -16,11 +16,11 @@ const guardada = "0b8a2c1e-6f3d-4a5b-9c7e-123456789abc";
 const chat = {id:"chat", running:true, events:[], dropped:false,
   session:{id:"chat", projectId:"project", directory:"/project", agent:"claude", agentName:"Claude", running:true}};
 
-function preparar(ajustes: object, inicio: (n: number) => Response) {
+function preparar(ajustes: object, inicio: (n: number) => Response, workspace?: object) {
   let arranques = 0;
   const fetcher = vi.fn(async (route: string, _init?: RequestInit) => {
     if (route.startsWith("/api/v1/sessions?")) return Response.json({
-      supported:true, programs:[{id:"claude",name:"Claude"}], chatDrivers:{claude:perfil}, sessions:[]});
+      supported:true, programs:[{id:"claude",name:"Claude"}], chatDrivers:{claude:perfil}, sessions:[], workspace});
     if (route.startsWith("/api/v1/chat/project")) return Response.json(ajustes);
     if (route.startsWith("/api/v1/chat/transcripts")) return Response.json({transcripts:[{id:guardada, modified:"2026-12-09T10:00:00Z"}]});
     if (route === "/api/v1/chat/start") return inicio(++arranques);
@@ -87,4 +87,16 @@ it("sends the explicit confirmation when the person accepts", async () => {
   fireEvent.click(screen.getByRole("button", {name:"Confirmar y abrir"}));
   await waitFor(() => expect(cuerpos(fetcher)).toHaveLength(2));
   expect(cuerpos(fetcher)[1]).toMatchObject({confirmHooks:true});
+});
+
+it("resumes a saved conversation in the current folder even when a separate one was preselected", async () => {
+  const fetcher = preparar({hooks:true, hooksConfirmed:true, available:true}, () => Response.json(chat),
+    {directory:"/project", branch:"main", shared:1, createAllowed:true});
+  await abrirFormulario();
+  fireEvent.click(await screen.findByLabelText(/Guardar la conversación/));
+  fireEvent.change(await screen.findByLabelText("Retomar una conversación anterior"), {target:{value:guardada}});
+  expect(await screen.findByText(/usa la carpeta actual del proyecto/)).toBeDefined();
+  fireEvent.click(screen.getByRole("button", {name:"Abrir chat"}));
+  await waitFor(() => expect(cuerpos(fetcher)).toHaveLength(1));
+  expect(cuerpos(fetcher)[0]).toMatchObject({resumeId:guardada, directoryChoice:"current"});
 });

@@ -680,6 +680,7 @@ func (p *protocolState) permission(s *conversation, e wireEvent) bool {
 	if request.Kind == drivers.KindQuestion {
 		queued.expires = time.Now().Add(s.approvalTTL * drivers.QuestionTTLFactor)
 	}
+	request.Deadline = queued.expires
 	if p.pending == nil {
 		p.pending = queued
 	} else {
@@ -758,6 +759,7 @@ func reviewableApproval(dir string, e wireEvent) (drivers.Approval, bool) {
 		} else {
 			result.Operation = drivers.EditFile
 			result.Before = string(before)
+			result.Overwrite = true
 		}
 		result.After = input.Content
 	case "Edit":
