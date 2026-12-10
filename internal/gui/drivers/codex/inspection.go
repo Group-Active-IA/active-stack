@@ -154,3 +154,15 @@ func validMCPName(name string) bool {
 }
 
 var _ drivers.InspectionSession = (*conversation)(nil)
+
+func memoryStatusUnsupported(raw json.RawMessage) bool {
+	var failure struct {
+		Code    int
+		Message string
+	}
+	if json.Unmarshal(raw, &failure) != nil {
+		return false
+	}
+	return failure.Code == -32601 ||
+		(failure.Code == -32600 && strings.HasPrefix(failure.Message, "Invalid request: unknown variant `"+memoryStatusMethod+"`"))
+}

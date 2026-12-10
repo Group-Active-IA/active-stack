@@ -476,13 +476,16 @@ it("marca los modelos anteriores en el selector", async () => {
 });
 
 it("Codex resuelve los cuatro comandos de inspección sin enviar otro turno", async () => {
+  let memoriaDisponible = false;
   const fetcher = vi.fn(async (route: string) => {
     if (route.includes("/review?")) return Response.json({available: true, diff: ""});
     if (route.includes("/catalog?") && route.includes("kind=mcp")) {
       return Response.json({servers: [{name: "engram", status: "ready", tools: ["search"]},
         {name: "figma", status: "authenticationRequired"}, {name: "drive", status: "failed"}]});
     }
-    if (route.includes("/catalog?") && route.includes("kind=memories")) return Response.json({status: "unsupported"});
+    if (route.includes("/catalog?") && route.includes("kind=memories")) {
+      return Response.json(memoriaDisponible ? {ready: true, consolidatedThreads: 20} : {status: "unsupported"});
+    }
     return Response.json({events: [], running: true, dropped: false, details: {provider: "Proveedor sintético"},
       permissionMode: "read-only", commands: [{name: "compact", kind: "command", stack: false}]});
   });
@@ -519,6 +522,13 @@ it("Codex resuelve los cuatro comandos de inspección sin enviar otro turno", as
   ejecutar("/memories");
   const memories = await screen.findByRole("region", {name: "Preparación de memoria v2"});
   expect(await within(memories).findByText("El App Server no ofrece esta operación.")).toBeDefined();
+  fireEvent.click(within(memories).getByRole("button", {name: "Cerrar inspección"}));
+  memoriaDisponible = true;
+  ejecutar("/memories");
+  const memoria = await screen.findByRole("region", {name: "Preparación de memoria v2"});
+  expect(await within(memoria).findByText("Codex alcanzó el umbral de preparación de memoria v2.")).toBeDefined();
+  expect(within(memoria).getByText("Hilos consolidados: 20")).toBeDefined();
+  expect(within(memoria).getByText(/La activación de la función se configura por separado/)).toBeDefined();
   expect(fetcher.mock.calls.map(([route]) => route).some(route => route.endsWith("/send"))).toBe(false);
 });
 

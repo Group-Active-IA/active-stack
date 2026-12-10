@@ -18,7 +18,7 @@ La GUI MUST ofrecer comandos locales para inspeccionar el estado de la sesión, 
 #### Scenario: Diferenciar memoria nativa y memorias de Engram
 
 - **WHEN** la persona ejecuta `/memories`
-- **THEN** la GUI identifica la preparación de la memoria nativa del App Server por separado de Engram y distingue error de operación no soportada
+- **THEN** la GUI identifica la preparación de los datos de memoria v2 por separado de Engram, aclara que la activación se configura aparte y distingue una operación no soportada de otros fallos
 
 #### Scenario: Invocar una skill o compactar
 

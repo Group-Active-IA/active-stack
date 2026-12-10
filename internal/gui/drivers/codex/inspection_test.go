@@ -71,6 +71,8 @@ func TestMemoryInspectionUsesOnlyNativeReadiness(t *testing.T) {
 		{name: "ready", result: `{"v2Ready":true,"v2ConsolidatedThreads":20,"raw":"sensitive"}`, wantReady: true, wantThreads: 20},
 		{name: "not ready", result: `{"v2Ready":false,"v2ConsolidatedThreads":0}`},
 		{name: "unsupported", failure: `{"code":-32601,"message":"sensitive"}`, wantErr: drivers.ErrUnsupported},
+		{name: "unknown native method", failure: "{\"code\":-32600,\"message\":\"Invalid request: unknown variant `memory/status`, expected one of ...\"}", wantErr: drivers.ErrUnsupported},
+		{name: "invalid parameters", failure: `{"code":-32600,"message":"Invalid request: missing field"}`, wantErr: drivers.ErrUnavailable},
 		{name: "failure", failure: `{"code":-32603,"message":"sensitive"}`, wantErr: drivers.ErrUnavailable},
 		{name: "missing required data", result: `{"v2ConsolidatedThreads":0}`, wantErr: drivers.ErrProtocol},
 	} {

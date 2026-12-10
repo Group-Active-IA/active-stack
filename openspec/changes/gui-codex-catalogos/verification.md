@@ -12,3 +12,7 @@
 
 - Queda por verificar la autorización oficial y el catálogo completo con Engram, Figma, Drive y ClickUp reales. Esta ficha muestra lo que ya informó el hilo y no inicia esos flujos de conexión.
 - `/review` reutiliza el diff local. Las revisiones generadas por el agente son otra operación.
+
+## Cambios de revisión
+
+Se inicializó el App Server nativo y se consultó un método sintético inexistente. Respondió con `-32600` y un error de variante desconocida. El fixture de memoria cubre ese formato, el código estándar `-32601` y una solicitud inválida de otro tipo. El panel identifica los datos de preparación de memoria v2. La activación de la función se configura aparte.
