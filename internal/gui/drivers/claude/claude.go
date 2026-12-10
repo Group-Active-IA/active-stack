@@ -270,7 +270,7 @@ type conversation struct {
 	effort       string
 	waiters      map[string]chan error
 	changes      int
-	media        mediaStore
+	media        drivers.ImageStore
 }
 
 type action struct {

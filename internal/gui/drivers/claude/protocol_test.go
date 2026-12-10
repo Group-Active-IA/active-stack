@@ -425,22 +425,6 @@ func TestToolResultImagesAreStoredAside(t *testing.T) {
 	}
 }
 
-func TestMediaStoreEvictsOldest(t *testing.T) {
-	var m mediaStore
-	first, _ := m.add("image/png", []byte("a"))
-	for i := 0; i < maxMediaEntries; i++ {
-		m.add("image/png", []byte("b"))
-	}
-	if len(m.items) != maxMediaEntries {
-		t.Fatalf("items = %d", len(m.items))
-	}
-	for _, it := range m.items {
-		if it.id == first {
-			t.Fatal("oldest kept")
-		}
-	}
-}
-
 func TestPictureOverOneMiBSurvivesTheReaderAndIsServed(t *testing.T) {
 	// A valid 2 MiB picture is ~2.8 MiB of base64: the old 1 MiB line limit dropped it.
 	pic := append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 2<<20)...)

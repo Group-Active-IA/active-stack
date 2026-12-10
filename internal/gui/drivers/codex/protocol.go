@@ -187,13 +187,18 @@ type notification struct {
 		Status string
 	}
 	Item struct {
-		ID      string
-		Type    string
-		Text    string
-		Changes []fileChange
-		Server  string
-		Tool    string
-		Path    string
+		ID                string
+		Type              string
+		Text              string
+		Changes           []fileChange
+		Server            string
+		Tool              string
+		Path              string
+		Result            json.RawMessage
+		FileID            *string
+		ContentItems      []artifactContent
+		MCPAppUI          *struct{} `json:"mcpAppUi"`
+		MCPAppResourceURI string    `json:"mcpAppResourceUri"`
 	}
 	GrantRoot  *string
 	TokenUsage struct {
@@ -259,7 +264,7 @@ func (c *conversation) handleNotification(method string, n notification) {
 	switch method {
 	case "item/started":
 		if tool, target, ok := toolUsed(n); ok {
-			c.emit(drivers.Event{Type: "tool.used", Text: tool, Reason: target})
+			c.emit(drivers.Event{Type: "tool.used", Text: tool, Reason: target, ID: artifactToolID(n)})
 		}
 		if n.Item.Type != "fileChange" || n.Item.ID == "" || len(c.changes) >= 64 || len(c.seen) >= 64 {
 			return
@@ -283,6 +288,7 @@ func (c *conversation) handleNotification(method string, n notification) {
 			c.invalidate("changed")
 		}
 	case "item/completed":
+		c.publishArtifacts(n)
 		delete(c.changes, key)
 		if c.pending != nil && c.pending.key == key {
 			c.invalidate("closed")

@@ -36,6 +36,8 @@ export interface EventoChat extends DecisionCambio {
   failed?: boolean;
   /** Imágenes que devolvió la herramienta; los bytes se piden aparte con `chatAPI.media`. */
   images?: {id: string; mime: string}[];
+  textArtifacts?: {name: string; text: string}[];
+  artifactUnavailable?: boolean;
   /** Llamada de herramienta (subagente) que originó este evento. */
   parent?: string;
 }

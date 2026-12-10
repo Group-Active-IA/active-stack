@@ -131,6 +131,7 @@ type conversation struct {
 	seen      map[itemKey]bool
 	pending   *permission
 	question  *question
+	media     drivers.ImageStore
 	// skills maps each enabled skill to the file Codex reported for it.
 	skills      map[string]string
 	skillsReady chan struct{}

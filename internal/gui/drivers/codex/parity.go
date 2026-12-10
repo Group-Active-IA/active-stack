@@ -141,6 +141,8 @@ func toolUsed(n notification) (tool, target string, ok bool) {
 		tool = "Task"
 	case "webSearch":
 		tool = "WebSearch"
+	case "imageGeneration":
+		tool = "ImageGen"
 	case "imageView":
 		tool, target = "Read", item.Path
 	case "contextCompaction":
