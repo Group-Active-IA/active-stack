@@ -16,4 +16,4 @@ La interfaz necesita preparar, revisar y supervisar tareas recurrentes de un pro
 
 ## Impact
 
-Gestor de sesiones, almacenamiento propio de la aplicación y pantalla del proyecto. La ejecución sin supervisión depende de GUI-29 y de un perfil confinable aprobado en GUI-36. La PR #164 queda fuera de este diseño.
+Gestor de sesiones, almacenamiento propio de la aplicación y pantalla del proyecto. La ejecución sin supervisión depende de GUI-29 y de una nueva revisión y aprobación del perfil desatendido desde `main-UI`. GUI-36 integrada en #177 cubre metadatos observables.

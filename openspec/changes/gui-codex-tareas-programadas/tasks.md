@@ -12,4 +12,4 @@
 
 ## Workflow follow-up
 
-- Verificar GUI-29 y la política apta de GUI-36 antes de activar el scheduler. La PR #164 queda descartada.
+- Verificar GUI-29 y la aprobación del perfil confinado desde `main-UI` antes de activar el planificador. Cubrir bypass, cambios de contexto, intervención humana, límite temporal, duplicados, solapamientos y reinicios.
