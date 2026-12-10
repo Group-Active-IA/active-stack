@@ -195,7 +195,12 @@ func (item nativeHistoryItem) event() (drivers.Event, bool) {
 }
 
 func (c *conversation) historyPage(ctx context.Context, id, cursor string) (drivers.SavedHistoryPage, error) {
-	params := map[string]any{"threadId": id, "sortDirection": "desc", "limit": savedItemPageSize}
+	page, _, err := c.readHistoryPage(ctx, id, cursor, savedItemPageSize)
+	return page, err
+}
+
+func (c *conversation) readHistoryPage(ctx context.Context, id, cursor string, limit int) (drivers.SavedHistoryPage, int, error) {
+	params := map[string]any{"threadId": id, "sortDirection": "desc"}
 	if cursor != "" {
 		params["cursor"] = cursor
 	}
@@ -205,11 +210,19 @@ func (c *conversation) historyPage(ctx context.Context, id, cursor string) (driv
 	}
 	ctx, cancel := context.WithTimeout(ctx, savedPageTimeout)
 	defer cancel()
-	if err := c.request(ctx, historyItemsMethod, params, &result); err != nil {
-		return drivers.SavedHistoryPage{}, err
+	for {
+		params["limit"] = limit
+		err := c.request(ctx, historyItemsMethod, params, &result)
+		if err == nil {
+			break
+		}
+		if !errors.Is(err, errOversizedHistory) || limit == 1 {
+			return drivers.SavedHistoryPage{}, limit, err
+		}
+		limit /= 2
 	}
-	if result.Data == nil || len(result.Data) > savedItemPageSize || invalidNextCursor(result.NextCursor, cursor) {
-		return drivers.SavedHistoryPage{}, drivers.ErrProtocol
+	if result.Data == nil || len(result.Data) > limit || invalidNextCursor(result.NextCursor, cursor) {
+		return drivers.SavedHistoryPage{}, limit, drivers.ErrProtocol
 	}
 	page := drivers.SavedHistoryPage{Events: []drivers.Event{}, Cursor: result.NextCursor}
 	remaining := replayByteLimit
@@ -226,7 +239,7 @@ func (c *conversation) historyPage(ctx context.Context, id, cursor string) (driv
 			}
 		}
 	}
-	return page, nil
+	return page, limit, nil
 }
 
 func invalidNextCursor(next, current string) bool {
@@ -247,10 +260,12 @@ func (c *conversation) recentHistory(ctx context.Context, id string) ([]drivers.
 	var history []drivers.Event
 	var replayErr error
 	remaining, cursor := replayByteLimit, ""
+	limit := savedItemPageSize
 	seenCursors := make(map[string]bool)
 	seenIDs := make(map[string]bool)
 	for range replayPageLimit {
-		page, err := c.historyPage(ctx, id, cursor)
+		page, usedLimit, err := c.readHistoryPage(ctx, id, cursor, limit)
+		limit = usedLimit
 		if err != nil {
 			replayErr = err
 			break

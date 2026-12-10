@@ -159,11 +159,12 @@ type pendingRPC struct {
 }
 
 type rpcMessage struct {
-	ID     json.RawMessage `json:"id"`
-	Method string          `json:"method"`
-	Params json.RawMessage `json:"params"`
-	Result json.RawMessage `json:"result"`
-	Error  json.RawMessage `json:"error"`
+	ID               json.RawMessage `json:"id"`
+	Method           string          `json:"method"`
+	Params           json.RawMessage `json:"params"`
+	Result           json.RawMessage `json:"result"`
+	Error            json.RawMessage `json:"error"`
+	oversizedHistory bool
 }
 
 // Keep Codex's error details private. They can include local paths and text.
@@ -334,6 +335,9 @@ func (c *conversation) request(ctx context.Context, method string, params, resul
 	case <-c.ctx.Done():
 		return drivers.ErrClosed
 	case reply := <-response:
+		if reply.oversizedHistory {
+			return errOversizedHistory
+		}
 		if len(reply.Error) != 0 {
 			var failure rpcFailure
 			if json.Unmarshal(reply.Error, &failure) == nil {
@@ -489,7 +493,7 @@ func ignoresOversizedEcho(line []byte) bool {
 func (c *conversation) readFrom(input io.ReadCloser) {
 	reader := bufio.NewReaderSize(input, 64<<10)
 	for {
-		line, tooLong, err := drivers.ReadLine(reader, max(maxHistoryWireLine, maxWireWithImages))
+		line, tooLong, err := readCodexWireLine(reader)
 		c.receiveWireLine(line, tooLong)
 		if err != nil {
 			break

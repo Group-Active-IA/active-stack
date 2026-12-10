@@ -11,6 +11,8 @@
 
 - [x] 2.3 Verificar páginas grandes, mensajes que solo contienen imagen y actualización sobre GUI-31 integrada.
 
+- [x] 2.4 Reducir una página nativa que supera el tope sin avanzar su cursor y verificar la continuación.
+
 ## Workflow follow-up
 
 - Rama `ui29-gui-codex-reanudacion-UI`, PR a `main-UI` después de GUI-28.

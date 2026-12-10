@@ -1,6 +1,7 @@
 package codex
 
 import (
+	"bufio"
 	"encoding/json"
 	"errors"
 	"os"
@@ -295,5 +296,58 @@ func TestLargeHistoryReplyReturnsImageMarkerAndTextOnly(t *testing.T) {
 	c.receiveWireLine(wire, false)
 	if len(c.events) != 1 || (<-c.events).Type != "protocol.warning" {
 		t.Fatal("unrequested large reply was not rejected")
+	}
+}
+
+func TestHistoryRetriesOversizedPagesWithTheSameCursor(t *testing.T) {
+	c := savedConversationFixture(t)
+	type result struct {
+		page drivers.SavedHistoryPage
+		err  error
+	}
+	done := make(chan result, 1)
+	go func() {
+		page, err := c.historyPage(t.Context(), savedFixtureID, "older-cursor")
+		done <- result{page, err}
+	}()
+	media := strings.Repeat("A", 9<<20)
+	images := []any{
+		map[string]any{"item": map[string]any{"id": "one", "type": "userMessage", "content": []any{map[string]string{
+			"type": "image", "url": "data:image/png;base64," + media,
+		}}}},
+		map[string]any{"item": map[string]any{"id": "two", "type": "userMessage", "content": []any{map[string]string{
+			"type": "image", "url": "data:image/png;base64," + media,
+		}}}},
+	}
+	for _, limit := range []int{12, 6, 3, 1} {
+		request := nextWireMessage(t, c)
+		var params struct {
+			Limit            int
+			Cursor, ThreadID string
+		}
+		if request.Method != historyItemsMethod || json.Unmarshal(request.Params, &params) != nil ||
+			params.Limit != limit || params.Cursor != "older-cursor" || params.ThreadID != savedFixtureID {
+			t.Fatalf("history request at limit %d: %s", limit, request.Params)
+		}
+		data := images
+		if limit == 1 {
+			data = images[:1]
+		}
+		wire, err := json.Marshal(map[string]any{"id": request.ID, "result": map[string]any{
+			"data": data, "nextCursor": "continue-from-image",
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		line, tooLong, err := readCodexWireLine(bufio.NewReaderSize(strings.NewReader(string(wire)+"\n"), 64<<10))
+		if err != nil || tooLong != (limit != 1) || (tooLong && len(line) > 4096) {
+			t.Fatalf("wire read at limit %d: oversized=%v, retained=%d, %v", limit, tooLong, len(line), err)
+		}
+		c.receiveWireLine(line, tooLong)
+	}
+	got := <-done
+	want := []drivers.Event{{Type: "user.message", ID: "one", History: true, HistoryImage: true}}
+	if got.err != nil || !reflect.DeepEqual(got.page.Events, want) || got.page.Cursor != "continue-from-image" || len(c.events) != 0 {
+		t.Fatalf("retried history: %+v (%v)", got.page, got.err)
 	}
 }
