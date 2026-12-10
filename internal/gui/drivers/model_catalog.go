@@ -12,10 +12,12 @@ type EffortOption struct {
 }
 
 type ModelOption struct {
-	ID            string         `json:"id"`
-	Name          string         `json:"name"`
-	Description   string         `json:"description,omitempty"`
-	IsDefault     bool           `json:"isDefault,omitempty"`
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	IsDefault   bool   `json:"isDefault,omitempty"`
+	// Overflow marks an older model the agent keeps behind its short list.
+	Overflow      bool           `json:"overflow,omitempty"`
 	Efforts       []EffortOption `json:"efforts"`
 	DefaultEffort string         `json:"defaultEffort,omitempty"`
 }

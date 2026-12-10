@@ -2,6 +2,25 @@
 
 Rama de trabajo de G14: `ui33-chat-layout-y-cierre-datos-UI` (y `ui32-ocultar-consola-claude-codex-UI`, `ui31-propuesta-chat-consola-UI`), derivadas de `main-UI` con G13 integrado. La fase 1 se trabajó en `ui-mejoras-UI`. Este archivo es la fuente de verdad para retomar las fases.
 
+## Paridad del chat de Claude con Claude desktop (2026-12-09)
+
+Rama `ui47-paridad-claude-UI`, desde `main-UI` (`c43fecc`), en revisión en el PR #174. Siete goals, un commit por goal, más los arreglos de la revisión.
+
+- G1 interrumpir sin cerrar el chat, aprobaciones en cola, vencimiento de 5 min, permitir siempre `[revisar]`.
+- G2 ToolSearch, WebSearch, WebFetch, Skill, Grep, NotebookEdit; Write y Edit con reemplazo `[revisar]`.
+- G3 streaming, comando y salida de herramientas, razonamiento, subagentes indentados.
+- G4 plan mode con ExitPlanMode `[revisar]`.
+- G5 imágenes de herramientas y Markdown, endpoint `/api/v1/chat/media`.
+- G6 retomar chats (opt-in), hooks y config local por proyecto, contexto usado, modelos anteriores `[revisar]`.
+- G7 descripciones en el menú «/», topes de adjuntos por bytes y por agente.
+- Revisión (2026-12-10): «En esta sesión» y «Siempre» solo aparecen si hay una regla que guardar (un comando de varias líneas no la tiene), y «Siempre» además pide la configuración local cargada. La sesión rechaza esos pedidos sin quitar la tarjeta, así se puede aprobar o rechazar igual `[revisar]`.
+
+### Skill sin pedir permiso en Manual (investigado 2026-12-10, sin cambios de código)
+
+Nuestro código no la deja pasar: `editSettings` solo pone `ask: [Edit, Write]` y `deny`; no hay reglas `allow`, y `reviewableApproval` manda `Skill` a aprobación cuando el CLI la consulta. Con `--setting-sources user,project` el CLI sí lee `~/.claude/settings.json` del usuario: en esta máquina tiene `permissions.defaultMode: "bypassPermissions"` y `allow: []` (sin regla `Skill`), y `startPolicy` respeta ese modo porque viene de la configuración propia. Causa probable si la pantalla decía Manual: el CLI (2.1.340) decide por su cuenta no preguntar por ciertas skills. No se pudo confirmar en vivo: la sesión OAuth del CLI estaba vencida (`Failed to authenticate`). Pendiente: repetir con el CLI autenticado y un `--permission-mode default` mirando si llega `can_use_tool` para `Skill`.
+
+**Falta:** probar todo en vivo con el CLI autenticado (stream_event, tool_result con imágenes, interrupt, updatedPermissions, ExitPlanMode, session_id y --resume, hooks y Engram, ToolSearch difiriendo MCP); aprobación del PR #174 por otra persona. Sin implementar: modo rápido (no disponible en stream-json), binarios en adjuntos, dictado por voz, herramientas del host. La salida de herramientas no enmascara secretos (tope de 8 KiB).
+
 ## Fallas del documento de prueba (2026-12-08)
 
 Se corrigen en ramas apiladas desde `main-UI`, una por bloque: `ui40-permisos-chat-UI`, `ui41-arreglos-chat-UI`, `ui42-disposicion-chat-UI`, `ui43-adjuntos-chat-UI`, `ui44-notificaciones-chat-UI` y `ui45-paridad-codex-UI`. Se integran en ese orden (PR #167 y siguientes). El chat de Claude arranca en el modo del perfil de la persona.

@@ -16,7 +16,7 @@ export function SelectorModeloChat({projectId, id, agente, detalles, opciones, i
   detalles?: DetallesChat;
   opciones?: OpcionesModeloChat;
   /** Modelos que informó el propio agente, con el nombre que él muestra. */
-  informados?: {id: string; name: string}[];
+  informados?: {id: string; name: string; overflow?: boolean}[];
   bloqueado: boolean;
 }) {
   const { t, idioma } = useIdioma();
@@ -29,7 +29,7 @@ export function SelectorModeloChat({projectId, id, agente, detalles, opciones, i
   const modeloCodex = catalogo.resultado?.modelos?.find(item => item.id === detalles?.model);
   const actualModelo = detalles?.model ? [{id: detalles.model, nombre: detalles.model}] : [];
   const actualEsfuerzo = detalles?.effort ? [detalles.effort] : [];
-  const modelos = !codex ? (informados?.length ? informados.map(item => ({id: item.id, nombre: item.name}))
+  const modelos = !codex ? (informados?.length ? informados.map(item => ({id: item.id, nombre: item.overflow ? t("chat.modeloAnterior", item.name) : item.name}))
     : (opciones?.modelos ?? []).map(item => ({id: item, nombre: item})))
     : catalogo.resultado?.modelos ? catalogo.resultado.modelos.map(item => ({id: item.id, nombre: item.name})) : actualModelo;
   const esfuerzos = !codex ? (opciones?.esfuerzos ?? []) : modeloCodex ? modeloCodex.efforts.map(item => item.id) : actualEsfuerzo;

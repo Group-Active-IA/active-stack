@@ -2,13 +2,16 @@ package claude
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
 )
@@ -239,7 +242,7 @@ func TestNoticeWithTextContentDoesNotBreakTheProtocol(t *testing.T) {
 	}
 }
 
-func TestAssistantToolAndThinkingPartsBecomeContentFreeEvents(t *testing.T) {
+func TestAssistantToolAndThinkingPartsBecomeEventsWithBoundedText(t *testing.T) {
 	s := &conversation{events: make(chan drivers.Event, 8), cancel: func() {}}
 	p := protocolState{seen: map[string]bool{}, turn: true}
 	var e wireEvent
@@ -251,7 +254,7 @@ func TestAssistantToolAndThinkingPartsBecomeContentFreeEvents(t *testing.T) {
 		t.Fatal("decode stopped")
 	}
 	think, tool := <-s.events, <-s.events
-	if think.Type != "thinking" || think.Text != "" || tool.Type != "tool.used" || tool.Text != "Read" || tool.Reason != "a.txt" {
+	if think.Type != "thinking" || think.Text != "secreto" || tool.Type != "tool.used" || tool.Text != "Read" || tool.Reason != "a.txt" {
 		t.Fatalf("events = %+v %+v", think, tool)
 	}
 }
@@ -292,6 +295,26 @@ func TestInitializeReplyLetsTheFirstMessageBeACommand(t *testing.T) {
 	}
 }
 
+func TestInitializeReplyKeepsBoundedDescriptions(t *testing.T) {
+	s := &conversation{events: make(chan drivers.Event, 8), cancel: func() {}}
+	p := protocolState{seen: map[string]bool{}}
+	long := strings.Repeat("é", 300)
+	raw, _ := json.Marshal(map[string]any{"type": "control_response", "response": map[string]any{"subtype": "success", "request_id": catalogRequestID,
+		"response": map[string]any{"commands": []map[string]string{{"name": "compact", "description": "Resume\nla charla\x00", "argumentHint": "[foco]"}, {"name": "largo", "description": long}}}}})
+	var e wireEvent
+	if err := json.Unmarshal(raw, &e); err != nil {
+		t.Fatal(err)
+	}
+	p.decode(s, e)
+	got := (<-s.events).Catalog
+	if got.Descriptions["compact"] != "Resume la charla" || got.Hints["compact"] != "[foco]" {
+		t.Fatalf("catalog = %+v", got)
+	}
+	if d := got.Descriptions["largo"]; len(d) > maxDescription || !utf8.ValidString(d) || !strings.HasSuffix(d, "…") {
+		t.Fatalf("long description = %q", d)
+	}
+}
+
 func TestFirstCommandWaitsForTheCatalogInsteadOfBeingRefused(t *testing.T) {
 	s := &conversation{catalogReady: make(chan struct{}), ctx: context.Background()}
 	go func() {
@@ -308,5 +331,163 @@ func TestFirstCommandWaitsForTheCatalogInsteadOfBeingRefused(t *testing.T) {
 	plain.awaitCatalog(context.Background(), "hola")
 	if time.Since(start) > time.Second {
 		t.Fatal("a plain message must not wait")
+	}
+}
+
+func decodeLine(t *testing.T, s *conversation, p *protocolState, raw string) {
+	t.Helper()
+	var e wireEvent
+	if err := json.Unmarshal([]byte(raw), &e); err != nil {
+		t.Fatal(err)
+	}
+	if !p.decode(s, e) {
+		t.Fatalf("decode stopped on %s", raw)
+	}
+}
+
+func TestStreamedTextBecomesSnapshotsThatCompletedTextReplaces(t *testing.T) {
+	s := &conversation{events: make(chan drivers.Event, 16), cancel: func() {}}
+	p := protocolState{seen: map[string]bool{}, turn: true}
+	decodeLine(t, s, &p, `{"type":"stream_event","event":{"type":"message_start","message":{"id":"msg_1"}}}`)
+	decodeLine(t, s, &p, `{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Ho"}}}`)
+	decodeLine(t, s, &p, `{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"la"}}}`)
+	decodeLine(t, s, &p, `{"type":"stream_event","event":{"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","text":"x"}}}`)
+	decodeLine(t, s, &p, `{"type":"assistant","message":{"id":"msg_1","content":[{"type":"text","text":"Hola"}]}}`)
+	var got []drivers.Event
+	for len(s.events) > 0 {
+		got = append(got, <-s.events)
+	}
+	last := got[len(got)-1]
+	if got[0].Type != "assistant.delta" || got[0].ID != "msg_1#0" || got[0].Text == "" || last.Type != "assistant.completed" || last.ID != "msg_1#0" {
+		t.Fatalf("events = %+v", got)
+	}
+	for _, e := range got[:len(got)-1] {
+		if e.Type != "assistant.delta" || e.Text != "Hola" && e.Text != "Ho" {
+			t.Fatalf("unexpected %+v", e)
+		}
+	}
+}
+
+func TestFullChannelDropsDeltasWithoutEndingTheSession(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	s := &conversation{ctx: ctx, cancel: cancel, events: make(chan drivers.Event, 4)}
+	p := protocolState{seen: map[string]bool{}, turn: true}
+	for range 4 {
+		s.events <- drivers.Event{Type: "tool.used"}
+	}
+	decodeLine(t, s, &p, `{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"x"}}}`)
+	if ctx.Err() != nil {
+		t.Fatal("a delta ended the session")
+	}
+}
+
+func TestToolResultCarriesBoundedOutputAndSubagentParent(t *testing.T) {
+	s := &conversation{events: make(chan drivers.Event, 8), cancel: func() {}}
+	p := protocolState{seen: map[string]bool{}, turn: true}
+	decodeLine(t, s, &p, `{"type":"assistant","parent_tool_use_id":"toolu_p","message":{"id":"m","content":[{"type":"tool_use","id":"toolu_1","name":"Bash","input":{"command":"ls -la"}}]}}`)
+	big := strings.Repeat("a", maxToolOutput+10)
+	decodeLine(t, s, &p, `{"type":"user","parent_tool_use_id":"toolu_p","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"`+big+`"}]}}`)
+	decodeLine(t, s, &p, `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_2","is_error":true,"content":[{"type":"text","text":"boom"}]}]}}`)
+	used, big1, small := <-s.events, <-s.events, <-s.events
+	if used.ID != "toolu_1" || used.Detail != "ls -la" || used.Parent != "toolu_p" {
+		t.Fatalf("used = %+v", used)
+	}
+	if big1.Type != "tool.result" || big1.ID != "toolu_1" || len(big1.Output) != maxToolOutput || !big1.Truncated || big1.Parent != "toolu_p" {
+		t.Fatalf("big = %d %v", len(big1.Output), big1.Truncated)
+	}
+	if small.Output != "boom" || small.Truncated || !small.Failed {
+		t.Fatalf("small = %+v", small)
+	}
+}
+
+func TestToolResultImagesAreStoredAside(t *testing.T) {
+	s := &conversation{events: make(chan drivers.Event, 8), cancel: func() {}}
+	p := protocolState{seen: map[string]bool{}, turn: true}
+	png := base64.StdEncoding.EncodeToString([]byte("\x89PNG\r\n\x1a\n" + strings.Repeat("x", 20)))
+	html := base64.StdEncoding.EncodeToString([]byte("<script>alert(1)</script>"))
+	line := `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":[` +
+		`{"type":"image","source":{"type":"base64","media_type":"image/png","data":"` + png + `"}},` +
+		`{"type":"image","source":{"type":"base64","media_type":"image/png","data":"` + html + `"}},` +
+		`{"type":"image","source":{"type":"base64","media_type":"image/svg+xml","data":"` + png + `"}},` +
+		`{"type":"image","source":{"type":"url","media_type":"image/png","data":"` + png + `"}}]}]}}`
+	decodeLine(t, s, &p, line)
+	ev := <-s.events
+	if len(ev.Images) != 1 || ev.Images[0].Mime != "image/png" {
+		t.Fatalf("images = %+v", ev.Images)
+	}
+	data, mime, ok := s.Media(ev.Images[0].ID)
+	if !ok || mime != "image/png" || len(data) != 28 {
+		t.Fatalf("media = %d %q %v", len(data), mime, ok)
+	}
+	if _, _, ok := s.Media("nope"); ok {
+		t.Fatal("unknown id served")
+	}
+}
+
+func TestMediaStoreEvictsOldest(t *testing.T) {
+	var m mediaStore
+	first, _ := m.add("image/png", []byte("a"))
+	for i := 0; i < maxMediaEntries; i++ {
+		m.add("image/png", []byte("b"))
+	}
+	if len(m.items) != maxMediaEntries {
+		t.Fatalf("items = %d", len(m.items))
+	}
+	for _, it := range m.items {
+		if it.id == first {
+			t.Fatal("oldest kept")
+		}
+	}
+}
+
+func TestPictureOverOneMiBSurvivesTheReaderAndIsServed(t *testing.T) {
+	// A valid 2 MiB picture is ~2.8 MiB of base64: the old 1 MiB line limit dropped it.
+	pic := append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 2<<20)...)
+	line := `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":[` +
+		`{"type":"image","source":{"type":"base64","media_type":"image/png","data":"` + base64.StdEncoding.EncodeToString(pic) + `"}}]}]}}` + "\n"
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	s := &conversation{ctx: ctx, cancel: cancel, events: make(chan drivers.Event, 8), output: make(chan wireEvent)}
+	go s.read(io.NopCloser(strings.NewReader(line)))
+	wire, ok := <-s.output
+	if !ok || wire.Type != "user" {
+		t.Fatalf("the line was dropped: %+v", wire)
+	}
+	p := protocolState{seen: map[string]bool{}, turn: true}
+	if !p.decode(s, wire) {
+		t.Fatal("decode stopped")
+	}
+	ev := <-s.events
+	if len(ev.Images) != 1 {
+		t.Fatalf("images = %+v", ev.Images)
+	}
+	if data, mime, ok := s.Media(ev.Images[0].ID); !ok || mime != "image/png" || len(data) != len(pic) {
+		t.Fatalf("media = %d %q %v", len(data), mime, ok)
+	}
+}
+
+func TestQueuedApprovalKeepsTheDriverDeadline(t *testing.T) {
+	s, p, file := fixture(t)
+	if !p.decode(s, editRequest(t, "edit-one", file)) {
+		t.Fatal("decode")
+	}
+	ev := <-s.events
+	if ev.Approval.Deadline.IsZero() || !ev.Approval.Deadline.Equal(p.pending.expires) {
+		t.Fatalf("deadline = %v, driver expires = %v", ev.Approval.Deadline, p.pending.expires)
+	}
+}
+
+func TestOverwriteWriteIsMarked(t *testing.T) {
+	s, p, file := fixture(t)
+	var event wireEvent
+	event.Type, event.RequestID = "control_request", "w1"
+	event.Request.Subtype, event.Request.Tool = "can_use_tool", "Write"
+	event.Request.Input, _ = json.Marshal(map[string]string{"file_path": file, "content": "all new"})
+	if !p.decode(s, event) {
+		t.Fatal("decode")
+	}
+	if a := (<-s.events).Approval; a.Operation != drivers.EditFile || !a.Overwrite || a.Before != "original" {
+		t.Fatalf("approval = %+v", a)
 	}
 }

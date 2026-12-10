@@ -11,20 +11,27 @@ import (
 )
 
 type chatInput struct {
-	Project     string            `json:"projectId"`
-	Agent       string            `json:"agent"`
-	Directory   DirectoryChoice   `json:"directoryChoice"`
-	AllowShared bool              `json:"allowShared"`
-	WorkItem    *WorkItem         `json:"workItem"`
-	Model       string            `json:"model"`
-	Effort      string            `json:"effort"`
-	ID          string            `json:"id"`
-	Text        string            `json:"text"`
-	RequestID   string            `json:"requestId"`
-	Decision    drivers.Decision  `json:"decision"`
-	Level       string            `json:"level"`
-	Confirm     bool              `json:"confirm"`
-	Answers     map[string]string `json:"answers"`
+	Project     string          `json:"projectId"`
+	Agent       string          `json:"agent"`
+	Directory   DirectoryChoice `json:"directoryChoice"`
+	AllowShared bool            `json:"allowShared"`
+	WorkItem    *WorkItem       `json:"workItem"`
+	Model       string          `json:"model"`
+	Effort      string          `json:"effort"`
+	// Persist keeps the conversation in the agent's own store so it can be resumed;
+	// ResumeID continues a saved one. Hooks switches the project's hooks and local
+	// settings; ConfirmHooks is the person's explicit yes the first time.
+	Persist      bool              `json:"persist"`
+	ResumeID     string            `json:"resumeId"`
+	Hooks        *bool             `json:"hooks"`
+	ConfirmHooks bool              `json:"confirmHooks"`
+	ID           string            `json:"id"`
+	Text         string            `json:"text"`
+	RequestID    string            `json:"requestId"`
+	Decision     drivers.Decision  `json:"decision"`
+	Level        string            `json:"level"`
+	Confirm      bool              `json:"confirm"`
+	Answers      map[string]string `json:"answers"`
 	// Attachments are accepted only by /chat/send. The bytes arrive in base64.
 	Attachments []struct {
 		Name string `json:"name"`
@@ -38,7 +45,8 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		limit := int64(160 << 10)
 		if r.URL.Path == "/api/v1/chat/send" {
-			limit += (drivers.MaxAttachmentBytes + 2) / 3 * 4
+			// Text up to the driver's 64 KiB can grow 6x once JSON-escaped.
+			limit += (drivers.MaxAttachmentBytes+2)/3*4 + 6*(64<<10)
 		}
 		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 		decoder.DisallowUnknownFields()
@@ -61,7 +69,8 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 		}{Models: models}, err)
 	case "/api/v1/chat/start":
 		selection := drivers.ModelSelection{Model: input.Model, Effort: input.Effort}
-		c, err := m.startChat(r.Context(), input.Project, input.Agent, input.Directory, input.AllowShared, input.WorkItem, selection)
+		c, err := m.startChatWith(r.Context(), input.Project, input.Agent, input.Directory, input.AllowShared, input.WorkItem, selection,
+			chatOptions{persist: input.Persist, resumeID: input.ResumeID, hooks: input.Hooks, confirmHooks: input.ConfirmHooks})
 		if err != nil {
 			var failure chatStartFailure
 			if errors.As(err, &failure) {
@@ -72,6 +81,10 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusConflict)
 				_ = json.NewEncoder(w).Encode(map[string]string{"code": "busy"})
+			} else if errors.Is(err, errHooksConfirmation) {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusConflict)
+				_ = json.NewEncoder(w).Encode(map[string]string{"code": "confirm_hooks"})
 			} else if errors.Is(err, errInvalidModel) {
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusBadRequest)
@@ -99,6 +112,10 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 		}
 		data, err := c.output(after)
 		writeReply(w, data, err)
+	case "/api/v1/chat/media":
+		m.serveMedia(w, r)
+	case "/api/v1/chat/project":
+		m.serveProjectChat(w, r.URL.Query().Get("projectId"))
 	case "/api/v1/chat/transcripts":
 		m.ServeTranscripts(w, r)
 	case "/api/v1/chat/install":
@@ -167,4 +184,21 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 		}
 		writeReply(w, nil, err)
 	}
+}
+
+// serveProjectChat reports the project's hooks switch so the screen shows it before a chat starts.
+func (m *Manager) serveProjectChat(w http.ResponseWriter, project string) {
+	root, err := m.resolver.OpenProject(project)
+	if err != nil {
+		writeReply(w, nil, ErrNotFound)
+		return
+	}
+	root.Close()
+	saved, err := m.preferences.ProjectChat(project)
+	if err != nil {
+		// Unreadable or no store: the chat starts with the private profile.
+		writeReply(w, map[string]bool{"hooks": false, "hooksConfirmed": false, "available": false}, nil)
+		return
+	}
+	writeReply(w, map[string]bool{"hooks": saved.HooksEnabled(), "hooksConfirmed": saved.HooksConfirmed, "available": true}, nil)
 }

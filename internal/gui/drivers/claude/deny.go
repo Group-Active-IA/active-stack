@@ -11,11 +11,14 @@ import (
 	"strings"
 )
 
-// The panel starts Claude Code with --setting-sources "" so that no hook, MCP
-// server or permissive rule from the person's settings is loaded. Read is
-// available only so Claude can satisfy its read-before-edit rule, which means
-// the person's own Read deny rules must still apply. Only those rules are
-// copied, as inline deny rules: nothing else is read from the settings files.
+// The panel starts Claude Code with --setting-sources "user,project", plus "local"
+// when the project's hooks switch is on (the default, as in Claude desktop). Local
+// settings are never trusted for the starting permission mode (startPolicy), and
+// the fixed secret deny rules are passed inline, so they win over any "allow"
+// rule loaded from a settings file. Read is available only so Claude can satisfy
+// its read-before-edit rule, which means the person's own Read deny rules must
+// still apply. Those rules are copied as inline deny rules too, so the chat keeps
+// honouring them even when a source is switched off.
 
 const maxSettingsFile = 1 << 20
 

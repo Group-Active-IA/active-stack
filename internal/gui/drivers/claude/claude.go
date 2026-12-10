@@ -21,6 +21,9 @@ import (
 
 const maxMessage = 64 << 10
 
+// approvalTTL is how long a request waits for the person before it is denied.
+const approvalTTL = 5 * time.Minute
+
 // Driver defaults to conversation only. The edit verification profile is opt-in.
 type Driver struct {
 	binary             string
@@ -43,17 +46,18 @@ var baseReadDeny = []string{
 // Read denials) keep protected files out of reach. Reads outside the folder are
 // refused by Claude Code, and the driver denies any permission request that is
 // not a reviewable Edit or Write.
-func editSettings(personalDeny []string) string {
+func editSettings(personalDeny []string, hooks bool) string {
 	deny := slices.Clone(baseReadDeny)
 	for _, rule := range personalDeny {
 		if !slices.Contains(deny, rule) {
 			deny = append(deny, rule)
 		}
 	}
-	settings, _ := json.Marshal(map[string]any{
-		"disableAllHooks": true,
-		"permissions":     map[string]any{"ask": []string{"Edit", "Write"}, "deny": deny},
-	})
+	doc := map[string]any{"permissions": map[string]any{"ask": []string{"Edit", "Write"}, "deny": deny}}
+	if !hooks {
+		doc["disableAllHooks"] = true
+	}
+	settings, _ := json.Marshal(doc)
 	return string(settings)
 }
 
@@ -61,15 +65,42 @@ func editSettings(personalDeny []string) string {
 // says whether Read can be offered: it cannot when the person's Read denials
 // could not be loaded, because they would not apply.
 func arguments(edit bool, model string, personalDeny []string, read bool) []string {
-	args := []string{
-		"--print", "--verbose", "--input-format", "stream-json", "--output-format", "stream-json",
-		"--no-session-persistence", "--setting-sources", "user,project",
+	return buildArguments(edit, model, personalDeny, read, launchOptions{})
+}
+
+// launchOptions are the per-chat choices the person makes. The zero value is the
+// private profile: nothing is saved and no hook or local setting runs.
+type launchOptions struct {
+	// persist keeps the conversation in ~/.claude so it can be resumed later.
+	persist bool
+	// resumeID is a saved conversation to continue; it implies persist.
+	resumeID string
+	// hooks loads the project's hooks and the local settings file, as Claude desktop does.
+	hooks bool
+}
+
+var sessionIDPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+
+func buildArguments(edit bool, model string, personalDeny []string, read bool, opts launchOptions) []string {
+	args := []string{"--print", "--verbose", "--input-format", "stream-json", "--output-format", "stream-json"}
+	resume := sessionIDPattern.MatchString(opts.resumeID)
+	if !opts.persist && !resume {
+		args = append(args, "--no-session-persistence")
 	}
+	if resume {
+		args = append(args, "--resume", opts.resumeID)
+	}
+	sources := "user,project"
+	if opts.hooks {
+		sources = "user,project,local"
+	}
+	args = append(args, "--setting-sources", sources, "--include-partial-messages")
 	if edit {
 		tools := "Edit,Write"
 		if read {
-			// Glob only lists file names (never contents) and is offered together with Read.
-			tools += ",Read,Glob"
+			// Glob only lists file names. Grep reads contents, so it comes only with Read:
+			// Claude Code applies the Read deny rules to it as well.
+			tools += ",Read,Glob,Grep"
 		}
 		// AskUserQuestion only shows the person a multiple-choice question.
 		tools += ",AskUserQuestion"
@@ -79,8 +110,13 @@ func arguments(edit bool, model string, personalDeny []string, read bool) []stri
 		// Bash and subagents work as in Claude Code itself: each use is shown to the
 		// person with its command, and the permission mode decides whether it asks.
 		tools += ",Bash,Task,Monitor,TaskStop"
+		// ToolSearch lets the CLI defer MCP tools; web, skills and notebooks each go
+		// through the panel's approval.
+		tools += ",ToolSearch,WebSearch,WebFetch,Skill,NotebookEdit"
+		// Plan mode: the plan is shown to the person before it is carried out.
+		tools += ",EnterPlanMode,ExitPlanMode"
 		args = append(args, "--permission-mode", "default", "--tools", tools, "--permission-prompt-tool", "stdio",
-			"--settings", editSettings(personalDeny), "--allow-dangerously-skip-permissions")
+			"--settings", editSettings(personalDeny, opts.hooks), "--allow-dangerously-skip-permissions")
 	} else {
 		args = append(args, "--permission-mode", "plan", "--tools", "", "--settings", `{"disableAllHooks":true}`)
 	}
@@ -98,7 +134,7 @@ func NewPermissionVerification(binary string) Driver {
 func (d Driver) Agent() model.Agent { return model.AgentClaude }
 
 func (d Driver) Capabilities() drivers.Capabilities {
-	caps := drivers.Capabilities{Chat: true, Approvals: d.edit, Diff: d.edit, Usage: true}
+	caps := drivers.Capabilities{Chat: true, Approvals: d.edit, Diff: d.edit, Usage: true, RememberPermissions: d.edit, Resume: d.edit}
 	caps.Attachments = slices.Clone(attachmentTypes)
 	if d.edit {
 		caps.PermissionModes = PermissionModes()
@@ -133,7 +169,8 @@ func (d Driver) StartWithSelection(ctx context.Context, spec drivers.SessionSpec
 	ctx, cancel := context.WithCancel(ctx)
 	home, _ := os.UserHomeDir()
 	personalDeny, read := readDenyRules(home, spec.Directory)
-	args := arguments(d.edit, model, personalDeny, read)
+	args := buildArguments(d.edit, model, personalDeny, read,
+		launchOptions{persist: spec.Persist, resumeID: spec.SessionID, hooks: spec.Hooks})
 	var policy permissionPolicy
 	if d.edit {
 		policy = startPolicy(home, spec.Directory)
@@ -189,7 +226,7 @@ func (d Driver) StartWithSelection(ctx context.Context, spec drivers.SessionSpec
 	s := &conversation{
 		ctx: ctx, cancel: cancel, events: make(chan drivers.Event, 128), requests: make(chan action),
 		done: make(chan struct{}), output: make(chan wireEvent), write: make(chan any, 16),
-		edit: d.edit, directory: spec.Directory, approvalTTL: time.Minute,
+		edit: d.edit, directory: spec.Directory, approvalTTL: approvalTTL, hooks: spec.Hooks,
 		model: model, effort: selection.Effort, waiters: make(map[string]chan error),
 		catalogReady: make(chan struct{}),
 		mode:         policy.mode, asksForFiles: policy.asksForFiles,
@@ -213,13 +250,19 @@ type conversation struct {
 	edit        bool
 	directory   string
 	approvalTTL time.Duration
+	// hooks: the project's local settings are loaded, so a rule saved there applies.
+	hooks bool
+	// planFile is the plan plan mode wrote last; only the protocol loop uses it.
+	planFile string
 
 	// configMu guards what the chat currently uses and the pending
 	// confirmations of live changes; the CLI answers them on its output.
 	configMu     sync.Mutex
 	mode         string
 	asksForFiles bool
-	known        map[string]bool
+	// modeBeforePlan is where the person goes back to when a plan is approved.
+	modeBeforePlan string
+	known          map[string]bool
 	// catalogReady closes once the CLI has reported its commands.
 	catalogReady chan struct{}
 	catalogOnce  sync.Once
@@ -227,6 +270,7 @@ type conversation struct {
 	effort       string
 	waiters      map[string]chan error
 	changes      int
+	media        mediaStore
 }
 
 type action struct {
@@ -235,6 +279,7 @@ type action struct {
 	text      string
 	requestID string
 	decision  drivers.Decision
+	interrupt bool
 	reply     chan error
 }
 
@@ -276,7 +321,7 @@ func (s *conversation) Send(ctx context.Context, msg drivers.Message) error {
 }
 
 func (s *conversation) Decide(ctx context.Context, id string, d drivers.Decision) error {
-	if d != drivers.Allow && d != drivers.Deny {
+	if d != drivers.Allow && d != drivers.Deny && !d.Remembers() {
 		return drivers.ErrInvalid
 	}
 	return s.request(ctx, action{requestID: id, decision: d})
@@ -286,10 +331,9 @@ func (s *conversation) Interrupt(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	// Stop the process as the safe interruption primitive. A new chat can
-	// start afterwards without replaying the interrupted turn.
-	s.cancel()
-	return nil
+	// Ask the CLI to end the turn and keep the session. The actor stops the
+	// process if the CLI does not answer in time.
+	return s.request(ctx, action{interrupt: true})
 }
 
 func (s *conversation) Close() error {
@@ -300,7 +344,9 @@ func (s *conversation) Close() error {
 
 // maxLine is the largest wire line the reader keeps. A longer line is
 // skipped and reported as a warning instead of ending the session.
-const maxLine = drivers.MaxWireLine
+// It leaves room for the most pictures a tool result keeps (base64) plus their JSON,
+// so a valid picture is not dropped with the rest of its result.
+const maxLine = drivers.MaxWireLine + maxImagesResult*maxImageBase64
 
 func (s *conversation) read(out io.ReadCloser) {
 	defer close(s.output)
@@ -355,6 +401,20 @@ func (s *conversation) emit(event drivers.Event) bool {
 	}
 }
 
+// emitDelta sends a streaming snapshot without ever ending the session: when the
+// channel is more than half full the snapshot is dropped, because the next one
+// (or the completed text) replaces it. Control events keep the room.
+func (s *conversation) emitDelta(event drivers.Event) bool {
+	if len(s.events) > cap(s.events)/2 {
+		return true
+	}
+	select {
+	case s.events <- event:
+	default:
+	}
+	return true
+}
+
 func (s *conversation) enqueue(value any) error {
 	select {
 	case <-s.ctx.Done():
@@ -385,6 +445,7 @@ func (s *conversation) run(cmd *exec.Cmd) {
 			a.reply <- state.handle(s, a)
 		case <-ticker.C:
 			state.expire(s)
+			state.flushDeltas(s)
 		case event, ok := <-s.output:
 			running = ok && state.decode(s, event)
 			if !running && s.ctx.Err() == nil {

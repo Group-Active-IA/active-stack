@@ -42,15 +42,16 @@ func parseSettings(t *testing.T, args []string) inlineSettings {
 
 func TestEditProfileOffersReadWithSecretDenyRules(t *testing.T) {
 	args := arguments(true, "", nil, true)
-	if got := flagValue(t, args, "--tools"); got != "Edit,Write,Read,Glob,AskUserQuestion,TaskCreate,TaskUpdate,TaskList,TaskGet,TodoWrite,Bash,Task,Monitor,TaskStop" {
+	if got := flagValue(t, args, "--tools"); got != "Edit,Write,Read,Glob,Grep,AskUserQuestion,TaskCreate,TaskUpdate,TaskList,TaskGet,TodoWrite,Bash,Task,Monitor,TaskStop,ToolSearch,WebSearch,WebFetch,Skill,NotebookEdit,EnterPlanMode,ExitPlanMode" {
 		t.Fatalf("tools = %q", got)
 	}
 	if got := flagValue(t, args, "--permission-mode"); got != "default" {
 		t.Fatalf("permission mode = %q", got)
 	}
 	// Decision of Juan Cruz (2026-12-07): the chat loads the person's and the project's
-	// skills and context. Local-only settings stay out. The inline settings below keep
-	// Edit and Write on "ask" and hooks off, so a loaded "allow" rule cannot skip the approval.
+	// skills and context. Local-only settings stay out unless the project's hooks switch is
+	// on (see resume_hooks_test.go). The inline settings below keep
+	// Edit and Write on "ask" and hooks off by default, so a loaded "allow" rule cannot skip the approval.
 	if got := flagValue(t, args, "--setting-sources"); got != "user,project" {
 		t.Fatalf("setting sources = %q", got)
 	}
@@ -81,7 +82,7 @@ func TestPersonalReadDenialsJoinTheFixedList(t *testing.T) {
 
 func TestReadIsNotOfferedWhenPersonalDenialsCannotBeLoaded(t *testing.T) {
 	args := arguments(true, "", nil, false)
-	if got := flagValue(t, args, "--tools"); got != "Edit,Write,AskUserQuestion,TaskCreate,TaskUpdate,TaskList,TaskGet,TodoWrite,Bash,Task,Monitor,TaskStop" {
+	if got := flagValue(t, args, "--tools"); got != "Edit,Write,AskUserQuestion,TaskCreate,TaskUpdate,TaskList,TaskGet,TodoWrite,Bash,Task,Monitor,TaskStop,ToolSearch,WebSearch,WebFetch,Skill,NotebookEdit,EnterPlanMode,ExitPlanMode" {
 		t.Fatalf("tools = %q", got)
 	}
 }
@@ -250,8 +251,9 @@ func TestReadPermissionRequestIsDeniedWithoutApproval(t *testing.T) {
 		t.Fatal("deny should preserve the session")
 	}
 	expectDecision(t, s, drivers.Deny)
-	if len(s.events) != 0 {
-		t.Fatal("a Read request raised an approval")
+	// The refusal is shown as a failed tool result, never as an approval.
+	if got := <-s.events; got.Approval != nil || got.Type != "tool.result" || !got.Failed {
+		t.Fatalf("a Read request raised %+v", got)
 	}
 }
 

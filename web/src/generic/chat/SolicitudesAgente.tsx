@@ -1,6 +1,9 @@
+import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { useEffect, useId, useRef, useState } from "react";
 import { useIdioma } from "../../i18n/idioma";
 import { Aviso, Boton, Campo } from "../../ui";
+import { componentesMarkdown, transformarUrl } from "./markdownSeguro";
 import { EstadoDecision } from "./PermisoPendiente";
 import styles from "./PermisoPendiente.module.css";
 
@@ -20,6 +23,18 @@ export interface SolicitudHerramienta {
   id: string;
   tool: string;
   input?: string;
+  /** La regla exacta que «Permitir siempre» guardaría, y si el chat la vuelve a cargar. */
+  rule?: string;
+  alwaysPersists?: boolean;
+  expiresAt: string;
+}
+
+export interface SolicitudPlan {
+  kind: "plan";
+  id: string;
+  tool: string;
+  plan: string;
+  planTruncated?: boolean;
   expiresAt: string;
 }
 
@@ -123,9 +138,94 @@ export function PreguntaPendiente({solicitud, responder, rechazar}: {
   </section>;
 }
 
+type ClaseHerramienta = "comando" | "subagente" | "busqueda" | "web" | "habilidad" | "cuaderno" | "planear" | "mcp";
+
+function claseHerramienta(tool: string): ClaseHerramienta {
+  switch (tool) {
+    case "Bash": return "comando";
+    case "Task": return "subagente";
+    case "WebSearch": return "busqueda";
+    case "WebFetch": return "web";
+    case "Skill": return "habilidad";
+    case "NotebookEdit": return "cuaderno";
+    case "EnterPlanMode": return "planear";
+    default: return "mcp";
+  }
+}
+
 /** Herramienta de otro programa (MCP) que el agente quiere usar: se muestra con sus parámetros antes de dejarla actuar. */
-export function HerramientaPendiente({solicitud, decidir}: {
+export function HerramientaPendiente({solicitud, decidir, recordar = false}: {
   solicitud: SolicitudHerramienta;
+  decidir: (id: string, decision: "allow" | "deny" | "allow_session" | "allow_always") => Promise<void>;
+  /** El agente puede recordar la regla: se ofrecen «en esta sesión» y «siempre». */
+  recordar?: boolean;
+}) {
+  const { t } = useIdioma();
+  const titulo = useId();
+  const { vencida, consumida } = useVencimiento(solicitud.expiresAt);
+  const [enviando, setEnviando] = useState(false);
+  const [fallo, setFallo] = useState(false);
+
+  async function resolver(decision: "allow" | "deny" | "allow_session" | "allow_always") {
+    if (consumida.current || vencida) return;
+    consumida.current = true;
+    setEnviando(true);
+    try { await decidir(solicitud.id, decision); } catch { setFallo(true); }
+  }
+
+  const clase = claseHerramienta(solicitud.tool);
+  let parametros = solicitud.input ?? "";
+  let descripcion = "";
+  try {
+    if (parametros) {
+      const datos = JSON.parse(parametros) as Record<string, unknown>;
+      // Para un comando se muestra el comando mismo, que es lo que la persona tiene que revisar.
+      if (clase === "comando" && typeof datos.command === "string") {
+        parametros = datos.command;
+        if (typeof datos.description === "string") descripcion = datos.description;
+      } else if (clase === "subagente" && typeof datos.prompt === "string") {
+        parametros = datos.prompt;
+        if (typeof datos.description === "string") descripcion = datos.description;
+      } else if (clase === "busqueda" && typeof datos.query === "string") {
+        parametros = datos.query;
+      } else if (clase === "web" && typeof datos.url === "string") {
+        parametros = datos.url;
+        if (typeof datos.prompt === "string") descripcion = datos.prompt;
+      } else if (clase === "habilidad" && typeof datos.skill === "string") {
+        parametros = typeof datos.args === "string" && datos.args ? `${datos.skill} ${datos.args}` : datos.skill;
+      } else if (clase === "cuaderno" && typeof datos.notebook_path === "string") {
+        const modo = typeof datos.edit_mode === "string" ? datos.edit_mode : "replace";
+        const celda = typeof datos.cell_id === "string" && datos.cell_id ? ` · ${datos.cell_id}` : "";
+        const fuente = typeof datos.new_source === "string" ? `\n\n${datos.new_source}` : "";
+        parametros = `${datos.notebook_path} (${modo}${celda})${fuente}`;
+      } else parametros = JSON.stringify(datos, null, 2);
+    }
+  } catch { /* se muestra tal cual */ }
+  return <section className={styles.permiso} aria-labelledby={titulo}>
+    <h3 id={titulo}>{t(`herramienta.titulo.${clase}`)}</h3>
+    {clase === "mcp" && <p className={styles.destino}><code>{solicitud.tool}</code></p>}
+    {descripcion && <p>{descripcion}</p>}
+    <figure className={styles.cambio}>
+      <figcaption>{t(`herramienta.parametros.${clase}`)}</figcaption>
+      <pre className={styles.diff} tabIndex={0}>{parametros || t("herramienta.sinParametros")}</pre>
+    </figure>
+    <p>{t(`herramienta.informativo.${clase}`)}</p>
+    {recordar && solicitud.rule && <p className={styles.destino}>{t("permiso.reglaGuardada")} <code>{solicitud.rule}</code>{!solicitud.alwaysPersists && <> {t("permiso.siempreNoPersiste")}</>}</p>}
+    {vencida && <EstadoDecision resultado={{reason: "expired", decision: "deny"}} />}
+    {fallo && <EstadoDecision resultado={{reason: "deliveryFailed"}} />}
+    <div className={styles.acciones}>
+      <Boton variante="primario" disabled={vencida || enviando} onClick={() => void resolver("allow")}>{t("permiso.aprobar")}</Boton>
+      {/* Sin regla (p. ej. un comando de varias líneas) no hay nada que recordar: solo aprobar o rechazar. */}
+      {recordar && solicitud.rule && clase !== "cuaderno" && clase !== "planear" && <Boton disabled={vencida || enviando} onClick={() => void resolver("allow_session")}>{t("permiso.aprobarSesion")}</Boton>}
+      {recordar && solicitud.rule && solicitud.alwaysPersists && clase !== "cuaderno" && clase !== "planear" && <Boton disabled={vencida || enviando} onClick={() => void resolver("allow_always")}>{t("permiso.aprobarSiempre")}</Boton>}
+      <Boton disabled={vencida || enviando} onClick={() => void resolver("deny")}>{t("permiso.rechazar")}</Boton>
+    </div>
+  </section>;
+}
+
+/** Plan del agente, mostrado completo en markdown. Aprobarlo lo deja actuar; seguir planificando lo mantiene en modo plan. */
+export function PlanPendiente({solicitud, decidir}: {
+  solicitud: SolicitudPlan;
   decidir: (id: string, decision: "allow" | "deny") => Promise<void>;
 }) {
   const { t } = useIdioma();
@@ -141,36 +241,18 @@ export function HerramientaPendiente({solicitud, decidir}: {
     try { await decidir(solicitud.id, decision); } catch { setFallo(true); }
   }
 
-  const clase = solicitud.tool === "Bash" ? "comando" : solicitud.tool === "Task" ? "subagente" : "mcp";
-  let parametros = solicitud.input ?? "";
-  let descripcion = "";
-  try {
-    if (parametros) {
-      const datos = JSON.parse(parametros) as Record<string, unknown>;
-      // Para un comando se muestra el comando mismo, que es lo que la persona tiene que revisar.
-      if (clase === "comando" && typeof datos.command === "string") {
-        parametros = datos.command;
-        if (typeof datos.description === "string") descripcion = datos.description;
-      } else if (clase === "subagente" && typeof datos.prompt === "string") {
-        parametros = datos.prompt;
-        if (typeof datos.description === "string") descripcion = datos.description;
-      } else parametros = JSON.stringify(datos, null, 2);
-    }
-  } catch { /* se muestra tal cual */ }
   return <section className={styles.permiso} aria-labelledby={titulo}>
-    <h3 id={titulo}>{t(`herramienta.titulo.${clase}`)}</h3>
-    {clase === "mcp" && <p className={styles.destino}><code>{solicitud.tool}</code></p>}
-    {descripcion && <p>{descripcion}</p>}
-    <figure className={styles.cambio}>
-      <figcaption>{t(`herramienta.parametros.${clase}`)}</figcaption>
-      <pre className={styles.diff} tabIndex={0}>{parametros || t("herramienta.sinParametros")}</pre>
-    </figure>
-    <p>{t(`herramienta.informativo.${clase}`)}</p>
+    <h3 id={titulo}>{t("plan.titulo")}</h3>
+    <div className={styles.plan} tabIndex={0}>
+      <Markdown skipHtml remarkPlugins={[remarkGfm]} components={componentesMarkdown} urlTransform={transformarUrl}>{solicitud.plan}</Markdown>
+    </div>
+    {solicitud.planTruncated && <Aviso tono="atencion">{t("plan.recortado")}</Aviso>}
+    <p>{t("plan.informativo")}</p>
     {vencida && <EstadoDecision resultado={{reason: "expired", decision: "deny"}} />}
     {fallo && <EstadoDecision resultado={{reason: "deliveryFailed"}} />}
     <div className={styles.acciones}>
-      <Boton variante="primario" disabled={vencida || enviando} onClick={() => void resolver("allow")}>{t("permiso.aprobar")}</Boton>
-      <Boton disabled={vencida || enviando} onClick={() => void resolver("deny")}>{t("permiso.rechazar")}</Boton>
+      <Boton variante="primario" disabled={vencida || enviando} onClick={() => void resolver("allow")}>{t("plan.aprobar")}</Boton>
+      <Boton disabled={vencida || enviando} onClick={() => void resolver("deny")}>{t("plan.seguir")}</Boton>
     </div>
   </section>;
 }

@@ -27,3 +27,19 @@ func TestChatTokensAddPerTurnAndReplaceCumulative(t *testing.T) {
 		t.Fatalf("a cumulative report replaces the total: %+v", got)
 	}
 }
+
+func TestChatContextKeepsTheLastReport(t *testing.T) {
+	c := &chat{}
+	if c.context.copy() != nil {
+		t.Fatal("no context before the agent reports it")
+	}
+	c.addTokens(&drivers.Usage{InputTokens: ptr(1)})
+	if c.context != nil {
+		t.Fatal("tokens alone must not invent a context")
+	}
+	c.addTokens(&drivers.Usage{ContextUsed: ptr(1000), ContextWindow: ptr(200000)})
+	c.addTokens(&drivers.Usage{ContextUsed: ptr(5000), ContextWindow: ptr(200000)})
+	if got := c.context.copy(); got.Used != 5000 || got.Window != 200000 {
+		t.Fatalf("context = %+v", got)
+	}
+}

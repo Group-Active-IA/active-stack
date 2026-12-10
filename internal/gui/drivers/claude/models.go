@@ -26,19 +26,20 @@ type wireModel struct {
 	Overflow bool `json:"overflow"`
 }
 
-// modelOptions keeps the models the CLI offers in its short list. "default" is
+// modelOptions keeps every model the CLI offers; the older ones it keeps behind
+// its short list are marked so the panel can label them. "default" is
 // left out because the panel already offers not choosing a model.
 func modelOptions(reported []wireModel) []drivers.ModelOption {
 	var out []drivers.ModelOption
 	for _, m := range reported {
 		name := strings.TrimSpace(m.Name)
-		if m.Overflow || m.Value == "default" || !modelValue.MatchString(m.Value) || len(out) == maxModels {
+		if m.Value == "default" || !modelValue.MatchString(m.Value) || len(out) == maxModels {
 			continue
 		}
 		if name == "" || len(name) > 64 || !utf8.ValidString(name) {
 			name = m.Value
 		}
-		out = append(out, drivers.ModelOption{ID: m.Value, Name: name})
+		out = append(out, drivers.ModelOption{ID: m.Value, Name: name, Overflow: m.Overflow})
 	}
 	return out
 }

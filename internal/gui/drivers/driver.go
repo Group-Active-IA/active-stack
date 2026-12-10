@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/Group-Active-IA/active-stack/internal/model"
 )
@@ -61,6 +62,8 @@ type Capabilities struct {
 	Effort           bool `json:"effort"`
 	Resume           bool `json:"resume"`
 	BroadPermissions bool `json:"broadPermissions,omitempty"`
+	// RememberPermissions: a tool call can be allowed for the session or for good (AllowSession, AllowAlways).
+	RememberPermissions bool `json:"rememberPermissions,omitempty"`
 	// PermissionModes are the agent's own permission modes the person may switch to
 	// while chatting, exactly as the agent names them. Empty: only the manager's
 	// ask/read levels apply.
@@ -74,6 +77,14 @@ type SessionSpec struct {
 	Directory string
 	// RulesFile is an optional file whose text is appended to the system prompt.
 	RulesFile string
+	// Persist keeps the conversation on disk (Claude: ~/.claude) so it can be
+	// resumed later. Off by default: the chat is private.
+	Persist bool
+	// SessionID is a saved conversation to continue. It implies Persist.
+	SessionID string
+	// Hooks loads the project's hooks and local settings. Off by default for a
+	// driver started directly; the session manager passes the project's choice.
+	Hooks bool
 }
 
 type Message struct {
@@ -89,18 +100,33 @@ type Decision string
 const (
 	Allow Decision = "allow"
 	Deny  Decision = "deny"
+	// AllowSession and AllowAlways allow this call and remember a rule for the
+	// same tool, for the rest of the session or for the project. Only tool calls
+	// (KindTool) can be remembered; file changes keep being reviewed one by one.
+	AllowSession Decision = "allow_session"
+	AllowAlways  Decision = "allow_always"
 )
+
+// Allows says whether the decision lets the call run.
+func (d Decision) Allows() bool { return d == Allow || d == AllowSession || d == AllowAlways }
+
+// Remembers says whether the decision also stores a permission rule.
+func (d Decision) Remembers() bool { return d == AllowSession || d == AllowAlways }
 
 // Event contains normalized data. The GUI manager supplies the session,
 // sequence, and timestamp envelope independently of the native protocol.
 type Event struct {
-	Type      string    `json:"type"`
+	Type string `json:"type"`
+	// Text is the event's text; for permission.mode it is the new permission mode,
+	// changed by the agent itself (a plan was approved or plan mode was entered).
 	Text      string    `json:"text,omitempty"`
 	Approval  *Approval `json:"approval,omitempty"`
 	RequestID string    `json:"requestId,omitempty"`
 	Decision  Decision  `json:"decision,omitempty"`
 	Reason    string    `json:"reason,omitempty"`
 	Usage     *Usage    `json:"usage,omitempty"`
+	// AgentSessionID is the id the agent gave the conversation (session.commands only).
+	AgentSessionID string `json:"agentSessionId,omitempty"`
 	// Catalog lists what the agent says it can run in this session.
 	Catalog *Catalog `json:"catalog,omitempty"`
 	// Todos is the agent's own task list, replaced whole on every update.
@@ -111,7 +137,44 @@ type Event struct {
 	// CostUSD is the session's running cost as the agent reports it. With a
 	// subscription it is an estimate, not a charge.
 	CostUSD *float64 `json:"costUsd,omitempty"`
+	// ID names a text block (assistant.delta and assistant.completed of the same
+	// block share it; the completed one replaces the delta) or a tool call
+	// (tool.used and tool.result share it). A delta carries the text of the block
+	// so far, so a newer delta replaces an older one.
+	ID string `json:"id,omitempty"`
+	// Detail is what a tool call acts on besides a file: a command, a search
+	// pattern, an address or a query. Cut to a short length.
+	Detail string `json:"detail,omitempty"`
+	// Output is a tool's result, cut to a bounded size; Truncated says it was cut
+	// and Failed that the tool reported an error. It may contain anything the tool
+	// printed, so it lives only in the chat's in-memory buffer.
+	Output    string `json:"output,omitempty"`
+	Truncated bool   `json:"truncated,omitempty"`
+	Failed    bool   `json:"failed,omitempty"`
+	// Parent is the id of the tool call (a subagent) that produced this event,
+	// when the agent reports it.
+	Parent string `json:"parent,omitempty"`
+	// Images are the pictures a tool returned. The bytes stay in the session
+	// (see MediaSession); the event carries only an id and the type.
+	Images []Image `json:"images,omitempty"`
+	// History marks a message loaded from a resumed conversation, not a live one.
+	History bool `json:"history,omitempty"`
 }
+
+// Image names a picture held by the session; fetch it with MediaSession.Media.
+type Image struct {
+	ID   string `json:"id"`
+	Mime string `json:"mime"`
+}
+
+// MediaSession is implemented by sessions that keep tool images aside from the
+// event buffer. Media returns the bytes and a MIME type from MediaTypes.
+type MediaSession interface {
+	Media(id string) (data []byte, mime string, ok bool)
+}
+
+// MediaTypes is the allowlist of image types a session may keep and serve.
+var MediaTypes = map[string]bool{"image/png": true, "image/jpeg": true, "image/gif": true, "image/webp": true}
 
 // Job is one background command or subagent. Kind is "command", "agent" or "other".
 type Job struct {
@@ -133,6 +196,10 @@ type Catalog struct {
 	Commands []string      `json:"commands"`
 	Skills   []string      `json:"skills"`
 	Models   []ModelOption `json:"models,omitempty"`
+	// Descriptions maps a name to the one-line description the agent gives it, and
+	// Hints to its argument hint. Both are optional and already bounded.
+	Descriptions map[string]string `json:"descriptions,omitempty"`
+	Hints        map[string]string `json:"hints,omitempty"`
 	// SkillTrigger is what the person types to call a skill when it is not "/".
 	SkillTrigger string `json:"skillTrigger,omitempty"`
 }
@@ -149,6 +216,9 @@ const (
 	KindFile     = ""
 	KindQuestion = "question"
 	KindTool     = "tool"
+	// KindPlan is the agent's plan, shown whole for the person to approve before it
+	// leaves plan mode. Only the text in Plan is shown.
+	KindPlan = "plan"
 )
 
 // QuestionTTLFactor stretches the approval time limit for questions: a person
@@ -180,13 +250,29 @@ type Approval struct {
 	// Questions is set for KindQuestion.
 	Questions []Question `json:"questions,omitempty"`
 	// Input is the tool's parameters, as compact JSON, for KindTool.
-	Input     string        `json:"input,omitempty"`
-	ID        string        `json:"id"`
-	Operation FileOperation `json:"operation"`
-	Tool      string        `json:"tool"`
-	Path      string        `json:"path"`
-	Before    string        `json:"before,omitempty"`
-	After     string        `json:"after,omitempty"`
+	Input string `json:"input,omitempty"`
+	// Plan is the plan text for KindPlan (markdown); PlanTruncated says it was cut.
+	Plan          string        `json:"plan,omitempty"`
+	PlanTruncated bool          `json:"planTruncated,omitempty"`
+	ID            string        `json:"id"`
+	Operation     FileOperation `json:"operation"`
+	Tool          string        `json:"tool"`
+	Path          string        `json:"path"`
+	Before        string        `json:"before,omitempty"`
+	After         string        `json:"after,omitempty"`
+	// ReplaceAll is set when an Edit replaces every occurrence of Before.
+	ReplaceAll bool `json:"replaceAll,omitempty"`
+	// Overwrite marks an EditFile that comes from a Write replacing the whole file:
+	// the file must still equal Before, byte for byte, when the person approves.
+	Overwrite bool `json:"overwrite,omitempty"`
+	// Rule is the exact permission rule "Allow always" would save for a tool call
+	// (empty when it cannot be remembered); AlwaysPersists says that the chat
+	// loads that saved rule again, so "always" really outlasts the session.
+	Rule           string `json:"rule,omitempty"`
+	AlwaysPersists bool   `json:"alwaysPersists,omitempty"`
+	// Deadline is when the driver itself denies the request, if it set one. The
+	// manager honors it instead of starting a new time limit when it shows the request.
+	Deadline time.Time `json:"-"`
 }
 
 type Usage struct {
@@ -194,9 +280,12 @@ type Usage struct {
 	OutputTokens          *int64 `json:"outputTokens"`
 	CachedInputTokens     *int64 `json:"cachedInputTokens,omitempty"`
 	CacheWriteInputTokens *int64 `json:"cacheWriteInputTokens,omitempty"`
-	Model                 string `json:"model,omitempty"`
-	Cumulative            bool   `json:"cumulative,omitempty"`
-	Subscription          bool   `json:"subscription,omitempty"`
+	// ContextWindow is the model context size the agent reported; ContextUsed the tokens the last request held.
+	ContextWindow *int64 `json:"contextWindow,omitempty"`
+	ContextUsed   *int64 `json:"contextUsed,omitempty"`
+	Model         string `json:"model,omitempty"`
+	Cumulative    bool   `json:"cumulative,omitempty"`
+	Subscription  bool   `json:"subscription,omitempty"`
 }
 
 // QuotaProvider supplies only normalized account limits, without identity.

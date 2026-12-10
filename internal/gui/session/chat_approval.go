@@ -19,10 +19,11 @@ import (
 )
 
 const (
-	approvalLifetime = 45 * time.Second
-	maxApprovalText  = 32 << 10
-	maxApprovalFile  = 1 << 20
-	maxApprovalIDs   = 1024
+	approvalLifetime   = 5 * time.Minute
+	maxQueuedApprovals = 16
+	maxApprovalText    = 32 << 10
+	maxApprovalFile    = 1 << 20
+	maxApprovalIDs     = 1024
 )
 
 var approvalID = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$`)
@@ -64,7 +65,9 @@ func validateApproval(directory string, approval drivers.Approval) bool {
 	info, err := root.Lstat(platformPath)
 	switch approval.Operation {
 	case drivers.CreateFile:
-		return errors.Is(err, fs.ErrNotExist) && approval.Before == ""
+		// A new file, or an existing empty one a Write fills in.
+		return approval.Before == "" && !approval.ReplaceAll &&
+			(errors.Is(err, fs.ErrNotExist) || (err == nil && info.Mode().IsRegular() && info.Size() == 0))
 	case drivers.EditFile:
 		if err != nil || !info.Mode().IsRegular() || info.Size() > maxApprovalFile ||
 			approval.Before == "" || approval.After == approval.Before {
@@ -81,7 +84,7 @@ func validateApproval(directory string, approval drivers.Approval) bool {
 		}
 		content, err := io.ReadAll(io.LimitReader(f, maxApprovalFile+1))
 		return err == nil && len(content) <= maxApprovalFile && utf8.Valid(content) &&
-			!slices.Contains(content, 0) && bytes.Count(content, []byte(approval.Before)) == 1
+			!slices.Contains(content, 0) && contentMatches(content, approval)
 	}
 	return false
 }
@@ -108,14 +111,36 @@ func (c *chat) trackApproval(a *drivers.Approval) (register, deny bool) {
 		c.appendEvent(drivers.Event{Type: "approval.decision", RequestID: a.ID, Decision: drivers.Deny, Reason: "readOnly"})
 		return false, true
 	}
-	if !c.capabilities.Approvals || !c.capabilities.Diff || c.pending != nil || !validApproval(c.directory, *a) {
+	if !c.capabilities.Approvals || !c.capabilities.Diff || !validApproval(c.directory, *a) {
 		return false, true
 	}
+	if c.pending != nil {
+		// Another request is on screen: this one waits its turn instead of being refused.
+		if len(c.queue) >= maxQueuedApprovals {
+			return false, true
+		}
+		queued := *a
+		c.queue = append(c.queue, &queued)
+		return false, false
+	}
+	c.activate(a)
+	return true, false
+}
+
+// activate makes a request the one the person sees and starts its time limit.
+// Called with the chat mutex held and no request pending.
+func (c *chat) activate(a *drivers.Approval) {
 	ttl := c.approvalTTL
 	if a.Kind == drivers.KindQuestion {
 		ttl *= drivers.QuestionTTLFactor
 	}
-	pending := &pendingChatApproval{Approval: *a, ExpiresAt: time.Now().Add(ttl)}
+	expires := time.Now().Add(ttl)
+	if !a.Deadline.IsZero() {
+		// One time limit: the driver's own, which started when it received the request.
+		expires = a.Deadline
+		ttl = max(time.Until(expires), 0)
+	}
+	pending := &pendingChatApproval{Approval: *a, ExpiresAt: expires}
 	c.pending = pending
 	pending.timer = time.AfterFunc(ttl, func() {
 		c.mu.Lock()
@@ -125,10 +150,42 @@ func (c *chat) trackApproval(a *drivers.Approval) (register, deny bool) {
 		}
 		c.clearApproval()
 		c.recordDecision(a.ID, drivers.Deny, "expired")
+		c.nextApproval()
 		c.mu.Unlock()
 		denyChatApproval(c.session, a.ID)
 	})
-	return true, false
+}
+
+// nextApproval shows the next waiting request, if any, once the current one is
+// settled. Called with the chat mutex held.
+func (c *chat) nextApproval() {
+	for c.pending == nil && len(c.queue) > 0 {
+		next := c.queue[0]
+		c.queue = c.queue[1:]
+		if !validApproval(c.directory, *next) {
+			// The file changed while it waited: refuse it. The driver may be waiting
+			// for the event stream, so the refusal goes out on its own.
+			c.recordDecision(next.ID, drivers.Deny, "changed")
+			go denyChatApproval(c.session, next.ID)
+			continue
+		}
+		c.activate(next)
+		c.appendEvent(drivers.Event{Type: "approval.requested", RequestID: next.ID})
+	}
+}
+
+// dropApprovals forgets the current request and the waiting ones: the turn
+// that asked for them is over.
+func (c *chat) dropApprovals(reason string) {
+	for _, q := range c.queue {
+		c.recordDecision(q.ID, "", reason)
+	}
+	c.queue = nil
+	if c.pending != nil {
+		id := c.pending.ID
+		c.clearApproval()
+		c.recordDecision(id, "", reason)
+	}
 }
 
 func denyChatApproval(session drivers.Session, id string) {
@@ -147,8 +204,11 @@ func validApproval(directory string, a drivers.Approval) bool {
 	switch a.Kind {
 	case drivers.KindQuestion:
 		return len(a.Questions) > 0 && len(a.Questions) <= 4 && a.Path == "" && a.Before == "" && a.After == ""
+	case drivers.KindPlan:
+		return a.Tool == "ExitPlanMode" && strings.TrimSpace(a.Plan) != "" && len(a.Plan) <= maxApprovalText && utf8.ValidString(a.Plan) &&
+			a.Path == "" && a.Before == "" && a.After == "" && a.Input == ""
 	case drivers.KindTool:
-		return a.Tool != "" && len(a.Tool) <= 200 && len(a.Input) <= 4<<10 && utf8.ValidString(a.Tool+a.Input)
+		return a.Tool != "" && len(a.Tool) <= 200 && len(a.Input) <= 4<<10 && len(a.Rule) <= 4<<10 && utf8.ValidString(a.Tool+a.Input+a.Rule)
 	default:
 		return validateApproval(directory, a)
 	}
@@ -177,11 +237,13 @@ func (c *chat) answer(ctx context.Context, id string, answers map[string]string)
 	if !time.Now().Before(pending.ExpiresAt) {
 		c.clearApproval()
 		c.recordDecision(id, drivers.Deny, "expired")
+		c.nextApproval()
 		c.mu.Unlock()
 		denyChatApproval(c.session, id)
 		return drivers.ErrRequestGone
 	}
 	c.clearApproval()
+	c.nextApproval()
 	c.mu.Unlock()
 	delivery, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
@@ -197,7 +259,8 @@ func (c *chat) answer(ctx context.Context, id string, answers map[string]string)
 }
 
 func (c *chat) decide(ctx context.Context, id string, decision drivers.Decision) error {
-	if !approvalID.MatchString(id) || (decision != drivers.Allow && decision != drivers.Deny) {
+	if !approvalID.MatchString(id) || (decision != drivers.Allow && decision != drivers.Deny && !decision.Remembers()) ||
+		(decision.Remembers() && !c.capabilities.RememberPermissions) {
 		return drivers.ErrInvalid
 	}
 	if !c.capabilities.Approvals || !c.capabilities.Diff {
@@ -217,11 +280,20 @@ func (c *chat) decide(ctx context.Context, id string, decision drivers.Decision)
 		c.mu.Unlock()
 		return err
 	}
+	if decision.Remembers() && (pending.Kind != drivers.KindTool || pending.Rule == "" ||
+		(decision == drivers.AllowAlways && !pending.AlwaysPersists)) {
+		// Only a tool call with a rule to save is remembered; a file change is
+		// reviewed every time. The request stays on screen so the person can still
+		// allow or deny it once.
+		c.mu.Unlock()
+		return drivers.ErrInvalid
+	}
 	c.clearApproval()
+	c.nextApproval()
 	reason := ""
 	if !time.Now().Before(pending.ExpiresAt) {
 		reason = "expired"
-	} else if decision == drivers.Allow && !validApproval(c.directory, pending.Approval) {
+	} else if decision.Allows() && !validApproval(c.directory, pending.Approval) {
 		reason = "changed"
 	}
 	if reason != "" {
@@ -247,4 +319,25 @@ func (c *chat) decide(ctx context.Context, id string, decision drivers.Decision)
 	}
 	c.recordDecision(id, decision, "user")
 	return nil
+}
+
+// maxReplacements bounds how many places one replace-all edit may change.
+const maxReplacements = 200
+
+// occurrencesOK: a plain edit needs its text exactly once; a replace-all edit
+// needs it at least once, and not more times than the person can review.
+func contentMatches(content []byte, a drivers.Approval) bool {
+	if a.Overwrite {
+		// A Write replaces everything: what was shown must be all that is there.
+		return !a.ReplaceAll && string(content) == a.Before
+	}
+	return occurrencesOK(content, a)
+}
+
+func occurrencesOK(content []byte, a drivers.Approval) bool {
+	n := bytes.Count(content, []byte(a.Before))
+	if a.ReplaceAll {
+		return n >= 1 && n <= maxReplacements
+	}
+	return n == 1
 }

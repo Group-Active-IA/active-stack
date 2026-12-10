@@ -1,9 +1,9 @@
 import { fetchAPI } from "../generic/api";
 import type { DecisionCambio, SolicitudCambio } from "../generic/chat/PermisoPendiente";
-import type { SolicitudHerramienta, SolicitudPregunta } from "../generic/chat/SolicitudesAgente";
+import type { SolicitudHerramienta, SolicitudPlan, SolicitudPregunta } from "../generic/chat/SolicitudesAgente";
 
 /** Lo que el agente le pide a la persona: cambiar un archivo, responder una pregunta o usar una herramienta. */
-export type SolicitudPendiente = (SolicitudCambio & {kind?: undefined}) | SolicitudPregunta | SolicitudHerramienta;
+export type SolicitudPendiente = (SolicitudCambio & {kind?: undefined}) | SolicitudPregunta | SolicitudHerramienta | SolicitudPlan;
 import type { DirectorioSesion, UnidadTrabajo } from "../screens/terminalApi";
 
 export interface PerfilChat {chat: boolean; approvals: boolean; diff: boolean; broadPermissions?: boolean; authProvider?: string; attachments?: string[]}
@@ -22,7 +22,23 @@ export interface SesionChat {
   isolated?: boolean;
   workItem?: UnidadTrabajo;
 }
-export interface EventoChat extends DecisionCambio {sequence: number; type: string; text?: string}
+export interface EventoChat extends DecisionCambio {
+  sequence: number;
+  type: string;
+  text?: string;
+  /** Une un bloque de texto (delta y completo) o una herramienta (llamada y resultado). */
+  id?: string;
+  /** Comando, patrón, dirección o consulta de la herramienta. */
+  detail?: string;
+  /** Salida de la herramienta, acotada por el servidor. */
+  output?: string;
+  truncated?: boolean;
+  failed?: boolean;
+  /** Imágenes que devolvió la herramienta; los bytes se piden aparte con `chatAPI.media`. */
+  images?: {id: string; mime: string}[];
+  /** Llamada de herramienta (subagente) que originó este evento. */
+  parent?: string;
+}
 export interface DetallesChat {provider?: string; model?: string; effort?: string; protocol?: string}
 export interface ModeloCodex {
   id: string;
@@ -46,7 +62,7 @@ export interface TranscripcionResumen { id: string; modified: string; preview?: 
 export interface TranscripcionVista { id: string; messages: {role: "user" | "assistant"; text: string}[]; truncated?: boolean }
 
 // "ask" y "read" son los niveles del servidor; el resto son los modos propios del agente (por ejemplo Claude).
-export interface ComandoChat { trigger?: string; name: string; kind: "skill" | "command"; stack: boolean }
+export interface ComandoChat { trigger?: string; name: string; kind: "skill" | "command"; stack: boolean; description?: string; hint?: string }
 
 export type NivelPermiso = string;
 
@@ -68,19 +84,32 @@ interface Frame {
   rules?: ReglasChat;
   readOnly?: boolean;
   permissionMode?: string;
-  models?: {id: string; name: string}[];
+  models?: {id: string; name: string; overflow?: boolean}[];
   todos?: TareaChat[];
   costUsd?: number;
   jobs?: TrabajoChat[];
   tokens?: {input: number; output: number};
+  /** Cuánto del contexto del modelo lleva usado, según el agente. */
+  context?: {used: number; window: number};
   commands?: ComandoChat[];
   permissionLevels?: NivelPermiso[];
+  /** La conversación queda guardada por el agente (se puede retomar) y con qué id. */
+  persisted?: boolean;
+  agentSessionId?: string;
+  /** El chat corre los hooks del repositorio y las reglas locales. */
+  hooks?: boolean;
   session?: Omit<SesionChat, "kind">;
 }
 
 export class ErrorCambioChat extends Error {
   constructor(readonly ocupado: boolean) { super(ocupado ? "busy" : "invalid"); }
 }
+
+/** Lo que el proyecto decidió sobre hooks y reglas locales de sus chats. */
+export interface AjustesProyectoChat { hooks: boolean; hooksConfirmed: boolean; available: boolean }
+
+/** Decisiones de quien abre el chat sobre qué se guarda y qué se ejecuta. */
+export interface OpcionesInicioChat { persist?: boolean; resumeId?: string; hooks?: boolean; confirmHooks?: boolean }
 
 export class ErrorInicioChat extends Error {
   constructor(readonly razon: string) { super(razon); }
@@ -106,20 +135,25 @@ function enviar<T>(route: string, body: object) {
   return pedir<T>(route, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
 }
 
+/** Allow/deny, o permitir y recordar la regla (solo para herramientas). */
+export type DecisionChat = "allow" | "deny" | "allow_session" | "allow_always";
+
 export const chatAPI = {
   modelosCodex: async (projectId: string, signal: AbortSignal) => {
     const respuesta = await pedir<{models: ModeloCodex[]}>(`/drivers?${new URLSearchParams({projectId, catalog:"codex"})}`, {signal});
     if (!Array.isArray(respuesta?.models)) throw new Error("Codex model catalog unavailable");
     return respuesta.models;
   },
-  iniciar: (projectId: string, agent: string, directoryChoice: DirectorioSesion, allowShared: boolean, workItem?: UnidadTrabajo, model?: string, effort?: string) =>
-    enviar<Frame>("/start", {projectId, agent, directoryChoice, allowShared, workItem, model, effort}),
+  iniciar: (projectId: string, agent: string, directoryChoice: DirectorioSesion, allowShared: boolean, workItem?: UnidadTrabajo, model?: string, effort?: string, opciones?: OpcionesInicioChat) =>
+    enviar<Frame>("/start", {projectId, agent, directoryChoice, allowShared, workItem, model, effort, ...opciones}),
+  ajustesProyecto: (projectId: string, signal: AbortSignal) =>
+    pedir<AjustesProyectoChat>(`/project?${new URLSearchParams({projectId})}`, {signal}),
   eventos: (projectId: string, id: string, after: number, signal: AbortSignal) =>
     pedir<Frame>(`/events?${new URLSearchParams({projectId, id, after: String(after)})}`, {signal}),
   enviar: (projectId: string, id: string, text: string, attachments?: {name: string; data: string}[]) =>
     enviar<void>("/send", {projectId, id, text, attachments}),
   interrumpir: (projectId: string, id: string) => enviar<void>("/interrupt", {projectId, id}),
-  decidir: (projectId: string, id: string, requestId: string, decision: "allow" | "deny") =>
+  decidir: (projectId: string, id: string, requestId: string, decision: DecisionChat) =>
     enviar<void>("/decision", {projectId, id, requestId, decision}),
   responder: (projectId: string, id: string, requestId: string, answers: Record<string, string>) =>
     enviar<void>("/decision", {projectId, id, requestId, answers}),

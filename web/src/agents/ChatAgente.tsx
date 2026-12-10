@@ -1,17 +1,19 @@
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
-import Markdown, { type Components } from "react-markdown";
+import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { EstadoDecision, PermisoPendiente, type DecisionCambio } from "../generic/chat/PermisoPendiente";
-import { HerramientaPendiente, PreguntaPendiente } from "../generic/chat/SolicitudesAgente";
+import { HerramientaPendiente, PlanPendiente, PreguntaPendiente } from "../generic/chat/SolicitudesAgente";
+import { componentesMarkdown, ContextoMedia, ImagenMedia, transformarUrl } from "../generic/chat/markdownSeguro";
 import { useIdioma } from "../i18n/idioma";
 import { etiquetaEsfuerzo } from "./modelosCodex";
 import { SelectorModeloChat, type OpcionesModeloChat } from "./SelectorModeloChat";
 import { comandosFiltrados, MenuComandos } from "./MenuComandos";
-import { conAdjuntos, leerAdjunto, type Adjunto, type MotivoRechazo } from "./adjuntos";
+import { bytesUtf8, conAdjuntos, leerAdjunto, limitesTexto, type Adjunto, type MotivoRechazo } from "./adjuntos";
 import { Miniatura } from "./Miniatura";
 import { SelectorPermisos } from "./SelectorPermisos";
-import { Aviso, Boton, Campo, EstadoCarga, Icono, Pestanas } from "../ui";
-import { chatAPI, type ComandoChat, type NivelPermiso, type SolicitudPendiente, type DetallesChat, type EventoChat, type PerfilChat, type ReglasChat, type SesionChat, type TareaChat, type TrabajoChat } from "./chatApi";
+import { Aviso, Boton, Campo, EstadoCarga, Icono, Insignia, Pestanas } from "../ui";
+import { aplicarEventos, aplicarSalidas } from "./eventosChat";
+import { chatAPI, type DecisionChat, type ComandoChat, type NivelPermiso, type SolicitudPendiente, type DetallesChat, type EventoChat, type PerfilChat, type ReglasChat, type SesionChat, type TareaChat, type TrabajoChat } from "./chatApi";
 import { useModo } from "../shell/modo";
 import type { ClaveTexto } from "../i18n/es";
 import { Transcripciones } from "./Transcripciones";
@@ -33,15 +35,8 @@ function nombreArchivo(ruta?: string) {
 const CLAVE_RECHAZO = {
   sensible: "adjuntos.rechazo.sensible", noAdmitido: "adjuntos.rechazo.noAdmitido", imagenGrande: "adjuntos.rechazo.imagenGrande",
   pdfGrande: "adjuntos.rechazo.pdfGrande", totalBinario: "adjuntos.rechazo.totalBinario", binario: "adjuntos.rechazo.binario", grande: "adjuntos.rechazo.grande",
-  total: "adjuntos.rechazo.total", cantidad: "adjuntos.rechazo.cantidad", ilegible: "adjuntos.rechazo.ilegible",
+  documento: "adjuntos.rechazo.documento", total: "adjuntos.rechazo.total", cantidad: "adjuntos.rechazo.cantidad", ilegible: "adjuntos.rechazo.ilegible",
 } as const;
-
-const componentesMarkdown: Components = {
-  img: ({alt}) => <span>{alt}</span>,
-  a: ({href, children}) => href && /^https?:\/\//i.test(href)
-    ? <a href={href} target="_blank" rel="noreferrer">{children}</a>
-    : <span>{children}</span>,
-};
 
 export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initialMessage, enviarAlAbrir, onSendInitial, onStop}: {
   sesion: SesionChat;
@@ -68,6 +63,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const completa = useRef(false);
   const [message, setMessage] = useState(initialMessage ?? "");
   const [events, setEvents] = useState<EventoChat[]>([]);
+  const [salidas, setSalidas] = useState<Record<string, EventoChat>>({});
   const [approval, setApproval] = useState<SolicitudPendiente>();
   const [resultado, setResultado] = useState<DecisionCambio>();
   // Lo último que se pidió: a una pregunta se le confirma «respuesta enviada», no «aprobación».
@@ -83,9 +79,10 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const [instalado, setInstalado] = useState<string>();
   const [sinPdf, setSinPdf] = useState(false);
   const [niveles, setNiveles] = useState<NivelPermiso[]>([]);
-  const [modelos, setModelos] = useState<{id: string; name: string}[]>();
+  const [modelos, setModelos] = useState<{id: string; name: string; overflow?: boolean}[]>();
   const [nivelActual, setNivelActual] = useState<NivelPermiso>("ask");
   const [busy, setBusy] = useState(false);
+  const [interrumpiendo, setInterrumpiendo] = useState(false);
   // Sondeo rápido solo mientras el agente trabaja; en reposo, espaciado para no gastar CPU.
   const activo = useRef(false);
   const [sending, setSending] = useState(false);
@@ -100,6 +97,9 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const [tareas, setTareas] = useState<TareaChat[]>();
   const [costo, setCosto] = useState<number>();
   const [trabajos, setTrabajos] = useState<TrabajoChat[]>();
+  const [contexto, setContexto] = useState<{used: number; window: number}>();
+  const [guardada, setGuardada] = useState(false);
+  const [conHooks, setConHooks] = useState(false);
   const [tokens, setTokens] = useState<{input: number; output: number}>();
   const canEdit = perfil?.approvals && perfil.diff;
   const revisarPermiso = canEdit && !desconectado && approval;
@@ -131,16 +131,18 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
             setBusy(true);
             setError(undefined);
           }
-          if (["turn.completed", "turn.failed", "turn.cancelled"].includes(event.type)) { setBusy(false); setResultado(undefined); }
+          if (["turn.completed", "turn.failed", "turn.cancelled"].includes(event.type)) { setBusy(false); setInterrumpiendo(false); setResultado(undefined); }
           if (event.type === "turn.failed") setError("error");
           if (event.type === "protocol.warning") setIlegibles(true);
           if (event.type === "approval.decision") setResultado(event);
           if (event.type === "approval.requested") setResultado(undefined);
         }
-        const messages = next.events.filter(event => event.type === "user.message" || event.type === "assistant.completed" || event.type === "tool.used");
         // Mirror the manager's bounded replay window instead of accumulating a second unbounded transcript.
-        if (messages.length) setEvents(previous => [...previous, ...messages].slice(-1024));
-        if (next.busy !== undefined) setBusy(next.busy);
+        if (next.events.length) {
+          setEvents(previous => aplicarEventos(previous, next.events));
+          setSalidas(previous => aplicarSalidas(previous, next.events));
+        }
+        if (next.busy !== undefined) { setBusy(next.busy); if (!next.busy) setInterrumpiendo(false); }
         activo.current = next.busy ?? activo.current;
         if (next.commands) setComandos(next.commands);
         setNiveles(next.permissionLevels ?? []);
@@ -154,6 +156,9 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
         setCosto(next.costUsd);
         setTrabajos(next.jobs);
         setTokens(next.tokens);
+        setContexto(next.context);
+        setGuardada(next.persisted === true);
+        setConHooks(next.hooks === true);
         if (next.dropped) setDropped(true);
         setDesconectado(false);
         if (next.hasMore) timer = setTimeout(() => void poll(), 0);
@@ -200,7 +205,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
     setRechazo(undefined);
     let actuales = adjuntos;
     for (const archivo of Array.from(lista)) {
-      const resultado = await leerAdjunto(archivo, actuales, perfil?.attachments);
+      const resultado = await leerAdjunto(archivo, actuales, perfil?.attachments, sesion.agent);
       if (typeof resultado === "string") { setRechazo({nombre: archivo.name, motivo: resultado}); continue; }
       actuales = [...actuales, resultado];
       setAdjuntos(actuales);
@@ -217,6 +222,23 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
 
   // Una imagen o un PDF se pueden mandar sin texto.
   const hayQueEnviar = Boolean(message.trim()) || adjuntos.some(a => a.datos);
+
+  function interrumpir() {
+    if (!busy || interrumpiendo) return;
+    setInterrumpiendo(true);
+    chatAPI.interrumpir(projectId, id).catch(() => { setInterrumpiendo(false); setError("errorInterrupcion"); });
+  }
+  // Esc interrumpe la respuesta, salvo que cierre antes el menú de comandos.
+  const interrumpirRef = useRef(interrumpir);
+  interrumpirRef.current = interrumpir;
+  useEffect(() => {
+    if (!busy) return;
+    const alTeclear = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) interrumpirRef.current();
+    };
+    window.addEventListener("keydown", alTeclear);
+    return () => window.removeEventListener("keydown", alTeclear);
+  }, [busy]);
 
   function send() {
     if (sending || !hayQueEnviar || !sesion.running || desconectado || !loaded) return;
@@ -251,13 +273,14 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
 
   const textoReglas = !reglas ? undefined : !reglas.present ? t("chat.reglasSin")
     : t(reglas.truncated ? "chat.reglasRecortadas" : "chat.reglasEnUso", reglas.file, String(Math.max(1, Math.round((reglas.bytes ?? 0) / 1024))));
-  const decidir = (requestId: string, decision: "allow" | "deny") => chatAPI.decidir(projectId, id, requestId, decision);
+  const decidir = (requestId: string, decision: DecisionChat) => chatAPI.decidir(projectId, id, requestId, decision);
   // Los pedidos del agente van dentro de la conversación, donde la persona está mirando.
   const pedidos = <>
     {revisarPermiso && approval.kind === "question" && <PreguntaPendiente key={approval.id} solicitud={approval}
       responder={(requestId, respuestas) => chatAPI.responder(projectId, id, requestId, respuestas)}
       rechazar={requestId => decidir(requestId, "deny")} />}
-    {revisarPermiso && approval.kind === "tool" && <HerramientaPendiente key={approval.id} solicitud={approval} decidir={decidir} />}
+    {revisarPermiso && approval.kind === "tool" && <HerramientaPendiente key={approval.id} solicitud={approval} decidir={decidir} recordar={sesion.agent === "claude"} />}
+    {revisarPermiso && approval.kind === "plan" && <PlanPendiente key={approval.id} solicitud={approval} decidir={decidir} />}
     {revisarPermiso && !approval.kind && <PermisoPendiente key={approval.id} solicitud={approval} decidir={decidir} />}
     {resultado && (ultimoPedido.current === "question" && resultado.decision === "allow"
       ? <Aviso tono="info">{t("pregunta.enviada")}</Aviso> : <EstadoDecision resultado={resultado} />)}
@@ -278,31 +301,49 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
           const area = e.currentTarget;
           seguir.current = area.scrollHeight - area.scrollTop - area.clientHeight < 32;
         }}>
-        <div className={styles.columna}>
+        <ContextoMedia.Provider value={{projectId, chatId: id}}><div className={styles.columna}>
           {loaded && events.length === 0 && <p className={styles.empty}>{t("chat.vacio")}</p>}
           {events.map((event, indice) => {
+            if (event.type === "thinking") {
+              return <details key={event.sequence} className={`${styles.pensamiento} ${event.parent ? styles.subagente : ""}`}>
+                <summary>{t("chat.pensamiento")}</summary>
+                <p className={styles.literal}>{event.text}</p>
+              </details>;
+            }
             if (event.type === "tool.used") {
               const accion = t(`chat.herramienta.${["Read", "Edit", "Write", "Glob", "Bash", "Task", "TaskCreate", "TaskUpdate", "AskUserQuestion", "Monitor", "TaskStop", "Skill", "WebSearch", "Compact"].includes(event.text ?? "") ? event.text : "otra"}` as ClaveTexto);
-              return <p key={event.sequence} className={styles.herramienta}>
+              const linea = <>
                 <Icono nombre="herramienta" clase={styles.herramientaIcono} />
                 {modo === "detallado" ? [event.text, event.reason].filter(Boolean).join(" · ") : `${accion} ${nombreArchivo(event.reason)}`}
-              </p>;
+              </>;
+              const salida = event.id ? salidas[event.id] : undefined;
+              const clase = `${styles.herramienta} ${event.parent ? styles.subagente : ""}`;
+              if (!event.detail && !salida?.output && !salida?.images?.length) return <p key={event.sequence} className={clase}>{linea}</p>;
+              return <details key={event.sequence} className={`${clase} ${styles.herramientaDetalle}`}>
+                <summary>{linea}</summary>
+                {event.detail && <pre className={styles.salida} aria-label={t("chat.herramientaComando")}>{event.detail}</pre>}
+                {salida?.output && <pre className={`${styles.salida} ${salida.failed ? styles.salidaError : ""}`} aria-label={t("chat.herramientaSalida")}>
+                  {salida.output}{salida.truncated ? `\n${t("chat.herramientaRecortada")}` : ""}
+                </pre>}
+                {salida?.images?.map((imagen, n) => <ImagenMedia key={imagen.id} id={imagen.id} projectId={projectId} chatId={id}
+                  alt={t("chat.herramientaImagen", String(n + 1))} />)}
+              </details>;
             }
             const user = event.type === "user.message";
             const seguido = indice > 0 && events[indice - 1].type === event.type;
-            return <div key={event.sequence} className={`${styles.message} ${user ? styles.user : ""} ${seguido ? styles.seguido : ""}`}>
+            return <div key={event.id ?? event.sequence} className={`${styles.message} ${event.parent ? styles.subagente : ""} ${user ? styles.user : ""} ${seguido ? styles.seguido : ""}`}>
               {!seguido && <strong className={`${styles.author} ${styles.soloLectores}`}>{user ? t("chat.usuario") : agentName}</strong>}
               <TarjetaSegura aviso={t("chat.pasoNoMostrado")}>
                 {user ? <p className={styles.literal}>{event.text}</p>
-                  : <Markdown skipHtml remarkPlugins={[remarkGfm]} components={componentesMarkdown}>{event.text}</Markdown>}
+                  : <Markdown skipHtml remarkPlugins={[remarkGfm]} components={componentesMarkdown} urlTransform={transformarUrl}>{event.text}</Markdown>}
               </TarjetaSegura>
             </div>;
           })}
-          {busy && !revisarPermiso && events.at(-1)?.type !== "assistant.completed" && <div className={`${styles.message} ${styles.escribiendo}`} role="status" aria-label={t("chat.escribiendo")}>
+          {busy && !revisarPermiso && events.at(-1)?.type !== "assistant.completed" && events.at(-1)?.type !== "assistant.delta" && <div className={`${styles.message} ${styles.escribiendo}`} role="status" aria-label={t("chat.escribiendo")}>
             <span /><span /><span />
           </div>}
           {pedidos}
-        </div>
+        </div></ContextoMedia.Provider>
       </div>
       {loaded && !sesion.running && <p className={styles.meta} role="status">{t("chat.terminado")}</p>}
       {loaded && sesion.running && <form className={styles.composer} onSubmit={event => {event.preventDefault(); send();}}
@@ -322,8 +363,11 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
           </li>)}
         </ul>}
         <Campo como="textarea" aria-label={t("chat.mensaje")} aria-describedby={`${datosEnvioId} ${ayudaId}`} placeholder={t("chat.placeholderMaqueta")}
-          className={styles.input} value={message} rows={1} maxLength={16000}
-          onChange={event => { setMessage(event.target.value); setIndiceMenu(0); setMenuCerrado(false); }}
+          className={styles.input} value={message} rows={1}
+          onChange={event => {
+            // El límite se cuenta en bytes UTF-8 (lo que mide el servidor), junto con los archivos adjuntos.
+            if (bytesUtf8(conAdjuntos(event.target.value, adjuntos)) > limitesTexto(sesion.agent).mensaje) return;
+            setMessage(event.target.value); setIndiceMenu(0); setMenuCerrado(false); }}
           onPaste={event => {
             // Excel y Word copian el texto junto con una imagen del mismo texto: si hay
             // texto, se pega el texto. Solo se adjunta cuando vienen archivos solos.
@@ -368,13 +412,17 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
         </div>}
         <input ref={entrada} type="file" multiple hidden aria-label={t("adjuntos.elegir")}
           onChange={event => { if (event.target.files) void agregarArchivos(event.target.files); event.target.value = ""; }} />
+        {(guardada || conHooks) && <div className={styles.insignias}>
+          {guardada && <Insignia tono="info">{t("sesiones.chatGuardado")}</Insignia>}
+          {conHooks && <Insignia tono="atencion">{t("sesiones.chatHooks")}</Insignia>}
+        </div>}
         <div className={styles.fila}>
           <Boton tamano="sm" className={styles.chipBoton} icono={<Icono nombre="clip" />} disabled={desconectado} onClick={() => entrada.current?.click()}>{t("adjuntos.boton")}</Boton>
           <SelectorModeloChat projectId={projectId} id={id} agente={sesion.agent} detalles={details} opciones={opciones} informados={modelos} bloqueado={desconectado} />
           {niveles.length > 1 && <SelectorPermisos projectId={projectId} id={id} niveles={niveles} actual={nivelActual}
             bloqueado={desconectado} alCambiar={setNivelActual} alFallar={() => setError("errorPermisos")} />}
-          {busy ? <Boton className={styles.send} disabled={desconectado}
-            onClick={() => void chatAPI.interrumpir(projectId, id).catch(() => setError("errorInterrupcion"))}>{t("chat.detener")}</Boton>
+          {busy ? <Boton className={styles.send} disabled={desconectado || interrumpiendo} title={t("chat.detenerAtajo")}
+            onClick={interrumpir}>{interrumpiendo ? t("chat.interrumpiendo") : t("chat.detener")}</Boton>
             : <Boton className={styles.send} type="submit" variante="primario" enCurso={sending}
               disabled={desconectado || !hayQueEnviar}>{t("chat.envio")}</Boton>}
         </div>
@@ -431,7 +479,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
     <div className={styles.principal}>
       {modo === "detallado" && <ul className={styles.datosDetalle} aria-label={t("chat.datosSesion")}>
         <li>{`${t("chat.chipModelo")}: ${nombreModelo ?? t("sesiones.predeterminado")}`}</li>
-        <li title={t("chat.datoContextoMotivo")}>{t("chat.datoContexto")}</li>
+        <li title={t("chat.datoContextoMotivo")}>{contexto && contexto.window > 0 ? t("chat.datoContextoUsado", Math.min(100, Math.round(contexto.used / contexto.window * 100))) : t("chat.datoContexto")}</li>
         <li title={t("chat.datoTokensNota")}>{tokens ? t("chat.datoTokens", new Intl.NumberFormat(idioma).format(tokens.input + tokens.output)) : t("chat.datoSinTokens")}</li>
         {costo !== undefined && <li>{t("chat.datoCosto", new Intl.NumberFormat(idioma, {style: "currency", currency: "USD", maximumFractionDigits: 4}).format(costo))}</li>}
       </ul>}

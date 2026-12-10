@@ -128,6 +128,7 @@
   background: var(--as-color-surface);
 }
 /* Adjuntar, modelo, permisos y Enviar en una sola línea. */
+.insignias { display: flex; flex-wrap: wrap; gap: var(--as-space-2); }
 .fila { display: flex; flex-wrap: wrap; align-items: center; gap: var(--as-space-2); }
 .fila .send { margin-inline-start: auto; }
 
@@ -224,6 +225,17 @@
   overflow-wrap: anywhere;
 }
 .herramientaIcono { flex: none; }
+.herramientaDetalle { display: block; }
+.herramientaDetalle > summary { display: flex; align-items: center; gap: var(--as-space-2); cursor: pointer; }
+.salida {
+  margin: var(--as-space-1) 0 var(--as-space-2); padding: var(--as-space-2) var(--as-space-3); max-height: 36vh; overflow: auto;
+  white-space: pre-wrap; overflow-wrap: anywhere; border-radius: var(--as-radius-md);
+  background: var(--as-color-surface-sunken); color: var(--as-color-text-secondary); font-family: var(--as-font-mono, monospace);
+}
+.salidaError { color: var(--as-color-danger, inherit); }
+.pensamiento { margin-block: var(--as-space-1); font-size: var(--as-text-sm); color: var(--as-color-text-muted); }
+.pensamiento > summary { cursor: pointer; }
+.subagente { margin-inline-start: var(--as-space-5, 1.25rem); border-inline-start: 2px solid var(--as-color-border, currentColor); padding-inline-start: var(--as-space-3); }
 
 .cola { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--as-space-1); }
 .cola li {

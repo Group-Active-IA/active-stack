@@ -1,0 +1,5 @@
+.imagen { --ancho-chica: 22rem; --alto-chica: 15rem; display: block; margin: var(--as-space-1) 0 var(--as-space-2); padding: 0; cursor: zoom-in; max-inline-size: 100%; }
+.imagen[aria-pressed="true"] { cursor: zoom-out; overflow: auto; }
+.chica { max-inline-size: min(100%, var(--ancho-chica)); max-block-size: var(--alto-chica); block-size: auto; border-radius: var(--as-radius-md); }
+.grande { max-inline-size: none; max-block-size: none; block-size: auto; border-radius: var(--as-radius-md); }
+.cargando { color: var(--as-color-text-muted); font-size: var(--as-text-sm); }
