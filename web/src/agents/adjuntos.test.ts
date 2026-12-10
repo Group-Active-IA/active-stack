@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
-import { conAdjuntos, esSensible, leerAdjunto, MAX_ARCHIVOS, MAX_POR_ARCHIVO, limitesTexto } from "./adjuntos";
+import { describe, expect, it, vi } from "vitest";
+import { conAdjuntos, esSensible, leerAdjunto, MAX_ARCHIVOS, MAX_PDF, MAX_POR_ARCHIVO, limitesTexto } from "./adjuntos";
+import { extraerTextoPdf } from "./textoPdf";
+
+vi.mock("./textoPdf", () => ({extraerTextoPdf: vi.fn()}));
 
 const archivo = (nombre: string, contenido: string) => new File([contenido], nombre);
 
@@ -53,6 +56,32 @@ describe("imágenes y PDF", () => {
 
   it("no mete su contenido dentro del texto del mensaje", () => {
     expect(conAdjuntos("mirá", [{nombre: "informe.pdf", texto: "", datos: "JVBERi0="}])).toBe("mirá");
+  });
+
+  it("convierte solo cuando se anuncia la extracción de PDF", async () => {
+    vi.mocked(extraerTextoPdf).mockResolvedValueOnce({texto: "Clave PDF: ORQUIDEA-3172"});
+    const adjunto = await leerAdjunto(pdf, [], ["image/png"], "codex", true);
+    expect(adjunto).toEqual({nombre:"informe.pdf", tipo:"application/pdf", texto:"Clave PDF: ORQUIDEA-3172"});
+    expect(extraerTextoPdf).toHaveBeenLastCalledWith(pdf, limitesTexto("codex").archivo);
+    expect(typeof adjunto !== "string" && conAdjuntos("Mirá", [adjunto])).toContain("Clave PDF: ORQUIDEA-3172");
+  });
+
+  it("respeta el límite del PDF y el de los adjuntos de texto", async () => {
+    vi.mocked(extraerTextoPdf).mockClear();
+    const grande = new File([new Uint8Array(MAX_PDF+1)], "grande.pdf", {type:"application/pdf"});
+    expect(await leerAdjunto(grande, [], [], "codex", true)).toBe("pdfGrande");
+    expect(extraerTextoPdf).not.toHaveBeenCalled();
+    vi.mocked(extraerTextoPdf).mockResolvedValueOnce("grande");
+    const casiLleno = [{nombre:"previo.txt", texto:"x".repeat(limitesTexto("codex").total-12)}];
+    expect(await leerAdjunto(pdf, casiLleno, [], "codex", true)).toBe("total");
+    expect(extraerTextoPdf).toHaveBeenLastCalledWith(pdf, 12);
+  });
+
+  it("distingue un escaneo sin texto, un PDF corrupto y un PDF de demasiadas páginas", async () => {
+    for (const motivo of ["pdfSinTexto", "ilegible", "pdfPaginas"] as const) {
+      vi.mocked(extraerTextoPdf).mockResolvedValueOnce(motivo);
+      expect(await leerAdjunto(pdf, [], [], "codex", true)).toBe(motivo);
+    }
   });
 });
 

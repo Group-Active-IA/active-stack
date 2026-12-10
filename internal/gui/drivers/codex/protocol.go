@@ -184,6 +184,7 @@ type notification struct {
 		Changes       []fileChange
 		Server        string
 		Tool          string
+		EnvironmentID string
 		Path          string
 		Status        string
 		ExitCode      *int32
@@ -211,6 +212,10 @@ func (c *conversation) receive(msg rpcMessage) {
 			c.waiting[id] <- msg
 			delete(c.waiting, id)
 		}
+		return
+	}
+	if len(msg.ID) == 0 && msg.Method == mcpStartupStatusMethod {
+		c.observeMCPStartup(msg.Params)
 		return
 	}
 	var n notification
@@ -272,6 +277,9 @@ func (c *conversation) handleNotification(method string, n notification) {
 	}
 	switch method {
 	case "item/started":
+		if n.Item.Type == "mcpToolCall" {
+			c.observeMCPTool(n)
+		}
 		if tool, target, ok := toolUsed(n); ok {
 			c.emit(drivers.Event{Type: "tool.used", ID: commandEventID(n), Text: tool, Reason: target})
 		}

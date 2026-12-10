@@ -44,19 +44,32 @@ func (c *conversation) loadSkills() {
 	var listed struct {
 		Data []struct {
 			Skills []struct {
-				Name    string
-				Path    string
-				Enabled bool
+				Name             string
+				Path             string
+				Enabled          bool
+				Description      string
+				ShortDescription string
 			}
 		}
 	}
 	err := c.request(ctx, "skills/list", map[string]any{"cwds": []string{c.dir}}, &listed)
 	skills := map[string]string{}
+	descriptions := map[string]string{}
 	if err == nil {
 		for _, entry := range listed.Data {
 			for _, s := range entry.Skills {
 				if s.Enabled && s.Path != "" && validSkillName(s.Name) && len(skills) < maxSkills {
 					skills[s.Name] = s.Path
+					desc := s.ShortDescription
+					if desc == "" {
+						desc = s.Description
+					}
+					desc, _, _ = strings.Cut(desc, "\n")
+					desc = strings.TrimSpace(desc)
+					if len(desc) > 240 {
+						desc = strings.ToValidUTF8(desc[:240], "") + "…"
+					}
+					descriptions[s.Name] = desc
 				}
 			}
 		}
@@ -72,7 +85,7 @@ func (c *conversation) loadSkills() {
 	close(c.skillsReady)
 	if !c.closing && c.ctx.Err() == nil {
 		c.emit(drivers.Event{Type: "session.commands", Catalog: &drivers.Catalog{
-			Commands: slices.Clone(codexCommands), Skills: names, SkillTrigger: "$"}})
+			Commands: slices.Clone(codexCommands), Skills: names, Descriptions: descriptions, SkillTrigger: "$"}})
 	}
 }
 

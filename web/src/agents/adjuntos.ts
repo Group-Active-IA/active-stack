@@ -1,6 +1,6 @@
-// Adjuntar archivos al mensaje. El texto va dentro del mensaje; las imágenes y los
-// PDF van aparte, en base64, solo si el agente declara que los recibe. En los dos
-// casos el contenido viaja al proveedor del agente: la interfaz lo avisa antes.
+// Los adjuntos de texto y los PDF con extracción local van dentro del mensaje.
+// Los archivos binarios admitidos van aparte en base64. En los dos casos se
+// avisa antes de enviar su contenido al proveedor del agente.
 export const MAX_ARCHIVOS = 5;
 // El servidor rechaza un mensaje de más de 64 KiB (bytes UTF-8): el texto de los archivos
 // deja lugar al mensaje y al marco de cada adjunto.
@@ -26,7 +26,7 @@ export interface Adjunto {
   archivo?: File;
 }
 export type MotivoRechazo = "sensible" | "binario" | "grande" | "total" | "cantidad" | "ilegible" |
-  "noAdmitido" | "documento" | "imagenGrande" | "pdfGrande" | "totalBinario";
+  "noAdmitido" | "documento" | "imagenGrande" | "pdfGrande" | "totalBinario" | "pdfSinTexto" | "pdfPaginas" | "mensaje";
 
 const POR_EXTENSION: Record<string, string> = {
   png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", pdf: "application/pdf",
@@ -54,15 +54,27 @@ export function bytesUtf8(texto: string): number { return new TextEncoder().enco
 export function esSensible(nombre: string): boolean { return SENSIBLE.test(nombre); }
 
 /** Lee un archivo como texto, o dice por qué no se puede adjuntar. */
-export async function leerAdjunto(archivo: File, actuales: Adjunto[], admitidos: string[] = [], agente?: string): Promise<Adjunto | MotivoRechazo> {
+export async function leerAdjunto(archivo: File, actuales: Adjunto[], admitidos: string[] = [], agente?: string, pdfTexto = false): Promise<Adjunto | MotivoRechazo> {
   if (actuales.length >= MAX_ARCHIVOS) return "cantidad";
   if (esSensible(archivo.name)) return "sensible";
   const tipo = tipoBinario(archivo);
   if (!tipo && DOCUMENTOS.has(archivo.name.split(".").pop()?.toLowerCase() ?? "")) return "documento";
   if (tipo) {
-    if (!admitidos.includes(tipo)) return "noAdmitido";
     const pdf = tipo === "application/pdf";
+    const extraerPDF = pdf && pdfTexto;
+    if (!admitidos.includes(tipo) && !extraerPDF) return "noAdmitido";
     if (archivo.size > (pdf ? MAX_PDF : MAX_IMAGEN)) return pdf ? "pdfGrande" : "imagenGrande";
+    if (extraerPDF) {
+      const limites = limitesTexto(agente);
+      const disponible = limites.total - actuales.reduce((suma, a) => suma + bytesUtf8(a.texto), 0);
+      if (disponible <= 0) return "total";
+      try {
+        const { extraerTextoPdf } = await import("./textoPdf");
+        const resultado = await extraerTextoPdf(archivo, Math.min(limites.archivo, disponible));
+        if (resultado === "grande" && disponible < limites.archivo) return "total";
+        return typeof resultado === "string" ? resultado : { nombre: archivo.name, tipo, texto: resultado.texto };
+      } catch { return "ilegible"; }
+    }
     if (actuales.reduce((suma, a) => suma + (a.bytes ?? 0), 0) + archivo.size > MAX_BINARIO_TOTAL) return "totalBinario";
     try {
       return { nombre: archivo.name, texto: "", tipo, bytes: archivo.size, archivo, datos: base64(new Uint8Array(await archivo.arrayBuffer())) };
@@ -78,9 +90,9 @@ export async function leerAdjunto(archivo: File, actuales: Adjunto[], admitidos:
 }
 
 function cerca(texto: string): string {
-  let marca = "```";
-  while (texto.includes(marca)) marca += "`";
-  return marca;
+  let largo = 3;
+  for (const coincidencia of texto.matchAll(/`+/g)) largo = Math.max(largo, coincidencia[0].length + 1);
+  return "`".repeat(largo);
 }
 
 /** Arma el texto final: el mensaje y, debajo, cada archivo con su nombre. */

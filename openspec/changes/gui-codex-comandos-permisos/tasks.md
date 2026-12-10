@@ -6,4 +6,4 @@
 
 ## 2. Seguimiento de la ficha
 
-- [ ] 2.1 Conciliar el confinamiento y la escritura mediada con la PR #164 antes de mostrar su salida acotada. Repetir la matriz Windows y revisar el diseño.
+- [ ] 2.1 Revisar el confinamiento y la escritura mediada en una propuesta nueva desde `main-UI` antes de mostrar su salida acotada. Repetir la matriz Windows y revisar el diseño.
