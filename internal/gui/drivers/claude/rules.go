@@ -117,10 +117,16 @@ func isPlanFile(path string) bool {
 		!strings.EqualFold(filepath.Ext(path), ".md") {
 		return false
 	}
-	if _, err := os.Lstat(root); errors.Is(err, fs.ErrNotExist) {
+	info, err := os.Lstat(root)
+	if errors.Is(err, fs.ErrNotExist) {
 		// Claude Code creates the folder with the first plan: check from ~/.claude.
 		rel, err := filepath.Rel(root, path)
 		return err == nil && filepath.IsLocal(rel) && unprotectedProjectFile(filepath.Dir(root), path)
+	}
+	// A plans folder that is a link (or junction) could point anywhere, and the
+	// check below would follow it: such a folder gets the normal review.
+	if err != nil || !info.IsDir() {
+		return false
 	}
 	return unprotectedProjectFile(root, path)
 }
