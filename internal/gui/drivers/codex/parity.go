@@ -178,7 +178,8 @@ func (c *conversation) askPerson(msg rpcMessage, n notification) {
 		_ = c.queue(map[string]any{"id": msg.ID, "error": map[string]any{"code": -32602, "message": "Unsupported question"}})
 	}
 	if json.Unmarshal(msg.Params, &input) != nil || len(input.Questions) == 0 || len(input.Questions) > maxQuestions ||
-		!c.active || n.ThreadID != c.thread || c.pending != nil || c.question != nil {
+		c.turn == nil || c.turn.interrupting || c.turn.id == "" || n.TurnID != c.turn.id ||
+		n.ThreadID != c.thread || c.pending != nil || c.question != nil {
 		refuse()
 		return
 	}

@@ -125,8 +125,7 @@ type conversation struct {
 	override  string
 	modelSel  string
 	mode      string
-	turn      string
-	active    bool
+	turn      *turnState
 	closing   bool
 	changes   map[itemKey]fileChange
 	seen      map[itemKey]bool
@@ -167,7 +166,7 @@ func (c *conversation) Configure(ctx context.Context, selection drivers.ModelSel
 	if c.closing || c.ctx.Err() != nil {
 		return drivers.ErrClosed
 	}
-	if c.active {
+	if c.turn != nil {
 		return drivers.ErrPending
 	}
 	if selection.Model != "" {
@@ -191,14 +190,73 @@ func (c *conversation) Interrupt(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
+
 	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.closing {
+	if c.closing || c.ctx.Err() != nil {
+		c.mu.Unlock()
 		return drivers.ErrClosed
 	}
-	c.emit(drivers.Event{Type: "turn.cancelled"})
-	c.stop()
-	return nil
+	turn := c.turn
+	c.mu.Unlock()
+	if turn == nil {
+		return nil
+	}
+
+	// The GUI can show the stop control before Codex assigns the turn ID.
+	select {
+	case <-turn.ready:
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-c.ctx.Done():
+		return drivers.ErrClosed
+	}
+
+	c.mu.Lock()
+	if c.turn != turn {
+		c.mu.Unlock()
+		return nil
+	}
+	if c.closing || c.ctx.Err() != nil {
+		c.mu.Unlock()
+		return drivers.ErrClosed
+	}
+	if err := ctx.Err(); err != nil {
+		c.mu.Unlock()
+		return err
+	}
+	send := !turn.interrupting
+	turn.interrupting = true
+	params := map[string]string{"threadId": c.thread, "turnId": turn.id}
+	c.invalidate("interrupted")
+	c.mu.Unlock()
+
+	if send {
+		defer func() {
+			c.mu.Lock()
+			turn.interrupting = false
+			c.mu.Unlock()
+		}()
+		if err := c.request(ctx, "turn/interrupt", params, nil); err != nil {
+			select {
+			case <-turn.done:
+				return nil
+			default:
+				return err
+			}
+		}
+	}
+
+	// The acknowledgement only means the server received the request.
+	select {
+	case <-turn.done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-c.ctx.Done():
+		return drivers.ErrClosed
+	}
 }
 
 func (c *conversation) emit(event drivers.Event) {
