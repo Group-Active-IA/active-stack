@@ -6,7 +6,7 @@ import type { SolicitudHerramienta, SolicitudPlan, SolicitudPregunta } from "../
 export type SolicitudPendiente = (SolicitudCambio & {kind?: undefined}) | SolicitudPregunta | SolicitudHerramienta | SolicitudPlan;
 import type { DirectorioSesion, UnidadTrabajo } from "../screens/terminalApi";
 
-export interface PerfilChat {chat: boolean; approvals: boolean; diff: boolean; broadPermissions?: boolean; authProvider?: string; attachments?: string[]}
+export interface PerfilChat {chat: boolean; approvals: boolean; diff: boolean; broadPermissions?: boolean; authProvider?: string; attachments?: string[]; pdfText?: boolean}
 export interface SesionChat {
   kind: "chat";
   id: string;
@@ -58,6 +58,14 @@ export interface CambiosChatDatos {
   truncated?: boolean;
   changes: {status: "added" | "modified" | "deleted" | "renamed" | "untracked" | "conflict"; path: string}[];
 }
+
+export type EstadoServidorMCP = "starting" | "ready" | "failed" | "authenticationRequired" | "disconnected" | "observed";
+export interface InventarioMCP {
+  servers: {name: string; status: EstadoServidorMCP; tools?: string[]}[];
+  truncated?: boolean;
+}
+export interface MemoriasCodex {ready: boolean; consolidatedThreads: number}
+export type CatalogoCodex = InventarioMCP | MemoriasCodex | {status: "unsupported"};
 
 export interface RevisionChatDatos { available: boolean; truncated?: boolean; diff: string }
 
@@ -153,6 +161,8 @@ export const chatAPI = {
     pedir<AjustesProyectoChat>(`/project?${new URLSearchParams({projectId})}`, {signal}),
   eventos: (projectId: string, id: string, after: number, signal: AbortSignal) =>
     pedir<Frame>(`/events?${new URLSearchParams({projectId, id, after: String(after)})}`, {signal}),
+  inspeccionCodex: (projectId: string, id: string, kind: "mcp" | "memories", signal: AbortSignal) =>
+    pedir<CatalogoCodex>(`/catalog?${new URLSearchParams({projectId, id, kind})}`, {signal}),
   enviar: (projectId: string, id: string, text: string, attachments?: {name: string; data: string}[]) =>
     enviar<void>("/send", {projectId, id, text, attachments}),
   interrumpir: (projectId: string, id: string) => enviar<void>("/interrupt", {projectId, id}),

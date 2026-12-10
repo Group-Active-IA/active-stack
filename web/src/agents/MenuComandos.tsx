@@ -31,7 +31,7 @@ export function MenuComandos({lista, activo, alElegir, id}: {
       <p className={estilos.grupo}>{grupo.titulo}</p>
       {grupo.items.map(c => {
         const indice = lista.indexOf(c);
-        return <div key={c.name} id={`${id}-${indice}`} role="option" aria-selected={indice === activo}
+        return <div key={`${c.trigger ?? "/"}${c.name}`} id={`${id}-${indice}`} role="option" aria-selected={indice === activo}
           className={estilos.opcion} onMouseDown={e => { e.preventDefault(); alElegir(c); }}>
           <span className={estilos.nombre}>{c.trigger ?? "/"}{c.name}{c.hint && <span className={estilos.pista}> {c.hint}</span>}</span>
           {c.description && <span className={estilos.descripcion}>{c.description}</span>}
