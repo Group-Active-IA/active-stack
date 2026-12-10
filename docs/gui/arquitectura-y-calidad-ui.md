@@ -101,6 +101,10 @@ Reglas de feeling, aplicables a todo módulo:
 
 Cambios de tokens aplicados: `--as-size-touch` 44→28 px, `--as-size-control-compact` 36→24 px, el espaciado actual ya es múltiplo de 4 y se conserva, borde de control tenue. Se sube a `Revision: 4` y se renuevan las referencias del catálogo.
 
+### Fuentes de búsqueda de Codex
+
+Se tomó como referencia el ciclo de búsqueda del App Server y sus acciones de abrir y buscar dentro de una página. Se reprodujo el flujo en una instancia del App Server instalada, con una respuesta sintética y Chrome. La tarjeta conserva la atribución del dominio y la apertura explícita de la fuente, incluso si el host omite las fuentes en otras búsquedas del turno. [Referencia de búsqueda de OpenAI](https://developers.openai.com/api/docs/guides/tools-web-search) · [Verificación de GUI-40](../../openspec/changes/gui-codex-navegador/verification.md)
+
 ## 9. Pendientes (TBD)
 
 1. **Fuente de los arneses de sesión.** Hoy no existe un registro de qué skill o arnés se ejecutó dentro de una sesión. Sin eso, los módulos de ámbito sesión no pueden mostrar datos reales. Hay que decidir de dónde sale (TBD).
@@ -190,3 +194,7 @@ Cambios de tokens aplicados: `--as-size-touch` 44→28 px, `--as-size-control-co
 **Dónde va el control (corrección del mismo día).** La primera versión lo puso en la franja de contexto, lejos de donde se escribe, y no parecía un chat. La referencia que señaló el responsable (ChatGPT, Claude Code, OpenCode) es poner todo lo del chat **junto al cuadro de texto**. Decisión: el chat muestra el modelo y el esfuerzo como dos selectores compactos justo debajo del cuadro de texto; cada elección vale desde el próximo mensaje, sin botón «Aplicar», y si falla vuelve al valor anterior con un aviso. El catálogo de Codex se pide recién cuando la persona toca un selector, para no abrir un proceso por cada chat. La terminal, que no tiene cuadro de texto, conserva el control en la franja con su confirmación. No se hizo búsqueda web: la referencia es la que indicó el responsable.
 
 **Pendiente (TBD).** Los chats de OpenCode/ACP no cambian en caliente (no implementan `ConfigurableSession`); el control no se ofrece. No se probó Codex en vivo.
+
+## Dictado editable en el chat de Codex
+
+El compositor sigue la secuencia observada en Codex Desktop de dictar, revisar el texto y enviar. En Active Stack la voz se habilita cuando el navegador confirma el motor y el paquete de idioma locales. Se comprobó en Chrome 159 con el compositor real y voz sintética. El navegador de prueba tenía los dos paquetes disponibles para descargar. Con esa disponibilidad, el compositor ofrece el dictado del teclado y devuelve el foco al borrador. [Verificación de GUI-43](../../openspec/changes/gui-codex-dictado/verification.md) · [Web Speech API local](https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API/Using_the_Web_Speech_API)

@@ -162,8 +162,20 @@ type Event struct {
 	// Images are the pictures a tool returned. The bytes stay in the session
 	// (see MediaSession); the event carries only an id and the type.
 	Images []Image `json:"images,omitempty"`
+	// WebSearch is present when a completed search was reported, even without sources.
+	WebSearch *WebSearch `json:"webSearch,omitempty"`
 	// History marks a message loaded from a resumed conversation, not a live one.
 	History bool `json:"history,omitempty"`
+}
+
+type WebSearch struct {
+	Sources []WebSource `json:"sources,omitempty"`
+}
+
+type WebSource struct {
+	URL   string `json:"url,omitempty"`
+	Host  string `json:"host"`
+	Title string `json:"title,omitempty"`
 }
 
 // Image names a picture held by the session; fetch it with MediaSession.Media.

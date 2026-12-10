@@ -591,3 +591,42 @@ it("muestra el estado y retorno de comandos de Codex sin texto de salida", async
   expect(await screen.findByText("Comando rechazado")).toBeDefined();
   expect(screen.queryByText(/Está ejecutando un comando/)).toBeNull();
 });
+
+it("muestra fuentes informadas por Codex y separa las búsquedas sin fuentes de una falla MCP", async () => {
+  const events: EventoChat[] = [
+    {sequence: 1, type: "tool.used", id: "web", text: "WebSearch"},
+    {sequence: 2, type: "tool.result", id: "web", webSearch: {sources: [
+      {url: "https://docs.example.org/reference", host: "docs.example.org", title: "<Referencia>"},
+      {url: "javascript:alert(1)", host: "ejemplo.org"},
+      {host: "youtube.com"},
+      {host: "youtube.com"},
+    ]}},
+    {sequence: 3, type: "tool.used", id: "no-sources", text: "WebSearch"},
+    {sequence: 4, type: "tool.result", id: "no-sources", webSearch: {}},
+    {sequence: 5, type: "tool.used", id: "mcp", text: "browser.inspect"},
+    {sequence: 6, type: "tool.result", id: "mcp", failed: true},
+    {sequence: 7, type: "approval.decision", decision: "deny"},
+  ];
+  const fetcher = vi.fn(async (_: string) => Response.json({events, running: true, dropped: false}));
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+    perfil={{chat: true, approvals: true, diff: true}}
+    sesion={{kind: "chat", id: "chat", projectId: "project", agent: "codex", agentName: "Codex",
+      directory: "/project", running: true}} onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+
+  const list = await screen.findByLabelText("Fuentes informadas por Codex");
+  expect(list.closest("details")?.open).toBe(false);
+  expect(await screen.findByText("Codex no informó fuentes disponibles.")).toBeDefined();
+  expect(await screen.findByText("Falló la herramienta")).toBeDefined();
+  expect(await screen.findByText("Se rechazó el cambio.")).toBeDefined();
+  const source = within(list).getByText("<Referencia>");
+  expect(source.tagName).toBe("A");
+  expect(source.getAttribute("href")).toBe("https://docs.example.org/reference");
+  expect(source.getAttribute("rel")).toBe("noreferrer");
+  expect(source.getAttribute("target")).toBe("_blank");
+  expect(within(list).getByText("ejemplo.org").tagName).toBe("SPAN");
+  expect(within(list).getAllByText("youtube.com").every(source => source.tagName === "SPAN")).toBe(true);
+  expect(within(list).getAllByText("Dirección completa omitida por privacidad.")).toHaveLength(2);
+  expect(list.querySelectorAll("a")).toHaveLength(1);
+  expect(fetcher.mock.calls.every(([route]) => route.startsWith("/api/v1/"))).toBe(true);
+});

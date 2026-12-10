@@ -233,6 +233,13 @@
   background: var(--as-color-surface-sunken); color: var(--as-color-text-secondary); font-family: var(--as-font-mono, monospace);
 }
 .salidaError { color: var(--as-color-danger, inherit); }
+.fuentesWeb {
+  margin-block: var(--as-space-2);
+  padding-inline-start: var(--as-space-5);
+  color: var(--as-color-text-secondary);
+}
+.fuentesWeb li + li { margin-block-start: var(--as-space-2); }
+.fuentesWeb li > span { display: block; }
 .pensamiento { margin-block: var(--as-space-1); font-size: var(--as-text-sm); color: var(--as-color-text-muted); }
 .pensamiento > summary { cursor: pointer; }
 .subagente { margin-inline-start: var(--as-space-5, 1.25rem); border-inline-start: 2px solid var(--as-color-border, currentColor); padding-inline-start: var(--as-space-3); }
