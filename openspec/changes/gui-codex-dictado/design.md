@@ -5,9 +5,10 @@ El mensaje del compositor React es un borrador controlado con un límite UTF-8 q
 ## Decisions
 
 - Consultar `SpeechRecognition.available` con `processLocally: true` únicamente tras activar «Dictar». Solo se comienza con estado `available` y una instancia que soporte `processLocally`. El idioma es el seleccionado en la interfaz (`es-AR` o `en-US`).
-- Mantener el texto final provisional en memoria hasta `end`. «Terminar dictado» solicita el final del navegador. Cancelar, error, pérdida de visibilidad o cambio de sesión descarta los resultados pendientes y aborta el motor.
+- Mostrar la acción «Activar paquete de idioma» para `downloadable` o `downloading` cuando existe `SpeechRecognition.install`. Una consulta puede devolver `downloadable` por privacidad aunque el dispositivo ya tenga el paquete. El clic informado llama a `install` para ese idioma y la GUI vuelve a ofrecer «Dictar» después de preparar el paquete. [Disponibilidad por idioma](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition/available_static)
+- Mantener el texto final provisional en memoria hasta `end` o un error del motor. «Terminar dictado» solicita el final del navegador. Cancelar, perder visibilidad o cambiar de sesión descarta los resultados pendientes y aborta el motor. Escape cancela el dictado antes de atender otros atajos de la GUI.
 - Insertar al terminar a continuación del borrador actual y aplicar el mismo límite UTF-8 de escritura. El compositor se puede editar mientras escucha. La acción normal de enviar queda disponible después de terminar o cancelar.
-- El servidor de Active Stack no recibe ni guarda audio. Cuando el estado del paquete es distinto de `available`, enfocar el campo y mencionar la entrada de voz del teclado como alternativa del sistema operativo.
+- El servidor de Active Stack no recibe ni guarda audio. Si el navegador no ofrece reconocimiento local para ese idioma, enfocar el campo y mencionar el dictado del teclado del sistema, que puede usar la nube según su configuración.
 
 ## UI Mockups
 

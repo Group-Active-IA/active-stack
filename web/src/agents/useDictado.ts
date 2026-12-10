@@ -16,12 +16,16 @@ interface MotorDictado {
   abort(): void;
 }
 
+type OpcionesLocales = {langs: string[]; processLocally: true};
+
 type ConstructorDictado = {
   new(): MotorDictado;
-  available?: (opciones: {langs: string[]; processLocally: true}) => Promise<string>;
+  available?: (opciones: OpcionesLocales) => Promise<string>;
+  install?: (opciones: OpcionesLocales) => Promise<boolean>;
 };
 
 type Estado = "inactivo" | "comprobando" | "escuchando" | "terminando" |
+  "ofrecerPaquete" | "preparandoPaquete" | "paqueteListo" | "errorPaquete" |
   "noDisponible" | "permiso" | "sinVoz" | "error" | "limite";
 type Intento = {motor?: MotorDictado; texto: string};
 const MAX_TEXTO = 64 << 10;
@@ -57,6 +61,7 @@ export function useDictado({habilitado, sesionId, idioma, alCompletar, enfocar}:
   const [estado, setEstado] = useState<Estado>("inactivo");
   const vigente = useRef<Intento | undefined>(undefined);
   const destino = useRef({alCompletar, enfocar});
+  const lang = idioma === "es" ? "es-AR" : "en-US";
 
   useLayoutEffect(() => {
     destino.current = {alCompletar, enfocar};
@@ -88,43 +93,74 @@ export function useDictado({habilitado, sesionId, idioma, alCompletar, enfocar}:
     destino.current.enfocar();
   }
 
+  function cerrarConError(intento: Intento, causa: Estado) {
+    if (vigente.current !== intento) return;
+    vigente.current = undefined;
+    apagar(intento.motor);
+    const conservado = !intento.texto || destino.current.alCompletar(intento.texto);
+    setEstado(conservado ? causa : "limite");
+    destino.current.enfocar();
+  }
+
+  const ofrecerPaquete = estado === "ofrecerPaquete" || estado === "errorPaquete";
+
+  async function prepararPaquete() {
+    if (!habilitado || !ofrecerPaquete || vigente.current || document.hidden) return;
+    const Motor = constructorLocal();
+    if (!Motor?.install) return;
+    const intento: Intento = {texto: ""};
+    vigente.current = intento;
+    setEstado("preparandoPaquete");
+    let listo = false;
+    try {
+      // La llamada se hace directamente desde el clic de consentimiento.
+      listo = await Motor.install({langs: [lang], processLocally: true});
+    } catch { /* El navegador puede bloquear o rechazar la descarga. */ }
+    if (vigente.current !== intento) return;
+    vigente.current = undefined;
+    setEstado(listo ? "paqueteListo" : "errorPaquete");
+  }
+
   async function iniciar() {
     if (!habilitado || vigente.current || document.hidden) return;
     const intento: Intento = {texto: ""};
     vigente.current = intento;
     setEstado("comprobando");
 
-    function fallar(causa: Estado) {
-      if (vigente.current !== intento) return;
-      vigente.current = undefined;
-      apagar(intento.motor);
-      setEstado(causa);
-      destino.current.enfocar();
-    }
-
     const Motor = constructorLocal();
-    const lang = idioma === "es" ? "es-AR" : "en-US";
+    if (!Motor?.available) {
+      cerrarConError(intento, "noDisponible");
+      return;
+    }
+    let disponibilidad: string;
     try {
-      if (!Motor?.available || await Motor.available({langs: [lang], processLocally: true}) !== "available") {
-        fallar("noDisponible");
-        return;
-      }
+      disponibilidad = await Motor.available({langs: [lang], processLocally: true});
     } catch {
-      fallar("noDisponible");
+      cerrarConError(intento, "noDisponible");
       return;
     }
     if (vigente.current !== intento) return;
+    if (disponibilidad !== "available") {
+      const instalable = Motor.install && (disponibilidad === "downloadable" || disponibilidad === "downloading");
+      if (instalable) {
+        vigente.current = undefined;
+        setEstado("ofrecerPaquete");
+      } else {
+        cerrarConError(intento, "noDisponible");
+      }
+      return;
+    }
 
     try {
       const motor = new Motor();
       intento.motor = motor;
       if (!("processLocally" in motor)) {
-        fallar("noDisponible");
+        cerrarConError(intento, "noDisponible");
         return;
       }
       motor.processLocally = true;
       if (!motor.processLocally) {
-        fallar("noDisponible");
+        cerrarConError(intento, "noDisponible");
         return;
       }
       motor.lang = lang;
@@ -140,7 +176,7 @@ export function useDictado({habilitado, sesionId, idioma, alCompletar, enfocar}:
           if (!texto) continue;
           longitud += texto.length + 1;
           if (longitud - 1 > MAX_TEXTO) {
-            fallar("limite");
+            cerrarConError(intento, "limite");
             return;
           }
           fragmentos.push(texto);
@@ -149,11 +185,11 @@ export function useDictado({habilitado, sesionId, idioma, alCompletar, enfocar}:
       };
       motor.onerror = ({error}) => {
         switch (error) {
-          case "not-allowed": fallar("permiso"); break;
+          case "not-allowed": cerrarConError(intento, "permiso"); break;
           case "service-not-allowed":
-          case "language-not-supported": fallar("noDisponible"); break;
-          case "no-speech": fallar("sinVoz"); break;
-          default: fallar("error");
+          case "language-not-supported": cerrarConError(intento, "noDisponible"); break;
+          case "no-speech": cerrarConError(intento, "sinVoz"); break;
+          default: cerrarConError(intento, "error");
         }
       };
       motor.onend = () => {
@@ -170,7 +206,7 @@ export function useDictado({habilitado, sesionId, idioma, alCompletar, enfocar}:
       setEstado("escuchando");
       motor.start();
     } catch (error) {
-      fallar(error instanceof DOMException && (error.name === "NotAllowedError" || error.name === "SecurityError")
+      cerrarConError(intento, error instanceof DOMException && (error.name === "NotAllowedError" || error.name === "SecurityError")
         ? "permiso" : "error");
     }
   }
@@ -182,13 +218,10 @@ export function useDictado({habilitado, sesionId, idioma, alCompletar, enfocar}:
     try {
       intento.motor.stop();
     } catch {
-      vigente.current = undefined;
-      apagar(intento.motor);
-      setEstado("error");
-      destino.current.enfocar();
+      cerrarConError(intento, "error");
     }
   }
 
   const enCurso = estado === "comprobando" || estado === "escuchando" || estado === "terminando";
-  return {estado, enCurso, iniciar, terminar, cancelar};
+  return {estado, enCurso, ofrecerPaquete, prepararPaquete, iniciar, terminar, cancelar};
 }

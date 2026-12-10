@@ -58,6 +58,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const ayudaId = useId();
   const datosTituloId = useId();
   const datosEnvioId = useId();
+  const estadoDictadoId = useId();
   const log = useRef<HTMLDivElement>(null);
   const raizChat = useRef<HTMLDivElement>(null);
   const cursor = useRef(0);
@@ -260,17 +261,30 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
     setInterrumpiendo(true);
     chatAPI.interrumpir(projectId, id).catch(() => { setInterrumpiendo(false); setError("errorInterrupcion"); });
   }
-  // Esc interrumpe la respuesta, salvo que cierre antes el menú de comandos.
+  const cancelarDictado = useEffectEvent(dictado.cancelar);
+  useEffect(() => {
+    if (!dictado.enCurso) return;
+    const alTeclear = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      event.stopPropagation();
+      cancelarDictado();
+    };
+    window.addEventListener("keydown", alTeclear, true);
+    return () => window.removeEventListener("keydown", alTeclear, true);
+  }, [dictado.enCurso]);
+
+  // Fuera del dictado, Esc interrumpe la respuesta si otro control no usó el atajo.
   const interrumpirRef = useRef(interrumpir);
   interrumpirRef.current = interrumpir;
   useEffect(() => {
-    if (!busy) return;
+    if (!visible || suspendida || !busy) return;
     const alTeclear = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented) interrumpirRef.current();
+      if (event.key === "Escape" && !event.repeat && !event.defaultPrevented) interrumpirRef.current();
     };
     window.addEventListener("keydown", alTeclear);
     return () => window.removeEventListener("keydown", alTeclear);
-  }, [busy]);
+  }, [visible, suspendida, busy]);
 
   function send() {
     if (dictado.enCurso || sending || !hayQueEnviar || !sesion.running || desconectado || !loaded) return;
@@ -391,13 +405,6 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
       </div>
       {loaded && !sesion.running && <p className={styles.meta} role="status">{t("chat.terminado")}</p>}
       {loaded && sesion.running && <form className={styles.composer} onSubmit={event => {event.preventDefault(); send();}}
-        onKeyDownCapture={event => {
-          if (dictado.enCurso && event.key === "Escape") {
-            event.preventDefault();
-            event.stopPropagation();
-            dictado.cancelar();
-          }
-        }}
         onDragOver={event => { if (event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
         onDrop={event => {
           if (!event.dataTransfer.files.length) return;
@@ -472,7 +479,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
         <div className={styles.fila}>
           <Boton tamano="sm" className={styles.chipBoton} icono={<Icono nombre="clip" />} disabled={desconectado} onClick={() => entrada.current?.click()}>{t("adjuntos.boton")}</Boton>
           {sesion.agent === "codex" && <>
-            <Boton tamano="sm" className={styles.chipBoton} disabled={!habilitarDictado || (dictado.enCurso && dictado.estado !== "escuchando")}
+            <Boton tamano="sm" className={styles.chipBoton} disabled={!habilitarDictado || dictado.estado === "preparandoPaquete" || (dictado.enCurso && dictado.estado !== "escuchando")}
               onClick={dictado.estado === "escuchando" ? dictado.terminar : () => void dictado.iniciar()}>
               {t(dictado.enCurso ? "dictado.terminar" : "dictado.iniciar")}
             </Boton>
@@ -486,7 +493,9 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
             : <Boton className={styles.send} type="submit" variante="primario" enCurso={sending}
               disabled={desconectado || !hayQueEnviar || dictado.enCurso}>{t("chat.envio")}</Boton>}
         </div>
-        {dictado.estado !== "inactivo" && <p role="status" className={styles.meta}>{t(`dictado.${dictado.estado}`)}</p>}
+        {dictado.estado !== "inactivo" && <p id={estadoDictadoId} role="status" className={styles.meta}>{t(`dictado.${dictado.estado}`)}</p>}
+        {dictado.ofrecerPaquete && <Boton tamano="sm" className={styles.chipBoton} disabled={!habilitarDictado}
+          aria-describedby={estadoDictadoId} onClick={() => void dictado.prepararPaquete()}>{t("dictado.activarPaquete")}</Boton>}
         <p className={styles.soloLectores} id={ayudaId}>{t("chat.teclado")}</p>
         {busy && !revisarPermiso && <p role="status" className={styles.meta}>{t("chat.esperando")}</p>}
         <details className={styles.datos}>

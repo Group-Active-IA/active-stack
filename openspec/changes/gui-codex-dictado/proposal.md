@@ -5,8 +5,8 @@ La entrada por voz de Codex reduce la escritura manual. Active Stack necesita pa
 ## What Changes
 
 - Agregar a Codex controles de dictado local para iniciar, detener o cancelar.
-- Insertar al final del borrador el texto reconocido y conservar las ediciones hechas durante la escucha.
-- Indicar el estado de reconocimiento y ofrecer el borrador para el dictado del teclado si el navegador carece de reconocimiento local para el idioma.
+- Insertar al final del borrador el texto reconocido y conservar las ediciones hechas durante la escucha. Recuperar resultados finales si falla el motor.
+- Ofrecer la preparación del paquete de idioma local con autorización explícita. Si el navegador carece de reconocimiento local para el idioma, informar que el dictado del teclado puede usar la nube según la configuración del sistema.
 
 ## Capabilities
 
