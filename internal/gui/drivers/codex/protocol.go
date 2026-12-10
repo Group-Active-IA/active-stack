@@ -42,14 +42,7 @@ type permission struct {
 }
 
 func (c *conversation) Send(ctx context.Context, msg drivers.Message) error {
-	if len(msg.Attachments) != 0 {
-		return drivers.ErrUnsupported
-	}
-	text := strings.TrimSpace(msg.Text)
-	if text == "" || len(text) > 64<<10 {
-		return drivers.ErrInvalid
-	}
-	call, err := c.parseCall(ctx, text)
+	call, input, err := c.prepareTurnInput(ctx, msg)
 	if err != nil {
 		return err
 	}
@@ -69,7 +62,7 @@ func (c *conversation) Send(ctx context.Context, msg drivers.Message) error {
 	thread := c.thread
 	effort, chosen := c.override, c.modelSel
 	mode := c.mode
-	c.emit(drivers.Event{Type: "user.message", Text: msg.Text})
+	c.emit(drivers.Event{Type: "user.message", Text: shownTurnInput(msg)})
 	c.emit(drivers.Event{Type: "turn.started"})
 	for _, skill := range call.skills {
 		c.emit(drivers.Event{Type: "tool.used", Text: "Skill", Reason: skill.name})
@@ -83,10 +76,6 @@ func (c *conversation) Send(ctx context.Context, msg drivers.Message) error {
 			return drivers.ErrUnavailable
 		}
 		return nil
-	}
-	input := []any{map[string]any{"type": "text", "text": call.text, "text_elements": []string{}}}
-	for _, skill := range call.skills {
-		input = append(input, map[string]any{"type": "skill", "name": skill.name, "path": skill.path})
 	}
 	params := map[string]any{"threadId": thread, "input": input}
 	if effort != "" {
@@ -187,13 +176,15 @@ type notification struct {
 		Status string
 	}
 	Item struct {
-		ID      string
-		Type    string
-		Text    string
-		Changes []fileChange
-		Server  string
-		Tool    string
-		Path    string
+		ID       string
+		Type     string
+		Text     string
+		Changes  []fileChange
+		Server   string
+		Tool     string
+		Path     string
+		Status   string
+		ExitCode *int32
 	}
 	GrantRoot  *string
 	TokenUsage struct {
@@ -259,7 +250,7 @@ func (c *conversation) handleNotification(method string, n notification) {
 	switch method {
 	case "item/started":
 		if tool, target, ok := toolUsed(n); ok {
-			c.emit(drivers.Event{Type: "tool.used", Text: tool, Reason: target})
+			c.emit(drivers.Event{Type: "tool.used", ID: commandEventID(n), Text: tool, Reason: target})
 		}
 		if n.Item.Type != "fileChange" || n.Item.ID == "" || len(c.changes) >= 64 || len(c.seen) >= 64 {
 			return
@@ -283,6 +274,9 @@ func (c *conversation) handleNotification(method string, n notification) {
 			c.invalidate("changed")
 		}
 	case "item/completed":
+		if event, ok := commandResult(n); ok {
+			c.emit(event)
+		}
 		delete(c.changes, key)
 		if c.pending != nil && c.pending.key == key {
 			c.invalidate("closed")
