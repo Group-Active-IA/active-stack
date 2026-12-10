@@ -196,11 +196,11 @@ func (m *Manager) handoffPlan(ctx context.Context, req *handoffRequest, pinned *
 	if err != nil {
 		return out, nil, ErrUnavailable
 	}
-	sourceStatus, err := readHandoffStatus(ctx, out.Source)
+	sourceStatus, err := readHandoffStatus(ctx, out.Source, strings.TrimSpace(sourceHead))
 	if err != nil {
 		return out, nil, ErrUnavailable
 	}
-	targetStatus, err := readHandoffStatus(ctx, req.Target)
+	targetStatus, err := readHandoffStatus(ctx, req.Target, strings.TrimSpace(targetHead))
 	if err != nil {
 		return out, nil, ErrUnavailable
 	}
@@ -237,22 +237,55 @@ func (m *Manager) handoffPlan(ctx context.Context, req *handoffRequest, pinned *
 	return out, candidates, nil
 }
 
-func readHandoffStatus(ctx context.Context, dir string) (string, error) {
-	config := workspaceGitCommand(ctx, dir, "config", "--name-only", "--get-regexp", `^filter\..+\.(clean|process|required)$`)
-	if err := config.Run(); err == nil {
-		return "", ErrUnavailable
-	} else {
-		var exit *exec.ExitError
-		if !errors.As(err, &exit) || exit.ExitCode() != 1 || ctx.Err() != nil {
-			return "", ErrUnavailable
-		}
+func readHandoffStatus(ctx context.Context, dir, head string) (string, error) {
+	// Keep the status process away from repository config. A filter added
+	// concurrently must not become an executable command during the preview.
+	format, err := workspaceGit(ctx, dir, "rev-parse", "--show-object-format")
+	if err != nil {
+		return "", err
 	}
-	data, err := readHandoffGit(ctx, dir, maxHandoffStatus, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignore-submodules=all", "--", ".", ":(exclude,glob).active-stack-handoff-*", ":(exclude,glob).active-stack-handoff-*/**")
+	format = strings.TrimSpace(format)
+	if _, err := hex.DecodeString(head); err != nil ||
+		!((format == "sha1" && len(head) == 40) || (format == "sha256" && len(head) == 64)) {
+		return "", ErrInvalid
+	}
+	index, err := workspaceGit(ctx, dir, "rev-parse", "--path-format=absolute", "--git-path", "index")
+	if err != nil {
+		return "", err
+	}
+	objects, err := workspaceGit(ctx, dir, "rev-parse", "--path-format=absolute", "--git-path", "objects")
+	if err != nil {
+		return "", err
+	}
+	index, objects = strings.TrimSuffix(index, "\n"), strings.TrimSuffix(objects, "\n")
+	if !filepath.IsAbs(index) || !filepath.IsAbs(objects) {
+		return "", ErrInvalid
+	}
+	metadata, err := os.MkdirTemp("", "active-stack-handoff-status-")
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(metadata)
+	init := workspaceGitCommand(ctx, dir, "init", "--bare", "--quiet", "--template=", "--object-format="+format, metadata)
+	if err := init.Run(); err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(filepath.Join(metadata, "HEAD"), []byte(head+"\n"), 0600); err != nil {
+		return "", err
+	}
+	cmd := workspaceGitCommand(ctx, dir, "--git-dir="+metadata, "--work-tree="+dir,
+		"status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignore-submodules=all", "--", ".",
+		":(exclude,glob).active-stack-handoff-*", ":(exclude,glob).active-stack-handoff-*/**")
+	cmd.Env = append(cmd.Env, "GIT_INDEX_FILE="+index, "GIT_OBJECT_DIRECTORY="+objects, "GIT_ATTR_NOSYSTEM=1")
+	data, err := readLimitedHandoffGit(cmd, maxHandoffStatus)
 	return string(data), err
 }
 
 func readHandoffGit(ctx context.Context, dir string, limit int64, args ...string) ([]byte, error) {
-	cmd := workspaceGitCommand(ctx, dir, args...)
+	return readLimitedHandoffGit(workspaceGitCommand(ctx, dir, args...), limit)
+}
+
+func readLimitedHandoffGit(cmd *exec.Cmd, limit int64) ([]byte, error) {
 	pipe, err := cmd.StdoutPipe()
 	if err != nil {
 		return nil, err

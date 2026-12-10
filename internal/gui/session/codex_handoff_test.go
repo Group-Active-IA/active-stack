@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -69,7 +70,7 @@ func TestHandoffKeepsOriginalsAndRecoversConcurrentFiles(t *testing.T) {
 	}
 }
 
-func TestHandoffRejectsHiddenTargetChangesAndConfiguredFilters(t *testing.T) {
+func TestHandoffRejectsHiddenTargetChangesAndDoesNotRunFilters(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git unavailable")
 	}
@@ -94,10 +95,27 @@ func TestHandoffRejectsHiddenTargetChangesAndConfiguredFilters(t *testing.T) {
 	if handoffBaseline(t.Context(), dir, file) {
 		t.Fatal("hidden target state accepted")
 	}
-	git("config", "filter.local.clean", "ignored fixture command")
-	if _, err := readHandoffStatus(t.Context(), dir); err == nil {
-		t.Fatal("configured filter was accepted")
+	git("update-index", "--no-assume-unchanged", "file.txt")
+	git("config", "filter.local.clean", "echo executed > filter-triggered")
+	git("config", "filter.local.required", "true")
+	if err := os.WriteFile(filepath.Join(dir, ".gitattributes"), []byte("file.txt filter=local\n"), 0644); err != nil {
+		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(dir, "file.txt"), []byte("new content"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	head, err := workspaceGit(t.Context(), dir, "rev-parse", "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, err := readHandoffStatus(t.Context(), dir, strings.TrimSpace(head))
+	if err != nil || !strings.Contains(status, " M file.txt") {
+		t.Fatalf("status: %q, %v", status, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "filter-triggered")); !os.IsNotExist(err) {
+		t.Fatal("configured filter ran")
+	}
+
 	for _, path := range []string{"../outside", ".git", ".env", "nested/file.txt", ".active-stack-handoff-fixture", "aa:b"} {
 		if handoffSafePath(path) {
 			t.Fatalf("unexpected file accepted: %s", path)
