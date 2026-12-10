@@ -156,6 +156,12 @@ Se tomó como referencia el ciclo de búsqueda del App Server y sus acciones de 
 
 **Pendiente (TBD):** el modo de permisos de las sesiones de terminal no tiene fuente de datos; no se muestra.
 
+### Inspector de subagentes de Codex
+
+La referencia funcional es la delegación entre hilos de Codex Desktop registrada en la auditoría de paridad y el inspector Agentes compartido con Claude. En la verificación con App Server 0.176.0-alpha.10, un turno padre abrió dos hijos y el inspector mostró el resultado del primero y el estado del segundo. Abrir un hijo muestra las respuestas observadas durante ese intento. Volver a Agentes conserva la conversación padre y recupera el foco de la acción.
+
+La vista usa el identificador de tarea que Codex informa y distingue cada intento. Antes de proyectar mensajes de un hijo, el driver comprueba el padre y el directorio de trabajo en sus metadatos. [Diseño y verificación de GUI-38](../../openspec/changes/gui-codex-subagentes/design.md)
+
 ## 13. Formulario «Nueva sesión» (M8, 2026-12-04)
 
 **Referencias.** La terminal de VS Code crea con **un clic** usando el perfil predeterminado y ofrece las variantes en un menú aparte ([perfiles de terminal](https://code.visualstudio.com/docs/terminal/profiles)). Copilot Chat deja el modelo y el modo como selectores compactos junto a la entrada, con una opción «Auto» por defecto ([elegir el modelo de chat](https://docs.github.com/en/copilot/how-tos/use-ai-models/change-the-chat-model)). Patrón común: **lo habitual a la vista, lo avanzado plegado** (divulgación progresiva).

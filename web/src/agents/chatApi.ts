@@ -6,7 +6,7 @@ import type { SolicitudHerramienta, SolicitudPlan, SolicitudPregunta } from "../
 export type SolicitudPendiente = (SolicitudCambio & {kind?: undefined}) | SolicitudPregunta | SolicitudHerramienta | SolicitudPlan;
 import type { DirectorioSesion, UnidadTrabajo } from "../screens/terminalApi";
 
-export interface PerfilChat {chat: boolean; approvals: boolean; diff: boolean; broadPermissions?: boolean; authProvider?: string; attachments?: string[]; pdfText?: boolean}
+export interface PerfilChat {chat: boolean; approvals: boolean; diff: boolean; broadPermissions?: boolean; authProvider?: string; attachments?: string[]; subagents?: boolean; pdfText?: boolean}
 export interface SesionChat {
   kind: "chat";
   id: string;
@@ -79,7 +79,18 @@ export type NivelPermiso = string;
 
 /** Una línea de la lista de tareas del propio agente. */
 /** Un comando o subagente que el agente tiene corriendo en segundo plano. */
-export interface TrabajoChat { id: string; kind: "command" | "agent" | "other"; description?: string; }
+export interface TrabajoChat {
+  id: string;
+  kind: "command" | "agent" | "other";
+  description?: string;
+  subagent?: {
+    attempt: number;
+    name?: string;
+    status: "pending" | "running" | "completed" | "failed" | "cancelled" | "detached" | "unavailable";
+    transcript?: string[];
+    openable?: boolean;
+  };
+}
 
 export interface TareaChat { text: string; status: "pending" | "in_progress" | "completed"; }
 

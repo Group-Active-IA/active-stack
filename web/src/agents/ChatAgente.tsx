@@ -614,7 +614,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
       <Pestanas etiqueta={t("chat.inspector")} pestanas={[
         {id: "cambios", etiqueta: t("inspector.cambios"), contenido: <CambiosChat projectId={projectId} id={id} trabajando={busy} />},
         {id: "todo", etiqueta: t("inspector.todo"), contenido: <Seguimiento agente={sesion.agent} parte="todo" tareas={tareas} />},
-        {id: "agentes", etiqueta: t("inspector.agentes"), contenido: <Seguimiento agente={sesion.agent} parte="agentes" trabajos={trabajos} />},
+        {id: "agentes", etiqueta: t("inspector.agentes"), contenido: <Seguimiento agente={sesion.agent} parte="agentes" trabajos={trabajos} informaSubagentes={perfil?.subagents} />},
         {id: "jobs", etiqueta: t("inspector.jobs"), contenido: <Seguimiento agente={sesion.agent} parte="jobs" trabajos={trabajos} />},
         {id: "revision", etiqueta: t("inspector.revision"), contenido: <RevisionChat projectId={projectId} id={id} trabajando={busy} />},
         {id: "sesion", etiqueta: t("inspector.sesion"), contenido: <>{detallesSesion}<Seguimiento agente={sesion.agent} parte="costo" costo={costo} /></>},

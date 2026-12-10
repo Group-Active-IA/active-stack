@@ -342,6 +342,36 @@ it("el inspector con sus pestañas aparece solo en modo Detallado", async () => 
   cambiarModo("calmo");
 });
 
+it("muestra cada intento de un subagente de Codex y permite volver al chat padre", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({events: [], running: true, dropped: false, jobs: [
+    {id: "intento-1", kind: "agent", description: "Revisar criterio", subagent: {attempt: 1, name: "Volta", status: "failed"}},
+    {id: "intento-2", kind: "agent", description: "Revisar criterio", subagent: {attempt: 2, name: "Hume", status: "completed", transcript: ["Observación inicial", "Criterio verificado"], openable: true}},
+  ]})));
+  cambiarModo("detallado");
+  try {
+    render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+      perfil={{chat: true, approvals: true, diff: true, subagents: true}}
+      sesion={{kind: "chat", id: "chat", projectId: "project", agent: "codex", agentName: "Codex",
+        directory: "/project", running: true}}
+      onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+    fireEvent.click(await screen.findByRole("tab", {name: "Agentes"}));
+    const panel = within(screen.getByRole("tabpanel", {name: "Agentes"}));
+    expect(await panel.findByText("Falló")).toBeDefined();
+    expect(panel.getByText("Ejecución 1")).toBeDefined();
+    expect(panel.getAllByText("Revisar criterio")).toHaveLength(2);
+    expect(panel.queryByRole("button", {name: "Abrir hilo de Volta"})).toBeNull();
+    fireEvent.click(panel.getByRole("button", {name: "Abrir hilo de Hume, ejecución 2"}));
+    expect(panel.getByText("Observación inicial")).toBeDefined();
+    expect(panel.getByText("Criterio verificado")).toBeDefined();
+    expect(document.activeElement).toBe(panel.getByRole("heading", {name: "Hume"}));
+    fireEvent.click(panel.getByRole("button", {name: "Volver a Agentes"}));
+    expect(document.activeElement).toBe(panel.getByRole("button", {name: "Abrir hilo de Hume, ejecución 2"}));
+    expect(screen.getByRole("textbox", {name: "Mensaje"})).toBeDefined();
+  } finally {
+    cambiarModo("calmo");
+  }
+});
+
 it("manda solo, una vez, el mensaje inicial ya confirmado (fase de la fundación)", async () => {
   const fetcher = vi.fn(async (route: string, _?: RequestInit) => {
     if (route.endsWith("/send")) return new Response(null, {status: 204});
