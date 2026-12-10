@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
 )
@@ -290,6 +291,26 @@ func TestInitializeReplyLetsTheFirstMessageBeACommand(t *testing.T) {
 	}
 	if !s.allowedSlash("/active-orchestrator init") || s.allowedSlash("/made-up") {
 		t.Fatal("only the reported commands may be sent")
+	}
+}
+
+func TestInitializeReplyKeepsBoundedDescriptions(t *testing.T) {
+	s := &conversation{events: make(chan drivers.Event, 8), cancel: func() {}}
+	p := protocolState{seen: map[string]bool{}}
+	long := strings.Repeat("é", 300)
+	raw, _ := json.Marshal(map[string]any{"type": "control_response", "response": map[string]any{"subtype": "success", "request_id": catalogRequestID,
+		"response": map[string]any{"commands": []map[string]string{{"name": "compact", "description": "Resume\nla charla\x00", "argumentHint": "[foco]"}, {"name": "largo", "description": long}}}}})
+	var e wireEvent
+	if err := json.Unmarshal(raw, &e); err != nil {
+		t.Fatal(err)
+	}
+	p.decode(s, e)
+	got := (<-s.events).Catalog
+	if got.Descriptions["compact"] != "Resume la charla" || got.Hints["compact"] != "[foco]" {
+		t.Fatalf("catalog = %+v", got)
+	}
+	if d := got.Descriptions["largo"]; len(d) > maxDescription || !utf8.ValidString(d) || !strings.HasSuffix(d, "…") {
+		t.Fatalf("long description = %q", d)
 	}
 }
 

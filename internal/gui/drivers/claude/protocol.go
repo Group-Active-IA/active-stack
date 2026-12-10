@@ -42,7 +42,9 @@ type wireEvent struct {
 		// Body answers the "initialize" request with the commands and skills the CLI knows.
 		Body struct {
 			Commands []struct {
-				Name string `json:"name"`
+				Name         string `json:"name"`
+				Description  string `json:"description"`
+				ArgumentHint string `json:"argumentHint"`
 			} `json:"commands"`
 			Models []wireModel `json:"models"`
 		} `json:"response"`
@@ -606,6 +608,23 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 				names = append(names, command.Name)
 			}
 			catalog := s.learnNames(names, nil)
+			for _, command := range e.Response.Body.Commands {
+				if !commandName.MatchString(command.Name) {
+					continue
+				}
+				if text := cleanDescription(command.Description); text != "" {
+					if catalog.Descriptions == nil {
+						catalog.Descriptions = map[string]string{}
+					}
+					catalog.Descriptions[command.Name] = text
+				}
+				if text := cleanDescription(command.ArgumentHint); text != "" {
+					if catalog.Hints == nil {
+						catalog.Hints = map[string]string{}
+					}
+					catalog.Hints[command.Name] = text
+				}
+			}
 			catalog.Models = modelOptions(e.Response.Body.Models)
 			return s.emit(drivers.Event{Type: "session.commands", Catalog: catalog})
 		}

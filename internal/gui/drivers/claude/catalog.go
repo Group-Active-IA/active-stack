@@ -5,11 +5,31 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
 )
 
 const maxCatalogNames = 400
+
+// maxDescription bounds a command description shown in the "/" menu, in bytes.
+const maxDescription = 200
+
+// cleanDescription keeps one short line of valid UTF-8, with no control characters.
+func cleanDescription(text string) string {
+	text = strings.ToValidUTF8(text, "")
+	text = strings.Join(strings.FieldsFunc(text, func(r rune) bool { return unicode.IsControl(r) }), " ")
+	text = strings.TrimSpace(text)
+	if len(text) <= maxDescription {
+		return text
+	}
+	cut := maxDescription - len("…")
+	for cut > 0 && !utf8.RuneStart(text[cut]) {
+		cut--
+	}
+	return strings.TrimSpace(text[:cut]) + "…"
+}
 
 var commandName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9:_.-]{0,63}$`)
 

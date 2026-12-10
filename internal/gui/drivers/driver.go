@@ -193,6 +193,10 @@ type Catalog struct {
 	Commands []string      `json:"commands"`
 	Skills   []string      `json:"skills"`
 	Models   []ModelOption `json:"models,omitempty"`
+	// Descriptions maps a name to the one-line description the agent gives it, and
+	// Hints to its argument hint. Both are optional and already bounded.
+	Descriptions map[string]string `json:"descriptions,omitempty"`
+	Hints        map[string]string `json:"hints,omitempty"`
 	// SkillTrigger is what the person types to call a skill when it is not "/".
 	SkillTrigger string `json:"skillTrigger,omitempty"`
 }

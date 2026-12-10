@@ -8,7 +8,7 @@ import { useIdioma } from "../i18n/idioma";
 import { etiquetaEsfuerzo } from "./modelosCodex";
 import { SelectorModeloChat, type OpcionesModeloChat } from "./SelectorModeloChat";
 import { comandosFiltrados, MenuComandos } from "./MenuComandos";
-import { conAdjuntos, leerAdjunto, type Adjunto, type MotivoRechazo } from "./adjuntos";
+import { bytesUtf8, conAdjuntos, leerAdjunto, MAX_MENSAJE, type Adjunto, type MotivoRechazo } from "./adjuntos";
 import { Miniatura } from "./Miniatura";
 import { SelectorPermisos } from "./SelectorPermisos";
 import { Aviso, Boton, Campo, EstadoCarga, Icono, Insignia, Pestanas } from "../ui";
@@ -35,7 +35,7 @@ function nombreArchivo(ruta?: string) {
 const CLAVE_RECHAZO = {
   sensible: "adjuntos.rechazo.sensible", noAdmitido: "adjuntos.rechazo.noAdmitido", imagenGrande: "adjuntos.rechazo.imagenGrande",
   pdfGrande: "adjuntos.rechazo.pdfGrande", totalBinario: "adjuntos.rechazo.totalBinario", binario: "adjuntos.rechazo.binario", grande: "adjuntos.rechazo.grande",
-  total: "adjuntos.rechazo.total", cantidad: "adjuntos.rechazo.cantidad", ilegible: "adjuntos.rechazo.ilegible",
+  documento: "adjuntos.rechazo.documento", total: "adjuntos.rechazo.total", cantidad: "adjuntos.rechazo.cantidad", ilegible: "adjuntos.rechazo.ilegible",
 } as const;
 
 export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initialMessage, enviarAlAbrir, onSendInitial, onStop}: {
@@ -363,8 +363,11 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
           </li>)}
         </ul>}
         <Campo como="textarea" aria-label={t("chat.mensaje")} aria-describedby={`${datosEnvioId} ${ayudaId}`} placeholder={t("chat.placeholderMaqueta")}
-          className={styles.input} value={message} rows={1} maxLength={16000}
-          onChange={event => { setMessage(event.target.value); setIndiceMenu(0); setMenuCerrado(false); }}
+          className={styles.input} value={message} rows={1}
+          onChange={event => {
+            // El límite se cuenta en bytes UTF-8 (lo que mide el servidor), junto con los archivos adjuntos.
+            if (bytesUtf8(conAdjuntos(event.target.value, adjuntos)) > MAX_MENSAJE) return;
+            setMessage(event.target.value); setIndiceMenu(0); setMenuCerrado(false); }}
           onPaste={event => {
             // Excel y Word copian el texto junto con una imagen del mismo texto: si hay
             // texto, se pega el texto. Solo se adjunta cuando vienen archivos solos.

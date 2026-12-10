@@ -43,6 +43,13 @@ func TestBuildCommandsSeparatesStackFromTheRestAndAddsNothing(t *testing.T) {
 	}
 }
 
+func TestBuildCommandsCarriesDescriptions(t *testing.T) {
+	got := buildCommands(&drivers.Catalog{Commands: []string{"compact"}, Descriptions: map[string]string{"compact": "Resume la conversación"}, Hints: map[string]string{"compact": "[foco]"}}, nil)
+	if len(got) != 1 || got[0].Description != "Resume la conversación" || got[0].Hint != "[foco]" {
+		t.Fatalf("got %+v", got)
+	}
+}
+
 func TestBuildCommandsWithoutACatalogIsEmpty(t *testing.T) {
 	if got := buildCommands(nil, nil); got != nil {
 		t.Fatalf("got %+v", got)

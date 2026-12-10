@@ -3,6 +3,16 @@ import { conAdjuntos, esSensible, leerAdjunto, MAX_ARCHIVOS, MAX_POR_ARCHIVO } f
 
 const archivo = (nombre: string, contenido: string) => new File([contenido], nombre);
 
+describe("adjuntos: documentos y bytes", () => {
+  it.each(["a.docx", "b.xlsx", "c.zip"])("explica el rechazo de %s", async nombre => {
+    expect(await leerAdjunto(archivo(nombre, "PK"), [])).toBe("documento");
+  });
+  it("cuenta bytes UTF-8 y no caracteres", async () => {
+    // 30000 caracteres de 2 bytes = 60000 bytes: pasa el tope por archivo solo si se cuentan bytes (40 KiB).
+    expect(await leerAdjunto(archivo("tildes.txt", "é".repeat(30000)), [])).toBe("grande");
+  });
+});
+
 describe("adjuntos", () => {
   it.each([".env", ".env.local", "src/.env", "clave.pem", "id_rsa", "a/b/server.key", "credentials.json", ".npmrc"])("rechaza %s por sensible", nombre => {
     expect(esSensible(nombre)).toBe(true);

@@ -45,7 +45,8 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		limit := int64(160 << 10)
 		if r.URL.Path == "/api/v1/chat/send" {
-			limit += (drivers.MaxAttachmentBytes + 2) / 3 * 4
+			// Text up to the driver's 64 KiB can grow 6x once JSON-escaped.
+			limit += (drivers.MaxAttachmentBytes+2)/3*4 + 6*(64<<10)
 		}
 		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 		decoder.DisallowUnknownFields()
