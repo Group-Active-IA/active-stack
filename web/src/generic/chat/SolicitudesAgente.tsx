@@ -123,6 +123,20 @@ export function PreguntaPendiente({solicitud, responder, rechazar}: {
   </section>;
 }
 
+type ClaseHerramienta = "comando" | "subagente" | "busqueda" | "web" | "habilidad" | "cuaderno" | "mcp";
+
+function claseHerramienta(tool: string): ClaseHerramienta {
+  switch (tool) {
+    case "Bash": return "comando";
+    case "Task": return "subagente";
+    case "WebSearch": return "busqueda";
+    case "WebFetch": return "web";
+    case "Skill": return "habilidad";
+    case "NotebookEdit": return "cuaderno";
+    default: return "mcp";
+  }
+}
+
 /** Herramienta de otro programa (MCP) que el agente quiere usar: se muestra con sus parámetros antes de dejarla actuar. */
 export function HerramientaPendiente({solicitud, decidir, recordar = false}: {
   solicitud: SolicitudHerramienta;
@@ -143,7 +157,7 @@ export function HerramientaPendiente({solicitud, decidir, recordar = false}: {
     try { await decidir(solicitud.id, decision); } catch { setFallo(true); }
   }
 
-  const clase = solicitud.tool === "Bash" ? "comando" : solicitud.tool === "Task" ? "subagente" : "mcp";
+  const clase = claseHerramienta(solicitud.tool);
   let parametros = solicitud.input ?? "";
   let descripcion = "";
   try {
@@ -156,6 +170,18 @@ export function HerramientaPendiente({solicitud, decidir, recordar = false}: {
       } else if (clase === "subagente" && typeof datos.prompt === "string") {
         parametros = datos.prompt;
         if (typeof datos.description === "string") descripcion = datos.description;
+      } else if (clase === "busqueda" && typeof datos.query === "string") {
+        parametros = datos.query;
+      } else if (clase === "web" && typeof datos.url === "string") {
+        parametros = datos.url;
+        if (typeof datos.prompt === "string") descripcion = datos.prompt;
+      } else if (clase === "habilidad" && typeof datos.skill === "string") {
+        parametros = typeof datos.args === "string" && datos.args ? `${datos.skill} ${datos.args}` : datos.skill;
+      } else if (clase === "cuaderno" && typeof datos.notebook_path === "string") {
+        const modo = typeof datos.edit_mode === "string" ? datos.edit_mode : "replace";
+        const celda = typeof datos.cell_id === "string" && datos.cell_id ? ` · ${datos.cell_id}` : "";
+        const fuente = typeof datos.new_source === "string" ? `\n\n${datos.new_source}` : "";
+        parametros = `${datos.notebook_path} (${modo}${celda})${fuente}`;
       } else parametros = JSON.stringify(datos, null, 2);
     }
   } catch { /* se muestra tal cual */ }
@@ -172,8 +198,8 @@ export function HerramientaPendiente({solicitud, decidir, recordar = false}: {
     {fallo && <EstadoDecision resultado={{reason: "deliveryFailed"}} />}
     <div className={styles.acciones}>
       <Boton variante="primario" disabled={vencida || enviando} onClick={() => void resolver("allow")}>{t("permiso.aprobar")}</Boton>
-      {recordar && <Boton disabled={vencida || enviando} onClick={() => void resolver("allow_session")}>{t("permiso.aprobarSesion")}</Boton>}
-      {recordar && <Boton disabled={vencida || enviando} onClick={() => void resolver("allow_always")}>{t("permiso.aprobarSiempre")}</Boton>}
+      {recordar && clase !== "cuaderno" && <Boton disabled={vencida || enviando} onClick={() => void resolver("allow_session")}>{t("permiso.aprobarSesion")}</Boton>}
+      {recordar && clase !== "cuaderno" && <Boton disabled={vencida || enviando} onClick={() => void resolver("allow_always")}>{t("permiso.aprobarSiempre")}</Boton>}
       <Boton disabled={vencida || enviando} onClick={() => void resolver("deny")}>{t("permiso.rechazar")}</Boton>
     </div>
   </section>;

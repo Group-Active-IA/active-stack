@@ -89,7 +89,7 @@ func TestMCPToolsAreShownWithTheirParametersAndOtherToolsStayRefused(t *testing.
 		t.Fatal(err)
 	}
 	expectDecision(t, s, drivers.Allow)
-	p.decode(s, request(t, "b1", "WebFetch", `{"url":"https://example.com"}`))
+	p.decode(s, request(t, "b1", "Grep", `{"pattern":"x"}`))
 	expectDecision(t, s, drivers.Deny)
 }
 

@@ -65,7 +65,9 @@ func validateApproval(directory string, approval drivers.Approval) bool {
 	info, err := root.Lstat(platformPath)
 	switch approval.Operation {
 	case drivers.CreateFile:
-		return errors.Is(err, fs.ErrNotExist) && approval.Before == ""
+		// A new file, or an existing empty one a Write fills in.
+		return approval.Before == "" && !approval.ReplaceAll &&
+			(errors.Is(err, fs.ErrNotExist) || (err == nil && info.Mode().IsRegular() && info.Size() == 0))
 	case drivers.EditFile:
 		if err != nil || !info.Mode().IsRegular() || info.Size() > maxApprovalFile ||
 			approval.Before == "" || approval.After == approval.Before {
@@ -82,7 +84,7 @@ func validateApproval(directory string, approval drivers.Approval) bool {
 		}
 		content, err := io.ReadAll(io.LimitReader(f, maxApprovalFile+1))
 		return err == nil && len(content) <= maxApprovalFile && utf8.Valid(content) &&
-			!slices.Contains(content, 0) && bytes.Count(content, []byte(approval.Before)) == 1
+			!slices.Contains(content, 0) && occurrencesOK(content, approval)
 	}
 	return false
 }
@@ -305,4 +307,17 @@ func (c *chat) decide(ctx context.Context, id string, decision drivers.Decision)
 	}
 	c.recordDecision(id, decision, "user")
 	return nil
+}
+
+// maxReplacements bounds how many places one replace-all edit may change.
+const maxReplacements = 200
+
+// occurrencesOK: a plain edit needs its text exactly once; a replace-all edit
+// needs it at least once, and not more times than the person can review.
+func occurrencesOK(content []byte, a drivers.Approval) bool {
+	n := bytes.Count(content, []byte(a.Before))
+	if a.ReplaceAll {
+		return n >= 1 && n <= maxReplacements
+	}
+	return n == 1
 }

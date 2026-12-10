@@ -71,8 +71,9 @@ func arguments(edit bool, model string, personalDeny []string, read bool) []stri
 	if edit {
 		tools := "Edit,Write"
 		if read {
-			// Glob only lists file names (never contents) and is offered together with Read.
-			tools += ",Read,Glob"
+			// Glob only lists file names. Grep reads contents, so it comes only with Read:
+			// Claude Code applies the Read deny rules to it as well.
+			tools += ",Read,Glob,Grep"
 		}
 		// AskUserQuestion only shows the person a multiple-choice question.
 		tools += ",AskUserQuestion"
@@ -82,6 +83,9 @@ func arguments(edit bool, model string, personalDeny []string, read bool) []stri
 		// Bash and subagents work as in Claude Code itself: each use is shown to the
 		// person with its command, and the permission mode decides whether it asks.
 		tools += ",Bash,Task,Monitor,TaskStop"
+		// ToolSearch lets the CLI defer MCP tools; web, skills and notebooks each go
+		// through the panel's approval.
+		tools += ",ToolSearch,WebSearch,WebFetch,Skill,NotebookEdit"
 		args = append(args, "--permission-mode", "default", "--tools", tools, "--permission-prompt-tool", "stdio",
 			"--settings", editSettings(personalDeny), "--allow-dangerously-skip-permissions")
 	} else {

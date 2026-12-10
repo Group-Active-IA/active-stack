@@ -200,6 +200,8 @@ type Approval struct {
 	Path      string        `json:"path"`
 	Before    string        `json:"before,omitempty"`
 	After     string        `json:"after,omitempty"`
+	// ReplaceAll is set when an Edit replaces every occurrence of Before.
+	ReplaceAll bool `json:"replaceAll,omitempty"`
 }
 
 type Usage struct {

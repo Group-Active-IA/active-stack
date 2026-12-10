@@ -2,12 +2,14 @@ package claude
 
 import (
 	"encoding/json"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
 )
@@ -155,6 +157,32 @@ func rememberedRule(a *approval, d drivers.Decision) []any {
 		return nil
 	}
 	rule := map[string]any{"toolName": a.tool}
+	switch a.tool {
+	case "WebSearch":
+	case "Skill":
+		var in struct {
+			Skill string `json:"skill"`
+		}
+		if json.Unmarshal(a.input, &in) != nil || in.Skill == "" {
+			return nil
+		}
+		rule["ruleContent"] = in.Skill
+	case "WebFetch":
+		var in struct {
+			URL string `json:"url"`
+		}
+		u, err := url.Parse("")
+		if json.Unmarshal(a.input, &in) == nil {
+			u, err = url.Parse(in.URL)
+		}
+		if err != nil || u.Hostname() == "" {
+			return nil
+		}
+		rule["ruleContent"] = "domain:" + u.Hostname()
+	case "NotebookEdit":
+		// It writes files without the diff review: always asked, never remembered.
+		return nil
+	}
 	if a.tool == "Bash" {
 		var in struct {
 			Command string `json:"command"`
@@ -436,7 +464,14 @@ func reviewableApproval(dir string, e wireEvent) (drivers.Approval, bool) {
 		// Only tools of the MCP servers the person has configured; a Read or any
 		// built-in tool outside the profile is still refused below.
 		return toolApproval(e)
+	case tool == "WebSearch" || tool == "WebFetch" || tool == "Skill" || tool == "NotebookEdit":
+		if !validExtraToolInput(dir, tool, e.Request.Input) {
+			return drivers.Approval{}, false
+		}
+		return toolApproval(e)
 	}
+	// ToolSearch and Grep only read: Claude Code runs them without asking, so a
+	// request for one is not expected and falls through to the refusal below.
 	var input struct {
 		Path       string `json:"file_path"`
 		Content    string `json:"content"`
@@ -447,43 +482,40 @@ func reviewableApproval(dir string, e wireEvent) (drivers.Approval, bool) {
 	d := json.NewDecoder(strings.NewReader(string(e.Request.Input)))
 	// New tool fields require their own review semantics.
 	d.DisallowUnknownFields()
-	if d.Decode(&input) != nil || input.Path == "" || input.ReplaceAll {
+	if d.Decode(&input) != nil || input.Path == "" {
 		return drivers.Approval{}, false
 	}
-	path := input.Path
-	if filepath.IsAbs(path) {
-		rel, err := filepath.Rel(dir, path)
-		if err != nil {
-			return drivers.Approval{}, false
-		}
-		path = rel
-	}
-	path = filepath.Clean(path)
-	if !filepath.IsLocal(path) || path == "." {
-		return drivers.Approval{}, false
-	}
-	parent, err := filepath.EvalSymlinks(filepath.Join(dir, filepath.Dir(path)))
-	if err != nil {
-		return drivers.Approval{}, false
-	}
-	root, err := filepath.EvalSymlinks(dir)
-	if err != nil {
-		return drivers.Approval{}, false
-	}
-	rel, err := filepath.Rel(root, parent)
-	if err != nil || !filepath.IsLocal(rel) || filepath.Clean(parent) != filepath.Join(root, filepath.Dir(path)) {
+	path, ok := projectFile(dir, input.Path)
+	if !ok {
 		return drivers.Approval{}, false
 	}
 	result := drivers.Approval{ID: e.RequestID, Tool: e.Request.Tool, Path: filepath.ToSlash(path)}
-	// A Write may replace a file. Refuse overwrites; only Edit can change
-	// existing regular files and shows both old and new text.
 	info, err := os.Lstat(filepath.Join(dir, path))
 	switch e.Request.Tool {
 	case "Write":
-		if !os.IsNotExist(err) {
+		if input.ReplaceAll {
 			return drivers.Approval{}, false
 		}
-		result.Operation = drivers.CreateFile
+		if os.IsNotExist(err) {
+			result.Operation = drivers.CreateFile
+			result.After = input.Content
+			break
+		}
+		// Overwriting shows the person the file as it is on disk next to the new
+		// text, like an Edit of the whole content. Only small regular text files.
+		if err != nil || !info.Mode().IsRegular() || info.Size() > maxOverwrite {
+			return drivers.Approval{}, false
+		}
+		before, err := os.ReadFile(filepath.Join(dir, path))
+		if err != nil || len(before) > maxOverwrite || !utf8.Valid(before) || slices.Contains(before, 0) || string(before) == input.Content {
+			return drivers.Approval{}, false
+		}
+		if len(before) == 0 {
+			result.Operation = drivers.CreateFile
+		} else {
+			result.Operation = drivers.EditFile
+			result.Before = string(before)
+		}
 		result.After = input.Content
 	case "Edit":
 		if err != nil || !info.Mode().IsRegular() || input.Before == "" {
@@ -491,10 +523,106 @@ func reviewableApproval(dir string, e wireEvent) (drivers.Approval, bool) {
 		}
 		result.Operation = drivers.EditFile
 		result.Before, result.After = input.Before, input.After
+		result.ReplaceAll = input.ReplaceAll
 	default:
 		return drivers.Approval{}, false
 	}
 	return result, true
+}
+
+// maxOverwrite bounds a file Write may replace: the review holds both texts.
+const maxOverwrite = 24 << 10
+
+// projectFile returns the project-relative path of a file the agent names, or
+// false when it leaves the folder, directly or through a link in its parents.
+func projectFile(dir, name string) (string, bool) {
+	path := name
+	if filepath.IsAbs(path) {
+		rel, err := filepath.Rel(dir, path)
+		if err != nil {
+			return "", false
+		}
+		path = rel
+	}
+	path = filepath.Clean(path)
+	if !filepath.IsLocal(path) || path == "." {
+		return "", false
+	}
+	parent, err := filepath.EvalSymlinks(filepath.Join(dir, filepath.Dir(path)))
+	if err != nil {
+		return "", false
+	}
+	root, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return "", false
+	}
+	rel, err := filepath.Rel(root, parent)
+	if err != nil || !filepath.IsLocal(rel) || filepath.Clean(parent) != filepath.Join(root, filepath.Dir(path)) {
+		return "", false
+	}
+	return path, true
+}
+
+// validExtraToolInput checks the parameters of WebSearch, WebFetch, Skill and
+// NotebookEdit against the fields each one is known to have. A field this
+// driver does not know is refused: it would change what the person approves.
+func validExtraToolInput(dir, tool string, raw json.RawMessage) bool {
+	strict := func(v any) bool {
+		d := json.NewDecoder(strings.NewReader(string(raw)))
+		d.DisallowUnknownFields()
+		return d.Decode(v) == nil
+	}
+	short := func(s string, max int) bool { return s != "" && len(s) <= max && utf8.ValidString(s) }
+	switch tool {
+	case "WebSearch":
+		var in struct {
+			Query   string   `json:"query"`
+			Allowed []string `json:"allowed_domains"`
+			Blocked []string `json:"blocked_domains"`
+		}
+		return strict(&in) && short(in.Query, 500) && len(in.Allowed) <= 20 && len(in.Blocked) <= 20
+	case "WebFetch":
+		var in struct {
+			URL    string `json:"url"`
+			Prompt string `json:"prompt"`
+		}
+		if !strict(&in) || !short(in.URL, 2048) || len(in.Prompt) > 2000 || !utf8.ValidString(in.Prompt) {
+			return false
+		}
+		u, err := url.Parse(in.URL)
+		return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Hostname() != "" && u.User == nil
+	case "Skill":
+		var in struct {
+			Skill string `json:"skill"`
+			Args  string `json:"args"`
+		}
+		return strict(&in) && short(in.Skill, 128) && len(in.Args) <= 2000 && utf8.ValidString(in.Args)
+	case "NotebookEdit":
+		var in struct {
+			Path   string `json:"notebook_path"`
+			CellID string `json:"cell_id"`
+			Source string `json:"new_source"`
+			Type   string `json:"cell_type"`
+			Mode   string `json:"edit_mode"`
+		}
+		if !strict(&in) || !utf8.ValidString(in.Source+in.CellID) || len(in.CellID) > 128 {
+			return false
+		}
+		switch in.Type {
+		case "", "code", "markdown":
+		default:
+			return false
+		}
+		switch in.Mode {
+		case "", "replace", "insert", "delete":
+		default:
+			return false
+		}
+		path, ok := projectFile(dir, in.Path)
+		return ok && strings.EqualFold(filepath.Ext(path), ".ipynb") && !drivers.ForbiddenPath(filepath.ToSlash(path)) &&
+			!drivers.NeedsReview(path)
+	}
+	return false
 }
 
 // maxWaiting bounds the requests that can wait behind the current one.

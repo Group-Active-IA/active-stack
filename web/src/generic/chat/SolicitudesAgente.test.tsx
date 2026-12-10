@@ -80,3 +80,20 @@ it("ofrece permitir en la sesión y siempre solo cuando el agente puede recordar
   fireEvent.click(screen.getByRole("button", {name: "Permitir siempre"}));
   await waitFor(() => expect(decidir).toHaveBeenCalledWith("b3", "allow_always"));
 });
+
+it("la búsqueda, la página, la habilidad y el cuaderno se muestran con sus datos y no como JSON", () => {
+  const casos: [string, string, string, string | RegExp][] = [
+    ["WebSearch", '{"query":"precio del dólar hoy"}', "El agente quiere buscar en la web", "precio del dólar hoy"],
+    ["WebFetch", '{"url":"https://example.com/a","prompt":"resumí la nota"}', "El agente quiere abrir una página de internet", "https://example.com/a"],
+    ["Skill", '{"skill":"emil-design-eng","args":"revisar"}', "El agente quiere usar una habilidad", "emil-design-eng revisar"],
+    ["NotebookEdit", '{"notebook_path":"n.ipynb","new_source":"print(1)","edit_mode":"insert"}', "El agente quiere modificar un cuaderno", /n\.ipynb \(insert\)/],
+  ];
+  for (const [tool, input, titulo, dato] of casos) {
+    const { unmount } = montar(<HerramientaPendiente recordar solicitud={{kind: "tool", id: tool, tool, input, expiresAt: vence()}} decidir={async () => {}} />);
+    expect(screen.getByText(titulo)).toBeDefined();
+    expect(screen.getByText(dato)).toBeDefined();
+    // Un cuaderno se aprueba cada vez: no ofrece recordar la regla.
+    expect(screen.queryByRole("button", {name: /siempre/i}) === null).toBe(tool === "NotebookEdit");
+    unmount();
+  }
+});
