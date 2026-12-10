@@ -6,7 +6,7 @@ El chat de Codex identifica una llamada de shell, pero la persona no puede compr
 
 - Correlacionar cada ejecución nativa con el turno y el ítem que informa App Server.
 - Mostrar el estado final y el código que informa el servidor.
-- Comprobar el comportamiento vigente de los perfiles y sus aprobaciones. La política de ejecución confinada y la mediación nueva se revisan en la PR #164.
+- Comprobar el comportamiento vigente de los perfiles y sus aprobaciones. La política de ejecución confinada y la mediación nueva requieren una revisión nueva desde `main-UI`.
 
 ## Capabilities
 
