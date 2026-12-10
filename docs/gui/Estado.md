@@ -2,6 +2,20 @@
 
 Rama de trabajo de G14: `ui33-chat-layout-y-cierre-datos-UI` (y `ui32-ocultar-consola-claude-codex-UI`, `ui31-propuesta-chat-consola-UI`), derivadas de `main-UI` con G13 integrado. La fase 1 se trabajó en `ui-mejoras-UI`. Este archivo es la fuente de verdad para retomar las fases.
 
+## Paridad del chat de Claude con Claude desktop (2026-12-09)
+
+Rama `ui47-paridad-claude-UI`, desde `main-UI` (`c43fecc`). Informe: `paridad-claude-desktop-2026-12-09.md`. Siete goals, un commit por goal, sin push ni PR todavía.
+
+- G1 interrumpir sin cerrar el chat, aprobaciones en cola, vencimiento de 5 min, permitir siempre `[revisar]`.
+- G2 ToolSearch, WebSearch, WebFetch, Skill, Grep, NotebookEdit; Write y Edit con reemplazo `[revisar]`.
+- G3 streaming, comando y salida de herramientas, razonamiento, subagentes indentados.
+- G4 plan mode con ExitPlanMode `[revisar]`.
+- G5 imágenes de herramientas y Markdown, endpoint `/api/v1/chat/media`.
+- G6 retomar chats (opt-in), hooks y config local por proyecto, contexto usado, modelos anteriores `[revisar]`.
+- G7 descripciones en el menú «/», topes de adjuntos por bytes y por agente.
+
+**Falta:** probar todo en vivo con el CLI autenticado (stream_event, tool_result con imágenes, interrupt, updatedPermissions, ExitPlanMode, session_id y --resume, hooks y Engram, ToolSearch difiriendo MCP); PR a `main-UI` con revisión de otra persona. Sin implementar: modo rápido (no disponible en stream-json), binarios en adjuntos, dictado por voz, herramientas del host. La salida de herramientas no enmascara secretos (tope de 8 KiB).
+
 ## Fallas del documento de prueba (2026-12-08)
 
 Se corrigen en ramas apiladas desde `main-UI`, una por bloque: `ui40-permisos-chat-UI`, `ui41-arreglos-chat-UI`, `ui42-disposicion-chat-UI`, `ui43-adjuntos-chat-UI`, `ui44-notificaciones-chat-UI` y `ui45-paridad-codex-UI`. Se integran en ese orden (PR #167 y siguientes). El chat de Claude arranca en el modo del perfil de la persona.

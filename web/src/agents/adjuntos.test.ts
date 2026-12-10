@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { conAdjuntos, esSensible, leerAdjunto, MAX_ARCHIVOS, MAX_POR_ARCHIVO } from "./adjuntos";
+import { conAdjuntos, esSensible, leerAdjunto, MAX_ARCHIVOS, MAX_POR_ARCHIVO, limitesTexto } from "./adjuntos";
 
 const archivo = (nombre: string, contenido: string) => new File([contenido], nombre);
 
@@ -53,5 +53,14 @@ describe("imágenes y PDF", () => {
 
   it("no mete su contenido dentro del texto del mensaje", () => {
     expect(conAdjuntos("mirá", [{nombre: "informe.pdf", texto: "", datos: "JVBERi0="}])).toBe("mirá");
+  });
+});
+
+describe("adjuntos: tope por agente", () => {
+  it("usa la mitad con agentes que no son Claude", async () => {
+    const texto = "a".repeat(25 << 10);
+    expect(limitesTexto("gemini").mensaje).toBe(32 << 10);
+    expect(await leerAdjunto(archivo("x.txt", texto), [], [], "gemini")).toBe("grande");
+    expect(typeof await leerAdjunto(archivo("x.txt", texto), [], [], "claude")).toBe("object");
   });
 });

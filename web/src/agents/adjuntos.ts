@@ -7,6 +7,10 @@ export const MAX_ARCHIVOS = 5;
 export const MAX_MENSAJE = 64 << 10;
 export const MAX_POR_ARCHIVO = 40 << 10;
 export const MAX_TOTAL = 52 << 10;
+// Los demás agentes (ACP) rechazan mensajes de más de 32 KiB: topes a la mitad.
+export function limitesTexto(agente?: string) {
+  return agente === "claude" ? { mensaje: MAX_MENSAJE, archivo: MAX_POR_ARCHIVO, total: MAX_TOTAL } : { mensaje: 32 << 10, archivo: 20 << 10, total: 26 << 10 };
+}
 // Los mismos topes que valida el servidor.
 export const MAX_IMAGEN = 15 << 18;
 export const MAX_PDF = 6 << 20;
@@ -50,7 +54,7 @@ export function bytesUtf8(texto: string): number { return new TextEncoder().enco
 export function esSensible(nombre: string): boolean { return SENSIBLE.test(nombre); }
 
 /** Lee un archivo como texto, o dice por qué no se puede adjuntar. */
-export async function leerAdjunto(archivo: File, actuales: Adjunto[], admitidos: string[] = []): Promise<Adjunto | MotivoRechazo> {
+export async function leerAdjunto(archivo: File, actuales: Adjunto[], admitidos: string[] = [], agente?: string): Promise<Adjunto | MotivoRechazo> {
   if (actuales.length >= MAX_ARCHIVOS) return "cantidad";
   if (esSensible(archivo.name)) return "sensible";
   const tipo = tipoBinario(archivo);
@@ -64,9 +68,9 @@ export async function leerAdjunto(archivo: File, actuales: Adjunto[], admitidos:
       return { nombre: archivo.name, texto: "", tipo, bytes: archivo.size, archivo, datos: base64(new Uint8Array(await archivo.arrayBuffer())) };
     } catch { return "ilegible"; }
   }
-  if (archivo.size > MAX_POR_ARCHIVO) return "grande";
+  if (archivo.size > limitesTexto(agente).archivo) return "grande";
   const usado = actuales.reduce((suma, a) => suma + bytesUtf8(a.texto), 0);
-  if (usado + archivo.size > MAX_TOTAL) return "total";
+  if (usado + archivo.size > limitesTexto(agente).total) return "total";
   let texto: string;
   try { texto = await archivo.text(); } catch { return "ilegible"; }
   if (texto.includes("\u0000")) return "binario";

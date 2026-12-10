@@ -8,7 +8,7 @@ import { useIdioma } from "../i18n/idioma";
 import { etiquetaEsfuerzo } from "./modelosCodex";
 import { SelectorModeloChat, type OpcionesModeloChat } from "./SelectorModeloChat";
 import { comandosFiltrados, MenuComandos } from "./MenuComandos";
-import { bytesUtf8, conAdjuntos, leerAdjunto, MAX_MENSAJE, type Adjunto, type MotivoRechazo } from "./adjuntos";
+import { bytesUtf8, conAdjuntos, leerAdjunto, limitesTexto, type Adjunto, type MotivoRechazo } from "./adjuntos";
 import { Miniatura } from "./Miniatura";
 import { SelectorPermisos } from "./SelectorPermisos";
 import { Aviso, Boton, Campo, EstadoCarga, Icono, Insignia, Pestanas } from "../ui";
@@ -205,7 +205,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
     setRechazo(undefined);
     let actuales = adjuntos;
     for (const archivo of Array.from(lista)) {
-      const resultado = await leerAdjunto(archivo, actuales, perfil?.attachments);
+      const resultado = await leerAdjunto(archivo, actuales, perfil?.attachments, sesion.agent);
       if (typeof resultado === "string") { setRechazo({nombre: archivo.name, motivo: resultado}); continue; }
       actuales = [...actuales, resultado];
       setAdjuntos(actuales);
@@ -366,7 +366,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
           className={styles.input} value={message} rows={1}
           onChange={event => {
             // El límite se cuenta en bytes UTF-8 (lo que mide el servidor), junto con los archivos adjuntos.
-            if (bytesUtf8(conAdjuntos(event.target.value, adjuntos)) > MAX_MENSAJE) return;
+            if (bytesUtf8(conAdjuntos(event.target.value, adjuntos)) > limitesTexto(sesion.agent).mensaje) return;
             setMessage(event.target.value); setIndiceMenu(0); setMenuCerrado(false); }}
           onPaste={event => {
             // Excel y Word copian el texto junto con una imagen del mismo texto: si hay
