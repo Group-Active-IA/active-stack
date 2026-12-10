@@ -263,11 +263,6 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
     (Boolean(message.trim()) || adjuntos.some(a => a.datos || a.tipo === "application/pdf")) &&
     bytesUtf8(conAdjuntos(message, adjuntos)) <= limitesTexto(sesion.agent).mensaje;
 
-  function interrumpir() {
-    if (!busy || interrumpiendo) return;
-    setInterrumpiendo(true);
-    chatAPI.interrumpir(projectId, id).catch(() => { setInterrumpiendo(false); setError("errorInterrupcion"); });
-  }
   async function redirigir() {
     if (!turnoActivo || sending || interrumpiendo || !hayQueEnviar || desconectado) return;
     const escrito = message;
@@ -286,6 +281,12 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
     } finally {
       setSending(false);
     }
+  }
+
+  function interrumpir() {
+    if (!busy || interrumpiendo) return;
+    setInterrumpiendo(true);
+    chatAPI.interrumpir(projectId, id).catch(() => { setInterrumpiendo(false); setError("errorInterrupcion"); });
   }
   // Esc interrumpe la respuesta, salvo que cierre antes el menú de comandos.
   const interrumpirRef = useRef(interrumpir);
