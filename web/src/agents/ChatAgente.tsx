@@ -3,7 +3,7 @@ import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { EstadoDecision, PermisoPendiente, type DecisionCambio } from "../generic/chat/PermisoPendiente";
 import { HerramientaPendiente, PlanPendiente, PreguntaPendiente } from "../generic/chat/SolicitudesAgente";
-import { componentesMarkdown, ContextoMedia, ImagenMedia, transformarUrl } from "../generic/chat/markdownSeguro";
+import { componentesMarkdown, ContextoMedia, EnlaceExternoChat, ImagenMedia, transformarUrl } from "../generic/chat/markdownSeguro";
 import { ArtefactoTexto } from "../generic/chat/ArtefactoTexto";
 import { useIdioma } from "../i18n/idioma";
 import { etiquetaEsfuerzo } from "./modelosCodex";
@@ -14,13 +14,15 @@ import { Miniatura } from "./Miniatura";
 import { SelectorPermisos } from "./SelectorPermisos";
 import { Aviso, Boton, Campo, EstadoCarga, Icono, Insignia, Pestanas } from "../ui";
 import { aplicarEventos, aplicarSalidas } from "./eventosChat";
-import { chatAPI, type DecisionChat, type ComandoChat, type NivelPermiso, type SolicitudPendiente, type DetallesChat, type EventoChat, type PerfilChat, type ReglasChat, type SesionChat, type TareaChat, type TrabajoChat } from "./chatApi";
+import { TurnoCambio, chatAPI, type DecisionChat, type ComandoChat, type NivelPermiso, type SolicitudPendiente, type DetallesChat, type EventoChat, type PerfilChat, type ReglasChat, type SesionChat, type TareaChat, type TrabajoChat } from "./chatApi";
 import { useModo } from "../shell/modo";
 import type { ClaveTexto } from "../i18n/es";
 import { Transcripciones } from "./Transcripciones";
 import { RevisionChat } from "./RevisionChat";
+import { INSPECCIONES_CODEX, InspeccionCodex, inspeccionCodex, type TipoInspeccionCodex } from "./InspeccionCodex";
 import { CambiosChat } from "./CambiosChat";
 import { Seguimiento } from "./Seguimiento";
+import { useDictado } from "./useDictado";
 import { TarjetaSegura } from "./TarjetaSegura";
 import styles from "./ChatAgente.module.css";
 
@@ -38,6 +40,7 @@ const CLAVE_RECHAZO = {
   sensible: "adjuntos.rechazo.sensible", noAdmitido: "adjuntos.rechazo.noAdmitido", imagenGrande: "adjuntos.rechazo.imagenGrande",
   pdfGrande: "adjuntos.rechazo.pdfGrande", totalBinario: "adjuntos.rechazo.totalBinario", binario: "adjuntos.rechazo.binario", grande: "adjuntos.rechazo.grande",
   documento: "adjuntos.rechazo.documento", total: "adjuntos.rechazo.total", cantidad: "adjuntos.rechazo.cantidad", ilegible: "adjuntos.rechazo.ilegible",
+  pdfSinTexto: "adjuntos.rechazo.pdfSinTexto", pdfPaginas: "adjuntos.rechazo.pdfPaginas", mensaje: "adjuntos.rechazo.mensaje",
 } as const;
 
 function DetalleHerramienta({clase, linea, diferir, children}: {
@@ -68,12 +71,15 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const ayudaId = useId();
   const datosTituloId = useId();
   const datosEnvioId = useId();
+  const estadoDictadoId = useId();
   const log = useRef<HTMLDivElement>(null);
   const raizChat = useRef<HTMLDivElement>(null);
   const cursor = useRef(0);
   const seguir = useRef(true);
   const completa = useRef(false);
   const [message, setMessage] = useState(initialMessage ?? "");
+  const editorMensaje = useRef<HTMLTextAreaElement>(null);
+  const [inspeccion, setInspeccion] = useState<{tipo: TipoInspeccionCodex; version: number}>();
   const [events, setEvents] = useState<EventoChat[]>([]);
   const [salidas, setSalidas] = useState<Record<string, EventoChat>>({});
   const [approval, setApproval] = useState<SolicitudPendiente>();
@@ -85,6 +91,8 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const [indiceMenu, setIndiceMenu] = useState(0);
   const [menuCerrado, setMenuCerrado] = useState(false);
   const [adjuntos, setAdjuntos] = useState<Adjunto[]>([]);
+  const [leyendoArchivos, setLeyendoArchivos] = useState(false);
+  const leyendoArchivosRef = useRef(false);
   const [rechazo, setRechazo] = useState<{nombre: string; motivo: MotivoRechazo}>();
   const entrada = useRef<HTMLInputElement>(null);
   const [cola, setCola] = useState<MensajeEnCola[]>([]);
@@ -104,7 +112,8 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const [loaded, setLoaded] = useState(false);
   const [desconectado, setDesconectado] = useState(false);
   const [reintento, setReintento] = useState(0);
-  const [error, setError] = useState<"error" | "errorEnvio" | "errorInterrupcion" | "errorPermisos">();
+  const [error, setError] = useState<"error" | "errorEnvio" | "errorInterrupcion" | "errorPermisos" | "errorRedireccion" | "turnoCambio">();
+  const [turnoActivo, setTurnoActivo] = useState<string>();
   const [dropped, setDropped] = useState(false);
   const [ilegibles, setIlegibles] = useState(false);
   const [details, setDetails] = useState<DetallesChat>();
@@ -118,6 +127,20 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const [tokens, setTokens] = useState<{input: number; output: number}>();
   const canEdit = perfil?.approvals && perfil.diff;
   const revisarPermiso = canEdit && !desconectado && approval;
+  const habilitarDictado = sesion.agent === "codex" && visible && !suspendida && sesion.running && loaded && !desconectado;
+  const dictado = useDictado({
+    habilitado: habilitarDictado, sesionId: id, idioma,
+    alCompletar(texto) {
+      const actual = editorMensaje.current?.value ?? message;
+      const borrador = actual && !/\s$/.test(actual) ? `${actual} ${texto}` : actual + texto;
+      if (bytesUtf8(conAdjuntos(borrador, adjuntos)) > limitesTexto(sesion.agent).mensaje) return false;
+      setMessage(borrador);
+      setIndiceMenu(0);
+      setMenuCerrado(false);
+      return true;
+    },
+    enfocar: () => editorMensaje.current?.focus(),
+  });
   const parar = useEffectEvent(onStop);
 
   useEffect(() => {
@@ -159,6 +182,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
           setSalidas(previous => aplicarSalidas(previous, next.events));
         }
         if (next.busy !== undefined) { setBusy(next.busy); if (!next.busy) setInterrumpiendo(false); }
+        setTurnoActivo(next.activeTurnId);
         if (next.busy || next.dropped || !next.running) setEsperandoInicio(false);
         setEventosPendientes(next.hasMore === true);
         activo.current = next.busy ?? activo.current;
@@ -229,13 +253,26 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   }
 
   async function agregarArchivos(lista: FileList | File[]) {
+    if (leyendoArchivosRef.current) return;
+    leyendoArchivosRef.current = true;
+    setLeyendoArchivos(true);
     setRechazo(undefined);
     let actuales = adjuntos;
-    for (const archivo of Array.from(lista)) {
-      const resultado = await leerAdjunto(archivo, actuales, perfil?.attachments, sesion.agent);
-      if (typeof resultado === "string") { setRechazo({nombre: archivo.name, motivo: resultado}); continue; }
-      actuales = [...actuales, resultado];
-      setAdjuntos(actuales);
+    try {
+      for (const archivo of Array.from(lista)) {
+        const resultado = await leerAdjunto(archivo, actuales, perfil?.attachments, sesion.agent, perfil?.pdfText);
+        if (typeof resultado === "string") { setRechazo({nombre: archivo.name, motivo: resultado}); continue; }
+        const combinados = [...actuales, resultado];
+        if (bytesUtf8(conAdjuntos(message, combinados)) > limitesTexto(sesion.agent).mensaje) {
+          setRechazo({nombre: archivo.name, motivo: "mensaje"});
+          continue;
+        }
+        actuales = combinados;
+        setAdjuntos(actuales);
+      }
+    } finally {
+      leyendoArchivosRef.current = false;
+      setLeyendoArchivos(false);
     }
   }
 
@@ -243,32 +280,77 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   useEffect(() => {
     if (!enviarAlAbrir || !initialMessage || inicialEnviado || !visible || !sesion.running || !loaded || desconectado || sending) return;
     setInicialEnviado(true);
+    if (abrirInspeccion(initialMessage)) { onSendInitial(); return; }
     void enviarTexto({texto: initialMessage, archivos: []}, initialMessage);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enviarAlAbrir, initialMessage, inicialEnviado, visible, sesion.running, loaded, desconectado, sending]);
 
   // Una imagen o un PDF se pueden mandar sin texto.
-  const hayQueEnviar = Boolean(message.trim()) || adjuntos.some(a => a.datos);
+  const hayQueEnviar = !leyendoArchivos &&
+    (Boolean(message.trim()) || adjuntos.some(a => a.datos || a.tipo === "application/pdf")) &&
+    bytesUtf8(conAdjuntos(message, adjuntos)) <= limitesTexto(sesion.agent).mensaje;
+
+  async function redirigir() {
+    if (dictado.enCurso || !turnoActivo || sending || interrumpiendo || !hayQueEnviar || desconectado) return;
+    const escrito = message;
+    const adjuntosEnviados = adjuntos;
+    const texto = conAdjuntos(escrito, adjuntosEnviados);
+    const archivos = adjuntosEnviados.flatMap(a => a.datos ? [{name: a.nombre, data: a.datos}] : []);
+    setSending(true);
+    setError(undefined);
+    try {
+      await chatAPI.redirigir(projectId, id, turnoActivo, texto, archivos.length ? archivos : undefined);
+      seguir.current = true;
+      setMessage(actual => actual === escrito ? "" : actual);
+      setAdjuntos(actual => actual.filter(archivo => !adjuntosEnviados.includes(archivo)));
+    } catch (err) {
+      setError(err instanceof TurnoCambio ? "turnoCambio" : "errorRedireccion");
+    } finally {
+      setSending(false);
+    }
+  }
 
   function interrumpir() {
     if (!busy || interrumpiendo) return;
     setInterrumpiendo(true);
     chatAPI.interrumpir(projectId, id).catch(() => { setInterrumpiendo(false); setError("errorInterrupcion"); });
   }
-  // Esc interrumpe la respuesta, salvo que cierre antes el menú de comandos.
+  const cancelarDictado = useEffectEvent(dictado.cancelar);
+  useEffect(() => {
+    if (!dictado.enCurso) return;
+    const alTeclear = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      event.stopPropagation();
+      cancelarDictado();
+    };
+    window.addEventListener("keydown", alTeclear, true);
+    return () => window.removeEventListener("keydown", alTeclear, true);
+  }, [dictado.enCurso]);
+
+  // Fuera del dictado, Esc interrumpe la respuesta si otro control no usó el atajo.
   const interrumpirRef = useRef(interrumpir);
   interrumpirRef.current = interrumpir;
   useEffect(() => {
-    if (!busy) return;
+    if (!visible || suspendida || !busy) return;
     const alTeclear = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented) interrumpirRef.current();
+      if (event.key === "Escape" && !event.repeat && !event.defaultPrevented) interrumpirRef.current();
     };
     window.addEventListener("keydown", alTeclear);
     return () => window.removeEventListener("keydown", alTeclear);
-  }, [busy]);
+  }, [visible, suspendida, busy]);
+
+  function abrirInspeccion(texto: string) {
+    const tipo = sesion.agent === "codex" ? inspeccionCodex(texto) : undefined;
+    if (!tipo) return false;
+    setInspeccion(actual => ({tipo, version: (actual?.version ?? 0) + 1}));
+    setMessage("");
+    return true;
+  }
 
   function send() {
-    if (sending || !hayQueEnviar || !sesion.running || desconectado || !loaded) return;
+    if (dictado.enCurso || sending || !hayQueEnviar || !sesion.running || desconectado || !loaded) return;
+    if (abrirInspeccion(message)) return;
     // Con el agente trabajando, el mensaje espera su turno en vez de perderse.
     const texto = conAdjuntos(message, adjuntos);
     const archivos = adjuntos;
@@ -299,9 +381,13 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   }
 
   const nombreModelo = modelos?.find(m => m.id === details?.model)?.name ?? details?.model;
-  const opcionesMenu = menuCerrado ? [] : comandosFiltrados(comandos, message);
+  const comandosLocales: ComandoChat[] = sesion.agent === "codex" ? INSPECCIONES_CODEX.map(name => ({
+    name, kind: "command", stack: false, description: t(`inspeccionCodex.${name}`),
+  })) : [];
+  const opcionesMenu = menuCerrado ? [] : comandosFiltrados([...comandosLocales, ...comandos], message);
   const idMenu = `${logId}-menu`;
   function elegirComando(c: ComandoChat) {
+    if (c.kind === "command" && abrirInspeccion(`/${c.name}`)) return;
     setMessage(`${c.trigger ?? "/"}${c.name} `);
     setIndiceMenu(0);
   }
@@ -355,9 +441,10 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
                 <Icono nombre="herramienta" clase={styles.herramientaIcono} />
                 {salida?.commandStatus ? t(`chat.comando.${salida.commandStatus}`) : etiqueta}
                 {salida?.exitCode !== undefined && ` · ${t("chat.comando.codigo", String(salida.exitCode))}`}
+                {salida?.failed && !salida.commandStatus && !salida.output && <span className={styles.salidaError}>{t("chat.herramientaFallo")}</span>}
               </>;
               const clase = `${styles.herramienta} ${event.parent ? styles.subagente : ""}`;
-              if (!event.detail && !salida?.output && !salida?.images?.length && !salida?.textArtifacts?.length && !salida?.artifactUnavailable) return <p key={event.sequence} className={clase}>{linea}</p>;
+              if (!event.detail && !salida?.output && !salida?.images?.length && !salida?.textArtifacts?.length && !salida?.artifactUnavailable && !salida?.webSearch) return <p key={event.sequence} className={clase}>{linea}</p>;
               const diferir = sesion.agent === "codex" && Boolean(salida?.images?.length || salida?.textArtifacts?.length);
               return <DetalleHerramienta key={event.sequence} clase={`${clase} ${styles.herramientaDetalle}`}
                 linea={linea} diferir={diferir}>
@@ -365,6 +452,15 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
                 {salida?.output && <pre className={`${styles.salida} ${salida.failed ? styles.salidaError : ""}`} aria-label={t("chat.herramientaSalida")}>
                   {salida.output}{salida.truncated ? `\n${t("chat.herramientaRecortada")}` : ""}
                 </pre>}
+                {salida?.webSearch && (salida.webSearch.sources?.length
+                  ? <ul className={styles.fuentesWeb} aria-label={t("chat.fuentesWeb")}>
+                    {salida.webSearch.sources.map(({url, host, title}, index) => <li key={index}>
+                      {url ? <EnlaceExternoChat href={url}>{title || host}</EnlaceExternoChat> : <span>{title || host}</span>}
+                      {title && <span>{host}</span>}
+                      {!url && <span>{t("chat.direccionFuenteOmitida")}</span>}
+                    </li>)}
+                  </ul>
+                  : <p className={styles.fuentesWeb}>{t("chat.sinFuentesWeb")}</p>)}
                 {salida?.images?.map((imagen, n) => <ImagenMedia key={imagen.id} id={imagen.id} projectId={projectId} chatId={id}
                   alt={t("chat.herramientaImagen", String(n + 1))} />)}
                 {salida?.textArtifacts?.map(({name, text}, n) => <ArtefactoTexto key={`${name}-${n}`} nombre={name} texto={text}
@@ -377,7 +473,10 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
             return <div key={event.id ?? event.sequence} className={`${styles.message} ${event.parent ? styles.subagente : ""} ${user ? styles.user : ""} ${seguido ? styles.seguido : ""}`}>
               {!seguido && <strong className={`${styles.author} ${styles.soloLectores}`}>{user ? t("chat.usuario") : agentName}</strong>}
               <TarjetaSegura aviso={t("chat.pasoNoMostrado")}>
-                {user ? <p className={styles.literal}>{event.text}</p>
+                {user ? <>
+                  {event.reason === "steerAccepted" && <p className={styles.literal}>{t("chat.redireccionAceptada")}</p>}
+                  <p className={styles.literal}>{event.text}</p>
+                </>
                   : <Markdown skipHtml remarkPlugins={[remarkGfm]} components={componentesMarkdown} urlTransform={transformarUrl}>{event.text}</Markdown>}
               </TarjetaSegura>
             </div>;
@@ -388,6 +487,11 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
           {pedidos}
         </div></ContextoMedia.Provider>
       </div>
+      {inspeccion && <InspeccionCodex key={inspeccion.version} tipo={inspeccion.tipo} projectId={projectId} id={id}
+        proveedor={details?.provider} modelo={nombreModelo} carpeta={sesion.directory} trabajando={busy}
+        permiso={nivelActual === "read-only" || nivelActual === "workspace-write" || nivelActual === "danger-full-access"
+          ? t(`chat.permisos.${nivelActual}`) : t("chat.proveedorSinInformar")}
+        cerrar={() => { setInspeccion(undefined); editorMensaje.current?.focus(); }} />}
       {loaded && !sesion.running && <p className={styles.meta} role="status">{t("chat.terminado")}</p>}
       {loaded && sesion.running && <form className={styles.composer} onSubmit={event => {event.preventDefault(); send();}}
         onDragOver={event => { if (event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
@@ -407,7 +511,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
               onClick={() => quitarDeLaCola(pedido)} />
           </li>)}
         </ul>}
-        <Campo como="textarea" aria-label={t("chat.mensaje")} aria-describedby={`${datosEnvioId} ${ayudaId}`} placeholder={t("chat.placeholderMaqueta")}
+        <Campo como="textarea" ref={editorMensaje} aria-label={t("chat.mensaje")} aria-describedby={`${datosEnvioId} ${ayudaId}`} placeholder={t("chat.placeholderMaqueta")}
           className={styles.input} value={message} rows={1}
           onChange={event => {
             // El límite se cuenta en bytes UTF-8 (lo que mide el servidor), junto con los archivos adjuntos.
@@ -445,13 +549,18 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
               <span>{a.nombre}</span>
               <Boton variante="fantasma" tamano="sm" icono={<Icono nombre="cerrar" />}
                 aria-label={t("adjuntos.quitar", a.nombre)} title={t("adjuntos.quitar", a.nombre)}
+                disabled={leyendoArchivos}
                 onClick={() => setAdjuntos(actual => actual.filter(x => x !== a))} />
             </li>)}
           </ul>
           <p role="note">{t("adjuntos.aviso", details?.provider ?? t("chat.proveedorSinInformar"))}</p>
+          {adjuntos.some(a => a.tipo === "application/pdf" && !a.datos) && <p>{t("adjuntos.avisoPdfTexto")}</p>}
         </div>}
         {rechazo && <div className={styles.rechazo}>
-          <Aviso tono="atencion">{t(CLAVE_RECHAZO[rechazo.motivo], rechazo.nombre)}</Aviso>
+          <Aviso tono="atencion">{rechazo.motivo === "grande" || rechazo.motivo === "total" || rechazo.motivo === "mensaje"
+            ? t(CLAVE_RECHAZO[rechazo.motivo], rechazo.nombre,
+              limitesTexto(sesion.agent)[rechazo.motivo === "grande" ? "archivo" : rechazo.motivo] >> 10)
+            : t(CLAVE_RECHAZO[rechazo.motivo], rechazo.nombre)}</Aviso>
           <Boton variante="fantasma" tamano="sm" icono={<Icono nombre="cerrar" />}
             aria-label={t("adjuntos.cerrarAviso")} title={t("adjuntos.cerrarAviso")} onClick={() => setRechazo(undefined)} />
         </div>}
@@ -462,15 +571,31 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
           {conHooks && <Insignia tono="atencion">{t("sesiones.chatHooks")}</Insignia>}
         </div>}
         <div className={styles.fila}>
-          <Boton tamano="sm" className={styles.chipBoton} icono={<Icono nombre="clip" />} disabled={desconectado} onClick={() => entrada.current?.click()}>{t("adjuntos.boton")}</Boton>
+          <Boton tamano="sm" className={styles.chipBoton} icono={<Icono nombre="clip" />} disabled={desconectado}
+            enCurso={leyendoArchivos} onClick={() => entrada.current?.click()}>{t("adjuntos.boton")}</Boton>
+          {sesion.agent === "codex" && <>
+            <Boton tamano="sm" className={styles.chipBoton} disabled={!habilitarDictado || dictado.estado === "preparandoPaquete" || (dictado.enCurso && dictado.estado !== "escuchando")}
+              onClick={dictado.estado === "escuchando" ? dictado.terminar : () => void dictado.iniciar()}>
+              {t(dictado.enCurso ? "dictado.terminar" : "dictado.iniciar")}
+            </Boton>
+            {dictado.enCurso && <Boton tamano="sm" variante="fantasma" onClick={dictado.cancelar}>{t("dictado.cancelar")}</Boton>}
+          </>}
           <SelectorModeloChat projectId={projectId} id={id} agente={sesion.agent} detalles={details} opciones={opciones} informados={modelos} bloqueado={desconectado} />
           {niveles.length > 1 && <SelectorPermisos projectId={projectId} id={id} niveles={niveles} actual={nivelActual}
             bloqueado={desconectado} alCambiar={setNivelActual} alFallar={() => setError("errorPermisos")} />}
+          {busy && sesion.agent === "codex" && <>
+            <Boton tamano="sm" type="submit" disabled={desconectado || sending || !hayQueEnviar || cola.length >= MAX_COLA}>{t("chat.encolar")}</Boton>
+            {turnoActivo && <Boton tamano="sm" disabled={dictado.enCurso || desconectado || sending || !hayQueEnviar || interrumpiendo}
+              onClick={() => void redirigir()}>{t("chat.redirigir")}</Boton>}
+          </>}
           {busy ? <Boton className={styles.send} disabled={desconectado || interrumpiendo} title={t("chat.detenerAtajo")}
             onClick={interrumpir}>{interrumpiendo ? t("chat.interrumpiendo") : t("chat.detener")}</Boton>
             : <Boton className={styles.send} type="submit" variante="primario" enCurso={sending}
-              disabled={desconectado || !hayQueEnviar}>{t("chat.envio")}</Boton>}
+              disabled={desconectado || !hayQueEnviar || dictado.enCurso}>{t("chat.envio")}</Boton>}
         </div>
+        {dictado.estado !== "inactivo" && <p id={estadoDictadoId} role="status" className={styles.meta}>{t(`dictado.${dictado.estado}`)}</p>}
+        {dictado.ofrecerPaquete && <Boton tamano="sm" className={styles.chipBoton} disabled={!habilitarDictado}
+          aria-describedby={estadoDictadoId} onClick={() => void dictado.prepararPaquete()}>{t("dictado.activarPaquete")}</Boton>}
         <p className={styles.soloLectores} id={ayudaId}>{t("chat.teclado")}</p>
         {busy && !revisarPermiso && <p role="status" className={styles.meta}>{t("chat.esperando")}</p>}
         <details className={styles.datos}>
@@ -534,7 +659,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
       <Pestanas etiqueta={t("chat.inspector")} pestanas={[
         {id: "cambios", etiqueta: t("inspector.cambios"), contenido: <CambiosChat projectId={projectId} id={id} trabajando={busy} />},
         {id: "todo", etiqueta: t("inspector.todo"), contenido: <Seguimiento agente={sesion.agent} parte="todo" tareas={tareas} />},
-        {id: "agentes", etiqueta: t("inspector.agentes"), contenido: <Seguimiento agente={sesion.agent} parte="agentes" trabajos={trabajos} />},
+        {id: "agentes", etiqueta: t("inspector.agentes"), contenido: <Seguimiento agente={sesion.agent} parte="agentes" trabajos={trabajos} informaSubagentes={perfil?.subagents} />},
         {id: "jobs", etiqueta: t("inspector.jobs"), contenido: <Seguimiento agente={sesion.agent} parte="jobs" trabajos={trabajos} />},
         {id: "revision", etiqueta: t("inspector.revision"), contenido: <RevisionChat projectId={projectId} id={id} trabajando={busy} />},
         {id: "sesion", etiqueta: t("inspector.sesion"), contenido: <>{detallesSesion}<Seguimiento agente={sesion.agent} parte="costo" costo={costo} /></>},

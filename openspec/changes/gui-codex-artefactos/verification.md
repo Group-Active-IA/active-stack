@@ -17,3 +17,8 @@ Pasaron las pruebas Go de los drivers y del panel con detector de carreras, 374 
 - Un proveedor Responses sintético no produjo eventos nativos de generación en App Server 0.176.0-alpha.10. La prueba de Chrome usó notificaciones sintéticas del mismo contrato, con el hilo y turno activos de App Server.
 - En la prueba MCP con App Server y la misma imagen de 922.138 bytes, la herramienta devolvió el PNG pero App Server sustituyó su imagen por texto antes de emitir el resultado. La GUI recibió un aviso de protocolo y el turno terminó. El límite ampliado permite la imagen nativa en línea y no recupera datos eliminados en el transporte MCP.
 - Pasaron Go con detector de carreras en los drivers, sesiones y servidor, el chequeo de tipos, las 375 pruebas web y la validación estricta de OpenSpec.
+
+### Verificación sobre main-UI
+
+- Codex App Server 0.176.0-alpha.10 generó una imagen real de 1254 × 1254. El resultado en línea contenía 1.592.968 caracteres Base64 y 1.194.724 bytes de imagen. Se reprodujo la notificación capturada en la GUI compilada con otro hilo de prueba, ajustando solo la correlación de hilo y turno. Chrome mostró la misma imagen a 1440 × 900 y 390 × 844. El endpoint de medios entregó un contenido idéntico por SHA-256, sin avisos de protocolo ni errores de página.
+- Con fuentes web ya integradas, cada llamada MCP conserva el mismo identificador desde su inicio. El resultado de falla produce un solo evento y la tarjeta conserva sus fuentes o artefactos cuando corresponde. Pasaron TypeScript, 399 pruebas web, build, OpenSpec y Go con detector de carreras.

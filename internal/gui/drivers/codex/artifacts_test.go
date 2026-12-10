@@ -141,15 +141,13 @@ func TestMCPArtifactResultDoesNotOverrideFailure(t *testing.T) {
 	if started := <-c.events; started.ID != "mcpToolCall:1:umcp" {
 		t.Fatalf("unexpected MCP event ID: %q", started.ID)
 	}
-	var completion notification
-	completion.TurnID = "u"
-	completion.Item.ID = "mcp"
-	completion.Item.Type = "mcpToolCall"
-	completion.Item.Status = "failed"
-	completion.Item.MCPAppResourceURI = "ui://fixture/results"
-	c.publishArtifacts(completion)
-	if len(c.events) != 0 {
-		t.Fatal("a failed MCP invocation also emitted an artifact event")
+	sendArtifactItem(t, c, "item/completed", "t", "u", `{"type":"mcpToolCall","id":"mcp","server":"fixture","tool":"capture","status":"failed","mcpAppResourceUri":"ui://fixture/results"}`)
+	if len(c.events) != 1 {
+		t.Fatalf("expected one MCP failure event, got %d", len(c.events))
+	}
+	if failed := <-c.events; failed.Type != "tool.result" || failed.ID != "mcpToolCall:1:umcp" ||
+		!failed.Failed || failed.ArtifactUnavailable {
+		t.Fatalf("unexpected MCP failure: %+v", failed)
 	}
 }
 

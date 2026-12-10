@@ -5,3 +5,13 @@
 .lista li[data-estado="completed"] { color: var(--as-color-text-muted); }
 .estado { --ancho-estado: 6.5rem; flex: none; color: var(--as-color-text-muted); min-inline-size: var(--ancho-estado); }
 .cifra { margin: 0; font-size: var(--as-text-lg); font-weight: var(--as-weight-medium); }
+.listaAgentes { list-style: none; margin: 0; padding: 0; }
+.listaAgentes li { padding-block: var(--as-space-2); border-block-end: 1px solid var(--as-color-line); }
+.listaAgentes strong, .texto, .resumen { overflow-wrap: anywhere; }
+.cabeceraAgente { display: flex; gap: var(--as-space-2); flex-wrap: wrap; align-items: baseline; }
+.estadoAgente { color: var(--as-color-text-muted); }
+.texto, .resumen { margin: 0; white-space: pre-wrap; }
+.listaAgentes .texto, .resumen { margin-block-start: var(--as-space-1); }
+.resumen { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.respuestas { margin: 0; padding-inline-start: var(--as-space-5); }
+.respuestas li + li { margin-block-start: var(--as-space-2); }

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { defaultUrlTransform, type Components } from "react-markdown";
 import { fetchAPI } from "../api";
 import { Boton } from "../../ui/Boton";
@@ -64,10 +64,14 @@ function ImagenMarkdown({src, alt}: {src?: string; alt?: string}) {
   return <img src={src} alt={texto} className={styles.chica} />;
 }
 
+export function EnlaceExternoChat({href, children}: {href?: string; children: ReactNode}) {
+  return href && /^https?:\/\//i.test(href)
+    ? <a href={href} target="_blank" rel="noreferrer">{children}</a>
+    : <span>{children}</span>;
+}
+
 /** Markdown del chat: imágenes solo locales o `data:` permitidas, y enlaces solo http(s), para no filtrar datos ni ejecutar nada. */
 export const componentesMarkdown: Components = {
   img: ({src, alt}) => <ImagenMarkdown src={typeof src === "string" ? src : undefined} alt={alt} />,
-  a: ({href, children}) => href && /^https?:\/\//i.test(href)
-    ? <a href={href} target="_blank" rel="noreferrer">{children}</a>
-    : <span>{children}</span>,
+  a: ({href, children}) => <EnlaceExternoChat href={href}>{children}</EnlaceExternoChat>,
 };

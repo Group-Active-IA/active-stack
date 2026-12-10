@@ -101,6 +101,10 @@ Reglas de feeling, aplicables a todo módulo:
 
 Cambios de tokens aplicados: `--as-size-touch` 44→28 px, `--as-size-control-compact` 36→24 px, el espaciado actual ya es múltiplo de 4 y se conserva, borde de control tenue. Se sube a `Revision: 4` y se renuevan las referencias del catálogo.
 
+### Fuentes de búsqueda de Codex
+
+Se tomó como referencia el ciclo de búsqueda del App Server y sus acciones de abrir y buscar dentro de una página. Se reprodujo el flujo en una instancia del App Server instalada, con una respuesta sintética y Chrome. La tarjeta conserva la atribución del dominio y la apertura explícita de la fuente, incluso si el host omite las fuentes en otras búsquedas del turno. [Referencia de búsqueda de OpenAI](https://developers.openai.com/api/docs/guides/tools-web-search) · [Verificación de GUI-40](../../openspec/changes/gui-codex-navegador/verification.md)
+
 ### Artefactos en el chat de Codex
 
 El visor de medios de Active Stack presenta las imágenes que Codex entrega en línea junto a la herramienta que las produjo. Cada imagen se sirve con el ID opaco de la conversación. Los recursos embebidos compatibles se previsualizan y se pueden abrir como texto plano. Se probó con el App Server instalado y una herramienta MCP de solo lectura que entregó una imagen, un CSV y una referencia a un PDF. [Diseño y formatos admitidos](../../openspec/changes/gui-codex-artefactos/design.md) · [Verificación](../../openspec/changes/gui-codex-artefactos/verification.md)
@@ -156,6 +160,12 @@ El visor de medios de Active Stack presenta las imágenes que Codex entrega en l
 
 **Pendiente (TBD):** el modo de permisos de las sesiones de terminal no tiene fuente de datos; no se muestra.
 
+### Inspector de subagentes de Codex
+
+La referencia funcional es la delegación entre hilos de Codex Desktop registrada en la auditoría de paridad y el inspector Agentes compartido con Claude. En la verificación con App Server 0.176.0-alpha.10, un turno padre abrió dos hijos y el inspector mostró el resultado del primero y el estado del segundo. Abrir un hijo muestra las respuestas observadas durante ese intento. Volver a Agentes conserva la conversación padre y recupera el foco de la acción.
+
+La vista usa el identificador de tarea que Codex informa y distingue cada intento. Antes de proyectar mensajes de un hijo, el driver comprueba el padre y el directorio de trabajo en sus metadatos. [Diseño y verificación de GUI-38](../../openspec/changes/gui-codex-subagentes/design.md)
+
 ## 13. Formulario «Nueva sesión» (M8, 2026-12-04)
 
 **Referencias.** La terminal de VS Code crea con **un clic** usando el perfil predeterminado y ofrece las variantes en un menú aparte ([perfiles de terminal](https://code.visualstudio.com/docs/terminal/profiles)). Copilot Chat deja el modelo y el modo como selectores compactos junto a la entrada, con una opción «Auto» por defecto ([elegir el modelo de chat](https://docs.github.com/en/copilot/how-tos/use-ai-models/change-the-chat-model)). Patrón común: **lo habitual a la vista, lo avanzado plegado** (divulgación progresiva).
@@ -194,3 +204,7 @@ El visor de medios de Active Stack presenta las imágenes que Codex entrega en l
 **Dónde va el control (corrección del mismo día).** La primera versión lo puso en la franja de contexto, lejos de donde se escribe, y no parecía un chat. La referencia que señaló el responsable (ChatGPT, Claude Code, OpenCode) es poner todo lo del chat **junto al cuadro de texto**. Decisión: el chat muestra el modelo y el esfuerzo como dos selectores compactos justo debajo del cuadro de texto; cada elección vale desde el próximo mensaje, sin botón «Aplicar», y si falla vuelve al valor anterior con un aviso. El catálogo de Codex se pide recién cuando la persona toca un selector, para no abrir un proceso por cada chat. La terminal, que no tiene cuadro de texto, conserva el control en la franja con su confirmación. No se hizo búsqueda web: la referencia es la que indicó el responsable.
 
 **Pendiente (TBD).** Los chats de OpenCode/ACP no cambian en caliente (no implementan `ConfigurableSession`); el control no se ofrece. No se probó Codex en vivo.
+
+## Dictado editable en el chat de Codex
+
+El compositor sigue la secuencia observada en Codex Desktop de dictar, revisar el texto y enviar. En Active Stack la voz se habilita cuando el navegador confirma el motor y el paquete de idioma locales. Se comprobó en Chrome 159 con el compositor real y voz sintética. El navegador de prueba tenía los dos paquetes disponibles para descargar. Con esa disponibilidad, el compositor ofrece el dictado del teclado y devuelve el foco al borrador. [Verificación de GUI-43](../../openspec/changes/gui-codex-dictado/verification.md) · [Web Speech API local](https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API/Using_the_Web_Speech_API)

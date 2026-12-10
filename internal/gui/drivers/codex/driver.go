@@ -24,7 +24,7 @@ func New(binary string) Driver { return Driver{binary} }
 func (Driver) Agent() model.Agent { return model.AgentCodex }
 
 func (Driver) Capabilities() drivers.Capabilities {
-	return drivers.Capabilities{Chat: true, Approvals: true, Diff: true, Usage: true, Quota: true, Effort: true, AuthProvider: "ChatGPT", PermissionModes: PermissionModes(), Attachments: imageTypes}
+	return drivers.Capabilities{Chat: true, Approvals: true, Diff: true, Usage: true, Quota: true, Effort: true, Subagents: true, AuthProvider: "ChatGPT", PermissionModes: PermissionModes(), Attachments: imageTypes, PDFText: true}
 }
 
 func (d Driver) Start(ctx context.Context, spec drivers.SessionSpec) (drivers.Session, error) {
@@ -131,6 +131,8 @@ type conversation struct {
 	seen      map[itemKey]bool
 	pending   *permission
 	question  *question
+	subagents subagentTracker
+	mcp       mcpObservations
 	media     drivers.ImageStore
 	// skills maps each enabled skill to the file Codex reported for it.
 	skills      map[string]string
@@ -144,6 +146,15 @@ type rpcMessage struct {
 	Result json.RawMessage `json:"result"`
 	Error  json.RawMessage `json:"error"`
 }
+
+// Keep Codex's error details private. They can include local paths and text.
+type rpcFailure struct {
+	Code    int
+	Message string
+}
+
+func (*rpcFailure) Error() string { return drivers.ErrUnavailable.Error() }
+func (*rpcFailure) Unwrap() error { return drivers.ErrUnavailable }
 
 func (c *conversation) Events() <-chan drivers.Event { return c.events }
 
@@ -304,7 +315,17 @@ func (c *conversation) request(ctx context.Context, method string, params, resul
 	case <-c.ctx.Done():
 		return drivers.ErrClosed
 	case reply := <-response:
-		if len(reply.Error) != 0 || len(reply.Result) == 0 {
+		if len(reply.Error) != 0 {
+			if method == memoryStatusMethod && memoryStatusUnsupported(reply.Error) {
+				return drivers.ErrUnsupported
+			}
+			var failure rpcFailure
+			if json.Unmarshal(reply.Error, &failure) == nil {
+				return &failure
+			}
+			return drivers.ErrUnavailable
+		}
+		if len(reply.Result) == 0 {
 			return drivers.ErrUnavailable
 		}
 		if result != nil && json.Unmarshal(reply.Result, result) != nil {
@@ -453,6 +474,7 @@ func (c *conversation) readFrom(input io.ReadCloser) {
 	c.closing = true
 	c.clearPermission()
 	c.clearQuestion()
+	c.endSubagents(nil, "unavailable")
 	if c.ctx.Err() == nil {
 		c.emit(drivers.Event{Type: "turn.failed"})
 		c.emit(drivers.Event{Type: "session.failed", Text: "process_exited_or_unreadable"})
