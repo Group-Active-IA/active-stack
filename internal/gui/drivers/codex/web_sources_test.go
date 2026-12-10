@@ -20,19 +20,25 @@ func TestWebSourcesAreBoundedAndCorrelatedToActiveSearch(t *testing.T) {
 	if len(c.events) != 0 {
 		t.Fatal("unrelated search replaced the current tool result")
 	}
-	receiveJSON(t, c, `{"method":"item/completed","params":{"threadId":"t","turnId":"u","item":{"type":"webSearch","id":"search","query":"confidential query","action":{"type":"openPage","url":"https://example.org/reference?token=classified#note"},"results":[{"url":"https://DOCS.example.org/guide?key=private","title":"Documentation","domain":"untrusted-label.example.org","snippet":"confidential snippet"},{"url":"https://docs.example.org/guide#here","title":"Duplicate"},{"url":"file:///private/project"},{"url":4},false,{"url":"http://localhost:80/"}]}}}`)
+	receiveJSON(t, c, `{"method":"item/completed","params":{"threadId":"t","turnId":"u","item":{"type":"webSearch","id":"search","query":"confidential query","action":{"type":"openPage","url":"https://example.org/reference?token=classified#note"},"results":[{"url":"https://DOCS.example.org/guide?key=private","title":"Documentation","domain":"untrusted-label.example.org","snippet":"confidential snippet"},{"url":"https://DOCS.example.org/guide?key=private"},{"url":"https://docs.example.org/guide#here"},{"url":"https://docs.example.org/guide","title":"Documentation"},{"url":"file:///private/project"},{"url":4},false,{"url":"http://localhost:80/"}]}}}`)
 	result := <-c.events
-	if result.Type != "tool.result" || result.ID != started.ID || result.WebSearch == nil || len(result.WebSearch.Sources) != 2 {
+	if result.Type != "tool.result" || result.ID != started.ID || result.WebSearch == nil || len(result.WebSearch.Sources) != 4 {
 		t.Fatalf("result = %+v", result)
 	}
-	first, second := result.WebSearch.Sources[0], result.WebSearch.Sources[1]
-	if first.Title != "Documentation" || first.URL != "https://docs.example.org/guide" ||
-		first.Host != "docs.example.org" || second.URL != "https://example.org/reference" || second.Host != "example.org" {
-		t.Fatalf("unexpected sources: %+v, %+v", first, second)
+	sources := result.WebSearch.Sources
+	for _, index := range []int{0, 1, 3} {
+		if sources[index].URL != "" || sources[index].Title != "" {
+			t.Fatalf("private address should be display-only: %+v", sources[index])
+		}
+	}
+	if sources[0].Host != "docs.example.org" || sources[1].Host != "docs.example.org" ||
+		sources[2].Title != "Documentation" || sources[2].URL != "https://docs.example.org/guide" ||
+		sources[3].Host != "example.org" {
+		t.Fatalf("unexpected sources: %+v", sources)
 	}
 	wire, err := json.Marshal(result)
 	if err != nil || strings.Contains(string(wire), "confidential") || strings.Contains(string(wire), "classified") ||
-		strings.Contains(string(wire), "untrusted-label") || strings.Contains(string(wire), "key=private") {
+		strings.Contains(string(wire), "untrusted-label") || strings.Contains(string(wire), "key=private") || strings.Contains(string(wire), "#here") {
 		t.Fatalf("private or untrusted data in normalized event: %s (%v)", wire, err)
 	}
 }
@@ -49,7 +55,7 @@ func TestWebSearchWithoutResultsAndFailedMCPAreDistinct(t *testing.T) {
 	started := <-c.events
 	receiveJSON(t, c, `{"method":"item/completed","params":{"threadId":"t","turnId":"u","item":{"type":"mcpToolCall","id":"mcp","status":"failed","error":{"message":"private error"}}}}`)
 	failed := <-c.events
-	if failed.ID != started.ID || !failed.Failed || failed.WebSearch != nil || failed.Text != "" || failed.Output != "" {
+	if started.ID != "mcpToolCall:1:umcp" || failed.ID != started.ID || !failed.Failed || failed.WebSearch != nil || failed.Text != "" || failed.Output != "" {
 		t.Fatalf("MCP failure = %+v", failed)
 	}
 }
@@ -62,8 +68,37 @@ func TestWebSourceRejectsNonWebOrLocalDestination(t *testing.T) {
 		"https://example.org:8080/", "https://example.org\\@evil.org/", "https://bad host.example/",
 		"https://example.org/\nx", "https://localhost/", "http://example.org/" + strings.Repeat("x", maxSourceURL),
 	} {
-		if source, ok := normalizeWebSource(reportedWebSource{URL: raw}); ok {
+		if source, _, ok := normalizeWebSource(reportedWebSource{URL: raw}); ok {
 			t.Fatalf("accepted %q: %+v", raw, source)
+		}
+	}
+}
+
+func TestWebSourceParametersIdentifyDistinctDisplayOnlySources(t *testing.T) {
+	var event notification
+	for _, address := range []string{
+		"https://youtube.com/watch?v=abc",
+		"https://youtube.com/watch?v=def",
+		"https://api.example.org/item?id=1",
+		"https://api.example.org/item?id=2",
+		"https://api.example.org/item#part",
+		"https://api.example.org/item#",
+		"https://api.example.org/item?",
+		"https://api.example.org/item?id=1",
+	} {
+		raw, err := json.Marshal(reportedWebSource{URL: address, Title: address})
+		if err != nil {
+			t.Fatal(err)
+		}
+		event.Item.SearchResults = append(event.Item.SearchResults, raw)
+	}
+	sources := webSources(event)
+	if len(sources) != 7 {
+		t.Fatalf("distinct destinations should remain separate: %+v", sources)
+	}
+	for _, source := range sources {
+		if source.URL != "" || source.Title != "" || source.Host == "" {
+			t.Fatalf("unsafe display-only source: %+v", source)
 		}
 	}
 }

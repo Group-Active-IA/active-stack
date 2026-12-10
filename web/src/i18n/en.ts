@@ -249,6 +249,7 @@ export const en: Diccionario = {
   "chat.herramienta.Skill": "Used the skill",
   "chat.herramientaFallo": "Tool failed",
   "chat.fuentesWeb": "Sources reported by Codex",
+  "chat.direccionFuenteOmitida": "Full address withheld for privacy.",
   "chat.sinFuentesWeb": "Codex did not report available sources.",
   "chat.herramienta.WebSearch": "Searched the web",
   "chat.herramienta.Compact": "Compacted the conversation",

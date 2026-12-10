@@ -481,6 +481,8 @@ it("muestra fuentes informadas por Codex y separa las búsquedas sin fuentes de 
     {sequence: 2, type: "tool.result", id: "web", webSearch: {sources: [
       {url: "https://docs.example.org/reference", host: "docs.example.org", title: "<Referencia>"},
       {url: "javascript:alert(1)", host: "ejemplo.org"},
+      {host: "youtube.com"},
+      {host: "youtube.com"},
     ]}},
     {sequence: 3, type: "tool.used", id: "no-sources", text: "WebSearch"},
     {sequence: 4, type: "tool.result", id: "no-sources", webSearch: {}},
@@ -506,6 +508,9 @@ it("muestra fuentes informadas por Codex y separa las búsquedas sin fuentes de 
   expect(source.getAttribute("rel")).toBe("noreferrer");
   expect(source.getAttribute("target")).toBe("_blank");
   expect(within(list).getByText("ejemplo.org").tagName).toBe("SPAN");
+  expect(within(list).getAllByText("youtube.com").every(source => source.tagName === "SPAN")).toBe(true);
+  expect(within(list).getAllByText("Dirección completa omitida por privacidad.")).toHaveLength(2);
+  expect(list.querySelectorAll("a")).toHaveLength(1);
   expect(fetcher.mock.calls.every(([route]) => route.startsWith("/api/v1/"))).toBe(true);
 });
 

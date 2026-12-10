@@ -9,6 +9,11 @@ La GUI MUST correlacionar los resultados de búsqueda web con el ítem y el turn
 - **WHEN** Codex devuelve resultados estructurados o una página consultada con una URL admitida
 - **THEN** la tarjeta muestra un enlace acotado con su dominio y no inicia una solicitud de red sin interacción
 
+#### Scenario: La dirección de una fuente incluye parámetros o fragmentos
+
+- **WHEN** Codex informa URLs admitidas cuyos parámetros o fragmentos podrían cambiar el destino o contener datos privados
+- **THEN** la tarjeta conserva una entrada por dirección distinta y muestra el dominio y un aviso de privacidad, sin publicar ningún enlace para ella
+
 #### Scenario: La búsqueda no expone fuentes admitidas
 
 - **WHEN** Codex completa una búsqueda y el host solo informa la consulta o referencias no admitidas

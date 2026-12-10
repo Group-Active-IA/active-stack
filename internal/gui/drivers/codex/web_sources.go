@@ -3,7 +3,6 @@ package codex
 import (
 	"encoding/json"
 	"net/url"
-	"strconv"
 	"strings"
 	"unicode"
 
@@ -19,13 +18,10 @@ const (
 func webToolID(n notification) string {
 	switch n.Item.Type {
 	case "webSearch", "mcpToolCall":
+		return toolItemEventID(n)
 	default:
 		return ""
 	}
-	if n.Item.ID == "" || len(n.Item.ID) > 128 || n.TurnID == "" || len(n.TurnID) > 128 {
-		return ""
-	}
-	return n.Item.Type + ":" + strconv.Itoa(len(n.TurnID)) + ":" + n.TurnID + n.Item.ID
 }
 
 func (c *conversation) publishWebToolResult(n notification) {
@@ -56,9 +52,9 @@ func webSources(n notification) []drivers.WebSource {
 		if json.Unmarshal(result, &reported) != nil {
 			continue
 		}
-		if source, ok := normalizeWebSource(reported); ok && !seen[source.URL] {
+		if source, key, ok := normalizeWebSource(reported); ok && !seen[key] {
 			sources = append(sources, source)
-			seen[source.URL] = true
+			seen[key] = true
 			if len(sources) == maxWebSources {
 				return sources
 			}
@@ -66,37 +62,46 @@ func webSources(n notification) []drivers.WebSource {
 	}
 	var action struct{ Type, URL string }
 	if json.Unmarshal(n.Item.SearchAction, &action) == nil && (action.Type == "openPage" || action.Type == "findInPage") {
-		if source, ok := normalizeWebSource(reportedWebSource{URL: action.URL}); ok && !seen[source.URL] {
+		if source, key, ok := normalizeWebSource(reportedWebSource{URL: action.URL}); ok && !seen[key] {
 			sources = append(sources, source)
 		}
 	}
 	return sources
 }
 
-func normalizeWebSource(reported reportedWebSource) (drivers.WebSource, bool) {
+func normalizeWebSource(reported reportedWebSource) (drivers.WebSource, string, bool) {
 	raw := reported.URL
 	if len(raw) > maxSourceURL || strings.ContainsRune(raw, '\\') ||
 		strings.ContainsFunc(raw, func(r rune) bool { return unicode.IsControl(r) || unicode.IsSpace(r) }) {
-		return drivers.WebSource{}, false
+		return drivers.WebSource{}, "", false
 	}
 	parsed, err := url.Parse(raw)
 	if err != nil || parsed.User != nil || parsed.Host == "" || (parsed.Scheme != "https" && parsed.Scheme != "http") {
-		return drivers.WebSource{}, false
+		return drivers.WebSource{}, "", false
 	}
 	if port := parsed.Port(); port != "" && !(parsed.Scheme == "https" && port == "443") && !(parsed.Scheme == "http" && port == "80") {
-		return drivers.WebSource{}, false
+		return drivers.WebSource{}, "", false
 	}
 	host := strings.ToLower(strings.TrimSuffix(parsed.Hostname(), "."))
 	if !webHost(host) {
-		return drivers.WebSource{}, false
+		return drivers.WebSource{}, "", false
 	}
-	// Query and fragment can include access tokens or account-specific data.
-	parsed.Host, parsed.RawQuery, parsed.Fragment, parsed.RawFragment, parsed.ForceQuery = host, "", "", "", false
+	parsed.Host = host
+	address := parsed.String()
+	// Retain the original address only as an in-memory deduplication key.
+	// Query and fragments can identify a resource or contain private data.
+	key := address
+	if strings.HasSuffix(raw, "#") && parsed.Fragment == "" {
+		key += "#"
+	}
+	if parsed.ForceQuery || parsed.RawQuery != "" || strings.ContainsRune(raw, '#') {
+		return drivers.WebSource{Host: host}, key, true
+	}
 	title := strings.TrimSpace(reported.Title)
 	if len(title) > maxSourceTitle {
 		title = strings.ToValidUTF8(title[:maxSourceTitle], "") + "…"
 	}
-	return drivers.WebSource{URL: parsed.String(), Host: host, Title: title}, true
+	return drivers.WebSource{URL: address, Host: host, Title: title}, key, true
 }
 
 func webHost(host string) bool {

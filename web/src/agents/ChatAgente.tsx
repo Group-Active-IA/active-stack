@@ -356,9 +356,10 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
                 </pre>}
                 {salida?.webSearch && (salida.webSearch.sources?.length
                   ? <ul className={styles.fuentesWeb} aria-label={t("chat.fuentesWeb")}>
-                    {salida.webSearch.sources.map(({url, host, title}) => <li key={url}>
-                      <EnlaceExternoChat href={url}>{title || host}</EnlaceExternoChat>
+                    {salida.webSearch.sources.map(({url, host, title}, index) => <li key={index}>
+                      {url ? <EnlaceExternoChat href={url}>{title || host}</EnlaceExternoChat> : <span>{title || host}</span>}
                       {title && <span>{host}</span>}
+                      {!url && <span>{t("chat.direccionFuenteOmitida")}</span>}
                     </li>)}
                   </ul>
                   : <p className={styles.fuentesWeb}>{t("chat.sinFuentesWeb")}</p>)}

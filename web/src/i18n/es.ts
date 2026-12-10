@@ -248,6 +248,7 @@ export const es = {
   "chat.herramienta.Skill": "Usó la skill",
   "chat.herramientaFallo": "Falló la herramienta",
   "chat.fuentesWeb": "Fuentes informadas por Codex",
+  "chat.direccionFuenteOmitida": "Dirección completa omitida por privacidad.",
   "chat.sinFuentesWeb": "Codex no informó fuentes disponibles.",
   "chat.herramienta.WebSearch": "Buscó en la web",
   "chat.herramienta.Compact": "Resumió la conversación",

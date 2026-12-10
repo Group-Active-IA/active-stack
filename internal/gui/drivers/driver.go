@@ -171,7 +171,7 @@ type WebSearch struct {
 }
 
 type WebSource struct {
-	URL   string `json:"url"`
+	URL   string `json:"url,omitempty"`
 	Host  string `json:"host"`
 	Title string `json:"title,omitempty"`
 }

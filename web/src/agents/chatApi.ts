@@ -36,7 +36,7 @@ export interface EventoChat extends DecisionCambio {
   failed?: boolean;
   commandStatus?: "completed" | "failed" | "declined";
   exitCode?: number;
-  webSearch?: {sources?: {url: string; host: string; title?: string}[]};
+  webSearch?: {sources?: {url?: string; host: string; title?: string}[]};
   /** Imágenes que devolvió la herramienta; los bytes se piden aparte con `chatAPI.media`. */
   images?: {id: string; mime: string}[];
   /** Llamada de herramienta (subagente) que originó este evento. */
