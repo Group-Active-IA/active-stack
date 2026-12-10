@@ -7,4 +7,8 @@ Prueba integrada en macOS ARM64 con Codex CLI 0.176.0-alpha.10 autenticado y Chr
 - La lectura y la reanudación rechazaron un ID ajeno y devolvieron HTTP 404 al retirar la carpeta original. También se rechazó el hilo desde un checkout registrado aparte que comparte el mismo repositorio Git. Las pruebas del gestor cubren el rechazo de una segunda instancia activa del mismo hilo.
 - Las pruebas del driver comprueban la política de permisos al reanudar y el aviso al recuperar solo parte del historial. Se revisó el selector a 1440×900 y el chat a 390×844.
 
-Quedan pendientes la CI en GitHub, la revisión humana y la integración. GUI-29 se preparó sobre el commit de GUI-28 mientras su PR sigue en revisión.
+## Correcciones de revisión
+
+- GUI-31 quedó integrada en #176. GUI-29 se actualizó a esa base y conserva tanto el tratamiento de ecos de imagen como el de las respuestas grandes de historial.
+- Con la GUI compilada, Chrome y Codex App Server 0.176.0-alpha.10 sobre un proveedor Responses local, un PNG de 2.007.203 bytes se envió como único contenido de un mensaje guardado. Una página nativa de 2.677.832 bytes antes se descartaba. Tras el cambio, tanto la vista previa como la reanudación conservaron el indicador, los mensajes vecinos y el mismo identificador de hilo. Se verificó cero avisos de protocolo y ausencia de URLs de datos, bytes o rutas privadas en la GUI.
+- El fixture Go verifica una página de más de 5 MiB con un resultado de herramienta y partes de imagen. La GUI recibe el texto de conversación y un indicador. Una respuesta grande fuera de una petición pendiente conserva el aviso habitual.

@@ -9,6 +9,8 @@
 - [x] 2.1 Probar reanudación con la GUI compilada y Codex autenticado en un proyecto descartable. Reiniciar el panel y comprobar contexto, carpeta, historial y guardado desactivado.
 - [x] 2.2 Ejecutar las suites de Go y web y la validación estricta de OpenSpec.
 
+- [x] 2.3 Verificar páginas grandes, mensajes que solo contienen imagen y actualización sobre GUI-31 integrada.
+
 ## Workflow follow-up
 
 - Rama `ui29-gui-codex-reanudacion-UI`, PR a `main-UI` después de GUI-28.
