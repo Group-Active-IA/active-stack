@@ -26,8 +26,6 @@
 .detallesSesion { margin: 0; display: grid; gap: var(--as-space-2); font-size: var(--as-text-sm); }
 .detallesSesion dt { color: var(--as-color-text-muted); }
 .detallesSesion dd { margin: 0; overflow-wrap: anywhere; }
-@media (--as-movil) { .chat { flex-direction: column; height: auto; } .inspector { inline-size: 100%; } }
-
 .panel {
   flex: 1 1 0;
   display: flex;
@@ -264,3 +262,10 @@
 .rechazo { display: flex; align-items: center; gap: var(--as-space-2); }
 .rechazo > :first-child { flex: 1; min-width: 0; }
 .miniatura { --lado-miniatura: 2.5rem; inline-size: var(--lado-miniatura); block-size: var(--lado-miniatura); border-radius: var(--as-radius-md); }
+
+@media (--as-movil) {
+  .chat { flex-direction: column; height: auto; }
+  .principal, .panel { flex: none; }
+  .messages { flex-basis: auto; max-block-size: var(--alto-chat); }
+  .inspector { inline-size: 100%; }
+}

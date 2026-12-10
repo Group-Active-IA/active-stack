@@ -280,7 +280,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
     bytesUtf8(conAdjuntos(message, adjuntos)) <= limitesTexto(sesion.agent).mensaje;
 
   async function redirigir() {
-    if (!turnoActivo || sending || interrumpiendo || !hayQueEnviar || desconectado) return;
+    if (dictado.enCurso || !turnoActivo || sending || interrumpiendo || !hayQueEnviar || desconectado) return;
     const escrito = message;
     const adjuntosEnviados = adjuntos;
     const texto = conAdjuntos(escrito, adjuntosEnviados);
@@ -570,7 +570,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
             bloqueado={desconectado} alCambiar={setNivelActual} alFallar={() => setError("errorPermisos")} />}
           {busy && sesion.agent === "codex" && <>
             <Boton tamano="sm" type="submit" disabled={desconectado || sending || !hayQueEnviar || cola.length >= MAX_COLA}>{t("chat.encolar")}</Boton>
-            {turnoActivo && <Boton tamano="sm" disabled={desconectado || sending || !hayQueEnviar || interrumpiendo}
+            {turnoActivo && <Boton tamano="sm" disabled={dictado.enCurso || desconectado || sending || !hayQueEnviar || interrumpiendo}
               onClick={() => void redirigir()}>{t("chat.redirigir")}</Boton>}
           </>}
           {busy ? <Boton className={styles.send} disabled={desconectado || interrumpiendo} title={t("chat.detenerAtajo")}
@@ -644,7 +644,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
       <Pestanas etiqueta={t("chat.inspector")} pestanas={[
         {id: "cambios", etiqueta: t("inspector.cambios"), contenido: <CambiosChat projectId={projectId} id={id} trabajando={busy} />},
         {id: "todo", etiqueta: t("inspector.todo"), contenido: <Seguimiento agente={sesion.agent} parte="todo" tareas={tareas} />},
-        {id: "agentes", etiqueta: t("inspector.agentes"), contenido: <Seguimiento agente={sesion.agent} parte="agentes" trabajos={trabajos} />},
+        {id: "agentes", etiqueta: t("inspector.agentes"), contenido: <Seguimiento agente={sesion.agent} parte="agentes" trabajos={trabajos} informaSubagentes={perfil?.subagents} />},
         {id: "jobs", etiqueta: t("inspector.jobs"), contenido: <Seguimiento agente={sesion.agent} parte="jobs" trabajos={trabajos} />},
         {id: "revision", etiqueta: t("inspector.revision"), contenido: <RevisionChat projectId={projectId} id={id} trabajando={busy} />},
         {id: "sesion", etiqueta: t("inspector.sesion"), contenido: <>{detallesSesion}<Seguimiento agente={sesion.agent} parte="costo" costo={costo} /></>},
