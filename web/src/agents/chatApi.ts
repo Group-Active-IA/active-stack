@@ -84,11 +84,13 @@ interface Frame {
   rules?: ReglasChat;
   readOnly?: boolean;
   permissionMode?: string;
-  models?: {id: string; name: string}[];
+  models?: {id: string; name: string; overflow?: boolean}[];
   todos?: TareaChat[];
   costUsd?: number;
   jobs?: TrabajoChat[];
   tokens?: {input: number; output: number};
+  /** Cuánto del contexto del modelo lleva usado, según el agente. */
+  context?: {used: number; window: number};
   commands?: ComandoChat[];
   permissionLevels?: NivelPermiso[];
   /** La conversación queda guardada por el agente (se puede retomar) y con qué id. */

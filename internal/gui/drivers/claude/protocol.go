@@ -50,7 +50,18 @@ type wireEvent struct {
 	Message struct {
 		ID      string       `json:"id"`
 		Content contentParts `json:"content"`
+		// Usage is what the request held, so the last one measures the context in use.
+		Usage *struct {
+			Input      int64 `json:"input_tokens"`
+			Output     int64 `json:"output_tokens"`
+			CacheRead  int64 `json:"cache_read_input_tokens"`
+			CacheWrite int64 `json:"cache_creation_input_tokens"`
+		} `json:"usage"`
 	} `json:"message"`
+	// ModelUsage carries the context window of each model used in the turn.
+	ModelUsage map[string]struct {
+		ContextWindow int64 `json:"contextWindow"`
+	} `json:"modelUsage"`
 	// ParentToolUseID is set when a subagent produced the message.
 	ParentToolUseID string `json:"parent_tool_use_id"`
 	// StreamEvent is the raw API event of a "stream_event" line.
@@ -179,6 +190,8 @@ func (c *contentParts) UnmarshalJSON(data []byte) error {
 }
 
 type protocolState struct {
+	// lastContext is the size of the latest request of the main agent, in tokens.
+	lastContext int64
 	// pending is the request the person sees now; waiting holds the ones that
 	// arrived meanwhile, in order. Each one is answered by its own id.
 	pending *approval
@@ -542,6 +555,9 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 		if !p.turn {
 			return false
 		}
+		if u := e.Message.Usage; u != nil && e.ParentToolUseID == "" {
+			p.lastContext = u.Input + u.CacheRead + u.CacheWrite + u.Output
+		}
 		for _, part := range e.Message.Content {
 			switch part.Type {
 			case "tool_use":
@@ -604,6 +620,7 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 			s.emit(drivers.Event{Type: "usage.reported", Usage: &drivers.Usage{
 				InputTokens: e.Usage.Input, OutputTokens: e.Usage.Output,
 				CachedInputTokens: e.Usage.CacheRead, CacheWriteInputTokens: e.Usage.CacheWrite,
+				ContextWindow: p.contextWindow(e), ContextUsed: p.contextUsed(),
 			}})
 		}
 		if e.CostUSD != nil && *e.CostUSD >= 0 {
@@ -959,4 +976,25 @@ func validSessionID(id string) string {
 		return id
 	}
 	return ""
+}
+
+// contextWindow is the largest context window among the models the turn used.
+func (p *protocolState) contextWindow(e wireEvent) *int64 {
+	var window int64
+	for _, m := range e.ModelUsage {
+		window = max(window, m.ContextWindow)
+	}
+	if window <= 0 {
+		return nil
+	}
+	return &window
+}
+
+func (p *protocolState) contextUsed() *int64 {
+	used := p.lastContext
+	p.lastContext = 0
+	if used <= 0 {
+		return nil
+	}
+	return &used
 }

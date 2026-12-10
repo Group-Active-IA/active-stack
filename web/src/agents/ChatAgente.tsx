@@ -11,7 +11,7 @@ import { comandosFiltrados, MenuComandos } from "./MenuComandos";
 import { conAdjuntos, leerAdjunto, type Adjunto, type MotivoRechazo } from "./adjuntos";
 import { Miniatura } from "./Miniatura";
 import { SelectorPermisos } from "./SelectorPermisos";
-import { Aviso, Boton, Campo, EstadoCarga, Icono, Pestanas } from "../ui";
+import { Aviso, Boton, Campo, EstadoCarga, Icono, Insignia, Pestanas } from "../ui";
 import { aplicarEventos, aplicarSalidas } from "./eventosChat";
 import { chatAPI, type DecisionChat, type ComandoChat, type NivelPermiso, type SolicitudPendiente, type DetallesChat, type EventoChat, type PerfilChat, type ReglasChat, type SesionChat, type TareaChat, type TrabajoChat } from "./chatApi";
 import { useModo } from "../shell/modo";
@@ -79,7 +79,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const [instalado, setInstalado] = useState<string>();
   const [sinPdf, setSinPdf] = useState(false);
   const [niveles, setNiveles] = useState<NivelPermiso[]>([]);
-  const [modelos, setModelos] = useState<{id: string; name: string}[]>();
+  const [modelos, setModelos] = useState<{id: string; name: string; overflow?: boolean}[]>();
   const [nivelActual, setNivelActual] = useState<NivelPermiso>("ask");
   const [busy, setBusy] = useState(false);
   const [interrumpiendo, setInterrumpiendo] = useState(false);
@@ -97,6 +97,9 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const [tareas, setTareas] = useState<TareaChat[]>();
   const [costo, setCosto] = useState<number>();
   const [trabajos, setTrabajos] = useState<TrabajoChat[]>();
+  const [contexto, setContexto] = useState<{used: number; window: number}>();
+  const [guardada, setGuardada] = useState(false);
+  const [conHooks, setConHooks] = useState(false);
   const [tokens, setTokens] = useState<{input: number; output: number}>();
   const canEdit = perfil?.approvals && perfil.diff;
   const revisarPermiso = canEdit && !desconectado && approval;
@@ -153,6 +156,9 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
         setCosto(next.costUsd);
         setTrabajos(next.jobs);
         setTokens(next.tokens);
+        setContexto(next.context);
+        setGuardada(next.persisted === true);
+        setConHooks(next.hooks === true);
         if (next.dropped) setDropped(true);
         setDesconectado(false);
         if (next.hasMore) timer = setTimeout(() => void poll(), 0);
@@ -403,6 +409,10 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
         </div>}
         <input ref={entrada} type="file" multiple hidden aria-label={t("adjuntos.elegir")}
           onChange={event => { if (event.target.files) void agregarArchivos(event.target.files); event.target.value = ""; }} />
+        {(guardada || conHooks) && <div className={styles.insignias}>
+          {guardada && <Insignia tono="info">{t("sesiones.chatGuardado")}</Insignia>}
+          {conHooks && <Insignia tono="atencion">{t("sesiones.chatHooks")}</Insignia>}
+        </div>}
         <div className={styles.fila}>
           <Boton tamano="sm" className={styles.chipBoton} icono={<Icono nombre="clip" />} disabled={desconectado} onClick={() => entrada.current?.click()}>{t("adjuntos.boton")}</Boton>
           <SelectorModeloChat projectId={projectId} id={id} agente={sesion.agent} detalles={details} opciones={opciones} informados={modelos} bloqueado={desconectado} />
@@ -466,7 +476,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
     <div className={styles.principal}>
       {modo === "detallado" && <ul className={styles.datosDetalle} aria-label={t("chat.datosSesion")}>
         <li>{`${t("chat.chipModelo")}: ${nombreModelo ?? t("sesiones.predeterminado")}`}</li>
-        <li title={t("chat.datoContextoMotivo")}>{t("chat.datoContexto")}</li>
+        <li title={t("chat.datoContextoMotivo")}>{contexto && contexto.window > 0 ? t("chat.datoContextoUsado", Math.min(100, Math.round(contexto.used / contexto.window * 100))) : t("chat.datoContexto")}</li>
         <li title={t("chat.datoTokensNota")}>{tokens ? t("chat.datoTokens", new Intl.NumberFormat(idioma).format(tokens.input + tokens.output)) : t("chat.datoSinTokens")}</li>
         {costo !== undefined && <li>{t("chat.datoCosto", new Intl.NumberFormat(idioma, {style: "currency", currency: "USD", maximumFractionDigits: 4}).format(costo))}</li>}
       </ul>}

@@ -372,3 +372,30 @@ it("con «$» ofrece las skills que el agente llama así y las escribe con su si
   fireEvent.keyDown(caja, {key: "Enter"});
   expect((caja as HTMLTextAreaElement).value).toBe("$sdd-apply ");
 });
+
+it("muestra el porcentaje de contexto usado y las insignias de guardado y hooks", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({events: [], running: true, dropped: false,
+    context: {used: 50000, window: 200000}, persisted: true, hooks: true})));
+  cambiarModo("detallado");
+  render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+    perfil={{chat: true, approvals: true, diff: true}}
+    sesion={{kind: "chat", id: "chat", projectId: "project", agent: "claude", agentName: "Claude",
+      directory: "/project", running: true}}
+    onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+  expect(await screen.findByText("Contexto: 25 % usado")).toBeDefined();
+  expect(screen.getByText("Conversación guardada en ~/.claude")).toBeDefined();
+  expect(screen.getByText("Hooks y reglas locales activos")).toBeDefined();
+  cambiarModo("calmo");
+});
+
+it("marca los modelos anteriores en el selector", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({events: [], running: true, dropped: false,
+    models: [{id: "a", name: "Actual"}, {id: "b", name: "Viejo", overflow: true}]})));
+  render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+    perfil={{chat: true, approvals: true, diff: true}}
+    sesion={{kind: "chat", id: "chat", projectId: "project", agent: "claude", agentName: "Claude",
+      directory: "/project", running: true}}
+    onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+  fireEvent.click(await screen.findByRole("button", {name: "Modelo"}));
+  expect(await screen.findByText("Viejo (anterior)")).toBeDefined();
+});

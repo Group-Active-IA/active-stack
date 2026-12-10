@@ -262,9 +262,12 @@ type Usage struct {
 	OutputTokens          *int64 `json:"outputTokens"`
 	CachedInputTokens     *int64 `json:"cachedInputTokens,omitempty"`
 	CacheWriteInputTokens *int64 `json:"cacheWriteInputTokens,omitempty"`
-	Model                 string `json:"model,omitempty"`
-	Cumulative            bool   `json:"cumulative,omitempty"`
-	Subscription          bool   `json:"subscription,omitempty"`
+	// ContextWindow is the model context size the agent reported; ContextUsed the tokens the last request held.
+	ContextWindow *int64 `json:"contextWindow,omitempty"`
+	ContextUsed   *int64 `json:"contextUsed,omitempty"`
+	Model         string `json:"model,omitempty"`
+	Cumulative    bool   `json:"cumulative,omitempty"`
+	Subscription  bool   `json:"subscription,omitempty"`
 }
 
 // QuotaProvider supplies only normalized account limits, without identity.

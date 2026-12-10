@@ -68,6 +68,8 @@ type chat struct {
 	jobs    []drivers.Job
 	// tokens is what the agent reported using so far; nil until it reports any.
 	tokens *TokenTotals
+	// context is how full the agent's context window is, as it last reported; nil until it does.
+	context *ContextUse
 	// commands is the "/" menu, built from what the agent reported.
 	commands []ChatCommand
 	// persisted: the conversation is saved by the agent, so it can be resumed.
@@ -131,6 +133,8 @@ type chatOutput struct {
 	Jobs []drivers.Job `json:"jobs,omitempty"`
 	// Tokens is the agent-reported total used in this chat; absent when the agent reports none.
 	Tokens *TokenTotals `json:"tokens,omitempty"`
+	// Context is the share of the context window in use; absent when the agent reports none.
+	Context *ContextUse `json:"context,omitempty"`
 	// Commands is the agent's own list of "/" commands and skills, Active Stack ones marked.
 	Commands []ChatCommand `json:"commands,omitempty"`
 	Activity string        `json:"activity,omitempty"`
@@ -639,7 +643,7 @@ func (c *chat) output(after uint64) (chatOutput, error) {
 		}
 	}
 	return chatOutput{ID: c.id, Events: append([]chatEvent{}, c.events[offset:end]...),
-		Pending: c.pending, Running: c.running, Busy: c.busy, HasMore: end < uint64(len(c.events)), Dropped: dropped, Details: details, Rules: c.rules, ReadOnly: c.readOnly, PermissionMode: c.permissionMode, Models: c.models, Todos: c.todos, CostUSD: c.costUSD, Jobs: c.jobs, Tokens: c.tokens.copy(), Commands: c.commands, Activity: c.activity(), PermissionLevels: c.permissionLevels(),
+		Pending: c.pending, Running: c.running, Busy: c.busy, HasMore: end < uint64(len(c.events)), Dropped: dropped, Details: details, Rules: c.rules, ReadOnly: c.readOnly, PermissionMode: c.permissionMode, Models: c.models, Todos: c.todos, CostUSD: c.costUSD, Jobs: c.jobs, Tokens: c.tokens.copy(), Context: c.context.copy(), Commands: c.commands, Activity: c.activity(), PermissionLevels: c.permissionLevels(),
 		Persisted: c.persisted, AgentSessionID: c.agentSessionID, Hooks: c.hooks}, nil
 }
 
@@ -673,9 +677,26 @@ func (t *TokenTotals) copy() *TokenTotals {
 	return &c
 }
 
+// ContextUse is how many tokens the context holds out of the window the model has.
+type ContextUse struct {
+	Used   int64 `json:"used"`
+	Window int64 `json:"window"`
+}
+
+func (u *ContextUse) copy() *ContextUse {
+	if u == nil {
+		return nil
+	}
+	c := *u
+	return &c
+}
+
 // addTokens folds one usage report into the chat total. A cumulative report
 // replaces the total; a per-turn report is added. Callers hold c.mu.
 func (c *chat) addTokens(u *drivers.Usage) {
+	if u != nil && u.ContextWindow != nil && u.ContextUsed != nil && *u.ContextWindow > 0 && *u.ContextUsed >= 0 {
+		c.context = &ContextUse{Used: *u.ContextUsed, Window: *u.ContextWindow}
+	}
 	if u == nil || (u.InputTokens == nil && u.OutputTokens == nil) {
 		return
 	}
