@@ -240,6 +240,25 @@ func runAppServerFixture(fixture string) int {
 				return 1
 			}
 			result = map[string]any{"turn": map[string]string{"id": "fixture-turn"}}
+			if fixture == "image-echo" {
+				turn := map[string]string{"id": "fixture-turn", "status": "completed"}
+				_ = encoder.Encode(map[string]any{"id": request.ID, "result": result})
+				_ = encoder.Encode(map[string]any{"method": "turn/started", "params": map[string]any{"threadId": "fixture-thread", "turn": turn}})
+				// The native server echoes the image in both item notifications.
+				input := []map[string]string{{"type": "image", "url": "data:image/png;base64," + strings.Repeat("A", 2<<20)}}
+				for _, method := range []string{"item/started", "item/completed"} {
+					_ = encoder.Encode(map[string]any{"method": method, "params": map[string]any{
+						"threadId": "fixture-thread", "turnId": "fixture-turn",
+						"item": map[string]any{"id": "user", "type": "userMessage", "content": input},
+					}})
+				}
+				_ = encoder.Encode(map[string]any{"method": "item/completed", "params": map[string]any{
+					"threadId": "fixture-thread", "turnId": "fixture-turn",
+					"item": map[string]string{"id": "reply", "type": "agentMessage", "text": "figuras visibles"},
+				}})
+				_ = encoder.Encode(map[string]any{"method": "turn/completed", "params": map[string]any{"threadId": "fixture-thread", "turn": turn}})
+				continue
+			}
 			if fixture == "noisy-turn" {
 				// The reply, then a line that is not JSON, a huge tool result and the end of the turn.
 				turn := map[string]string{"id": "fixture-turn", "status": "completed"}
@@ -289,6 +308,44 @@ func TestOversizedAndUnreadableLinesDoNotEndTheChat(t *testing.T) {
 			case event.Type == "turn.completed":
 				if warnings != 2 {
 					t.Fatalf("warnings = %d", warnings)
+				}
+				return
+			}
+		case <-deadline:
+			t.Fatal("the turn did not complete")
+		}
+	}
+}
+
+func TestLargeImageEchoLeavesTurnIntact(t *testing.T) {
+	binary, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("ACTIVE_STACK_TEST_CODEX_APP_SERVER", "image-echo")
+	session, err := New(binary).Start(t.Context(), drivers.SessionSpec{Directory: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+	if err := session.Send(t.Context(), drivers.Message{Text: "describí las figuras"}); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.After(10 * time.Second)
+	answered := false
+	for {
+		select {
+		case event, open := <-session.Events():
+			switch {
+			case !open:
+				t.Fatal("the chat ended")
+			case event.Type == "protocol.warning":
+				t.Fatal("image echo reported as dropped output")
+			case event.Type == "assistant.completed":
+				answered = event.Text == "figuras visibles"
+			case event.Type == "turn.completed":
+				if !answered {
+					t.Fatal("expected the assistant result after the media echo")
 				}
 				return
 			}

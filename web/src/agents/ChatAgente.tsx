@@ -337,10 +337,14 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
             if (event.type === "tool.used") {
               const accion = t(`chat.herramienta.${["Read", "Edit", "Write", "Glob", "Bash", "Task", "TaskCreate", "TaskUpdate", "AskUserQuestion", "Monitor", "TaskStop", "Skill", "WebSearch", "Compact"].includes(event.text ?? "") ? event.text : "otra"}` as ClaveTexto);
               const salida = event.id ? salidas[event.id] : undefined;
+              const etiqueta = modo === "detallado"
+                ? [event.text, event.reason].filter(Boolean).join(" · ")
+                : `${accion} ${nombreArchivo(event.reason)}`;
               const linea = <>
                 <Icono nombre="herramienta" clase={styles.herramientaIcono} />
-                {modo === "detallado" ? [event.text, event.reason].filter(Boolean).join(" · ") : `${accion} ${nombreArchivo(event.reason)}`}
-                {salida?.failed && !salida.output && <span className={styles.salidaError}>{t("chat.herramientaFallo")}</span>}
+                {salida?.commandStatus ? t(`chat.comando.${salida.commandStatus}`) : etiqueta}
+                {salida?.exitCode !== undefined && ` · ${t("chat.comando.codigo", String(salida.exitCode))}`}
+                {salida?.failed && !salida.commandStatus && !salida.output && <span className={styles.salidaError}>{t("chat.herramientaFallo")}</span>}
               </>;
               const clase = `${styles.herramienta} ${event.parent ? styles.subagente : ""}`;
               if (!event.detail && !salida?.output && !salida?.images?.length && !salida?.webSearch) return <p key={event.sequence} className={clase}>{linea}</p>;
