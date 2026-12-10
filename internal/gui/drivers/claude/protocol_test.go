@@ -239,7 +239,7 @@ func TestNoticeWithTextContentDoesNotBreakTheProtocol(t *testing.T) {
 	}
 }
 
-func TestAssistantToolAndThinkingPartsBecomeContentFreeEvents(t *testing.T) {
+func TestAssistantToolAndThinkingPartsBecomeEventsWithBoundedText(t *testing.T) {
 	s := &conversation{events: make(chan drivers.Event, 8), cancel: func() {}}
 	p := protocolState{seen: map[string]bool{}, turn: true}
 	var e wireEvent
@@ -251,7 +251,7 @@ func TestAssistantToolAndThinkingPartsBecomeContentFreeEvents(t *testing.T) {
 		t.Fatal("decode stopped")
 	}
 	think, tool := <-s.events, <-s.events
-	if think.Type != "thinking" || think.Text != "" || tool.Type != "tool.used" || tool.Text != "Read" || tool.Reason != "a.txt" {
+	if think.Type != "thinking" || think.Text != "secreto" || tool.Type != "tool.used" || tool.Text != "Read" || tool.Reason != "a.txt" {
 		t.Fatalf("events = %+v %+v", think, tool)
 	}
 }
@@ -308,5 +308,72 @@ func TestFirstCommandWaitsForTheCatalogInsteadOfBeingRefused(t *testing.T) {
 	plain.awaitCatalog(context.Background(), "hola")
 	if time.Since(start) > time.Second {
 		t.Fatal("a plain message must not wait")
+	}
+}
+
+func decodeLine(t *testing.T, s *conversation, p *protocolState, raw string) {
+	t.Helper()
+	var e wireEvent
+	if err := json.Unmarshal([]byte(raw), &e); err != nil {
+		t.Fatal(err)
+	}
+	if !p.decode(s, e) {
+		t.Fatalf("decode stopped on %s", raw)
+	}
+}
+
+func TestStreamedTextBecomesSnapshotsThatCompletedTextReplaces(t *testing.T) {
+	s := &conversation{events: make(chan drivers.Event, 16), cancel: func() {}}
+	p := protocolState{seen: map[string]bool{}, turn: true}
+	decodeLine(t, s, &p, `{"type":"stream_event","event":{"type":"message_start","message":{"id":"msg_1"}}}`)
+	decodeLine(t, s, &p, `{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Ho"}}}`)
+	decodeLine(t, s, &p, `{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"la"}}}`)
+	decodeLine(t, s, &p, `{"type":"stream_event","event":{"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","text":"x"}}}`)
+	decodeLine(t, s, &p, `{"type":"assistant","message":{"id":"msg_1","content":[{"type":"text","text":"Hola"}]}}`)
+	var got []drivers.Event
+	for len(s.events) > 0 {
+		got = append(got, <-s.events)
+	}
+	last := got[len(got)-1]
+	if got[0].Type != "assistant.delta" || got[0].ID != "msg_1#0" || got[0].Text == "" || last.Type != "assistant.completed" || last.ID != "msg_1#0" {
+		t.Fatalf("events = %+v", got)
+	}
+	for _, e := range got[:len(got)-1] {
+		if e.Type != "assistant.delta" || e.Text != "Hola" && e.Text != "Ho" {
+			t.Fatalf("unexpected %+v", e)
+		}
+	}
+}
+
+func TestFullChannelDropsDeltasWithoutEndingTheSession(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	s := &conversation{ctx: ctx, cancel: cancel, events: make(chan drivers.Event, 4)}
+	p := protocolState{seen: map[string]bool{}, turn: true}
+	for range 4 {
+		s.events <- drivers.Event{Type: "tool.used"}
+	}
+	decodeLine(t, s, &p, `{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"x"}}}`)
+	if ctx.Err() != nil {
+		t.Fatal("a delta ended the session")
+	}
+}
+
+func TestToolResultCarriesBoundedOutputAndSubagentParent(t *testing.T) {
+	s := &conversation{events: make(chan drivers.Event, 8), cancel: func() {}}
+	p := protocolState{seen: map[string]bool{}, turn: true}
+	decodeLine(t, s, &p, `{"type":"assistant","parent_tool_use_id":"toolu_p","message":{"id":"m","content":[{"type":"tool_use","id":"toolu_1","name":"Bash","input":{"command":"ls -la"}}]}}`)
+	big := strings.Repeat("a", maxToolOutput+10)
+	decodeLine(t, s, &p, `{"type":"user","parent_tool_use_id":"toolu_p","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"`+big+`"}]}}`)
+	decodeLine(t, s, &p, `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_2","is_error":true,"content":[{"type":"text","text":"boom"}]}]}}`)
+	used, big1, small := <-s.events, <-s.events, <-s.events
+	if used.ID != "toolu_1" || used.Detail != "ls -la" || used.Parent != "toolu_p" {
+		t.Fatalf("used = %+v", used)
+	}
+	if big1.Type != "tool.result" || big1.ID != "toolu_1" || len(big1.Output) != maxToolOutput || !big1.Truncated || big1.Parent != "toolu_p" {
+		t.Fatalf("big = %d %v", len(big1.Output), big1.Truncated)
+	}
+	if small.Output != "boom" || small.Truncated || !small.Failed {
+		t.Fatalf("small = %+v", small)
 	}
 }

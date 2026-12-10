@@ -124,6 +124,23 @@ type Event struct {
 	// CostUSD is the session's running cost as the agent reports it. With a
 	// subscription it is an estimate, not a charge.
 	CostUSD *float64 `json:"costUsd,omitempty"`
+	// ID names a text block (assistant.delta and assistant.completed of the same
+	// block share it; the completed one replaces the delta) or a tool call
+	// (tool.used and tool.result share it). A delta carries the text of the block
+	// so far, so a newer delta replaces an older one.
+	ID string `json:"id,omitempty"`
+	// Detail is what a tool call acts on besides a file: a command, a search
+	// pattern, an address or a query. Cut to a short length.
+	Detail string `json:"detail,omitempty"`
+	// Output is a tool's result, cut to a bounded size; Truncated says it was cut
+	// and Failed that the tool reported an error. It may contain anything the tool
+	// printed, so it lives only in the chat's in-memory buffer.
+	Output    string `json:"output,omitempty"`
+	Truncated bool   `json:"truncated,omitempty"`
+	Failed    bool   `json:"failed,omitempty"`
+	// Parent is the id of the tool call (a subagent) that produced this event,
+	// when the agent reports it.
+	Parent string `json:"parent,omitempty"`
 }
 
 // Job is one background command or subagent. Kind is "command", "agent" or "other".

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"slices"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -26,22 +27,25 @@ const (
 var diagnostics = diag.Default()
 
 type chat struct {
-	mu            sync.Mutex
-	id            string
-	project       string
-	agent         string
-	agentName     string
-	directory     string
-	branch        string
-	workItem      WorkItem
-	isolated      bool
-	running       bool
-	busy          bool
-	session       drivers.Session
-	cancel        context.CancelFunc
-	events        []chatEvent
-	eventText     int
-	sequence      uint64
+	mu        sync.Mutex
+	id        string
+	project   string
+	agent     string
+	agentName string
+	directory string
+	branch    string
+	workItem  WorkItem
+	isolated  bool
+	running   bool
+	busy      bool
+	session   drivers.Session
+	cancel    context.CancelFunc
+	events    []chatEvent
+	eventText int
+	sequence  uint64
+	// evicted is the highest sequence the buffer pushed out for lack of room. A
+	// reader behind it lost events; sequences merged away on purpose do not count.
+	evicted       uint64
 	pending       *pendingChatApproval
 	queue         []*drivers.Approval
 	capabilities  drivers.Capabilities
@@ -74,7 +78,8 @@ type chatEvent struct {
 }
 
 func chatTextSize(event drivers.Event) int {
-	size := len(event.Type) + len(event.Text) + len(event.RequestID) + len(event.Decision) + len(event.Reason)
+	size := len(event.Type) + len(event.Text) + len(event.RequestID) + len(event.Decision) + len(event.Reason) +
+		len(event.ID) + len(event.Detail) + len(event.Output) + len(event.Parent)
 	if event.Usage != nil {
 		size += len(event.Usage.Model)
 	}
@@ -486,21 +491,43 @@ func (c *chat) appendEvent(event drivers.Event) {
 		c.turns++
 	}
 	c.sequence++
+	c.coalesce(event)
 	size := chatTextSize(event)
 	if size > maxChatText {
 		// Keep a contiguous suffix so cursors can report the gap accurately.
 		c.events = nil
 		c.eventText = 0
+		c.evicted = c.sequence
 		return
 	}
 	remove := 0
 	for len(c.events)-remove >= maxChatEvents || c.eventText+size > maxChatText {
 		c.eventText -= chatTextSize(c.events[remove].Event)
+		c.evicted = c.events[remove].Sequence
 		remove++
 	}
 	c.events = slices.Delete(c.events, 0, remove)
 	c.events = append(c.events, chatEvent{c.sequence, event})
 	c.eventText += size
+}
+
+// coalesce keeps streaming from filling the buffer. A delta carries the whole
+// text of its block so far, so it replaces the previous delta of that block; the
+// completed text of a block replaces its deltas. The replaced event leaves a gap
+// in the sequence, and the new one is read again by anyone who saw the old one.
+// Callers hold c.mu.
+func (c *chat) coalesce(event drivers.Event) {
+	if event.ID == "" || (event.Type != "assistant.delta" && event.Type != "assistant.completed") {
+		return
+	}
+	for i := len(c.events) - 1; i >= 0 && i >= len(c.events)-64; i-- {
+		old := c.events[i].Event
+		if old.Type != "assistant.delta" || old.ID != event.ID {
+			continue
+		}
+		c.eventText -= chatTextSize(old)
+		c.events = slices.Delete(c.events, i, i+1)
+	}
 }
 
 func (m *Manager) getChat(project, id string) (*chat, error) {
@@ -519,9 +546,8 @@ func (c *chat) output(after uint64) (chatOutput, error) {
 	if after > c.sequence {
 		return chatOutput{}, ErrInvalid
 	}
-	first := c.sequence - uint64(len(c.events))
-	dropped := after < first
-	offset := max(after, first) - first
+	dropped := after < c.evicted
+	offset := uint64(sort.Search(len(c.events), func(i int) bool { return c.events[i].Sequence > after }))
 	end := min(offset+16, uint64(len(c.events)))
 	var details *drivers.SessionDetails
 	if described, ok := c.session.(drivers.DescribedSession); ok {

@@ -22,7 +22,21 @@ export interface SesionChat {
   isolated?: boolean;
   workItem?: UnidadTrabajo;
 }
-export interface EventoChat extends DecisionCambio {sequence: number; type: string; text?: string}
+export interface EventoChat extends DecisionCambio {
+  sequence: number;
+  type: string;
+  text?: string;
+  /** Une un bloque de texto (delta y completo) o una herramienta (llamada y resultado). */
+  id?: string;
+  /** Comando, patrón, dirección o consulta de la herramienta. */
+  detail?: string;
+  /** Salida de la herramienta, acotada por el servidor. */
+  output?: string;
+  truncated?: boolean;
+  failed?: boolean;
+  /** Llamada de herramienta (subagente) que originó este evento. */
+  parent?: string;
+}
 export interface DetallesChat {provider?: string; model?: string; effort?: string; protocol?: string}
 export interface ModeloCodex {
   id: string;

@@ -11,6 +11,7 @@ import { conAdjuntos, leerAdjunto, type Adjunto, type MotivoRechazo } from "./ad
 import { Miniatura } from "./Miniatura";
 import { SelectorPermisos } from "./SelectorPermisos";
 import { Aviso, Boton, Campo, EstadoCarga, Icono, Pestanas } from "../ui";
+import { aplicarEventos, aplicarSalidas } from "./eventosChat";
 import { chatAPI, type DecisionChat, type ComandoChat, type NivelPermiso, type SolicitudPendiente, type DetallesChat, type EventoChat, type PerfilChat, type ReglasChat, type SesionChat, type TareaChat, type TrabajoChat } from "./chatApi";
 import { useModo } from "../shell/modo";
 import type { ClaveTexto } from "../i18n/es";
@@ -68,6 +69,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const completa = useRef(false);
   const [message, setMessage] = useState(initialMessage ?? "");
   const [events, setEvents] = useState<EventoChat[]>([]);
+  const [salidas, setSalidas] = useState<Record<string, EventoChat>>({});
   const [approval, setApproval] = useState<SolicitudPendiente>();
   const [resultado, setResultado] = useState<DecisionCambio>();
   // Lo último que se pidió: a una pregunta se le confirma «respuesta enviada», no «aprobación».
@@ -138,9 +140,11 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
           if (event.type === "approval.decision") setResultado(event);
           if (event.type === "approval.requested") setResultado(undefined);
         }
-        const messages = next.events.filter(event => event.type === "user.message" || event.type === "assistant.completed" || event.type === "tool.used");
         // Mirror the manager's bounded replay window instead of accumulating a second unbounded transcript.
-        if (messages.length) setEvents(previous => [...previous, ...messages].slice(-1024));
+        if (next.events.length) {
+          setEvents(previous => aplicarEventos(previous, next.events));
+          setSalidas(previous => aplicarSalidas(previous, next.events));
+        }
         if (next.busy !== undefined) { setBusy(next.busy); if (!next.busy) setInterrumpiendo(false); }
         activo.current = next.busy ?? activo.current;
         if (next.commands) setComandos(next.commands);
@@ -299,16 +303,32 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
         <div className={styles.columna}>
           {loaded && events.length === 0 && <p className={styles.empty}>{t("chat.vacio")}</p>}
           {events.map((event, indice) => {
+            if (event.type === "thinking") {
+              return <details key={event.sequence} className={`${styles.pensamiento} ${event.parent ? styles.subagente : ""}`}>
+                <summary>{t("chat.pensamiento")}</summary>
+                <p className={styles.literal}>{event.text}</p>
+              </details>;
+            }
             if (event.type === "tool.used") {
               const accion = t(`chat.herramienta.${["Read", "Edit", "Write", "Glob", "Bash", "Task", "TaskCreate", "TaskUpdate", "AskUserQuestion", "Monitor", "TaskStop", "Skill", "WebSearch", "Compact"].includes(event.text ?? "") ? event.text : "otra"}` as ClaveTexto);
-              return <p key={event.sequence} className={styles.herramienta}>
+              const linea = <>
                 <Icono nombre="herramienta" clase={styles.herramientaIcono} />
                 {modo === "detallado" ? [event.text, event.reason].filter(Boolean).join(" · ") : `${accion} ${nombreArchivo(event.reason)}`}
-              </p>;
+              </>;
+              const salida = event.id ? salidas[event.id] : undefined;
+              const clase = `${styles.herramienta} ${event.parent ? styles.subagente : ""}`;
+              if (!event.detail && !salida?.output) return <p key={event.sequence} className={clase}>{linea}</p>;
+              return <details key={event.sequence} className={`${clase} ${styles.herramientaDetalle}`}>
+                <summary>{linea}</summary>
+                {event.detail && <pre className={styles.salida} aria-label={t("chat.herramientaComando")}>{event.detail}</pre>}
+                {salida?.output && <pre className={`${styles.salida} ${salida.failed ? styles.salidaError : ""}`} aria-label={t("chat.herramientaSalida")}>
+                  {salida.output}{salida.truncated ? `\n${t("chat.herramientaRecortada")}` : ""}
+                </pre>}
+              </details>;
             }
             const user = event.type === "user.message";
             const seguido = indice > 0 && events[indice - 1].type === event.type;
-            return <div key={event.sequence} className={`${styles.message} ${user ? styles.user : ""} ${seguido ? styles.seguido : ""}`}>
+            return <div key={event.id ?? event.sequence} className={`${styles.message} ${event.parent ? styles.subagente : ""} ${user ? styles.user : ""} ${seguido ? styles.seguido : ""}`}>
               {!seguido && <strong className={`${styles.author} ${styles.soloLectores}`}>{user ? t("chat.usuario") : agentName}</strong>}
               <TarjetaSegura aviso={t("chat.pasoNoMostrado")}>
                 {user ? <p className={styles.literal}>{event.text}</p>
@@ -316,7 +336,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
               </TarjetaSegura>
             </div>;
           })}
-          {busy && !revisarPermiso && events.at(-1)?.type !== "assistant.completed" && <div className={`${styles.message} ${styles.escribiendo}`} role="status" aria-label={t("chat.escribiendo")}>
+          {busy && !revisarPermiso && events.at(-1)?.type !== "assistant.completed" && events.at(-1)?.type !== "assistant.delta" && <div className={`${styles.message} ${styles.escribiendo}`} role="status" aria-label={t("chat.escribiendo")}>
             <span /><span /><span />
           </div>}
           {pedidos}

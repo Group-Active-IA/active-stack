@@ -66,7 +66,7 @@ func editSettings(personalDeny []string) string {
 func arguments(edit bool, model string, personalDeny []string, read bool) []string {
 	args := []string{
 		"--print", "--verbose", "--input-format", "stream-json", "--output-format", "stream-json",
-		"--no-session-persistence", "--setting-sources", "user,project",
+		"--no-session-persistence", "--setting-sources", "user,project", "--include-partial-messages",
 	}
 	if edit {
 		tools := "Edit,Write"
@@ -362,6 +362,20 @@ func (s *conversation) emit(event drivers.Event) bool {
 	}
 }
 
+// emitDelta sends a streaming snapshot without ever ending the session: when the
+// channel is more than half full the snapshot is dropped, because the next one
+// (or the completed text) replaces it. Control events keep the room.
+func (s *conversation) emitDelta(event drivers.Event) bool {
+	if len(s.events) > cap(s.events)/2 {
+		return true
+	}
+	select {
+	case s.events <- event:
+	default:
+	}
+	return true
+}
+
 func (s *conversation) enqueue(value any) error {
 	select {
 	case <-s.ctx.Done():
@@ -392,6 +406,7 @@ func (s *conversation) run(cmd *exec.Cmd) {
 			a.reply <- state.handle(s, a)
 		case <-ticker.C:
 			state.expire(s)
+			state.flushDeltas(s)
 		case event, ok := <-s.output:
 			running = ok && state.decode(s, event)
 			if !running && s.ctx.Err() == nil {

@@ -47,10 +47,15 @@ type wireEvent struct {
 		} `json:"response"`
 	} `json:"response"`
 	Message struct {
+		ID      string       `json:"id"`
 		Content contentParts `json:"content"`
 	} `json:"message"`
-	CostUSD *float64 `json:"total_cost_usd"`
-	Usage   *struct {
+	// ParentToolUseID is set when a subagent produced the message.
+	ParentToolUseID string `json:"parent_tool_use_id"`
+	// StreamEvent is the raw API event of a "stream_event" line.
+	StreamEvent json.RawMessage `json:"event"`
+	CostUSD     *float64        `json:"total_cost_usd"`
+	Usage       *struct {
 		Input      *int64 `json:"input_tokens"`
 		Output     *int64 `json:"output_tokens"`
 		CacheRead  *int64 `json:"cache_read_input_tokens"`
@@ -59,10 +64,86 @@ type wireEvent struct {
 }
 
 type contentPart struct {
-	Type  string          `json:"type"`
-	Text  string          `json:"text"`
-	Name  string          `json:"name"`
-	Input json.RawMessage `json:"input"`
+	Type     string          `json:"type"`
+	Text     string          `json:"text"`
+	Thinking string          `json:"thinking"`
+	Name     string          `json:"name"`
+	ID       string          `json:"id"`
+	Input    json.RawMessage `json:"input"`
+	// ToolUseID, Content and IsError describe a tool_result part.
+	ToolUseID string          `json:"tool_use_id"`
+	Content   json.RawMessage `json:"content"`
+	IsError   bool            `json:"is_error"`
+}
+
+const (
+	maxToolDetail   = 2 << 10
+	maxToolOutput   = 8 << 10
+	maxThinking     = 8 << 10
+	maxDeltaText    = 64 << 10
+	deltaFlushEvery = 50 * time.Millisecond
+)
+
+// cut keeps at most max bytes of text, on a character boundary, and says whether it cut.
+func cut(text string, max int) (string, bool) {
+	if len(text) <= max {
+		return strings.ToValidUTF8(text, ""), false
+	}
+	return strings.ToValidUTF8(text[:max], ""), true
+}
+
+// toolDetail returns what a call acts on besides a file: a command, a search
+// pattern, an address or a query, cut to a short length.
+func toolDetail(input json.RawMessage) string {
+	var fields struct {
+		Command string `json:"command"`
+		Pattern string `json:"pattern"`
+		URL     string `json:"url"`
+		Query   string `json:"query"`
+	}
+	if json.Unmarshal(input, &fields) != nil {
+		return ""
+	}
+	for _, value := range []string{fields.Command, fields.Pattern, fields.URL, fields.Query} {
+		if value != "" {
+			text, cutShort := cut(value, maxToolDetail)
+			if cutShort {
+				text += "…"
+			}
+			return text
+		}
+	}
+	return ""
+}
+
+// resultText reads a tool_result content: a plain string or a list of text parts.
+func resultText(raw json.RawMessage) string {
+	var text string
+	if json.Unmarshal(raw, &text) == nil {
+		return text
+	}
+	var parts []struct {
+		Type string `json:"type"`
+		Text string `json:"text"`
+	}
+	if json.Unmarshal(raw, &parts) != nil {
+		return ""
+	}
+	var out strings.Builder
+	for _, part := range parts {
+		if part.Type == "text" && out.Len() < maxToolOutput*2 {
+			out.WriteString(part.Text)
+		}
+	}
+	return out.String()
+}
+
+// shortID keeps a tool call id only when it is a plausible, short one.
+func shortID(id string) string {
+	if len(id) > 128 {
+		return ""
+	}
+	return id
 }
 
 // toolTarget returns the file a tool call refers to, cut to a short length.
@@ -108,6 +189,85 @@ type protocolState struct {
 	interrupts  int
 	// tasks is the agent's task list, built from TaskCreate and TaskUpdate results.
 	tasks []drivers.Todo
+	// Streaming: the message being streamed, the text of each text block so far
+	// (by stream index) and the ordinal of that block among the message's text
+	// blocks, which the completed text uses too. flushed is when a snapshot last left.
+	streamMsg    string
+	streamText   map[int]string
+	streamOrd    map[int]int
+	dirty        map[int]bool
+	flushed      time.Time
+	completedMsg string
+	completedN   int
+}
+
+func blockID(message string, ordinal int) string {
+	if message == "" {
+		message = "stream"
+	}
+	return message + "#" + strconv.Itoa(ordinal)
+}
+
+// stream reads the partial-message events: only text deltas are used, as
+// snapshots of the block so far. Anything else is ignored, never rejected.
+func (p *protocolState) stream(s *conversation, e wireEvent) bool {
+	if !p.turn || e.ParentToolUseID != "" {
+		return true
+	}
+	var payload struct {
+		Type    string `json:"type"`
+		Index   int    `json:"index"`
+		Message struct {
+			ID string `json:"id"`
+		} `json:"message"`
+		Delta struct {
+			Type string `json:"type"`
+			Text string `json:"text"`
+		} `json:"delta"`
+	}
+	if json.Unmarshal(e.StreamEvent, &payload) != nil {
+		return true
+	}
+	switch payload.Type {
+	case "message_start":
+		if !p.flushDeltas(s) {
+			return false
+		}
+		p.streamMsg = payload.Message.ID
+		p.streamText, p.streamOrd, p.dirty = map[int]string{}, map[int]int{}, map[int]bool{}
+	case "content_block_delta":
+		if payload.Delta.Type != "text_delta" || payload.Delta.Text == "" || payload.Index < 0 || payload.Index > 64 {
+			return true
+		}
+		if p.streamText == nil {
+			p.streamText, p.streamOrd, p.dirty = map[int]string{}, map[int]int{}, map[int]bool{}
+		}
+		if _, known := p.streamOrd[payload.Index]; !known {
+			p.streamOrd[payload.Index] = len(p.streamOrd)
+		}
+		if len(p.streamText[payload.Index]) < maxDeltaText {
+			p.streamText[payload.Index] += payload.Delta.Text
+		}
+		p.dirty[payload.Index] = true
+		if time.Since(p.flushed) >= deltaFlushEvery {
+			return p.flushDeltas(s)
+		}
+	}
+	return true
+}
+
+// flushDeltas sends the snapshot of every text block that changed since the last
+// one. Snapshots may be dropped under pressure; the completed text replaces them.
+func (p *protocolState) flushDeltas(s *conversation) bool {
+	for index := range p.dirty {
+		delete(p.dirty, index)
+		text, _ := cut(p.streamText[index], maxDeltaText)
+		if !s.emitDelta(drivers.Event{Type: "assistant.delta", ID: blockID(p.streamMsg, p.streamOrd[index]), Text: text}) {
+			return false
+		}
+	}
+	p.flushed = time.Now()
+	return true
 }
 
 type approval struct {
@@ -334,7 +494,12 @@ func (p *protocolState) handle(s *conversation, a action) error {
 }
 
 func (p *protocolState) decode(s *conversation, e wireEvent) bool {
+	if e.Type != "stream_event" && !p.flushDeltas(s) {
+		return false
+	}
 	switch e.Type {
+	case "stream_event":
+		return p.stream(s, e)
 	case "system":
 		if e.Subtype == "init" {
 			return s.emit(drivers.Event{Type: "session.commands", Catalog: s.learnCatalog(e)})
@@ -343,6 +508,16 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 			return s.emit(drivers.Event{Type: "background.updated", Jobs: parseJobs(e)})
 		}
 	case "user":
+		for _, part := range e.Message.Content {
+			if part.Type != "tool_result" || part.ToolUseID == "" || len(part.ToolUseID) > 128 {
+				continue
+			}
+			output, truncated := cut(resultText(part.Content), maxToolOutput)
+			if !s.emit(drivers.Event{Type: "tool.result", ID: part.ToolUseID, Output: output, Truncated: truncated,
+				Failed: part.IsError, Parent: shortID(e.ParentToolUseID)}) {
+				return false
+			}
+		}
 		if p.applyTaskResult(e.ToolUseResult) {
 			return s.emit(drivers.Event{Type: "todo.updated", Todos: slices.Clone(p.tasks)})
 		}
@@ -356,7 +531,8 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 		for _, part := range e.Message.Content {
 			switch part.Type {
 			case "tool_use":
-				if !s.emit(drivers.Event{Type: "tool.used", Text: part.Name, Reason: toolTarget(part.Input)}) {
+				if !s.emit(drivers.Event{Type: "tool.used", Text: part.Name, Reason: toolTarget(part.Input),
+					ID: shortID(part.ID), Detail: toolDetail(part.Input), Parent: shortID(e.ParentToolUseID)}) {
 					return false
 				}
 				if part.Name == "TodoWrite" {
@@ -365,7 +541,8 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 					}
 				}
 			case "thinking", "redacted_thinking":
-				if !s.emit(drivers.Event{Type: "thinking"}) {
+				thought, _ := cut(part.Thinking, maxThinking)
+				if !s.emit(drivers.Event{Type: "thinking", Text: thought, Parent: shortID(e.ParentToolUseID)}) {
 					return false
 				}
 			}
@@ -374,7 +551,15 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 				if len(text) > maxReply {
 					text = strings.ToValidUTF8(text[:maxReply], "") + "…"
 				}
-				if !s.emit(drivers.Event{Type: "assistant.completed", Text: text}) {
+				if e.Message.ID != p.completedMsg {
+					p.completedMsg, p.completedN = e.Message.ID, 0
+				}
+				id := ""
+				if e.ParentToolUseID == "" {
+					id = blockID(e.Message.ID, p.completedN)
+					p.completedN++
+				}
+				if !s.emit(drivers.Event{Type: "assistant.completed", Text: text, ID: id, Parent: shortID(e.ParentToolUseID)}) {
 					return false
 				}
 			}
