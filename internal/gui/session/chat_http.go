@@ -139,6 +139,8 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeReply(w, c.review(r.Context()), nil)
+	case "/api/v1/chat/files":
+		m.serveFiles(w, r)
 	case "/api/v1/chat/changes":
 		q := r.URL.Query()
 		c, err := m.getChat(q.Get("projectId"), q.Get("id"))
