@@ -55,3 +55,13 @@ El ejecutor interno toma una ocurrencia reservada y separa la apertura de sesió
 - Ante una pregunta o una aprobación, el ejecutor interrumpe y cierra la sesión. El transporte de validación no ofrece un método para responder ni para conceder permisos.
 - Un cierre ambiguo conserva la ocurrencia como incierta. La recuperación solo procede cuando la autoridad confirma que el dueño anterior se detuvo. El reinicio no vuelve a ejecutar esa clave.
 - La validación usa un transporte y una autoridad de prueba, con reloj controlado. Las comprobaciones de la sesión nativa aislada son evidencia separada. Para habilitar corridas, todavía hace falta conectar y verificar un transporte de producción que aplique el perfil autorizado.
+
+## Transporte aislado de GUI-42
+
+Se agrega un transporte de una sola ocurrencia para el ejecutor interno. Resuelve el checkout por el identificador del proyecto registrado. El driver crea un perfil descartable propio y verifica el confinamiento para ese checkout. Antes de entregar la consigna al driver, el adaptador verifica otra vez que el proyecto registrado sigue apuntando al mismo directorio y el ejecutor revalida la autorización de esa revisión.
+
+El perfil excluye la configuración del chat interactivo y de la cuenta local. Una apertura rechazada sin proceso activo deja la tarea para revisión. Si queda un proceso cuyo cierre no se puede comprobar, se conserva la ocurrencia incierta. Una solicitud de aprobación o una pregunta se traduce en una interrupción del turno y una pausa para revisión.
+
+El transporte admite macOS y rechaza otras plataformas hasta contar con una prueba nativa equivalente. También rechaza proyectos o equipos con capas de configuración que no puede excluir con garantías. El perfil permite operaciones dentro del checkout seleccionado y bloquea la red de herramientas. La prueba de red de herramientas es independiente de la conexión que usa App Server para llegar al proveedor.
+
+El panel mantiene el calendario y el historial, con `unattendedEnabled: false`. La incorporación de un perfil autenticado dedicado y la autorización para arrancar automáticamente siguen siendo requisitos de una activación posterior.

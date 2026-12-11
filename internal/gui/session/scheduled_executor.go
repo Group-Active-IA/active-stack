@@ -12,6 +12,8 @@ const (
 	scheduledInterruptLimit = 2 * time.Second
 )
 
+var errScheduledTurnNotOpened = errors.New("scheduled turn session was not opened")
+
 type scheduledTurnEvent uint8
 
 const (
@@ -140,6 +142,9 @@ func (e scheduledExecutor) execute(ctx context.Context, projectID, taskID string
 	}
 	connection, err := e.transport.open(turnCtx, scope)
 	if connection == nil {
+		if errors.Is(err, errScheduledTurnNotOpened) {
+			return e.finish(scope, scheduledStopStatus(err), err)
+		}
 		// The outcome of a transport call without a handle cannot be confirmed.
 		return e.finish(scope, occurrenceUncertain, errors.Join(err, ErrUnavailable))
 	}
@@ -161,7 +166,7 @@ func (e scheduledExecutor) execute(ctx context.Context, projectID, taskID string
 		}
 		return task.Prompt, nil
 	})
-	if !called {
+	if !called && startErr == nil {
 		guardErr = ErrUnavailable
 	}
 	if guardErr != nil {
@@ -202,6 +207,9 @@ func (e scheduledExecutor) await(parent, turnCtx context.Context, scope schedule
 			}
 		case event, observed := <-events:
 			if !observed {
+				if err := turnCtx.Err(); err != nil {
+					return e.stop(parent, scope, session, scheduledStopStatus(err), true, err)
+				}
 				return e.stop(parent, scope, session, occurrenceUncertain, true, ErrUnavailable)
 			}
 			if err := guard(); err != nil {
