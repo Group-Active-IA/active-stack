@@ -122,3 +122,56 @@ func TestHandoffRejectsHiddenTargetChangesAndDoesNotRunFilters(t *testing.T) {
 		}
 	}
 }
+
+func TestHandoffOmissionAndRecoveryAreOutsideNormalStaging(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git unavailable")
+	}
+	dir := t.TempDir()
+	git := func(args ...string) string {
+		t.Helper()
+		out, err := workspaceGit(t.Context(), dir, args...)
+		if err != nil {
+			t.Fatalf("git %s: %v", args[0], err)
+		}
+		return out
+	}
+	git("init")
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	if err := root.WriteFile("tracked.txt", []byte("before"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "tracked.txt")
+	git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "fixture")
+	if _, reason := readHandoffFile(t.Context(), root, root, dir, ChatChange{Path: "docs/example.txt", Status: "untracked"}); reason != "nested" {
+		t.Fatalf("nested omission reason: %s", reason)
+	}
+	info, err := root.Stat("tracked.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	finish, previous, err := applyHandoffFiles(root, []handoffFile{{
+		path: "tracked.txt", before: []byte("before"), after: []byte("after"), exists: true, mode: info.Mode().Perm(),
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := finish(true); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(previous, "tracked.txt"))
+	if err != nil || string(data) != "before" {
+		t.Fatalf("recovery contents: %q, %v", data, err)
+	}
+	if status := git("status", "--porcelain", "--untracked-files=all"); strings.Contains(status, ".active-stack-handoff-") {
+		t.Fatalf("recovery files exposed by Git: %s", status)
+	}
+	git("add", "-A")
+	if files := strings.TrimSpace(git("diff", "--cached", "--name-only")); files != "tracked.txt" {
+		t.Fatalf("unexpected staged files: %s", files)
+	}
+}

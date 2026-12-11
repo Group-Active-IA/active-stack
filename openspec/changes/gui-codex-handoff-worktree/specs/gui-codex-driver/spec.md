@@ -18,3 +18,13 @@ La GUI MUST limitar el destino del handoff al checkout registrado o a un worktre
 
 - **WHEN** el destino no figura entre las carpetas autorizadas del proyecto
 - **THEN** el sistema rechaza la solicitud antes de copiar archivos o reabrir el hilo
+
+#### Scenario: Cambios excluidos del traslado
+
+- **WHEN** el origen contiene archivos fuera del alcance aprobado de copia
+- **THEN** la vista previa muestra las rutas excluidas y explica el motivo sin convertirlas en archivos seleccionables
+
+#### Scenario: Copias de recuperación conservadas
+
+- **WHEN** el sistema retiene una copia de recuperación en el destino
+- **THEN** las operaciones habituales de Git omiten ese directorio y el resultado informa la ruta para recuperarlo

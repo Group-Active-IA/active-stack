@@ -29,11 +29,17 @@ const (
 var errHandoffChanged = errors.New("handoff no longer matches its preview")
 
 type handoffPreview struct {
-	Source  string       `json:"source"`
-	Targets []string     `json:"targets"`
-	Files   []ChatChange `json:"files"`
-	Token   string       `json:"token,omitempty"`
-	Blocked bool         `json:"blocked,omitempty"`
+	Source  string            `json:"source"`
+	Targets []string          `json:"targets"`
+	Files   []ChatChange      `json:"files"`
+	Omitted []handoffOmission `json:"omitted,omitempty"`
+	Token   string            `json:"token,omitempty"`
+	Blocked bool              `json:"blocked,omitempty"`
+}
+
+type handoffOmission struct {
+	Path   string `json:"path"`
+	Reason string `json:"reason"`
 }
 
 type handoffRequest struct {
@@ -214,11 +220,9 @@ func (m *Manager) handoffPlan(ctx context.Context, req *handoffRequest, pinned *
 	_ = encoder.Encode([]string{req.Project, req.ID, out.Source, req.Target, sourceHead, sourceStatus})
 	candidates := make([]handoffFile, 0, len(parsed.Changes))
 	for _, change := range parsed.Changes {
-		if change.Status != "modified" && change.Status != "added" && change.Status != "untracked" {
-			continue
-		}
-		file, ok := readHandoffFile(source, target, change.Path)
-		if !ok || (file.exists && (change.Status != "modified" || !handoffBaseline(ctx, req.Target, file))) {
+		file, reason := readHandoffFile(ctx, source, target, req.Target, change)
+		if reason != "" {
+			out.Omitted = append(out.Omitted, handoffOmission{Path: change.Path, Reason: reason})
 			continue
 		}
 		out.Files = append(out.Files, change)
@@ -332,24 +336,28 @@ func handoffBytes(root *os.Root, name string) ([]byte, os.FileMode, error) {
 	return data, info.Mode().Perm(), err
 }
 
-func readHandoffFile(source, target *os.Root, name string) (handoffFile, bool) {
-	if !handoffSafePath(name) {
-		return handoffFile{}, false
+func readHandoffFile(ctx context.Context, source, target *os.Root, targetDir string, change ChatChange) (handoffFile, string) {
+	switch {
+	case strings.Contains(change.Path, "/"):
+		return handoffFile{}, "nested"
+	case change.Status != "modified" && change.Status != "added" && change.Status != "untracked":
+		return handoffFile{}, "change"
+	case !handoffSafePath(change.Path):
+		return handoffFile{}, "protected"
 	}
-	after, mode, err := handoffBytes(source, name)
+	after, mode, err := handoffBytes(source, change.Path)
 	if err != nil {
-		return handoffFile{}, false
+		return handoffFile{}, "source"
 	}
-	before, oldMode, err := handoffBytes(target, name)
+	before, oldMode, err := handoffBytes(target, change.Path)
 	if err != nil && !os.IsNotExist(err) {
-		return handoffFile{}, false
+		return handoffFile{}, "destination"
 	}
-	exists := err == nil
-	// Never overwrite an ignored destination collision with an added file.
-	if exists && mode != oldMode {
-		return handoffFile{}, false
+	file := handoffFile{path: change.Path, before: before, after: after, mode: mode, exists: err == nil}
+	if file.exists && (mode != oldMode || change.Status != "modified" || !handoffBaseline(ctx, targetDir, file)) {
+		return handoffFile{}, "destination"
 	}
-	return handoffFile{path: name, before: before, after: after, mode: mode, exists: exists}, true
+	return file, ""
 }
 
 // The backup directory remains if recovery cannot safely restore the previous
@@ -361,6 +369,20 @@ func applyHandoffFiles(target *os.Root, files []handoffFile) (func(bool) error, 
 	}
 	dir := ".active-stack-handoff-" + hex.EncodeToString(random[:])
 	if err := target.Mkdir(dir, 0700); err != nil {
+		return nil, "", err
+	}
+	// A private ignore file keeps every recovery file, including itself, out
+	// of ordinary Git staging without changing the repository configuration.
+	ignorePath := filepath.Join(dir, ".gitignore")
+	ignore, err := target.OpenFile(ignorePath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		_ = target.Remove(dir)
+		return nil, "", err
+	}
+	_, writeErr := io.WriteString(ignore, "*\n")
+	if err := errors.Join(writeErr, ignore.Close()); err != nil {
+		_ = target.Remove(ignorePath)
+		_ = target.Remove(dir)
 		return nil, "", err
 	}
 	applied := make([]handoffFile, 0, len(files))

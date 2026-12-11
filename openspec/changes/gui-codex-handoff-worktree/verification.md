@@ -13,3 +13,7 @@ El protocolo permitió cambiar la carpeta efectiva. La prueba de producto compru
 ## Verificación sobre main-UI
 
 En `8904bc2`, Chrome y App Server con un proveedor local verificaron la copia de archivos seguidos y no seguidos, origen intacto, ida y vuelta con el mismo ID de hilo y contexto, y rechazo del destino con cambios. Se verificaron Go con detector de carreras, las 404 pruebas web, TypeScript, build y OpenSpec estricto.
+
+## Segunda revisión
+
+La vista previa lista los archivos de subcarpetas con su motivo y conserva la selección de archivos válidos. En un repositorio descartable se comprobó que `git status` y `git add -A` omiten las copias de recuperación, que siguen disponibles en disco. Pasaron Go con detector de carreras, TypeScript, 407 pruebas web y OpenSpec estricto.

@@ -75,6 +75,7 @@ export interface VistaTraslado {
   source: string;
   targets: string[];
   files: CambiosChatDatos["changes"];
+  omitted?: {path: string; reason: "nested" | "change" | "protected" | "source" | "destination"}[];
   token?: string;
   blocked?: boolean;
 }

@@ -12,7 +12,8 @@ it("solo confirma la selección después de ver el destino validado", async () =
     }
     const target = new URL(route, "http://fixture").searchParams.get("target");
     return Response.json({source:"/source", targets:["/destination"], token:target ? "fixture" : undefined,
-      files:target ? [{path:"tracked.txt",status:"modified"},{path:"new.txt",status:"untracked"}] : []});
+      files:target ? [{path:"tracked.txt",status:"modified"},{path:"new.txt",status:"untracked"}] : [],
+      omitted:target ? [{path:"nested/file.txt",reason:"nested"}] : []});
   });
   vi.stubGlobal("fetch", enviar);
   const trasladada=vi.fn();
@@ -24,6 +25,9 @@ it("solo confirma la selección después de ver el destino validado", async () =
   fireEvent(panel,new Event("toggle"));
   const elegir=await within(panel).findByRole("combobox",{name:"Carpeta de destino"});
   fireEvent.change(elegir,{target:{value:"/destination"}});
+  expect(await within(panel).findByText("nested/file.txt")).toBeDefined();
+  expect(within(panel).getByText(/Solo se copian archivos de la raíz/)).toBeDefined();
+  expect(within(panel).queryByRole("checkbox",{name:"nested/file.txt"})).toBeNull();
   fireEvent.click(await within(panel).findByRole("checkbox",{name:"tracked.txt"}));
   fireEvent.click(within(panel).getByRole("button",{name:"Copiar selección y trasladar"}));
   const setup=enviar.mock.calls.find(([,opts])=>opts?.method==="POST")?.[1];

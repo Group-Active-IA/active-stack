@@ -60,7 +60,7 @@ export function TrasladoChat({projectId, id, ocupado, alTrasladar}: {
       {vista.targets.length ? <Campo como="select" etiqueta={t("traslado.destino")}
         value={destino} disabled={ocupado || trasladando} onChange={event => {
           setDestino(event.target.value);
-          setVista({...vista, token:undefined, blocked:false, files:[]});
+          setVista({...vista, token:undefined, blocked:false, files:[], omitted:[]});
           setError(false);
         }}>
           <option value="">{t("traslado.elegir")}</option>
@@ -68,6 +68,12 @@ export function TrasladoChat({projectId, id, ocupado, alTrasladar}: {
         </Campo> : <p>{t("traslado.sinDestinos")}</p>}
       {destino && <p className={styles.rutaSesion}>{destino}</p>}
       {vista.blocked && <p role="alert">{t("traslado.conflicto")}</p>}
+      {vista.omitted?.length ? <div>
+        <p>{t("traslado.omitidos")}</p>
+        <ul>
+          {vista.omitted.map(({path, reason}) => <li key={path}><code>{path}</code> · {t(`traslado.omitido.${reason}`)}</li>)}
+        </ul>
+      </div> : null}
       {vista.token && <fieldset disabled={ocupado || trasladando}>
         <legend>{t("traslado.archivos")}</legend>
         {vista.files.length === 0 && <p>{t("traslado.sinArchivos")}</p>}
