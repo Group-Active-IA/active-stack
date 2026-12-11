@@ -109,6 +109,21 @@ export interface TrabajoChat {
 
 export interface TareaChat { text: string; status: "pending" | "in_progress" | "completed"; }
 
+export interface ObjetivoCodexEstado {
+  availability: "ephemeral" | "checking" | "available" | "unsupported" | "error";
+  revision: number;
+  goal: {
+    objective: string;
+    status: "active" | "paused" | "blocked" | "usageLimited" | "budgetLimited" | "complete";
+    tokenBudget: number | null;
+    tokensUsed: number;
+    timeUsedSeconds: number;
+  } | null;
+}
+
+export type CambioObjetivoCodex = {action: "save"; objective: string; tokenBudget: number | null} |
+  {action: "pause" | "resume" | "clear"};
+
 export type ModoColaboracionCodex = "plan" | "default" | "reject";
 export interface PlanCodexEstado {
   available: boolean;
@@ -122,6 +137,7 @@ export interface PlanCodexEstado {
 }
 
 interface Frame {
+  goal?: ObjetivoCodexEstado;
   planning?: PlanCodexEstado;
   id: string;
   events: EventoChat[];
@@ -174,6 +190,9 @@ export class ErrorInicioChat extends Error {
 
 export class TurnoCambio extends Error {}
 export class TranscripcionNoDisponible extends Error {}
+export class ErrorObjetivoCodex extends Error {
+  constructor(readonly code?: string) { super("Codex goal unavailable"); }
+}
 
 async function pedir<T>(route: string, init?: RequestInit): Promise<T> {
   const response = await fetchAPI("/api/v1/chat" + route, init);
@@ -198,6 +217,10 @@ async function pedir<T>(route: string, init?: RequestInit): Promise<T> {
     }
     if (route.startsWith("/transcripts?") && response.status === 404) throw new TranscripcionNoDisponible();
     if (route === "/config") throw new ErrorCambioChat(response.status === 409);
+    if (route === "/goal") {
+      const result: {code?: unknown} | undefined = await response.json().catch(() => undefined);
+      throw new ErrorObjetivoCodex(typeof result?.code === "string" ? result.code : undefined);
+    }
     throw new Error("Chat unavailable");
   }
   if (response.status === 204) return undefined as T;
@@ -230,6 +253,8 @@ export const chatAPI = {
   redirigir: (projectId: string, id: string, expectedTurnId: string, text: string, attachments?: {name: string; data: string}[]) =>
     enviar<void>("/send", {projectId, id, expectedTurnId, text, attachments}),
   interrumpir: (projectId: string, id: string) => enviar<void>("/interrupt", {projectId, id}),
+  objetivo: (projectId: string, id: string, cambio: CambioObjetivoCodex) =>
+    enviar<ObjetivoCodexEstado>("/goal", {projectId, id, ...cambio}),
   planificar: (projectId: string, id: string, mode: ModoColaboracionCodex) =>
     enviar<PlanCodexEstado>("/collaboration", {projectId, id, mode}),
   decidir: (projectId: string, id: string, requestId: string, decision: DecisionChat) =>

@@ -48,6 +48,10 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var input chatInput
+	if r.URL.Path == "/api/v1/chat/goal" {
+		m.serveThreadGoal(w, r)
+		return
+	}
 	if r.Method == http.MethodPost {
 		limit := int64(160 << 10)
 		if r.URL.Path == "/api/v1/chat/send" {

@@ -157,8 +157,9 @@ type chatOutput struct {
 	Hooks bool `json:"hooks,omitempty"`
 	// PermissionLevels lists what this chat's agent lets the person choose.
 	// Empty means the agent cannot edit, so there is nothing to choose.
-	PermissionLevels []string               `json:"permissionLevels,omitempty"`
-	Planning         *drivers.PlanningState `json:"planning,omitempty"`
+	PermissionLevels []string                 `json:"permissionLevels,omitempty"`
+	Planning         *drivers.PlanningState   `json:"planning,omitempty"`
+	Goal             *drivers.ThreadGoalState `json:"goal,omitempty"`
 }
 
 // ConfigureClaudeChat uses the CLI program selected from the catalog.
@@ -751,6 +752,11 @@ func (c *chat) output(after uint64) (chatOutput, error) {
 	if session, ok := c.session.(drivers.PlanningSession); ok {
 		planning = session.PlanningState()
 	}
+	var goal *drivers.ThreadGoalState
+	if session, ok := c.session.(drivers.ThreadGoalSession); ok {
+		state := session.GoalState()
+		goal = &state
+	}
 	if described, ok := c.session.(drivers.DescribedSession); ok {
 		current := described.Details()
 		if current != (drivers.SessionDetails{}) {
@@ -763,7 +769,7 @@ func (c *chat) output(after uint64) (chatOutput, error) {
 	}
 	return chatOutput{ID: c.id, Events: append([]chatEvent{}, c.events[offset:end]...), ActiveTurnID: activeTurn,
 		Pending: c.pending, Running: c.running, Busy: c.busy, HasMore: end < uint64(len(c.events)), Dropped: dropped, Details: details, Rules: c.rules, ReadOnly: c.readOnly, PermissionMode: c.permissionMode, Models: c.models, Todos: c.todos, CostUSD: c.costUSD, Jobs: c.jobs, Tokens: c.tokens.copy(), Context: c.context.copy(), Commands: c.commands, Activity: c.activity(), PermissionLevels: c.permissionLevels(),
-		Persisted: c.persisted, AgentSessionID: c.agentSessionID, Hooks: c.hooks, Planning: planning}, nil
+		Persisted: c.persisted, AgentSessionID: c.agentSessionID, Hooks: c.hooks, Planning: planning, Goal: goal}, nil
 }
 
 // haltChat ends the chat's process but keeps it listed (not running).

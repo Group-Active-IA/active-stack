@@ -52,6 +52,9 @@ func (d Driver) StartWithSelection(ctx context.Context, spec drivers.SessionSpec
 		return nil, err
 	}
 	session.loadPlanning(spec.SessionID != "")
+	if session.savedID != "" {
+		go session.loadGoal()
+	}
 	go session.loadSkills()
 	return session, nil
 }
@@ -152,6 +155,11 @@ type conversation struct {
 	planning      *drivers.PlanningState
 	planItem      string
 	resetPlanMode bool
+
+	appliedGoalMode string
+	appliedGoalPlan bool
+	goalState       drivers.ThreadGoalState
+	goalChanging    bool
 
 	// These fields are set at startup, before the caller receives the session.
 	savedID     string
@@ -432,6 +440,11 @@ func (c *conversation) startThread(ctx context.Context, spec drivers.SessionSpec
 		if saved.Directory != source || !unchangedDirectory(source) || !unchangedDirectory(c.dir) {
 			return drivers.ErrSavedThreadNotFound
 		}
+		// A saved active goal can start a turn as soon as Codex resumes its thread.
+		c.mu.Lock()
+		c.thread = spec.SessionID
+		c.setGoalState("checking", nil)
+		c.mu.Unlock()
 		method = "thread/resume"
 		threadOptions["threadId"] = spec.SessionID
 		threadOptions["excludeTurns"] = true
@@ -467,6 +480,9 @@ func (c *conversation) startThread(ctx context.Context, spec drivers.SessionSpec
 	}
 	c.mu.Lock()
 	c.thread = started.Thread.ID
+	if persist && c.goalState.Availability == "" {
+		c.setGoalState("checking", nil)
+	}
 	c.modelName, c.provider, c.override = started.Model, started.ModelProvider, selection.Effort
 	if selection.Effort == "" || selection.Effort == started.ReasoningEffort {
 		c.effort = started.ReasoningEffort
