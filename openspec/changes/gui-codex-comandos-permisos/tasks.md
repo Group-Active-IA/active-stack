@@ -8,4 +8,4 @@
 
 - [ ] 2.1 Revisar el confinamiento y la escritura mediada en una propuesta nueva desde `main-UI` antes de mostrar su salida acotada. Repetir la matriz Windows y revisar el diseño.
 
-- [ ] 2.2 Implementar y verificar el diagnóstico interactivo de cambios preparados con confirmación explícita, salida estructurada y aislamiento en macOS.
+- [x] 2.2 Implementar y verificar el diagnóstico interactivo de cambios preparados con confirmación explícita, salida estructurada y aislamiento en macOS.

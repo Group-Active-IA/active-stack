@@ -59,6 +59,8 @@ function DiagnosticoGit({projectId, id, habilitado}: {projectId: string; id: str
   const { t, idioma } = useIdioma();
   const nota = useId();
   const detalle = useRef<HTMLParagraphElement>(null);
+  const revision = useRef<HTMLDivElement>(null);
+  const resultado = useRef<HTMLDivElement>(null);
   const accion = useRef<HTMLButtonElement>(null);
   const huboRevision = useRef(false);
   const operacion = useRef<AbortController | null>(null);
@@ -70,12 +72,16 @@ function DiagnosticoGit({projectId, id, habilitado}: {projectId: string; id: str
   useEffect(() => {
     if (revisar) {
       huboRevision.current = true;
-      detalle.current?.focus();
+      detalle.current?.focus({preventScroll: true});
+      revision.current?.scrollIntoView?.({block: "nearest"});
     } else if (huboRevision.current) {
       huboRevision.current = false;
       accion.current?.focus();
     }
   }, [revisar]);
+  useEffect(() => {
+    if (estado.fase === "resultado") resultado.current?.scrollIntoView?.({block: "nearest"});
+  }, [estado.fase]);
 
   async function solicitar(challenge?: string) {
     if (!habilitado || operacion.current) return;
@@ -103,7 +109,7 @@ function DiagnosticoGit({projectId, id, habilitado}: {projectId: string; id: str
   }
 
   return <div className={styles.diagnostico}>
-    {revisar ? <div className={styles.diagnostico}>
+    {revisar ? <div ref={revision} className={styles.diagnostico}>
       <p id={nota} ref={detalle} tabIndex={-1}>{t("inspeccionCodex.git.alcance")}</p>
       <div className={styles.accionesDiagnostico}>
         <Boton tamano="sm" variante="primario" disabled={!habilitado} aria-describedby={nota}
@@ -117,7 +123,7 @@ function DiagnosticoGit({projectId, id, habilitado}: {projectId: string; id: str
     </div>}
     {estado.fase === "noDisponible" && <Aviso tono="atencion">{t("inspeccionCodex.git.noDisponible")}</Aviso>}
     {estado.fase === "error" && <Aviso tono="error">{t("inspeccionCodex.git.error")}</Aviso>}
-    {estado.fase === "resultado" && <div role="status">
+    {estado.fase === "resultado" && <div ref={resultado} role="status">
       <dl className={styles.estado}>
         {(["ordinary", "renamed", "unmerged", "exitCode"] as const)
           .filter(campo => campo === "exitCode" || estado.resultado.exitCode === 0).map(campo =>
