@@ -1,0 +1,27 @@
+name: GUI-40 Linux OCI lab
+on:
+  push:
+    branches: [diag-gui40-render-oci]
+permissions:
+  contents: read
+jobs:
+  offline-render:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Prepare rootless OCI runtime
+        run: |
+          if ! command -v podman >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y podman uidmap slirp4netns
+          fi
+          podman info --format '{{.Host.Security.Rootless}}' | grep -x true
+          podman version
+          uname -sm
+      - name: Build pinned diagnostic image
+        run: podman build -t gui40-capture-lab .github/gui40-oci-lab
+      - name: Verify isolated rendering
+        run: bash .github/gui40-oci-lab/probe.sh
