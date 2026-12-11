@@ -286,7 +286,7 @@ def main():
     require_windows()
     codex = pathlib.Path(os.environ["GUI42_PROBE_CODEX"])
     reports = []
-    for sandbox in ("mxc", "elevated"):
+    for sandbox in ("mxc", "unelevated", "elevated"):
         try:
             with tempfile.TemporaryDirectory(prefix="gui42-", dir=os.environ["RUNNER_TEMP"]) as disposable:
                 report = run_scenario(codex, pathlib.Path(disposable).resolve(), sandbox)
