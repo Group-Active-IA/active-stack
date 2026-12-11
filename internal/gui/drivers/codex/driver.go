@@ -51,6 +51,7 @@ func (d Driver) StartWithSelection(ctx context.Context, spec drivers.SessionSpec
 		_ = session.Close()
 		return nil, err
 	}
+	session.loadPlanning(spec.SessionID != "")
 	go session.loadSkills()
 	return session, nil
 }
@@ -147,6 +148,11 @@ type conversation struct {
 	subagents subagentTracker
 	mcp       mcpObservations
 	media     drivers.ImageStore
+
+	planning      *drivers.PlanningState
+	planItem      string
+	resetPlanMode bool
+
 	// These fields are set at startup, before the caller receives the session.
 	savedID     string
 	savedSource string
@@ -242,6 +248,8 @@ func (c *conversation) Interrupt(ctx context.Context) error {
 	// The GUI can show the stop control before Codex assigns the turn ID.
 	select {
 	case <-turn.ready:
+	case <-turn.done:
+		return nil
 	case <-ctx.Done():
 		return ctx.Err()
 	case <-c.ctx.Done():
