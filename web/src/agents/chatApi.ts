@@ -99,7 +99,20 @@ export interface TrabajoChat {
 
 export interface TareaChat { text: string; status: "pending" | "in_progress" | "completed"; }
 
+export type ModoColaboracionCodex = "plan" | "default" | "reject";
+export interface PlanCodexEstado {
+  available: boolean;
+  mode: Exclude<ModoColaboracionCodex, "reject">;
+  revision: number;
+  turnId?: string;
+  status?: "running" | "completed" | "cancelled" | "failed" | "rejected";
+  explanation?: string;
+  proposal?: string;
+  steps?: Array<{ text: string; status: "pending" | "inProgress" | "completed" }>;
+}
+
 interface Frame {
+  planning?: PlanCodexEstado;
   id: string;
   events: EventoChat[];
   pending?: SolicitudPendiente;
@@ -192,6 +205,8 @@ export const chatAPI = {
   redirigir: (projectId: string, id: string, expectedTurnId: string, text: string, attachments?: {name: string; data: string}[]) =>
     enviar<void>("/send", {projectId, id, expectedTurnId, text, attachments}),
   interrumpir: (projectId: string, id: string) => enviar<void>("/interrupt", {projectId, id}),
+  planificar: (projectId: string, id: string, mode: ModoColaboracionCodex) =>
+    enviar<PlanCodexEstado>("/collaboration", {projectId, id, mode}),
   decidir: (projectId: string, id: string, requestId: string, decision: DecisionChat) =>
     enviar<void>("/decision", {projectId, id, requestId, decision}),
   responder: (projectId: string, id: string, requestId: string, answers: Record<string, string>) =>

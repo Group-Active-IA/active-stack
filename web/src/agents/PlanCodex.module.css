@@ -1,0 +1,31 @@
+.plan {
+  border: 1px solid var(--as-color-line);
+  border-radius: var(--as-radius-md);
+  padding: var(--as-space-3);
+  overflow-wrap: anywhere;
+}
+
+.plan h3,
+.plan p,
+.plan ol {
+  margin-block: 0 var(--as-space-2);
+}
+
+.plan ol {
+  padding-inline-start: var(--as-space-5);
+}
+
+.estado {
+  color: var(--as-color-text-muted);
+}
+
+.propuesta {
+  white-space: pre-wrap;
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--as-space-2);
+  margin-block-start: var(--as-space-3);
+}
