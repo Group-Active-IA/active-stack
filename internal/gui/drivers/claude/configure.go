@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
@@ -17,34 +18,78 @@ const configureTimeout = 10 * time.Second
 // accepted them, so the screen never shows a model the process is not using.
 func (s *conversation) Details() drivers.SessionDetails {
 	s.configMu.Lock()
-	defer s.configMu.Unlock()
-	return drivers.SessionDetails{Model: s.model, Effort: s.effort}
+	details := drivers.SessionDetails{Provider: s.provider, Model: s.model, Effort: s.effort, ResolvedModel: s.resolved}
+	if details.ResolvedModel == "" && s.model == "" {
+		details.ResolvedModel = s.defaultModel
+	}
+	resolved, alias := details.ResolvedModel, s.model
+	s.configMu.Unlock()
+	if details.Effort == "" {
+		details.DefaultEffort = s.defaults.get(resolved, alias)
+	}
+	return details
+}
+
+// learnModel keeps the model the CLI says it uses (init message).
+func (s *conversation) learnModel(model string) {
+	if model == "" || len(model) > 64 || !modelValue.MatchString(strings.TrimSuffix(model, "[1m]")) {
+		return
+	}
+	s.configMu.Lock()
+	s.resolved = model
+	s.configMu.Unlock()
+}
+
+// learnDefaultModel keeps what the "default" alias stands for, from the list
+// the CLI reports when the chat starts.
+func (s *conversation) learnDefaultModel(reported []wireModel) {
+	for _, m := range reported {
+		if m.Value == "default" && modelValue.MatchString(m.Resolved) {
+			s.configMu.Lock()
+			s.defaultModel = m.Resolved
+			s.configMu.Unlock()
+		}
+	}
 }
 
 // Configure changes the model and/or the effort of the open conversation
 // through the CLI's own control requests, so the history is kept. The change
 // applies from the next turn on.
 func (s *conversation) Configure(ctx context.Context, selection drivers.ModelSelection) error {
+	resetModel, resetEffort := selection.Model == drivers.DefaultChoice, selection.Effort == drivers.DefaultChoice
 	if !selection.Valid() || (selection.Model == "" && selection.Effort == "") ||
-		(selection.Model != "" && !slices.Contains(preferences.Models("claude"), selection.Model)) ||
-		(selection.Effort != "" && !slices.Contains(preferences.Efforts("claude"), selection.Effort)) {
+		(selection.Model != "" && !resetModel && !slices.Contains(preferences.Models("claude"), selection.Model)) ||
+		(selection.Effort != "" && !resetEffort && !slices.Contains(preferences.Efforts("claude"), selection.Effort)) {
 		return drivers.ErrInvalid
 	}
 	if selection.Effort != "" {
-		body := map[string]any{"subtype": "apply_flag_settings", "settings": map[string]any{"effortLevel": selection.Effort}}
+		// Verified with Claude Code 2.1.319: effortLevel null returns to the
+		// configured default and the next request goes out with it.
+		var level any = selection.Effort
+		if resetEffort {
+			level = nil
+		}
+		body := map[string]any{"subtype": "apply_flag_settings", "settings": map[string]any{"effortLevel": level}}
 		if err := s.control(ctx, body); err != nil {
 			return err
 		}
 		s.configMu.Lock()
 		s.effort = selection.Effort
+		if resetEffort {
+			s.effort = ""
+		}
 		s.configMu.Unlock()
 	}
 	if selection.Model != "" {
+		// "default" is accepted by set_model: the CLI answers with the model it stands for.
 		if err := s.control(ctx, map[string]any{"subtype": "set_model", "model": selection.Model}); err != nil {
 			return err
 		}
 		s.configMu.Lock()
 		s.model = selection.Model
+		if resetModel {
+			s.model = ""
+		}
 		s.configMu.Unlock()
 	}
 	return nil
@@ -88,6 +133,9 @@ func (s *conversation) answered(e wireEvent) {
 		return
 	}
 	if e.Response.Subtype == "success" {
+		if model := e.Response.Body.Model; model != "" && strings.HasPrefix(e.Response.RequestID, "config-") {
+			s.learnModel(model)
+		}
 		reply <- nil
 		return
 	}

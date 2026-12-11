@@ -9,6 +9,12 @@ type SessionDetails struct {
 	Model    string `json:"model,omitempty"`
 	Effort   string `json:"effort,omitempty"`
 	Protocol string `json:"protocol,omitempty"`
+	// ResolvedModel is the model the agent really uses, as it reports it, also
+	// when the person chose none (Model empty).
+	ResolvedModel string `json:"resolvedModel,omitempty"`
+	// DefaultEffort is the effort the agent applies when none was chosen, only when
+	// the person's own configuration says it (never invented).
+	DefaultEffort string `json:"defaultEffort,omitempty"`
 }
 
 // DescribedSession is an optional capability separate from Session.

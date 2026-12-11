@@ -231,6 +231,11 @@ func (d Driver) StartWithSelection(ctx context.Context, spec drivers.SessionSpec
 		catalogReady: make(chan struct{}),
 		mode:         policy.mode, asksForFiles: policy.asksForFiles,
 	}
+	if d.verifySubscription {
+		// The chat only starts after the CLI confirmed a claude.ai sign-in with
+		// Anthropic as its provider (firstParty), so that is where messages go.
+		s.provider = providerAnthropic
+	}
 	go s.read(out)
 	go s.writeTo(in)
 	go s.run(cmd)
@@ -239,7 +244,12 @@ func (d Driver) StartWithSelection(ctx context.Context, spec drivers.SessionSpec
 	return s, nil
 }
 
+// providerAnthropic is shown as where messages and attachments are sent.
+const providerAnthropic = "Anthropic"
+
 type conversation struct {
+	// provider is set only when the sign-in was verified (see Start).
+	provider    string
 	ctx         context.Context
 	cancel      context.CancelFunc
 	done        chan struct{}
@@ -268,6 +278,11 @@ type conversation struct {
 	catalogOnce  sync.Once
 	model        string
 	effort       string
+	// resolved is the model the CLI reports it uses; defaultModel what the
+	// "default" alias stands for. defaults caches the configured effort.
+	resolved     string
+	defaultModel string
+	defaults     effortCache
 	waiters      map[string]chan error
 	changes      int
 	media        drivers.ImageStore
