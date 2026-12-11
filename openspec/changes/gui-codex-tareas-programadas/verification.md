@@ -36,3 +36,17 @@ Se verificó el flujo sobre `origin/main-UI` `93fdc87` con la vista previa aplic
 - El manejador valida la regla y exige el ID de un proyecto registrado. En el aplicativo compilado se observó HTTP 401 sin sesión, 404 con un proyecto desconocido y 400 con zona inválida. El directorio de prueba se mantuvo vacío luego de calcular la vista previa.
 - Se probó el formulario de Sesiones con el proyecto activo y su reinicio al cambiar de proyecto. Un cambio de campo descarta el resultado anterior. Chrome a 1440 × 900 y 390 × 844 reprodujo los escenarios de resultado, sin ocurrencia y zona inválida, con capturas del resultado en ambos tamaños.
 - Persistencia, reserva, historial operativo y ejecución de turnos quedan pendientes. El experimento SQLite previo mantiene su alcance de prototipo.
+
+## Persistencia e historial · continuación sobre #196
+
+Base de integración: `main-UI` en `d3187ab`. Se compiló la aplicación y se usó Chrome con un perfil de Active Stack y dos proyectos descartables. Se verificó el alta desde Sesiones → Calendario de Codex, la lectura del historial y el aviso de ejecución desatendida deshabilitada a 1440×900 y 390×844. El calendario no desbordó el ancho disponible y no hubo errores de JavaScript en la página.
+
+En la API autenticada se verificó que un reintento del alta solo guarda una definición, que dos ediciones con la misma revisión generan una actualización y un conflicto, y que una tarea conserva su estado al editarla pausada y después de cancelarla. Un reinicio del proceso conservó la definición cancelada y su historial vacío. Un segundo proyecto no pudo consultar el historial del primero. Ambos directorios de proyecto siguieron vacíos. La ruta rechazó una acción de inicio de turno y la lista siguió indicando `unattendedEnabled: false`.
+
+El alta guardada es una definición local. Al guardar, editar, pausar o cancelar se registra el estado de la tarea. El historial de ocurrencias mantiene los resultados que existan y no inventa ejecuciones para las tareas guardadas.
+
+Las pruebas Go de sesión y servidor comprobaron la reserva única entre procesos, la conservación de claves terminales, el solapamiento omitido, el vencimiento sin arranque retroactivo y la aceptación de la primera aparición en un cambio de hora repetido. También cubrieron revisiones obsoletas, pausa de una tarea con ocurrencia activa, recuperación únicamente cuando el dueño anterior está confirmado como detenido y el historial persistido tras reabrir el archivo. El detector de carreras pasó en los casos de tareas programadas. Se compiló el binario de pruebas de sesión para Windows amd64.
+
+Pasaron las 522 pruebas web, el chequeo de TypeScript, el build web, Go vet para GUI y CLI y OpenSpec estricto. La corrida completa de Go falló en `launchcontrol.TestAcquireSerializesProfile` al abrir `instance.lock`. El mismo fallo se reprodujo en `595bd11` y ese paquete está idéntico en esta rama. No se modificó el control de arranque del panel.
+
+La aplicación aún no instala un autorizador de reserva ni procesa ocurrencias en segundo plano. Quedan pendientes la autenticación oficial en un perfil aislado y la verificación del confinamiento de producto antes de habilitar corridas.

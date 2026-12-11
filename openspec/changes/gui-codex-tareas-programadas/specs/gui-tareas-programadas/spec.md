@@ -74,3 +74,24 @@ El planificador MUST reservar de forma duradera la clave compuesta por ID de tar
 
 - **WHEN** se pausa o cancela una tarea mientras se ejecuta una ocurrencia
 - **THEN** se deshabilitan sus disparos futuros y el turno en curso conserva un control independiente de interrupción
+
+
+### Requirement: Conservar borradores e historial con la ejecución desactivada
+
+La GUI MUST permitir crear y editar borradores de tareas de un proyecto registrado, pausarlos, cancelarlos y consultar el historial local. Las lecturas y mutaciones MUST limitarse al proyecto consultado. Cada mutación MUST comprobar la revisión vigente. La GUI MUST indicar que la ejecución desatendida está deshabilitada hasta verificar el aislamiento.
+
+#### Scenario: Se crea un borrador mientras falta validar el aislamiento
+
+- **WHEN** la persona guarda una definición con consigna y regla civil válidas
+- **THEN** la definición queda como borrador y se puede consultar después de reiniciar
+- **AND** la GUI no agenda, reserva ni inicia ningún turno por guardar el borrador
+
+#### Scenario: Una edición se presenta con una revisión que ya cambió
+
+- **WHEN** otra solicitud modificó la definición desde que el cliente la leyó
+- **THEN** la solicitud del cliente anterior se rechaza sin reemplazar la definición guardada
+
+#### Scenario: Se consulta el historial de una tarea cancelada
+
+- **WHEN** la persona cancela una definición y más tarde abre su historial
+- **THEN** se conserva el estado cancelado y se muestran solo ocurrencias registradas para esa tarea en ese proyecto
