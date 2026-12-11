@@ -91,6 +91,17 @@ func TestIsolatedScheduledIgnoresOtherLoginResults(t *testing.T) {
 	}
 }
 
+func TestIsolatedScheduledLoginFailureKeepsNativeDetailsPrivate(t *testing.T) {
+	last := isolatedLoginResult{Error: "Login timed out"}
+	if err := last.failure(); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("expected a timeout, got %v", err)
+	}
+	last.Error = "unexpected native detail"
+	if err := last.failure(); !errors.Is(err, drivers.ErrSubscription) || err.Error() == last.Error {
+		t.Fatalf("expected a safe subscription failure, got %v", err)
+	}
+}
+
 func TestLiveIsolatedScheduledStartsAndCancelsOfficialSignIn(t *testing.T) {
 	driver, project := isolatedNativeFixture(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)

@@ -11,6 +11,14 @@ import (
 type isolatedLoginResult struct {
 	LoginID string
 	Success bool
+	Error   string
+}
+
+func (r isolatedLoginResult) failure() error {
+	if r.Error == "Login timed out" {
+		return context.DeadlineExceeded
+	}
+	return drivers.ErrSubscription
 }
 
 // SignIn opens Codex's official browser flow for this disposable profile.
@@ -85,7 +93,7 @@ func (s *IsolatedScheduledSession) signIn(ctx context.Context, openBrowser func(
 				continue
 			}
 			if !result.Success {
-				return drivers.ErrSubscription
+				return result.failure()
 			}
 			completed = true
 			if err := s.rpc.requireChatGPTAccount(loginCtx); err != nil {
