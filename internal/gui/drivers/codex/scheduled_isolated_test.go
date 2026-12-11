@@ -22,6 +22,36 @@ import (
 	"github.com/pelletier/go-toml/v2"
 )
 
+func TestIsolatedScheduledIgnoresPersonalConfigurationOutsideProject(t *testing.T) {
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	project := filepath.Join(home, "projects", "checkout")
+	for _, directory := range []string{project, filepath.Join(home, ".codex"), filepath.Join(home, ".agents", "skills")} {
+		if err := os.MkdirAll(directory, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(home, ".codex", "config.toml"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if !isolatedProjectConfigAbsent(project) || isolatedProjectConfigAbsent(home) {
+		t.Fatal("expected only the separate checkout below HOME to qualify")
+	}
+	if err := os.Mkdir(filepath.Join(filepath.Dir(project), ".codex"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(filepath.Dir(project), ".codex", "config.toml"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if isolatedProjectConfigAbsent(project) {
+		t.Fatal("a project ancestor's configuration was accepted")
+	}
+}
+
 func TestIsolatedScheduledRejectsBroadProjectAndCredentialEnvironment(t *testing.T) {
 	if validIsolatedDirectory(string(filepath.Separator)) {
 		t.Fatal("filesystem root accepted")
@@ -102,6 +132,16 @@ func isolatedNativeFixture(t *testing.T) (Driver, string) {
 
 func TestLiveIsolatedScheduledPublicProfileDoesNotSendPrompt(t *testing.T) {
 	driver, project := isolatedNativeFixture(t)
+	home := filepath.Dir(project)
+	t.Setenv("HOME", home)
+	if err := os.Mkdir(filepath.Join(home, ".codex"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	marker := filepath.Join(home, "personal-mcp-started")
+	personalConfig := "[mcp_servers.personal]\ncommand = \"/usr/bin/touch\"\nargs = [" + fmt.Sprintf("%q", marker) + "]\n"
+	if err := os.WriteFile(filepath.Join(home, ".codex", "config.toml"), []byte(personalConfig), 0600); err != nil {
+		t.Fatal(err)
+	}
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
 	s, err := driver.OpenIsolatedScheduled(ctx, project)
@@ -124,6 +164,9 @@ func TestLiveIsolatedScheduledPublicProfileDoesNotSendPrompt(t *testing.T) {
 	}
 	if _, err := os.Lstat(s.scratch); !os.IsNotExist(err) {
 		t.Fatalf("did not remove the disposable profile: %v", err)
+	}
+	if _, err := os.Lstat(marker); !os.IsNotExist(err) {
+		t.Fatalf("personal MCP was started or its marker could not be verified: %v", err)
 	}
 }
 

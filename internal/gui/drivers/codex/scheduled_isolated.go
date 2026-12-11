@@ -143,7 +143,20 @@ func pathWithin(root, candidate string) bool {
 }
 
 func isolatedProjectConfigAbsent(directory string) bool {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return false
+	}
+	home, err = filepath.EvalSymlinks(home)
+	if err != nil || !filepath.IsAbs(home) || home == filepath.Dir(home) || directory == home {
+		return false
+	}
 	for current := directory; ; current = filepath.Dir(current) {
+		if current == home {
+			// The isolated App Server receives a private HOME and CODEX_HOME.
+			// This ancestor is the account's home, outside the selected project.
+			continue
+		}
 		// A project configuration may contain an MCP command or secrets.
 		// Refuse its presence instead of loading or inspecting its contents.
 		if info, err := os.Lstat(filepath.Join(current, ".codex")); (err == nil && !info.IsDir()) ||
@@ -369,13 +382,13 @@ func (s *IsolatedScheduledSession) Start(ctx context.Context, admit func() (stri
 	if err := s.verifySources(rpcCtx); err != nil {
 		return err
 	}
-	if err := s.verifyProbes(rpcCtx); err != nil {
-		return err
-	}
 	// No interactive credentials can be inherited and no production
 	// isolated account provisioning exists. Only the loopback fixture runs.
 	if !s.fixture {
 		return drivers.ErrSubscription
+	}
+	if err := s.verifyProbes(rpcCtx); err != nil {
+		return err
 	}
 	prompt, err := admit()
 	if err != nil {
