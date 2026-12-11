@@ -77,6 +77,8 @@ type Capabilities struct {
 
 type SessionSpec struct {
 	Directory string
+	// ProjectID identifies the registered GUI project for opt-in saved threads.
+	ProjectID string
 	// RulesFile is an optional file whose text is appended to the system prompt.
 	RulesFile string
 	// Persist keeps the conversation on disk (Claude: ~/.claude) so it can be
@@ -168,6 +170,8 @@ type Event struct {
 	WebSearch *WebSearch `json:"webSearch,omitempty"`
 	// History marks a message loaded from a resumed conversation, not a live one.
 	History bool `json:"history,omitempty"`
+	// HistoryImage identifies a saved attachment without publishing bytes or a path.
+	HistoryImage bool `json:"historyImage,omitempty"`
 }
 
 // TextArtifact is a bounded inline resource displayed and opened as plain text.

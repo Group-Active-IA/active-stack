@@ -475,7 +475,8 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
               <TarjetaSegura aviso={t("chat.pasoNoMostrado")}>
                 {user ? <>
                   {event.reason === "steerAccepted" && <p className={styles.literal}>{t("chat.redireccionAceptada")}</p>}
-                  <p className={styles.literal}>{event.text}</p>
+                  {event.text && <p className={styles.literal}>{event.text}</p>}
+                  {event.historyImage && <p className={styles.literal}>📎 {t("chat.imagenGuardada")}</p>}
                 </>
                   : <Markdown skipHtml remarkPlugins={[remarkGfm]} components={componentesMarkdown} urlTransform={transformarUrl}>{event.text}</Markdown>}
               </TarjetaSegura>
@@ -567,7 +568,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
         <input ref={entrada} type="file" multiple hidden aria-label={t("adjuntos.elegir")}
           onChange={event => { if (event.target.files) void agregarArchivos(event.target.files); event.target.value = ""; }} />
         {(guardada || conHooks) && <div className={styles.insignias}>
-          {guardada && <Insignia tono="info">{t("sesiones.chatGuardado")}</Insignia>}
+          {guardada && <Insignia tono="info">{t(sesion.agent === "codex" ? "sesiones.chatGuardadoCodex" : "sesiones.chatGuardado")}</Insignia>}
           {conHooks && <Insignia tono="atencion">{t("sesiones.chatHooks")}</Insignia>}
         </div>}
         <div className={styles.fila}>

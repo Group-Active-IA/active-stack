@@ -547,6 +547,21 @@ it("marca los modelos anteriores en el selector", async () => {
   expect(await screen.findByText("Viejo (anterior)")).toBeDefined();
 });
 
+it("muestra una imagen guardada aunque el mensaje no tenga texto", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({events: [
+    {sequence: 1, type: "user.message", id: "image", history: true, historyImage: true},
+    {sequence: 2, type: "assistant.completed", id: "response", text: "Respuesta conservada", history: true},
+  ], running: true, dropped: false})));
+  render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+    perfil={{chat: true, approvals: true, diff: true}}
+    sesion={{kind: "chat", id: "chat", projectId: "project", agent: "codex", agentName: "Codex",
+      directory: "/project", running: true}} onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+
+  expect(await screen.findByText(/Imagen adjunta en esta conversación/)).toBeDefined();
+  expect(screen.getByText("Respuesta conservada")).toBeDefined();
+  expect(screen.queryByRole("img")).toBeNull();
+});
+
 it("Codex resuelve los cuatro comandos de inspección sin enviar otro turno", async () => {
   let memoriaDisponible = false;
   const fetcher = vi.fn(async (route: string) => {

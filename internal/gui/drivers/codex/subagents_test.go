@@ -50,7 +50,7 @@ func replyChildMetadata(t *testing.T, c *conversation, wire rpcMessage, child, p
 func TestSubagentLiveAttemptKeepsItsStatusAndResultAcrossParentCompletion(t *testing.T) {
 	c := parityFixture()
 	defer c.stop()
-	c.waiting = make(map[int64]chan rpcMessage)
+	c.waiting = make(map[int64]pendingRPC)
 	c.dir = t.TempDir()
 	receiveJSON(t, c, `{"method":"turn/started","params":{"threadId":"child","turn":{"id":"first"}}}`)
 	request := nextWireMessage(t, c)
@@ -81,7 +81,7 @@ func TestSubagentForeignMessagesNeverAppearBeforeMetadataAndCannotLeakOnMismatch
 		t.Run(mismatch, func(t *testing.T) {
 			c := parityFixture()
 			defer c.stop()
-			c.waiting = make(map[int64]chan rpcMessage)
+			c.waiting = make(map[int64]pendingRPC)
 			c.dir = t.TempDir()
 			receiveJSON(t, c, `{"method":"turn/started","params":{"threadId":"wrong","turn":{"id":"foreign"}}}`)
 			request := nextWireMessage(t, c)
@@ -117,7 +117,7 @@ func TestSubagentForeignMessagesNeverAppearBeforeMetadataAndCannotLeakOnMismatch
 func TestSubagentAttemptsRemainSeparateAndStopTrackingWithTheirParent(t *testing.T) {
 	c := parityFixture()
 	defer c.stop()
-	c.waiting = make(map[int64]chan rpcMessage)
+	c.waiting = make(map[int64]pendingRPC)
 	c.dir = t.TempDir()
 	receiveJSON(t, c, `{"method":"item/completed","params":{"threadId":"t","turnId":"u","item":{"id":"first-call","type":"collabAgentToolCall","tool":"spawnAgent","status":"completed","senderThreadId":"t","receiverThreadIds":["first-child"],"prompt":"Misma tarea","agentsStates":{"first-child":{"status":"errored","message":"primer error"}}}}}`)
 	first := nextSubagentJobs(t, c)[0]
@@ -174,7 +174,7 @@ func TestSubagentAttemptsRemainSeparateAndStopTrackingWithTheirParent(t *testing
 func TestSubagentVerificationStaysBoundToTheOriginalChild(t *testing.T) {
 	c := parityFixture()
 	defer c.stop()
-	c.waiting = make(map[int64]chan rpcMessage)
+	c.waiting = make(map[int64]pendingRPC)
 	c.dir = t.TempDir()
 	receiveJSON(t, c, `{"method":"item/completed","params":{"threadId":"t","turnId":"u","item":{"id":"same-call","type":"collabAgentToolCall","tool":"spawnAgent","status":"completed","senderThreadId":"t","receiverThreadIds":["original"],"prompt":"Trabajo original"}}}`)
 	nextSubagentJobs(t, c)
@@ -218,7 +218,7 @@ func TestSubagentDispatchAfterInterruptedOrFailedParent(t *testing.T) {
 				t.Run(order, func(t *testing.T) {
 					c := parityFixture()
 					defer c.stop()
-					c.waiting = make(map[int64]chan rpcMessage)
+					c.waiting = make(map[int64]pendingRPC)
 					c.dir = t.TempDir()
 					receiveJSON(t, c, `{"method":"turn/completed","params":{"threadId":"t","turn":{"id":"u","status":"`+tc.parentEnded+`"}}}`)
 					if event := <-c.events; event.Type != tc.parentEvent {

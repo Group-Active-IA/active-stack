@@ -6,7 +6,7 @@ import type { SolicitudHerramienta, SolicitudPlan, SolicitudPregunta } from "../
 export type SolicitudPendiente = (SolicitudCambio & {kind?: undefined}) | SolicitudPregunta | SolicitudHerramienta | SolicitudPlan;
 import type { DirectorioSesion, UnidadTrabajo } from "../screens/terminalApi";
 
-export interface PerfilChat {chat: boolean; approvals: boolean; diff: boolean; broadPermissions?: boolean; authProvider?: string; attachments?: string[]; subagents?: boolean; pdfText?: boolean}
+export interface PerfilChat {chat: boolean; approvals: boolean; diff: boolean; resume?: boolean; broadPermissions?: boolean; authProvider?: string; attachments?: string[]; subagents?: boolean; pdfText?: boolean}
 export interface SesionChat {
   kind: "chat";
   id: string;
@@ -21,6 +21,8 @@ export interface SesionChat {
   branch?: string;
   isolated?: boolean;
   workItem?: UnidadTrabajo;
+  persisted?: boolean;
+  agentSessionId?: string;
 }
 export interface EventoChat extends DecisionCambio {
   sequence: number;
@@ -43,6 +45,7 @@ export interface EventoChat extends DecisionCambio {
   artifactUnavailable?: boolean;
   /** Llamada de herramienta (subagente) que originó este evento. */
   parent?: string;
+  historyImage?: boolean;
 }
 export interface DetallesChat {provider?: string; model?: string; effort?: string; protocol?: string}
 export interface ModeloCodex {
@@ -71,8 +74,8 @@ export type CatalogoCodex = InventarioMCP | MemoriasCodex | {status: "unsupporte
 
 export interface RevisionChatDatos { available: boolean; truncated?: boolean; diff: string }
 
-export interface TranscripcionResumen { id: string; modified: string; preview?: string }
-export interface TranscripcionVista { id: string; messages: {role: "user" | "assistant"; text: string}[]; truncated?: boolean }
+export interface TranscripcionResumen { id: string; modified: string; preview?: string; directory?: string; branch?: string }
+export interface TranscripcionVista { id: string; messages: {role: "user" | "assistant"; text: string; historyImage?: boolean}[]; truncated?: boolean }
 
 // "ask" y "read" son los niveles del servidor; el resto son los modos propios del agente (por ejemplo Claude).
 export interface ComandoChat { trigger?: string; name: string; kind: "skill" | "command"; stack: boolean; description?: string; hint?: string }
@@ -149,7 +152,8 @@ async function pedir<T>(route: string, init?: RequestInit): Promise<T> {
     if (route === "/start") {
       const data: {code?: unknown; reason?: unknown} | null = await response.json().catch(() => null);
       const reason = data?.code === "unavailable" ? data.reason : data?.code;
-      throw new ErrorInicioChat(typeof reason === "string" ? reason : response.status === 409 ? "conflict" : "agent_start");
+      const fallback = response.status === 404 ? "not_found" : response.status === 409 ? "conflict" : "agent_start";
+      throw new ErrorInicioChat(typeof reason === "string" ? reason : fallback);
     }
     if (route === "/send" && response.status === 409) {
       const result: {code?: unknown} | undefined = await response.json().catch(() => undefined);
@@ -202,8 +206,11 @@ export const chatAPI = {
     pedir<RevisionChatDatos>(`/review?${new URLSearchParams({projectId, id})}`, {signal}),
   instalacion: (projectId: string, id: string, signal: AbortSignal) =>
     pedir<{installed: boolean; tier?: string; pdfReader?: boolean}>(`/install?${new URLSearchParams({projectId, id})}`, {signal}),
-  transcripciones: async (projectId: string, signal: AbortSignal) =>
-    (await pedir<{transcripts: TranscripcionResumen[]}>(`/transcripts?${new URLSearchParams({projectId})}`, {signal})).transcripts,
+  transcripciones: async (projectId: string, signal: AbortSignal, agent?: "codex") => {
+    const params = new URLSearchParams({projectId});
+    if (agent) params.set("agent", agent);
+    return (await pedir<{transcripts: TranscripcionResumen[]}>(`/transcripts?${params}`, {signal})).transcripts;
+  },
   transcripcion: (projectId: string, id: string) =>
     pedir<TranscripcionVista>(`/transcripts?${new URLSearchParams({projectId, id})}`),
   detener: (projectId: string, id: string) => enviar<void>("/stop", {projectId, id}),

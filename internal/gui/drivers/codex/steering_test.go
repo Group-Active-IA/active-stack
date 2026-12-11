@@ -11,7 +11,7 @@ import (
 func TestSteerSendsToTheObservedTurn(t *testing.T) {
 	c := parityFixture()
 	defer c.stop()
-	c.waiting = make(map[int64]chan rpcMessage)
+	c.waiting = make(map[int64]pendingRPC)
 	if c.ActiveTurnID() != "u" {
 		t.Fatal("the active turn was not reported")
 	}
@@ -55,7 +55,7 @@ func TestSteerDoesNotRetryOrPublishRejectedInput(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			c := parityFixture()
 			defer c.stop()
-			c.waiting = make(map[int64]chan rpcMessage)
+			c.waiting = make(map[int64]pendingRPC)
 			result := make(chan error, 1)
 			go func() { result <- c.Steer(t.Context(), "u", drivers.Message{Text: "keep in draft"}) }()
 			msg := nextWireMessage(t, c)
@@ -86,7 +86,7 @@ func TestSteerUnavailableDuringCompaction(t *testing.T) {
 func TestSteerKeepsDraftWhenInterruptWinsBeforeAcknowledgement(t *testing.T) {
 	c := parityFixture()
 	defer c.stop()
-	c.waiting = make(map[int64]chan rpcMessage)
+	c.waiting = make(map[int64]pendingRPC)
 	result := make(chan error, 1)
 	go func() {
 		result <- c.Steer(t.Context(), "u", drivers.Message{Text: "keep in draft"})

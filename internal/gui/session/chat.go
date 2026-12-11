@@ -114,8 +114,10 @@ type chatSession struct {
 	Activity string `json:"activity,omitempty"`
 	// Turns counts the turns that ended, so a turn shorter than the interval at
 	// which the panel asks is still noticed.
-	Turns    uint64   `json:"turns,omitempty"`
-	WorkItem WorkItem `json:"workItem,omitzero"`
+	Turns          uint64   `json:"turns,omitempty"`
+	WorkItem       WorkItem `json:"workItem,omitzero"`
+	Persisted      bool     `json:"persisted,omitempty"`
+	AgentSessionID string   `json:"agentSessionId,omitempty"`
 }
 
 type chatOutput struct {
@@ -220,8 +222,12 @@ func (m *Manager) listChats(project string) []chatSession {
 
 // Only the supplied running snapshot can change after publication.
 func (c *chat) metadata(running bool) chatSession {
-	return chatSession{ID: c.id, ProjectID: c.project, Directory: c.directory,
+	meta := chatSession{ID: c.id, ProjectID: c.project, Directory: c.directory,
 		Agent: c.agent, AgentName: c.agentName, Branch: c.branch, Isolated: c.isolated, Running: running, WorkItem: c.workItem}
+	if c.agent == codexAgentID {
+		meta.Persisted, meta.AgentSessionID = c.persisted, c.agentSessionID
+	}
+	return meta
 }
 
 type chatStartFailure string
@@ -247,10 +253,11 @@ func classifyChatStartFailure(err error) chatStartFailure {
 }
 
 type chatReservation struct {
-	directory string
-	branch    string
-	cancel    context.CancelFunc
-	done      chan struct{}
+	directory   string
+	branch      string
+	codexThread string
+	cancel      context.CancelFunc
+	done        chan struct{}
 }
 
 type modelChatStarter interface {
@@ -261,7 +268,7 @@ type selectionChatStarter interface {
 	StartWithSelection(context.Context, drivers.SessionSpec, drivers.ModelSelection) (drivers.Session, error)
 }
 
-// chatOptions are the person's choices about what a Claude chat keeps and runs.
+// chatOptions are the person's choices about what a chat keeps and runs.
 type chatOptions struct {
 	persist      bool
 	resumeID     string
@@ -324,9 +331,29 @@ func (m *Manager) startChatWith(request context.Context, project, agent string, 
 			return nil, err
 		}
 	}
-	if opts.resumeID != "" && (agent != "claude" || choice != DirectoryCurrent || !agentSessionPattern.MatchString(opts.resumeID) ||
-		!slices.ContainsFunc(listTranscripts(root.Name()), func(t TranscriptInfo) bool { return t.ID == opts.resumeID })) {
-		return nil, ErrInvalid
+	directory := root.Name()
+	resumeCodex := agent == codexAgentID && opts.resumeID != ""
+	if opts.resumeID != "" {
+		if choice != DirectoryCurrent {
+			return nil, ErrInvalid
+		}
+		switch agent {
+		case "claude":
+			if !agentSessionPattern.MatchString(opts.resumeID) ||
+				!slices.ContainsFunc(listTranscripts(directory), func(t TranscriptInfo) bool { return t.ID == opts.resumeID }) {
+				return nil, ErrInvalid
+			}
+		case codexAgentID:
+			if len(opts.resumeID) > 96 {
+				return nil, ErrInvalid
+			}
+			directory, err = m.codexResumeDirectory(request, root, project, opts.resumeID)
+			if err != nil {
+				return nil, err
+			}
+		default:
+			return nil, ErrInvalid
+		}
 	}
 	var random [16]byte
 	if _, err := rand.Read(random[:]); err != nil {
@@ -334,7 +361,10 @@ func (m *Manager) startChatWith(request context.Context, project, agent string, 
 	}
 	id := hex.EncodeToString(random[:])
 	life, cancel := context.WithCancel(context.Background())
-	reservation := chatReservation{directory: root.Name(), cancel: cancel, done: make(chan struct{})}
+	reservation := chatReservation{directory: directory, cancel: cancel, done: make(chan struct{})}
+	if resumeCodex {
+		reservation.codexThread = opts.resumeID
+	}
 	driver, err := m.reserveChat(id, agent, choice, allowShared, selection != (drivers.ModelSelection{}), &reservation)
 	if err != nil {
 		cancel()
@@ -352,8 +382,14 @@ func (m *Manager) startChatWith(request context.Context, project, agent string, 
 		cancel()
 	}
 	spec := drivers.SessionSpec{Directory: reservation.directory}
+	if agent == codexAgentID {
+		spec.ProjectID = project
+	}
 	if agent == "claude" {
-		spec.Hooks, spec.SessionID = hooks, opts.resumeID
+		spec.Hooks = hooks
+	}
+	if agent == "claude" || agent == codexAgentID {
+		spec.SessionID = opts.resumeID
 		spec.Persist = opts.persist || opts.resumeID != ""
 	}
 	var rules *ChatRules
@@ -378,7 +414,17 @@ func (m *Manager) startChatWith(request context.Context, project, agent string, 
 	stopRequest()
 
 	var history []drivers.Event
-	if err == nil && opts.resumeID != "" {
+	agentSessionID := spec.SessionID
+	if err == nil && agent == codexAgentID && spec.Persist {
+		if saved, ok := session.(drivers.SavedThreadSession); ok && saved.SavedThreadID() != "" &&
+			(!resumeCodex || saved.SavedThreadID() == spec.SessionID) {
+			agentSessionID = saved.SavedThreadID()
+			history = saved.SavedHistory()
+		} else {
+			err = drivers.ErrProtocol
+		}
+	}
+	if err == nil && agent == "claude" && opts.resumeID != "" {
 		if transcripts, openErr := openTranscriptRoot(reservation.directory); openErr == nil {
 			history = readHistory(transcripts, opts.resumeID)
 			transcripts.Close()
@@ -391,9 +437,9 @@ func (m *Manager) startChatWith(request context.Context, project, agent string, 
 			name = agent
 		}
 		c := &chat{id: id, project: project, agent: agent, agentName: name, directory: reservation.directory,
-			branch: reservation.branch, workItem: workItem, isolated: choice == DirectoryIsolated, running: true, session: session, cancel: cancel,
+			branch: reservation.branch, workItem: workItem, isolated: choice == DirectoryIsolated || (resumeCodex && !sameDirectory(directory, root.Name())), running: true, session: session, cancel: cancel,
 			capabilities: driver.Capabilities(), approvalTTL: approvalLifetime, approvalsSeen: make(map[string]struct{}), done: make(chan struct{}), rules: rules, rulesDir: rulesDir,
-			persisted: spec.Persist, hooks: spec.Hooks, agentSessionID: spec.SessionID}
+			persisted: spec.Persist, hooks: spec.Hooks, agentSessionID: agentSessionID}
 		if reporting, ok := session.(drivers.ModeReportingSession); ok {
 			c.permissionMode = reporting.PermissionMode()
 		}
@@ -425,6 +471,9 @@ func (m *Manager) startChatWith(request context.Context, project, agent string, 
 	if closed || request.Err() != nil {
 		return nil, ErrUnavailable
 	}
+	if errors.Is(err, drivers.ErrSavedThreadNotFound) {
+		return nil, ErrNotFound
+	}
 	return nil, classifyChatStartFailure(err)
 }
 
@@ -450,6 +499,22 @@ func (m *Manager) reserveChat(id, agent string, choice DirectoryChoice, allowSha
 	}
 	if m.closed || len(m.sessions)+len(m.chats)+len(m.startingChats) >= maxSessions {
 		return nil, ErrBusy
+	}
+	if start.codexThread != "" {
+		for _, pending := range m.startingChats {
+			if pending.codexThread == start.codexThread {
+				return nil, ErrBusy
+			}
+		}
+		for _, chat := range m.chats {
+			if chat.agent == codexAgentID && chat.agentSessionID == start.codexThread {
+				select {
+				case <-chat.done:
+				default:
+					return nil, ErrBusy
+				}
+			}
+		}
 	}
 	switch choice {
 	case DirectoryCurrent:
@@ -488,7 +553,7 @@ events:
 			built := buildCommands(event.Catalog, managedSkills(c.agent))
 			c.mu.Lock()
 			c.commands = built
-			if c.persisted && event.AgentSessionID != "" && agentSessionPattern.MatchString(event.AgentSessionID) {
+			if c.agent == "claude" && c.persisted && event.AgentSessionID != "" && agentSessionPattern.MatchString(event.AgentSessionID) {
 				c.agentSessionID = event.AgentSessionID
 			}
 			var models []drivers.ModelOption

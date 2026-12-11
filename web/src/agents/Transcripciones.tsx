@@ -26,7 +26,8 @@ export function Transcripciones({projectId}: {projectId: string}) {
     <ol className={styles.mensajes} aria-label={t("transcripciones.titulo")}>
       {abierta.messages.map((m, i) => <li key={i} className={m.role === "user" ? styles.usuario : styles.agente}>
         <strong>{t(m.role === "user" ? "chat.usuario" : "transcripciones.agente")}</strong>
-        <p>{m.text}</p>
+        {m.text && <p>{m.text}</p>}
+        {m.historyImage && <p>📎 {t("chat.imagenGuardada")}</p>}
       </li>)}
     </ol>
     {abierta.truncated && <p>{t("transcripciones.recortada")}</p>}

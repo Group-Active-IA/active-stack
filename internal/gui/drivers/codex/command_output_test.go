@@ -55,7 +55,7 @@ func TestCommandPolicyUsesEachCurrentCodexPreset(t *testing.T) {
 			c := parityFixture()
 			defer c.stop()
 			c.turn = nil
-			c.waiting = make(map[int64]chan rpcMessage)
+			c.waiting = make(map[int64]pendingRPC)
 			if err := c.SetPermissionMode(t.Context(), test.mode); err != nil {
 				t.Fatal(err)
 			}

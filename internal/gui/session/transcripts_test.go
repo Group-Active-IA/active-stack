@@ -36,7 +36,7 @@ func TestReadTranscriptKeepsOnlyConversationText(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(view.Messages) != 2 || view.Messages[0] != (TranscriptMessage{"user", "Hola"}) || view.Messages[1] != (TranscriptMessage{"assistant", "Buenas"}) {
+	if len(view.Messages) != 2 || view.Messages[0] != (TranscriptMessage{Role: "user", Text: "Hola"}) || view.Messages[1] != (TranscriptMessage{Role: "assistant", Text: "Buenas"}) {
 		t.Fatalf("messages = %+v", view.Messages)
 	}
 	for _, m := range view.Messages {

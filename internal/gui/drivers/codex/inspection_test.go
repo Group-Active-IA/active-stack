@@ -78,7 +78,7 @@ func TestMemoryInspectionUsesOnlyNativeReadiness(t *testing.T) {
 	} {
 		t.Run(fixture.name, func(t *testing.T) {
 			c := parityFixture()
-			c.waiting = make(map[int64]chan rpcMessage)
+			c.waiting = make(map[int64]pendingRPC)
 			done := make(chan struct{})
 			go func() {
 				defer close(done)
@@ -102,7 +102,7 @@ func TestMemoryInspectionUsesOnlyNativeReadiness(t *testing.T) {
 func TestCodexSkillDescriptionsComeFromTheInvocableSkill(t *testing.T) {
 	c := parityFixture()
 	c.skillsReady = make(chan struct{})
-	c.waiting = make(map[int64]chan rpcMessage)
+	c.waiting = make(map[int64]pendingRPC)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)

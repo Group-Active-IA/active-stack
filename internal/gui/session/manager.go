@@ -105,25 +105,26 @@ type active struct {
 }
 
 type Manager struct {
-	consumption     consumption.Store
-	quotaRead       chan struct{}
-	modelReads      chan struct{}
-	mu              sync.Mutex
-	resolver        projectResolver
-	programs        map[string]Program
-	sessions        map[string]*active
-	chats           map[string]*chat
-	startingChats   map[string]chatReservation
-	drivers         map[string]drivers.AgentDriver
-	store           *ContentStore
-	preferences     *preferences.Store
-	claudeQuotaExe  string
-	claudeQuotaHome string
-	claudeQuota     *claudeQuotaStore
-	seqs            map[string]int
-	closed          bool
-	workspacePolicy workspacePolicy
-	startProcess    func(string, []string, string, uint16, uint16) (process, error)
+	consumption      consumption.Store
+	quotaRead        chan struct{}
+	modelReads       chan struct{}
+	savedThreadReads chan struct{}
+	mu               sync.Mutex
+	resolver         projectResolver
+	programs         map[string]Program
+	sessions         map[string]*active
+	chats            map[string]*chat
+	startingChats    map[string]chatReservation
+	drivers          map[string]drivers.AgentDriver
+	store            *ContentStore
+	preferences      *preferences.Store
+	claudeQuotaExe   string
+	claudeQuotaHome  string
+	claudeQuota      *claudeQuotaStore
+	seqs             map[string]int
+	closed           bool
+	workspacePolicy  workspacePolicy
+	startProcess     func(string, []string, string, uint16, uint16) (process, error)
 	// hasConversation says whether Claude saved the conversation of this id, so a
 	// relaunch has something to resume. Tests replace it.
 	hasConversation func(string) bool
@@ -134,6 +135,7 @@ func NewManager(resolver projectResolver, programs []Program, store ...*ContentS
 	m := &Manager{startProcess: startTerminal, hasConversation: claudeConversationSaved, workspacePolicy: workspacePolicy{home}, resolver: resolver, programs: make(map[string]Program), sessions: make(map[string]*active)}
 	m.quotaRead = make(chan struct{}, 1)
 	m.modelReads = make(chan struct{}, 2)
+	m.savedThreadReads = make(chan struct{}, 2)
 	m.chats = make(map[string]*chat)
 	m.startingChats = make(map[string]chatReservation)
 	m.drivers = make(map[string]drivers.AgentDriver)
