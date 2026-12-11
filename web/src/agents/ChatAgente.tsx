@@ -269,8 +269,8 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
     } finally { setSending(false); }
   }
 
-  async function agregarArchivos(lista: FileList | File[]) {
-    if (leyendoArchivosRef.current) return;
+  async function agregarArchivos(lista: FileList | File[], signal?: AbortSignal) {
+    if (leyendoArchivosRef.current || signal?.aborted) return false;
     leyendoArchivosRef.current = true;
     setLeyendoArchivos(true);
     setRechazo(undefined);
@@ -278,6 +278,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
     try {
       for (const archivo of Array.from(lista)) {
         const resultado = await leerAdjunto(archivo, actuales, perfil?.attachments, sesion.agent, perfil?.pdfText);
+        if (signal?.aborted) return false;
         if (typeof resultado === "string") { setRechazo({nombre: archivo.name, motivo: resultado}); continue; }
         const combinados = [...actuales, resultado];
         if (bytesUtf8(conAdjuntos(message, combinados)) > limitesTexto(sesion.agent).mensaje) {
@@ -287,6 +288,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
         actuales = combinados;
         setAdjuntos(actuales);
       }
+      return actuales.length > adjuntos.length;
     } finally {
       leyendoArchivosRef.current = false;
       setLeyendoArchivos(false);
@@ -547,7 +549,14 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
                   </ul>
                   : <p className={styles.fuentesWeb}>{t("chat.sinFuentesWeb")}</p>)}
                 {salida?.images?.map((imagen, n) => <ImagenMedia key={imagen.id} id={imagen.id} projectId={projectId} chatId={id}
-                  alt={t("chat.herramientaImagen", String(n + 1))} />)}
+                  alt={t("chat.herramientaImagen", String(n + 1))}
+                  adjuntar={sesion.agent === "codex" && sesion.running && imagen.mime === "image/png" && perfil?.attachments?.includes("image/png")
+                    ? async (file, signal) => {
+                      const ok = await agregarArchivos([file], signal);
+                      if (ok) editorMensaje.current?.focus();
+                      return ok;
+                    }
+                    : undefined} />)}
                 {salida?.textArtifacts?.map(({name, text}, n) => <ArtefactoTexto key={`${name}-${n}`} nombre={name} texto={text}
                   claseVista={styles.salida} />)}
                 {salida?.artifactUnavailable && <p>{t("chat.artefactoNoDisponible")}</p>}

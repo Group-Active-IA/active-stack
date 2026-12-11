@@ -28,3 +28,22 @@ La GUI MUST correlacionar los resultados de búsqueda web con el ítem y el turn
 
 - **WHEN** llega un resultado de un hilo distinto o que pertenece a un turno ya reemplazado
 - **THEN** el resultado no se agrega a la tarjeta del turno activo
+
+### Requirement: Anotar capturas inline ya entregadas
+
+El chat MUST permitir que la persona seleccione un área de una imagen PNG que pertenece a un resultado de la sesión y agregue una nota opcional. La anotación se prepara en el navegador y se incorpora al borrador mediante el flujo de adjuntos existente. Solo el envío del mensaje transmite el PNG anotado.
+
+#### Scenario: Adjuntar una anotación
+
+- **WHEN** la persona abre una captura disponible del chat, ajusta el área y elige adjuntar la anotación
+- **THEN** el borrador muestra el nuevo PNG y permite retirarlo antes de enviar. El panel conserva el original.
+
+#### Scenario: La captura venció durante la edición
+
+- **WHEN** la captura ya no está disponible para esa sesión al adjuntar la anotación
+- **THEN** el chat conserva la anotación editable, informa el problema y no agrega un archivo al borrador
+
+#### Scenario: Una referencia de navegador no es un permiso
+
+- **WHEN** una herramienta entrega una URL, una ruta de archivo o metadatos de una app del host
+- **THEN** la anotación solo está disponible para bytes PNG ya admitidos por el visor de la sesión

@@ -721,3 +721,56 @@ it("muestra y amplía una imagen de Codex y abre recursos embebidos como texto p
   fireEvent(recurso, new Event("toggle"));
   await vi.waitFor(() => expect(revocar.mock.calls.map(([url]) => url).sort()).toEqual(["blob:imagen", "blob:texto"]));
 });
+
+it.each([false, true])("anota solamente una imagen disponible y la deja en el borrador (vencida: %s)", async vencida => {
+  let consultas = 0;
+  const fetcher = vi.fn(async (route: string) => {
+    if (route.includes("/media?")) {
+      consultas++;
+      if (vencida && consultas === 2) return new Response(null, {status: 404});
+      return new Response(new Uint8Array([1, 2]), {headers: {"Content-Type": "image/png"}});
+    }
+    return Response.json({events: [
+      {sequence: 1, type: "tool.used", id: "item", text: "fixture.capture"},
+      {sequence: 2, type: "tool.result", id: "item", images: [{id: "input", mime: "image/png"}]},
+    ], running: true, dropped: false});
+  });
+  const trazos = {drawImage: vi.fn(), strokeRect: vi.fn(), fillRect: vi.fn(), fillText: vi.fn()};
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(trazos as unknown as CanvasRenderingContext2D);
+  vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(callback => callback(new Blob(["png"], {type: "image/png"})));
+  vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(320);
+  vi.spyOn(HTMLImageElement.prototype, "naturalHeight", "get").mockReturnValue(180);
+  vi.stubGlobal("fetch", fetcher);
+  vi.stubGlobal("URL", class extends URL {
+    static createObjectURL = () => "blob:captura";
+    static revokeObjectURL = () => {};
+  });
+  try {
+    render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+      perfil={{chat: true, approvals: true, diff: true, attachments: ["image/png"]}}
+      sesion={{kind: "chat", id: "chat", projectId: "project", agent: "codex", agentName: "Codex",
+        directory: "/project", running: true}} onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+    const herramienta = (await screen.findByText("Usó una herramienta")).closest("details")!;
+    herramienta.open = true;
+    fireEvent(herramienta, new Event("toggle"));
+    fireEvent.click(await within(herramienta).findByRole("button", {name: "Anotar imagen"}));
+    fireEvent.keyDown(screen.getByRole("group", {name: "Área de la anotación"}), {key:"ArrowRight"});
+    fireEvent.change(screen.getByRole("textbox", {name: "Nota opcional"}), {target: {value:"Revisar área"}});
+    fireEvent.click(screen.getByRole("button", {name: "Adjuntar al borrador"}));
+    if (vencida) {
+      expect((await screen.findByRole("alert")).textContent).toContain("La captura puede haber dejado de estar disponible");
+      expect(screen.queryByText("captura-anotada.png")).toBeNull();
+      expect(trazos.drawImage).not.toHaveBeenCalled();
+    } else {
+      expect(await screen.findByText("captura-anotada.png")).toBeDefined();
+      const [x] = trazos.strokeRect.mock.calls[0]!;
+      expect(x).toBeCloseTo(70.4);
+      expect(trazos.fillText).toHaveBeenCalledWith("Revisar área", expect.any(Number), expect.any(Number), expect.any(Number));
+    }
+    expect(consultas).toBe(2);
+    expect(fetcher.mock.calls.some(([route]) => route.endsWith("/send"))).toBe(false);
+  } finally {
+    cleanup();
+    vi.restoreAllMocks();
+  }
+});

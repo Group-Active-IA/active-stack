@@ -3,3 +3,10 @@
 .chica { max-inline-size: min(100%, var(--ancho-chica)); max-block-size: var(--alto-chica); block-size: auto; border-radius: var(--as-radius-md); }
 .grande { max-inline-size: none; max-block-size: none; block-size: auto; border-radius: var(--as-radius-md); }
 .cargando { color: var(--as-color-text-muted); font-size: var(--as-text-sm); }
+
+.anotacion { display: grid; justify-items: start; gap: var(--as-space-2); margin-block: var(--as-space-2); }
+.anotacion p { margin: 0; }
+.lienzo { position: relative; inline-size: fit-content; max-inline-size: 100%; touch-action: none; cursor: crosshair; }
+.captura { --alto-captura: 30vh; display: block; max-inline-size: 100%; max-block-size: var(--alto-captura); block-size: auto; border-radius: var(--as-radius-md); user-select: none; }
+.region { --borde-region: 2px; position: absolute; box-sizing: border-box; border: var(--borde-region) solid var(--as-color-accent); outline: var(--borde-region) solid var(--as-color-on-accent); pointer-events: none; }
+.anotacionAcciones { display: flex; gap: var(--as-space-2); flex-wrap: wrap; }
