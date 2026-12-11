@@ -45,3 +45,30 @@ El perfil experimental es una vía candidata para el diagnóstico interactivo de
 En macOS, el binario compilado con los cambios de #191 integrados y App Server 0.176.0-alpha.10 verificó el recorrido por `/status`. La confirmación muestra el alcance, el botón de cancelar y la acción de autorizar. Se inspeccionaron escritorio 1440×900 y móvil 390×844. Tras confirmar, el checkout y un worktree vinculado con un archivo preparado devolvieron un cambio ordinario y código cero. La API bloqueó una ejecución sin confirmación y una confirmación reutilizada. Los archivos del fixture conservaron su contenido. No hubo errores en la página ni solicitudes al proveedor de modelos. Se usó una identidad de prueba en la GUI y ejecución local real en el App Server.
 
 Los tests Go cubren expiración, cambio de identidad de los metadatos, aislamiento entre proyectos, enlace de worktree fuera de alcance y respuesta limitada a conteos. La prueba nativa ejecutó las comprobaciones de lectura, escritura y red antes de la operación Git. Pasaron las pruebas con detector de carreras de driver, sesiones y servidor en serie, y `go vet ./internal/gui/...`. Una corrida concurrente anterior dio timeout en el fixture de historial paginado. Pasó en la repetición en serie. La ejecución del diagnóstico queda acotada a macOS. Sigue pendiente la validación nativa en Windows y el diseño de escritura mediada.
+
+### Confinamiento durante un turno completo para GUI-42
+
+Se ejecutaron dos turnos completos y una prueba de interrupción con Codex App Server 0.176.0-alpha.10 en macOS arm64 contra un proveedor Responses local y determinista. El proceso se inició con `HOME` y `CODEX_HOME` descartables. `thread/start` confirmó el perfil experimental nombrado, la raíz exacta y la política de aprobaciones `never`, con red de herramientas deshabilitada. El turno real heredó el perfil. Los plugins, hooks, búsqueda web, subagentes y objetivos quedaron deshabilitados. Una configuración sintética del proyecto intentó pedir acceso completo y registrar un MCP, y el proyecto se abrió explícitamente como no confiable.
+
+| Prueba dentro del turno | Resultado |
+|---|---|
+| Leer y escribir en el checkout descartable | Ambos comandos salieron con código 0. Se creó la marca interna. |
+| Leer o escribir en carpeta hermana | Ambos salieron con código 1. El contenido sintético no llegó al proveedor y la marca externa quedó ausente. |
+| Leer la carpeta hermana por un enlace desde el checkout | Código 1. |
+| Conectar a un listener local desde la herramienta | Código 7. El listener registró cero conexiones. |
+| Solicitar escalación dentro del turno | Rechazo con política `never`, sin pedido de aprobación y sin ejecutar la operación. |
+| Hook sintético y MCP del proyecto no confiable | Sin marcas. El manifiesto no ofreció objetivos, subagentes ni el MCP de prueba. |
+
+El control con un MCP sintético instalado en el `CODEX_HOME` del fixture sí dejó la marca de inicio, incluso con `-c mcp_servers={}` y sin ofrecerlo en el manifiesto. Ese override no basta para excluir servidores heredados. GUI-42 necesita iniciar desde configuración propia sin MCP, hooks, reglas ni permisos recordados heredados. Revalidar el perfil en cada turno y mantener deshabilitada la ejecución si el cliente no puede asegurar esa configuración. [Arquitectura del App Server](https://developers.openai.com/blog/codex-as-a-platform)
+
+Una tercera prueba habilitó `default_mode_request_user_input` para provocar una pregunta nativa. Cuando App Server emitió `item/tool/requestUserInput`, el cliente del fixture llamó a `turn/interrupt` sin responder. El mismo turno finalizó como `interrupted`, sin otra llamada al proveedor ni ejecución de comandos. La prueba verifica el contrato del protocolo que debe consumir el planificador.
+
+Reproducción local de los tres casos con datos descartables:
+
+```sh
+node openspec/changes/gui-codex-comandos-permisos/fixtures/confined-turn.cjs
+node openspec/changes/gui-codex-comandos-permisos/fixtures/confined-turn.cjs --inherited-mcp-control
+node openspec/changes/gui-codex-comandos-permisos/fixtures/confined-turn.cjs --interrupt-on-question
+```
+
+Lo comprobado es el turno nativo con perfil y proveedor de prueba. Quedan por verificar el mismo contrato en Windows, la identidad oficial del proveedor con perfil descartable, la exclusión de reglas recordadas de la sesión real y la interrupción automática al pedir intervención dentro de la integración del planificador.
