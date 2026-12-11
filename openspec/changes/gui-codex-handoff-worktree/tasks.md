@@ -11,4 +11,4 @@
 
 ## Workflow follow-up
 
-- Copia seleccionada con origen intacto aprobada por el usuario el 2026-12-10. Queda pendiente integrar GUI-29 para abrir el PR independiente a main-UI y archivar solo con merge y evidencia de uso.
+- Copia seleccionada con origen intacto aprobada por el usuario el 2026-12-10. GUI-29 ya está integrada como PR #184. El traslado se entrega en un PR independiente sobre main-UI. Archivar después del merge con evidencia de uso.
