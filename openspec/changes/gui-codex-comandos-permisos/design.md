@@ -12,7 +12,7 @@
 
 ## Seguimiento · confinamiento y salida
 
-Base comprobada: `main-UI` en `932ff7a`, con #177 y #192 integrados. Comenzar por una ejecución interactiva de diagnóstico, solicitada y confirmada por la persona en el proyecto abierto. El primer caso es un resumen del estado de Git para un checkout o worktree registrado. Se usa el binario Git resuelto por la aplicación con argv fijo, sin shell ni entrada del chat como argumento. El resultado visible se genera desde la salida estructurada y contiene conteos, estado y código. Los nombres, rutas, argumentos y stdout/stderr libres quedan fuera del chat, el historial y los logs.
+Base comprobada: `main-UI` en `932ff7a`, con #177 y #192 integrados. Comenzar por una ejecución interactiva de diagnóstico, solicitada y confirmada por la persona en el proyecto abierto. El primer caso es un resumen de los cambios preparados de Git para un checkout o worktree administrado registrado. Se compara el índice con HEAD y se excluyen los cambios sin preparar. Se usa el binario Git resuelto por la aplicación con argv fijo, sin shell ni entrada del chat como argumento. El resultado visible se genera desde la salida estructurada y contiene conteos, estado y código. Los nombres, rutas, argumentos y stdout/stderr libres quedan fuera del chat, el historial y los logs.
 
 Usar el mecanismo de confinamiento del App Server solo si demuestra la política del caso. El esquema instalado distingue `command/exec` (argv, sandbox, límites de tiempo/salida) de `thread/shellCommand` (shell fuera del confinamiento). El segundo método queda fuera del diseño. El catálogo experimental de perfiles informa el identificador y si se permite seleccionarlo. Esto no prueba las raíces efectivas ni la exclusión de herramientas heredadas.
 
@@ -39,4 +39,4 @@ El diagnóstico interactivo prueba una operación puntual. Antes de habilitar ta
 | Plataforma sin confinamiento | Acción no disponible antes de confirmar o lanzar. |
 | Turno desatendido | Evidencia separada para configuración heredada, raíces, herramientas, reconciliación tras reinicio y cancelación. |
 
-Aprobación para aplicar: pendiente.
+Aprobación para aplicar el diagnóstico interactivo confinado: aprobada por el usuario el 2026-12-11. La escritura mediada y el perfil desatendido conservan su revisión pendiente. En esta ronda la ejecución se habilita solo en macOS, con App Server compatible y con perfil experimental de solo lectura y comprobación del aislamiento a cada inicio.

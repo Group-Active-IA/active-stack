@@ -576,6 +576,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
       </div>
       {inspeccion && <InspeccionCodex key={inspeccion.version} tipo={inspeccion.tipo} projectId={projectId} id={id}
         proveedor={details?.provider} modelo={nombreModelo} carpeta={sesion.directory} trabajando={busy}
+        diagnosticoHabilitado={sesion.running && !desconectado}
         permiso={nivelActual === "read-only" || nivelActual === "workspace-write" || nivelActual === "danger-full-access"
           ? t(`chat.permisos.${nivelActual}`) : t("chat.proveedorSinInformar")}
         cerrar={() => { setInspeccion(undefined); editorMensaje.current?.focus(); }} />}

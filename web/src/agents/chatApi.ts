@@ -190,6 +190,13 @@ export class ErrorInicioChat extends Error {
 
 export class TurnoCambio extends Error {}
 export class TranscripcionNoDisponible extends Error {}
+export class DiagnosticoGitNoDisponible extends Error {}
+export interface ResultadoDiagnosticoGit {
+  ordinary: number;
+  renamed: number;
+  unmerged: number;
+  exitCode: number;
+}
 export class ErrorObjetivoCodex extends Error {
   constructor(readonly code?: string) { super("Codex goal unavailable"); }
 }
@@ -216,6 +223,7 @@ async function pedir<T>(route: string, init?: RequestInit): Promise<T> {
       if (result?.code === "turn_changed") throw new TurnoCambio();
     }
     if (route.startsWith("/transcripts?") && response.status === 404) throw new TranscripcionNoDisponible();
+    if (route.startsWith("/git-diagnostic?") && response.status === 503) throw new DiagnosticoGitNoDisponible();
     if (route === "/config") throw new ErrorCambioChat(response.status === 409);
     if (route === "/goal") {
       const result: {code?: unknown} | undefined = await response.json().catch(() => undefined);
@@ -248,6 +256,13 @@ export const chatAPI = {
     pedir<Frame>(`/events?${new URLSearchParams({projectId, id, after: String(after)})}`, {signal}),
   inspeccionCodex: (projectId: string, id: string, kind: "mcp" | "memories", signal: AbortSignal) =>
     pedir<CatalogoCodex>(`/catalog?${new URLSearchParams({projectId, id, kind})}`, {signal}),
+  prepararDiagnosticoGit: (projectId: string, id: string, signal: AbortSignal) =>
+    pedir<{challenge: string}>(`/git-diagnostic?${new URLSearchParams({projectId, id})}`, {signal}),
+  ejecutarDiagnosticoGit: (projectId: string, id: string, challenge: string, signal: AbortSignal) =>
+    pedir<ResultadoDiagnosticoGit>("/git-diagnostic", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({projectId, id, challenge}), signal,
+    }),
   enviar: (projectId: string, id: string, text: string, attachments?: {name: string; data: string}[]) =>
     enviar<void>("/send", {projectId, id, text, attachments}),
   redirigir: (projectId: string, id: string, expectedTurnId: string, text: string, attachments?: {name: string; data: string}[]) =>
