@@ -390,3 +390,51 @@ it("refreshes unavailable Codex options after a rejected start", async () => {
   const bodies = fetcher.mock.calls.filter(([route]) => route === "/api/v1/chat/start").map(([, init]) => JSON.parse(String(init?.body)));
   expect(bodies.map(body => body.model)).toEqual(["catalog-a","catalog-b"]);
 });
+
+it("previews the Codex calendar in the selected project and clears stale results", async () => {
+  const fetcher = vi.fn(async (route: string) => {
+    if (route.startsWith("/api/v1/sessions?")) return Response.json({
+      supported:true, programs:[{id:"codex",name:"Codex"}], chatDrivers:{codex:perfil}, sessions:[],
+    });
+    if (route.startsWith("/api/v1/chat/calendar-preview?")) {
+      const query = new URLSearchParams(route.split("?")[1]);
+      if (query.get("zone") === "Invalid") return new Response(null, {status:400});
+      if (query.get("frequency") === "once") return Response.json({nextAt:null});
+      return Response.json({nextAt:"2027-01-08T12:30:00Z", date:"2027-01-08", time:"09:30", zone:"America/Argentina/Mendoza"});
+    }
+    return new Response(null, {status:204});
+  });
+  vi.stubGlobal("fetch", fetcher);
+  const view = render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="current" /></ProveedorIdioma>);
+  const panel = (await screen.findByText("Calendario de Codex")).closest("details")!;
+  panel.open = true;
+  const calendario = within(panel);
+  fireEvent.change(calendario.getByLabelText("Frecuencia"), {target:{value:"weekly"}});
+  fireEvent.change(calendario.getByLabelText("Fecha inicial"), {target:{value:"2027-01-08"}});
+  fireEvent.change(calendario.getByLabelText("Hora local"), {target:{value:"09:30"}});
+  fireEvent.change(calendario.getByLabelText("Zona horaria IANA"), {target:{value:"America/Argentina/Mendoza"}});
+  const calcular = calendario.getByRole("button", {name:"Calcular próxima ocurrencia"});
+  fireEvent.click(calcular);
+
+  const proxima = await calendario.findByText("2027-01-08T12:30:00Z");
+  expect(proxima.closest("p")?.textContent).toContain("2027-01-08 a las 09:30 (America/Argentina/Mendoza)");
+  expect(fetcher).toHaveBeenCalledWith(
+    "/api/v1/chat/calendar-preview?projectId=current&frequency=weekly&date=2027-01-08&time=09%3A30&zone=America%2FArgentina%2FMendoza",
+    expect.not.objectContaining({method:"POST"}),
+  );
+  fireEvent.change(calendario.getByLabelText("Frecuencia"), {target:{value:"once"}});
+  expect(calendario.queryByText("2027-01-08T12:30:00Z")).toBeNull();
+  fireEvent.click(calcular);
+  await calendario.findByText("No hay una ocurrencia futura para esta regla.");
+
+  fireEvent.change(calendario.getByLabelText("Zona horaria IANA"), {target:{value:"Invalid"}});
+  fireEvent.click(calcular);
+  expect((await calendario.findByRole("alert")).textContent).toContain("Revisá la fecha");
+  expect(calendario.queryByText("No hay una ocurrencia futura para esta regla.")).toBeNull();
+
+  view.rerender(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="other" /></ProveedorIdioma>);
+  const otroPanel = (await screen.findByText("Calendario de Codex")).closest("details")!;
+  expect(otroPanel).not.toBe(panel);
+  expect(otroPanel.open).toBe(false);
+  expect(within(otroPanel).queryByRole("alert")).toBeNull();
+});

@@ -4,6 +4,7 @@ import { claveIdentidadTrabajo, type TrabajoDatos } from "./Trabajo";
 import { ObjetivoSesion } from "./ObjetivoSesion";
 import { borrarObjetivo, leerObjetivo } from "./preferenciasGUI";
 import { etiquetaEsfuerzo, OpcionesChatCodex, useCatalogoCodex } from "../agents/modelosCodex";
+import { CalendarioCodex } from "./CalendarioCodex";
 import { CambiarModelo } from "./CambiarModelo";
 import { ChatAgente } from "../agents/ChatAgente";
 import { chatAPI, ErrorInicioChat, type PerfilChat, type SesionChat, type TranscripcionResumen } from "../agents/chatApi";
@@ -539,6 +540,7 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
     </div>
     {datosChat}
     </div>
+    {perfiles.codex?.chat && <CalendarioCodex key={projectId} projectId={projectId} />}
     {cierre && <ConfirmarCierreSesion
       titulo={t(cierre.accion === "detener" ? "sesiones.detener" : "sesiones.olvidar", cierre.nombre)}
       detalle={t(cierre.accion === "detener" ? "detenerSesion.detalle" : "cerrarSesion.detalle")}
