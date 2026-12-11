@@ -283,6 +283,8 @@ func (s *Server) routes() []route {
 			route{http.MethodGet, "/api/v1/chat/catalog", false, s.chat},
 			route{http.MethodGet, "/api/v1/chat/handoff", false, s.chat},
 			route{http.MethodGet, "/api/v1/chat/calendar-preview", false, s.chat},
+			route{http.MethodGet, "/api/v1/chat/scheduled-tasks", false, s.chat},
+			route{http.MethodPost, "/api/v1/chat/scheduled-tasks", false, s.chat},
 			route{http.MethodPost, "/api/v1/chat/handoff", false, s.chat},
 			route{http.MethodPost, "/api/v1/chat/start", false, s.chat},
 			route{http.MethodPost, "/api/v1/chat/send", false, s.chat},

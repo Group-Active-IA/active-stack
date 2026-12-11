@@ -55,6 +55,10 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 		m.serveGitDiagnostic(w, r)
 		return
 	}
+	if r.URL.Path == "/api/v1/chat/scheduled-tasks" {
+		m.serveScheduledTasks(w, r)
+		return
+	}
 	var input chatInput
 	if r.URL.Path == "/api/v1/chat/goal" {
 		m.serveThreadGoal(w, r)

@@ -117,6 +117,7 @@ type Manager struct {
 	startingChats    map[string]chatReservation
 	drivers          map[string]drivers.AgentDriver
 	store            *ContentStore
+	scheduledTasks   *scheduledTaskStore
 	preferences      *preferences.Store
 	claudeQuotaExe   string
 	claudeQuotaHome  string

@@ -32,16 +32,20 @@ func historyID(id string) bool {
 }
 
 func (s *ContentStore) project(id string, create bool) (*os.Root, error) {
-	if !historyID(id) || !filepath.IsAbs(s.home) {
+	return guiProjectProfileRoot(s.home, "session-history", id, create)
+}
+
+func guiProjectProfileRoot(profile, directory, id string, create bool) (*os.Root, error) {
+	if !historyID(id) || !filepath.IsAbs(profile) {
 		return nil, ErrInvalid
 	}
-	home, err := os.OpenRoot(s.home)
+	home, err := os.OpenRoot(profile)
 	if err != nil {
 		return nil, err
 	}
 	defer home.Close()
 	path := ""
-	for _, part := range []string{".active-stack", "gui", "session-history", id} {
+	for _, part := range []string{".active-stack", "gui", directory, id} {
 		path = filepath.Join(path, part)
 		if create {
 			if err := home.Mkdir(path, 0o700); err != nil && !errors.Is(err, os.ErrExist) {

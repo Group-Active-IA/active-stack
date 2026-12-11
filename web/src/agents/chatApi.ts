@@ -216,6 +216,30 @@ export class ErrorCalendarioCodex extends Error {}
 
 type ReglaCalendario = {frequency: string; date: string; time: string; zone: string};
 export type VistaPreviaCalendario = {nextAt: null} | {nextAt: string; date: string; time: string; zone: string};
+export type BorradorProgramado = Omit<ReglaCalendario, "frequency"> & {
+  frequency: "once" | "daily" | "weekly";
+  title: string;
+  prompt: string;
+};
+export type TareaProgramada = BorradorProgramado & {
+  id: string;
+  revision: number;
+  status: "draft" | "paused" | "cancelled";
+};
+export type OcurrenciaProgramada = {
+  scheduledAt: string;
+  status: "reserved" | "running" | "uncertain" | "finished" | "skipped" | "expired" | "review";
+  updatedAt: string;
+};
+type RevisionTarea = Pick<TareaProgramada, "id" | "revision">;
+type CambioTareaProgramada =
+  | ({action: "save"; requestId: string} & BorradorProgramado)
+  | ({action: "save"} & BorradorProgramado & RevisionTarea)
+  | ({action: "pause" | "cancel"} & RevisionTarea);
+
+export class ErrorTareaProgramada extends Error {
+  constructor(readonly motivo: "invalid" | "conflict" | "unavailable") { super(motivo); }
+}
 
 export class ErrorObjetivoCodex extends Error {
   constructor(readonly code?: string) { super("Codex goal unavailable"); }
@@ -253,6 +277,9 @@ async function pedir<T>(route: string, init?: RequestInit): Promise<T> {
     }
     if (route.startsWith("/transcripts?") && response.status === 404) throw new TranscripcionNoDisponible();
     if (route.startsWith("/calendar-preview?") && response.status === 400) throw new ErrorCalendarioCodex();
+    if (route === "/scheduled-tasks" || route.startsWith("/scheduled-tasks?")) {
+      throw new ErrorTareaProgramada(response.status === 400 ? "invalid" : response.status === 409 || response.status === 404 ? "conflict" : "unavailable");
+    }
     if (route === "/config") throw new ErrorCambioChat(response.status === 409);
     if (route === "/goal") {
       const result: {code?: unknown} | undefined = await response.json().catch(() => undefined);
@@ -279,6 +306,25 @@ export const chatAPI = {
   calendario(projectId: string, regla: ReglaCalendario, signal: AbortSignal) {
     const params = new URLSearchParams({projectId, ...regla});
     return pedir<VistaPreviaCalendario>(`/calendar-preview?${params}`, {signal});
+  },
+  async tareasProgramadas(projectId: string, signal: AbortSignal) {
+    const respuesta = await pedir<{tasks: TareaProgramada[]; unattendedEnabled: false}>(
+      `/scheduled-tasks?${new URLSearchParams({projectId})}`, {signal},
+    );
+    if (respuesta?.unattendedEnabled !== false || !Array.isArray(respuesta.tasks)) throw new ErrorTareaProgramada("unavailable");
+    return respuesta.tasks;
+  },
+  async historialProgramado(projectId: string, taskId: string, signal: AbortSignal) {
+    const respuesta = await pedir<{history: OcurrenciaProgramada[]}>(
+      `/scheduled-tasks?${new URLSearchParams({projectId, taskId})}`, {signal},
+    );
+    if (!Array.isArray(respuesta?.history)) throw new ErrorTareaProgramada("unavailable");
+    return respuesta.history;
+  },
+  cambiarTareaProgramada(projectId: string, cambio: CambioTareaProgramada, signal: AbortSignal) {
+    return pedir<TareaProgramada>("/scheduled-tasks", {
+      method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({projectId, ...cambio}), signal,
+    });
   },
   modelosCodex: async (projectId: string, signal: AbortSignal) => {
     const respuesta = await pedir<{models: ModeloCodex[]}>(`/drivers?${new URLSearchParams({projectId, catalog:"codex"})}`, {signal});
