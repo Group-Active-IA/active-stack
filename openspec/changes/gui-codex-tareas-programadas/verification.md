@@ -86,6 +86,8 @@ Con un proveedor sintético de loopback, la misma implementación completó un t
 
 Pasaron las pruebas del driver, la sesión y el servidor con el detector de carreras, `go vet`, la compilación de las pruebas de sesión para Windows amd64 y OpenSpec estricto. La compilación en Windows no acredita el confinamiento en esa plataforma.
 
+En la revisión de #202, una prueba nativa abrió un checkout bajo un HOME descartable con un MCP configurado en el perfil personal. El transporte abrió la sesión aislada y el MCP personal no se inició. Un archivo `.codex/config.toml` en un ancestro del proyecto distinto del HOME siguió bloqueando la apertura. El perfil sin cuenta se detuvo antes de crear las marcas de prueba en el checkout.
+
 ### Inicio de sesión del perfil dedicado
 
 En macOS, App Server 0.177.0-alpha.2.1 devolvió la URL oficial para el perfil descartable. Se rechazó la apertura del navegador dos veces. El driver canceló cada solicitud y no entregó la consigna, incluso después de recibir las notificaciones de cancelación. La prueba de URL y la de identificadores también rechazan destinos y notificaciones de otra solicitud.
