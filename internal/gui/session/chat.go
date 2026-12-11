@@ -426,8 +426,12 @@ func (m *Manager) startChatWith(request context.Context, project, agent string, 
 	}
 	if err == nil && agent == "claude" && opts.resumeID != "" {
 		if transcripts, openErr := openTranscriptRoot(reservation.directory); openErr == nil {
-			history = readHistory(transcripts, opts.resumeID)
+			var model string
+			history, model = readHistoryModel(transcripts, opts.resumeID)
 			transcripts.Close()
+			if learner, ok := session.(drivers.HistoryModelSession); ok && model != "" {
+				learner.LearnHistoryModel(model)
+			}
 		}
 	}
 	m.mu.Lock()
@@ -724,7 +728,7 @@ func (c *chat) output(after uint64) (chatOutput, error) {
 	var details *drivers.SessionDetails
 	if described, ok := c.session.(drivers.DescribedSession); ok {
 		current := described.Details()
-		if current != (drivers.SessionDetails{}) {
+		if !current.Empty() {
 			details = &current
 		}
 	}

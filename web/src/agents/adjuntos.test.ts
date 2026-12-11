@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { conAdjuntos, esSensible, leerAdjunto, MAX_ARCHIVOS, MAX_BINARIO_TOTAL, MAX_IMAGEN, MAX_IMAGENES_TOTAL, MAX_PDF, MAX_PDF_TEXTO,
-  MAX_POR_ARCHIVO, MAX_TEXTO_PDF, base64, limitePdf, limitesTexto, paraEnviar, tokensAdjuntoPdf, tokensPdf, tokensTexto } from "./adjuntos";
+  MAX_POR_ARCHIVO, MAX_TEXTO_PDF, base64, limitePdf, limitesTexto, paraEnviar, tokensAdjuntoPdf, tokensPdf, tokensPorPagina, tokensTexto } from "./adjuntos";
 import { extraerTextoPdf, leerPdfClaude } from "./textoPdf";
 
 vi.mock("./textoPdf", () => ({extraerTextoPdf: vi.fn(), leerPdfClaude: vi.fn(async () => "ilegible")}));
@@ -140,7 +140,7 @@ describe("PDF en el chat de Claude", () => {
     const adjunto = await leerAdjunto(pdf, [], admitidos, "claude");
     expect(adjunto).toMatchObject({nombre: "informe.pdf", datos: "JVBERi0=", paginas: 43});
     expect(leerPdfClaude).toHaveBeenLastCalledWith(pdf, 600, MAX_TEXTO_PDF);
-    expect(tokensPdf(43)).toBe(86_000);
+    expect(tokensPdf(43)).toBe(133_300);
     expect(paraEnviar([adjunto as never])).toEqual([{name: "informe.pdf", data: "JVBERi0="}]);
   });
 
@@ -186,11 +186,19 @@ describe("adjuntos: Codex acepta un texto de hasta 64 KiB", () => {
 });
 
 describe("adjuntos: tokens aproximados", () => {
-  it("un PDF entero cuenta 2.000 por página y solo el texto, por su tamaño (2,7 bytes por token)", () => {
-    expect(tokensPdf(43)).toBe(86000);
+  it("un PDF entero cuenta por página según el modelo y solo el texto, por su tamaño (2,7 bytes por token)", () => {
+    expect(tokensPdf(43)).toBe(133_300);
+    expect(tokensPdf(45, "claude-haiku-5-5")).toBe(139_500);
+    expect(tokensPdf(45, "claude-haiku-4-5")).toBe(90_000);
+    expect(tokensPdf(43, "claude-opus-4-8")).toBe(86_000);
+    expect(tokensPorPagina("claude-sonnet-5-5[1m]")).toBe(3100);
+    expect(tokensPorPagina("claude-haiku-4-5-20251001")).toBe(2000);
+    expect(tokensPorPagina("algo-raro")).toBe(3100);
+    expect(tokensPorPagina(undefined)).toBe(3100);
     expect(tokensTexto(2700)).toBe(1000);
     expect(tokensTexto(1)).toBe(1);
-    expect(tokensAdjuntoPdf({nombre: "a.pdf", texto: "", paginas: 700, bytes: 2700})).toBe(1_400_000);
+    expect(tokensAdjuntoPdf({nombre: "a.pdf", texto: "", paginas: 700, bytes: 2700})).toBe(2_170_000);
+    expect(tokensAdjuntoPdf({nombre: "a.pdf", texto: "", paginas: 700, bytes: 2700}, "claude-haiku-4-5")).toBe(1_400_000);
     expect(tokensAdjuntoPdf({nombre: "a.pdf", texto: "", paginas: 700, bytes: 2700, soloTexto: true})).toBe(1000);
   });
 });

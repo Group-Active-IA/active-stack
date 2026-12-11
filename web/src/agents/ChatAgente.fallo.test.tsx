@@ -171,3 +171,70 @@ it("no lo ofrece si el agente no recibe texto plano, ni si el mensaje no llevaba
   await screen.findByRole("alert");
   expect(screen.queryByRole("button", {name: "Enviar solo el texto"})).toBeNull();
 }, 10000);
+
+it("al cerrar el fallo suelta el mensaje guardado: un rechazo posterior ya no ofrece reenviar", async () => {
+  const {servidor} = await enviarPdf({});
+  servidor.eventos.push({sequence: 1, type: "turn.started"}, fallido(2, {reason: "pdfRejected", text: TEXTO_PDF}));
+  await screen.findByRole("button", {name: "Enviar solo el texto"}, {timeout: 4000});
+  fireEvent.click(screen.getByRole("button", {name: "Cerrar el aviso"}));
+  expect(screen.queryByRole("button", {name: "Enviar solo el texto"})).toBeNull();
+  servidor.eventos.push(fallido(3, {reason: "pdfRejected", text: TEXTO_PDF}));
+  await screen.findByText("Texto original de Claude", {}, {timeout: 4000});
+  expect(screen.queryByRole("button", {name: "Enviar solo el texto"})).toBeNull();
+}, 10000);
+
+it("un fallo de otra causa suelta el mensaje guardado", async () => {
+  const {servidor} = await enviarPdf({});
+  servidor.eventos.push({sequence: 1, type: "turn.started"}, fallido(2, {reason: "overloaded", text: "x"}));
+  await screen.findByRole("alert", {}, {timeout: 4000});
+  servidor.eventos.push(fallido(3, {reason: "pdfRejected", text: TEXTO_PDF}));
+  await vi.waitFor(() => expect(screen.getByRole("alert").textContent).toContain("no puede leer ese PDF"), {timeout: 4000});
+  expect(screen.queryByRole("button", {name: "Enviar solo el texto"})).toBeNull();
+}, 10000);
+
+it("al terminar bien el turno suelta el mensaje guardado", async () => {
+  const {servidor} = await enviarPdf({});
+  servidor.eventos.push({sequence: 1, type: "turn.started"}, {sequence: 2, type: "turn.completed"}, fallido(3, {reason: "pdfRejected", text: TEXTO_PDF}));
+  await screen.findByText("Texto original de Claude", {}, {timeout: 4000});
+  expect(screen.queryByRole("button", {name: "Enviar solo el texto"})).toBeNull();
+}, 10000);
+
+it("el fallo va al final de la conversación, después de los mensajes, y se trae a la vista", async () => {
+  const mover = vi.fn();
+  Element.prototype.scrollIntoView = mover;
+  try {
+    montar({eventos: [
+      {sequence: 1, type: "user.message", text: "primer mensaje"},
+      {sequence: 2, type: "assistant.completed", text: "primera respuesta"},
+      {sequence: 3, type: "user.message", text: "mensaje con el PDF"},
+      fallido(4, {reason: "pdfRejected", text: TEXTO_PDF}),
+    ]});
+    const alerta = await screen.findByRole("alert");
+    const registro = screen.getByRole("log");
+    expect(registro.contains(alerta)).toBe(true);
+    for (const texto of ["primer mensaje", "primera respuesta", "mensaje con el PDF"]) {
+      const mensaje = screen.getByText(texto);
+      expect(mensaje.compareDocumentPosition(alerta) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    expect(mover).toHaveBeenCalled();
+  } finally {
+    delete (Element.prototype as {scrollIntoView?: unknown}).scrollIntoView;
+  }
+});
+
+it("en el historial retomado marca «Conversación compactada» y no muestra recordatorios internos", async () => {
+  montar({eventos: [
+    {sequence: 1, type: "user.message", text: "antes", history: true} as EventoChat,
+    {sequence: 2, type: "history.compacted"},
+    {sequence: 3, type: "user.message", text: "después", history: true} as EventoChat,
+  ]});
+  const marca = await screen.findByRole("separator", {name: "Conversación compactada"});
+  expect(screen.getByText("antes").compareDocumentPosition(marca) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getByText("después").compareDocumentPosition(marca) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+  expect(screen.queryByText(/system-reminder|This session is being continued/)).toBeNull();
+});
+
+it("la marca de compactación también está en inglés", async () => {
+  montar({idioma: "en", eventos: [{sequence: 1, type: "history.compacted"}]});
+  expect(await screen.findByRole("separator", {name: "Conversation compacted"})).toBeDefined();
+});

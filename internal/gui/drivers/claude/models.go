@@ -59,6 +59,7 @@ func effortLevels(levels []string) []drivers.EffortOption {
 func modelOptions(reported []wireModel) []drivers.ModelOption {
 	var out []drivers.ModelOption
 	for _, m := range reported {
+		m = declaredByTable(m)
 		name := strings.TrimSpace(m.Name)
 		if m.Value == "default" || !modelValue.MatchString(m.Value) || len(out) == maxModels {
 			continue
@@ -73,6 +74,9 @@ func modelOptions(reported []wireModel) []drivers.ModelOption {
 		}
 		if m.SupportsEffort != nil && *m.SupportsEffort {
 			option.Efforts = effortLevels(m.EffortLevels)
+			if spec, known := effortForAny(m.Resolved, m.Value); known && spec.supports {
+				option.DefaultEffort = spec.def
+			}
 		}
 		out = append(out, option)
 	}

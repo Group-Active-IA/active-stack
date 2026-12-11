@@ -40,10 +40,10 @@ function montar({agente = "claude", datos = {}, eventos = [] as EventoChat[], at
 
 it("sin elección el chip muestra solo el valor real con marca y el nombre accesible trae el texto completo", async () => {
   montar({datos: {models: MODELOS, details: {resolvedModel: "claude-opus-5-5", defaultEffort: "medium"}}});
-  const modelo = await screen.findByRole("button", {name: "Modelo: Predeterminado (Opus 5.5)"});
+  const modelo = await screen.findByRole("button", {name: "Elegir modelo. Actual: Predeterminado (Opus 5.5)"});
   expect(modelo.textContent).toBe("Opus 5.5· Predeterminado");
   expect(modelo.getAttribute("title")).toBe("Modelo: Predeterminado (Opus 5.5)");
-  const esfuerzo = screen.getByRole("button", {name: "Esfuerzo: Predeterminado (Medio)"});
+  const esfuerzo = screen.getByRole("button", {name: "Elegir esfuerzo. Actual: Predeterminado (Medio)"});
   expect(esfuerzo.textContent).toBe("Medio· Predeterminado");
   fireEvent.click(modelo);
   expect(within(screen.getByRole("menu", {name: "Modelo"})).getByRole("menuitemradio", {name: "Predeterminado (Opus 5.5)"})).toBeDefined();
@@ -51,45 +51,45 @@ it("sin elección el chip muestra solo el valor real con marca y el nombre acces
 
 it("sin esfuerzo configurado el chip dice «Esfuerzo» y el nombre accesible solo «Predeterminado»", async () => {
   montar({datos: {models: MODELOS, details: {resolvedModel: "claude-opus-5-5"}}});
-  const chip = await screen.findByRole("button", {name: "Esfuerzo: Predeterminado"});
+  const chip = await screen.findByRole("button", {name: "Elegir esfuerzo. Actual: Predeterminado"});
   expect(chip.textContent).toBe("Esfuerzo· Predeterminado");
 });
 
 it("en inglés usa «· Default» y los nombres en inglés", async () => {
   montar({idioma: "en", datos: {models: MODELOS, details: {resolvedModel: "claude-opus-5-5", defaultEffort: "medium"}}});
-  const modelo = await screen.findByRole("button", {name: "Model: Default (Opus 5.5)"});
+  const modelo = await screen.findByRole("button", {name: "Choose model. Current: Default (Opus 5.5)"});
   expect(modelo.textContent).toBe("Opus 5.5· Default");
-  expect(screen.getByRole("button", {name: "Effort: Default (Medium)"}).textContent).toBe("Medium· Default");
+  expect(screen.getByRole("button", {name: "Choose effort. Current: Default (Medium)"}).textContent).toBe("Medium· Default");
 });
 
 it("con un nivel elegido el chip muestra el nivel sin marca", async () => {
   montar({datos: {models: MODELOS, details: {resolvedModel: "claude-opus-5-5", model: "opus", effort: "high", defaultEffort: "medium"}}});
-  const chip = await screen.findByRole("button", {name: "Esfuerzo: Alto"});
+  const chip = await screen.findByRole("button", {name: "Elegir esfuerzo. Actual: Alto"});
   expect(chip.textContent).toBe("Alto");
-  expect(screen.getByRole("button", {name: "Modelo: Opus"}).textContent).toBe("Opus");
+  expect(screen.getByRole("button", {name: "Elegir modelo. Actual: Opus"}).textContent).toBe("Opus");
 });
 
 it("ofrece solo los niveles del modelo y oculta el esfuerzo si no admite ninguno", async () => {
   const {servidor} = montar({datos: {models: MODELOS, details: {model: "opus", resolvedModel: "claude-opus-5-5"}}});
-  fireEvent.click(await screen.findByRole("button", {name: /^Esfuerzo/}));
+  fireEvent.click(await screen.findByRole("button", {name: /^Elegir esfuerzo/}));
   const menu = await screen.findByRole("menu", {name: /^Esfuerzo/});
   expect(within(menu).getAllByRole("menuitemradio").map(o => o.textContent)).toHaveLength(4); // Predeterminado + 3 niveles
   expect(within(menu).queryByText("Máximo")).toBeNull();
   servidor.datos = {models: MODELOS, details: {model: "haiku45", resolvedModel: "claude-haiku-4-5"}};
-  await vi.waitFor(() => expect(screen.queryByRole("button", {name: /^Esfuerzo/})).toBeNull(), {timeout: 4000});
-  expect(screen.getByRole("button", {name: /^Modelo/})).toBeDefined();
+  await vi.waitFor(() => expect(screen.queryByRole("button", {name: /^Elegir esfuerzo/})).toBeNull(), {timeout: 4000});
+  expect(screen.getByRole("button", {name: /^Elegir modelo/})).toBeDefined();
 });
 
 it("permite volver a «Predeterminado» con la sesión abierta", async () => {
   const {fetcher} = montar({datos: {models: MODELOS, details: {model: "opus", effort: "high", resolvedModel: "claude-opus-5-5"}}});
-  fireEvent.click(await screen.findByRole("button", {name: /^Esfuerzo/}));
+  fireEvent.click(await screen.findByRole("button", {name: /^Elegir esfuerzo/}));
   fireEvent.click(await screen.findByRole("menuitemradio", {name: "Predeterminado"}));
   await vi.waitFor(() => {
     const [, init] = fetcher.mock.calls.find(([route]) => route.endsWith("/config"))!;
     expect(JSON.parse(String(init?.body))).toEqual({projectId: "project", id: "chat", effort: "default"});
   });
-  await vi.waitFor(() => expect((screen.getByRole("button", {name: /^Modelo/}) as HTMLButtonElement).disabled).toBe(false));
-  fireEvent.click(screen.getByRole("button", {name: /^Modelo/}));
+  await vi.waitFor(() => expect((screen.getByRole("button", {name: /^Elegir modelo/}) as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(screen.getByRole("button", {name: /^Elegir modelo/}));
   fireEvent.click(await screen.findByRole("menuitemradio", {name: "Predeterminado"}));
   await vi.waitFor(() => {
     const cuerpos = fetcher.mock.calls.filter(([route]) => route.endsWith("/config")).map(([, init]) => JSON.parse(String(init?.body)));
@@ -141,5 +141,89 @@ it("avisa cuando Claude respondió sin el PDF y deja reenviar solo el texto", as
 
 it("el selector de esfuerzo de Codex aparece al abrir, sin tocar nada", async () => {
   montar({agente: "codex", datos: {details: {model: "gpt"}}});
-  expect(await screen.findByRole("button", {name: /^Esfuerzo/})).toBeDefined();
+  expect(await screen.findByRole("button", {name: /^Elegir esfuerzo/})).toBeDefined();
+});
+
+it("OpenCode no ofrece «Predeterminado» al elegir modelo o esfuerzo: solo Claude acepta volver a eso", async () => {
+  montar({agente: "opencode", datos: {models: [{id: "a/uno", name: "Uno"}, {id: "a/dos", name: "Dos"}]}});
+  fireEvent.click(await screen.findByRole("button", {name: /^Elegir modelo/}));
+  const menu = await screen.findByRole("menu", {name: "Modelo"});
+  expect(within(menu).getAllByRole("menuitemradio").map(o => o.textContent)).toEqual(["Uno", "Dos"]);
+  fireEvent.click(screen.getByRole("button", {name: /^Elegir esfuerzo/}));
+  const niveles = await screen.findByRole("menu", {name: "Esfuerzo"});
+  expect(within(niveles).queryByRole("menuitemradio", {name: /Predeterminado/})).toBeNull();
+});
+
+const COMANDO_COMPACTAR = [{name: "compact", kind: "command", stack: false}];
+
+it("con el contexto al 80 % o más sugiere «Compactar»; con menos, no", async () => {
+  const {servidor} = montar({datos: {commands: COMANDO_COMPACTAR, context: {used: 150000, window: 200000}}});
+  await screen.findByRole("button", {name: "Compactar"});
+  await vi.waitFor(() => expect(screen.queryByText(/El contexto va por el/)).toBeNull());
+  servidor.datos = {commands: COMANDO_COMPACTAR, context: {used: 170000, window: 200000}};
+  expect(await screen.findByText("El contexto va por el 85 %. Compactar la conversación libera espacio antes de que se llene.", {}, {timeout: 4000})).toBeDefined();
+  servidor.datos = {commands: COMANDO_COMPACTAR, context: {used: 100000, window: 200000}};
+  await vi.waitFor(() => expect(screen.queryByText(/El contexto va por el/)).toBeNull(), {timeout: 4000});
+});
+
+it("sin el comando compactar no sugiere compactarlo", async () => {
+  montar({datos: {context: {used: 190000, window: 200000}}});
+  await screen.findByRole("textbox", {name: "Mensaje"});
+  expect(screen.queryByText(/El contexto va por el/)).toBeNull();
+});
+
+it("compactar sin nada que resumir lo dice y deja el chat libre para seguir", async () => {
+  const {servidor} = montar({datos: {commands: COMANDO_COMPACTAR}});
+  const boton = await screen.findByRole("button", {name: "Compactar"});
+  fireEvent.click(boton);
+  servidor.eventos.push({sequence: 1, type: "turn.started"}, {sequence: 2, type: "compact.finished", reason: "failed", text: "Error: No messages to compact"},
+    {sequence: 3, type: "turn.completed"});
+  expect(await screen.findByText("Todavía no hay suficientes mensajes para compactar.", {}, {timeout: 4000})).toBeDefined();
+  await vi.waitFor(() => expect((screen.getByRole("button", {name: "Compactar"}) as HTMLButtonElement).disabled).toBe(false), {timeout: 4000});
+});
+
+it("si el turno de una compactación termina, el botón y el envío vuelven a estar libres", async () => {
+  const {servidor} = montar({datos: {commands: COMANDO_COMPACTAR, busy: true}, eventos: [
+    {sequence: 1, type: "turn.started"}, {sequence: 2, type: "compact.started"}, {sequence: 3, type: "compact.finished", reason: "success"}]});
+  expect(await screen.findByText("Conversación compactada.", {}, {timeout: 4000})).toBeDefined();
+  servidor.datos = {commands: COMANDO_COMPACTAR, busy: false};
+  servidor.eventos.push({sequence: 4, type: "turn.completed"});
+  await vi.waitFor(() => expect((screen.getByRole("button", {name: "Compactar"}) as HTMLButtonElement).disabled).toBe(false), {timeout: 4000});
+  expect(screen.queryByRole("button", {name: "Detener"})).toBeNull();
+});
+
+it("al retomar, antes del primer mensaje, el chip muestra el modelo de la conversación y no el del usuario", async () => {
+  const haiku55 = {id: "haiku", name: "Haiku", label: "Haiku 5.5", resolved: "claude-haiku-5-5", supportsEffort: true, efforts: [{id: "low"}, {id: "medium"}]};
+  montar({datos: {models: [...MODELOS, haiku55], details: {resolvedModel: "claude-haiku-5-5", defaultEffort: "medium"}}});
+  const modelo = await screen.findByRole("button", {name: "Elegir modelo. Actual: Predeterminado (Haiku 5.5)"});
+  expect(modelo.textContent).toBe("Haiku 5.5· Predeterminado");
+});
+
+it("Haiku 4.5 no muestra el chip de esfuerzo, ni elegido ni como modelo por defecto", async () => {
+  montar({datos: {models: MODELOS, details: {resolvedModel: "claude-haiku-4-5"}}});
+  await screen.findByRole("button", {name: "Elegir modelo. Actual: Predeterminado (Haiku 4.5)"});
+  expect(screen.queryByRole("button", {name: /Elegir esfuerzo/})).toBeNull();
+  cleanup();
+  montar({datos: {models: MODELOS, details: {model: "haiku45", resolvedModel: "claude-haiku-4-5"}}});
+  await screen.findByRole("button", {name: /Elegir modelo\. Actual: Haiku/});
+  expect(screen.queryByRole("button", {name: /Elegir esfuerzo/})).toBeNull();
+});
+
+it("un modelo fuera del catálogo que el servidor dice que no admite esfuerzo oculta el chip", async () => {
+  montar({datos: {models: MODELOS, details: {resolvedModel: "claude-haiku-4-5-20251001", supportsEffort: false}}});
+  await screen.findByRole("button", {name: /Elegir modelo/});
+  expect(screen.queryByRole("button", {name: /Elegir esfuerzo/})).toBeNull();
+});
+
+it("Haiku 5.5 muestra «Medio · Predeterminado» en el chip de esfuerzo", async () => {
+  const haiku55 = {id: "haiku", name: "Haiku", label: "Haiku 5.5", resolved: "claude-haiku-5-5", supportsEffort: true, efforts: [{id: "low"}, {id: "medium"}]};
+  montar({datos: {models: [...MODELOS, haiku55], details: {resolvedModel: "claude-haiku-5-5", defaultEffort: "medium"}}});
+  const chip = await screen.findByRole("button", {name: "Elegir esfuerzo. Actual: Predeterminado (Medio)"});
+  expect(chip.textContent).toBe("Medio· Predeterminado");
+});
+
+it("un modelo que el agente no informó no afirma un nivel de esfuerzo", async () => {
+  montar({datos: {models: MODELOS, details: {resolvedModel: "claude-opus-4-8"}}});
+  const chip = await screen.findByRole("button", {name: "Elegir esfuerzo. Actual: Predeterminado"});
+  expect(chip.textContent).toBe("Esfuerzo· Predeterminado");
 });

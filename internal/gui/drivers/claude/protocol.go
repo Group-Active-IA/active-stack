@@ -21,13 +21,21 @@ type wireEvent struct {
 	// Model is the model the CLI uses, on the init message.
 	Model string `json:"model"`
 	// Status and CompactResult describe a compaction (system/status).
-	Status        string   `json:"status"`
-	CompactResult string   `json:"compact_result"`
-	CompactError  string   `json:"compact_error"`
-	Skills        []string `json:"skills"`
-	Type          string   `json:"type"`
-	Subtype       string   `json:"subtype"`
-	IsError       bool     `json:"is_error"`
+	Status        string `json:"status"`
+	CompactResult string `json:"compact_result"`
+	CompactError  string `json:"compact_error"`
+	// LocalCommandRun and LocalCommandOutcome describe a slash command the CLI
+	// ran itself (such as /compact with nothing to compact).
+	LocalCommandRun struct {
+		Command string `json:"command"`
+	} `json:"local_command_run"`
+	LocalCommandOutcome struct {
+		Kind string `json:"kind"`
+	} `json:"local_command_outcome"`
+	Skills  []string `json:"skills"`
+	Type    string   `json:"type"`
+	Subtype string   `json:"subtype"`
+	IsError bool     `json:"is_error"`
 	// The result of a turn that failed, and the synthetic assistant message that
 	// precedes it, say why: an API status, an error code and the CLI's own text.
 	Result         string `json:"result"`
@@ -239,6 +247,12 @@ type protocolState struct {
 	// interruptAt is set while an interruption waits for the CLI to end the turn.
 	interruptAt time.Time
 	interrupts  int
+	// compactDoneAt is when a compaction finished inside an open turn. Claude
+	// Code 2.1.319 closes that turn with a result a few milliseconds later; if
+	// it never comes, the turn is closed here so the chat is not left busy.
+	compactDoneAt time.Time
+	// compactAsked: the open turn was started by a /compact message.
+	compactAsked bool
 	// tasks is the agent's task list, built from TaskCreate and TaskUpdate results.
 	tasks []drivers.Todo
 	// Streaming: the message being streamed, the text of each text block so far
@@ -342,6 +356,10 @@ type approval struct {
 // interruptGrace is how long the CLI has to end an interrupted turn before the
 // process is stopped instead.
 const interruptGrace = 10 * time.Second
+
+// compactGrace is how long the CLI has, after a compaction finished, to send
+// the result that ends the turn.
+const compactGrace = 5 * time.Second
 
 func controlResponse(id string, decision drivers.Decision, input json.RawMessage, rules []any) any {
 	response := map[string]any{"behavior": "deny"}
@@ -484,6 +502,12 @@ func (p *protocolState) expire(s *conversation) {
 		// The CLI did not end the interrupted turn: stop the process.
 		s.cancel()
 	}
+	if p.turn && !p.compactDoneAt.IsZero() && now.After(p.compactDoneAt.Add(compactGrace)) {
+		// Compaction finished and no result followed: close the turn.
+		p.compactDoneAt, p.interruptAt, p.compactAsked = time.Time{}, time.Time{}, false
+		p.turn = false
+		s.emit(drivers.Event{Type: "turn.completed"})
+	}
 }
 
 // openTurn starts a turn the agent began by itself, if none is open.
@@ -556,6 +580,10 @@ func (p *protocolState) handle(s *conversation, a action) error {
 		return err
 	}
 	p.turn = true
+	// Only a compaction the person asked for ends its turn early: the CLI also
+	// compacts by itself in the middle of a long turn that goes on afterwards.
+	fields := strings.Fields(a.text)
+	p.compactAsked = len(fields) > 0 && fields[0] == "/compact"
 	s.emit(drivers.Event{Type: "user.message", Text: shownText(a.text, a.files)})
 	s.emit(drivers.Event{Type: "turn.started"})
 	return nil
@@ -578,6 +606,9 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 				return s.emit(drivers.Event{Type: "compact.started"})
 			}
 			if e.CompactResult != "" {
+				if p.turn && p.compactAsked {
+					p.compactDoneAt = time.Now()
+				}
 				text, _ := cut(strings.Join(strings.Fields(e.CompactError), " "), maxFailureText)
 				return s.emit(drivers.Event{Type: "compact.finished", Reason: e.CompactResult, Text: text})
 			}
@@ -610,6 +641,19 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 		// A line the reader could not use. The session keeps running.
 		return s.emit(drivers.Event{Type: "protocol.warning", Text: e.Subtype})
 	case "assistant":
+		if e.LocalCommandRun.Command == "compact" && e.LocalCommandOutcome.Kind == "failed" {
+			// Nothing to compact: the CLI answers with an error message of its own and
+			// no status. It is reported as a failed compaction, not as something the
+			// agent said; the result that follows ends the turn.
+			var text string
+			for _, part := range e.Message.Content {
+				if part.Type == "text" {
+					text, _ = cut(strings.Join(strings.Fields(part.Text), " "), maxFailureText)
+					break
+				}
+			}
+			return s.emit(drivers.Event{Type: "compact.finished", Reason: "failed", Text: text})
+		}
 		if e.IsAPIErrorMessage {
 			// The CLI's own report of an API failure. The result that follows says it
 			// again with its reason, so it is not shown as something the agent said.
@@ -712,7 +756,7 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 		p.denyAll(s)
 		inTurn := p.turn
 		interrupted := !p.interruptAt.IsZero()
-		p.turn, p.interruptAt = false, time.Time{}
+		p.turn, p.interruptAt, p.compactDoneAt, p.compactAsked = false, time.Time{}, time.Time{}, false
 		if e.Usage != nil {
 			s.emit(drivers.Event{Type: "usage.reported", Usage: &drivers.Usage{
 				InputTokens: e.Usage.Input, OutputTokens: e.Usage.Output,

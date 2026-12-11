@@ -62,6 +62,8 @@ export interface DetallesChat {
   resolvedModel?: string;
   /** El esfuerzo de la configuración de la persona, cuando no eligió uno y la configuración lo dice. */
   defaultEffort?: string;
+  /** Solo para un modelo que el agente no incluyó en su catálogo: si admite esfuerzo y con qué niveles (tabla oficial). */
+  supportsEffort?: boolean; efforts?: {id: string}[];
 }
 /** Un modelo que informó el propio agente. `supportsEffort` y `efforts` solo si el agente los declara. */
 export interface ModeloInformado {

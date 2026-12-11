@@ -39,8 +39,10 @@ export function SelectorModeloChat({projectId, id, agente, detalles, opciones, i
     : catalogo.resultado?.modelos ? catalogo.resultado.modelos.map(item => ({id: item.id, nombre: item.name})) : actualModelo;
   // Claude declara los niveles de cada modelo: se ofrecen solo esos y, si el modelo no admite ninguno, no se muestra el selector.
   const enUso = !codex ? modeloEnUso(informados, detalles) : undefined;
-  const nivelesClaude = enUso?.supportsEffort === false ? []
-    : enUso?.efforts?.length ? enUso.efforts.map(item => item.id) : (opciones?.esfuerzos ?? []);
+  // Si el modelo no está en el catálogo del agente, el servidor informa lo que la documentación oficial dice de él (Haiku 4.5 no admite esfuerzo).
+  const declarado = enUso ?? (detalles?.supportsEffort !== undefined ? {supportsEffort: detalles.supportsEffort, efforts: detalles.efforts} : undefined);
+  const nivelesClaude = declarado?.supportsEffort === false ? []
+    : declarado?.efforts?.length ? declarado.efforts.map(item => item.id) : (opciones?.esfuerzos ?? []);
   const esfuerzos = !codex ? nivelesClaude : modeloCodex ? modeloCodex.efforts.map(item => item.id) : actualEsfuerzo;
   if (modelos.length === 0 && esfuerzos.length === 0) return null;
 
@@ -72,7 +74,8 @@ export function SelectorModeloChat({projectId, id, agente, detalles, opciones, i
   const predeterminadoEsfuerzo = detalles?.defaultEffort ? t("chat.predeterminadoCon", etiquetaEsfuerzo(idioma, detalles.defaultEffort)) : t("sesiones.predeterminado");
   const opcionesModelo = modelos.map(item => ({id: item.id, nombre: item.nombre}));
   const opcionesEsfuerzo = esfuerzos.map(item => ({id: item, nombre: etiquetaEsfuerzo(idioma, item)}));
-  if (!codex) {
+  // Volver a «Predeterminado» es un cambio en vivo que solo Claude acepta: OpenCode no lo ofrece.
+  if (agente === "claude") {
     opcionesModelo.unshift({id: PREDETERMINADO, nombre: predeterminadoModelo});
     opcionesEsfuerzo.unshift({id: PREDETERMINADO, nombre: predeterminadoEsfuerzo});
   }
@@ -88,16 +91,18 @@ export function SelectorModeloChat({projectId, id, agente, detalles, opciones, i
   const textoNivel = codex ? (nombreDe(opcionesEsfuerzo, detalles?.effort ?? "") ?? detalles?.effort ?? "")
     : nivelElegido ? (nombreDe(opcionesEsfuerzo, detalles!.effort!) ?? detalles!.effort!)
     : detalles?.defaultEffort ? etiquetaEsfuerzo(idioma, detalles.defaultEffort) : etiquetaNivel;
+  const actualModeloTexto = codex ? (textoModelo || predeterminadoModelo) : modeloElegido ? textoModelo : predeterminadoModelo;
+  const actualNivelTexto = codex ? (textoNivel || predeterminadoEsfuerzo) : nivelElegido ? textoNivel : predeterminadoEsfuerzo;
   return <div className={estilos.barra}>
     {modelos.length > 0 && <SelectorChip etiqueta={etiquetaModelo} nombreAccesible={t("chat.selectorModelo")}
       valor={codex ? modeloActual : modeloActual || PREDETERMINADO} vacio={predeterminadoModelo} opciones={opcionesModelo}
       texto={textoModelo || predeterminadoModelo} predeterminado={!codex && !modeloElegido} marca={marca}
-      descripcion={`${etiquetaModelo}: ${codex ? (textoModelo || predeterminadoModelo) : modeloElegido ? textoModelo : predeterminadoModelo}`}
+      descripcion={`${etiquetaModelo}: ${actualModeloTexto}`} nombreBoton={t("chat.elegirModelo", actualModeloTexto)}
       bloqueado={bloquear} alAbrir={pedirCatalogo} alElegir={elegirModelo} />}
     {esfuerzos.length > 0 && <SelectorChip etiqueta={etiquetaNivel} nombreAccesible={t("chat.selectorEsfuerzo")}
       valor={codex ? (detalles?.effort ?? "") : (detalles?.effort || PREDETERMINADO)} vacio={predeterminadoEsfuerzo}
       opciones={opcionesEsfuerzo} texto={textoNivel || predeterminadoEsfuerzo} predeterminado={!codex && !nivelElegido} marca={marca}
-      descripcion={`${etiquetaNivel}: ${codex ? (textoNivel || predeterminadoEsfuerzo) : nivelElegido ? textoNivel : predeterminadoEsfuerzo}`}
+      descripcion={`${etiquetaNivel}: ${actualNivelTexto}`} nombreBoton={t("chat.elegirEsfuerzo", actualNivelTexto)}
       bloqueado={bloquear} alAbrir={pedirCatalogo}
       alElegir={esfuerzo => void aplicar({effort: esfuerzo, model: codex ? modeloActual : undefined})} />}
     {fallo && <Aviso tono={fallo === "ocupado" ? "atencion" : "error"}>{t(fallo === "ocupado" ? "sesiones.cambio.ocupado" : "sesiones.cambio.error")}</Aviso>}

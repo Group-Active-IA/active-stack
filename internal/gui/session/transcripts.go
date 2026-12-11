@@ -49,6 +49,10 @@ type TranscriptView struct {
 	Truncated bool                `json:"truncated,omitempty"`
 }
 
+// systemReminder is a block the CLI adds around what the person wrote; it is
+// never part of the conversation shown.
+var systemReminder = regexp.MustCompile(`(?s)<system-reminder>.*?(?:</system-reminder>|$)`)
+
 var nonPathChars = regexp.MustCompile(`[^A-Za-z0-9]`)
 
 // claudeProjectSlug mirrors how Claude names the folder for a working directory.
@@ -236,7 +240,9 @@ func transcriptMessage(line []byte) (TranscriptMessage, bool) {
 	}
 	var text string
 	attachment := false
-	if json.Unmarshal(entry.Message.Content, &text) != nil {
+	if json.Unmarshal(entry.Message.Content, &text) == nil {
+		text = systemReminder.ReplaceAllString(text, "")
+	} else {
 		var parts []struct {
 			Type string `json:"type"`
 			Text string `json:"text"`
@@ -250,7 +256,9 @@ func transcriptMessage(line []byte) (TranscriptMessage, bool) {
 				attachment = true // its bytes were dropped while reading the line
 			}
 			if part.Type == "text" && part.Text != "" {
-				texts = append(texts, part.Text)
+				if shown := strings.TrimSpace(systemReminder.ReplaceAllString(part.Text, "")); shown != "" {
+					texts = append(texts, shown)
+				}
 			}
 		}
 		text = strings.Join(texts, "\n")

@@ -38,11 +38,11 @@ async function abrirChat() {
   fireEvent.click(await screen.findByText("Más opciones"));
   fireEvent.change(screen.getByLabelText("Esfuerzo"), {target:{value:"high"}});
   fireEvent.click(screen.getByRole("button", {name:"Abrir chat"}));
-  await screen.findByRole("button", {name: /^Modelo/});
+  await screen.findByRole("button", {name: /^Elegir modelo/});
 }
 
 function elegir(selector: string, opcion: string) {
-  fireEvent.click(screen.getByRole("button", {name:new RegExp("^"+selector)}));
+  fireEvent.click(screen.getByRole("button", {name:new RegExp("^Elegir "+selector.toLowerCase())}));
   fireEvent.click(screen.getByRole("menuitemradio", {name:opcion}));
 }
 
@@ -60,8 +60,8 @@ it("starts a Claude chat with the effort the person picked", async () => {
 it("puts the model and the effort next to the message box and applies each pick at once", async () => {
   const fetcher = servidor();
   await abrirChat();
-  const modelo = screen.getByRole("button", {name: /^Modelo/});
-  const esfuerzo = screen.getByRole("button", {name: /^Esfuerzo/});
+  const modelo = screen.getByRole("button", {name: /^Elegir modelo/});
+  const esfuerzo = screen.getByRole("button", {name: /^Elegir esfuerzo/});
   expect(modelo.textContent).toContain("opus");
   expect(esfuerzo.textContent).toContain("Bajo");
   expect(modelo.closest("form")?.contains(screen.getByRole("textbox", {name:"Mensaje"}))).toBe(true);
@@ -77,7 +77,7 @@ it("puts the model and the effort next to the message box and applies each pick 
 it("opens a menu styled like the permissions one, marks the current value and closes with Escape", async () => {
   servidor();
   await abrirChat();
-  const esfuerzo = screen.getByRole("button", {name: /^Esfuerzo/});
+  const esfuerzo = screen.getByRole("button", {name: /^Elegir esfuerzo/});
   fireEvent.click(esfuerzo);
   expect(esfuerzo.getAttribute("aria-expanded")).toBe("true");
   expect(screen.getByRole("menuitemradio", {name:"Bajo"}).getAttribute("aria-checked")).toBe("true");
@@ -97,5 +97,5 @@ it("says so when the agent is busy and keeps the shown value", async () => {
   await abrirChat();
   elegir("Modelo", "sonnet");
   await screen.findByText("El agente está respondiendo. Probá cuando termine.");
-  expect(screen.getByRole("button", {name: /^Modelo/}).textContent).toContain("opus");
+  expect(screen.getByRole("button", {name: /^Elegir modelo/}).textContent).toContain("opus");
 });

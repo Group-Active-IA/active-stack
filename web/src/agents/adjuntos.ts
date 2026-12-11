@@ -24,8 +24,16 @@ export const MAX_TEXTO_PDF = 8 << 20;
 export const MAX_PDF_TEXTO = 6 << 20;
 // Claude lee un PDF completo hasta 600 páginas; con más, se envía solo su texto.
 export const MAX_PAGINAS_CLAUDE = 600;
-// Estimación medida: unos 2.000 tokens por página, texto e imagen.
-export const TOKENS_POR_PAGINA = 2000;
+// Estimación medida, texto e imagen por página: unos 3.100 con los modelos Claude 5.x (139.658 tokens por 45 páginas con
+// Haiku 5.5) y unos 2.000 con los anteriores (91.429 por 45 páginas con Haiku 4.5). Sin modelo conocido se usa el mayor.
+export const TOKENS_POR_PAGINA = 3100;
+export const TOKENS_POR_PAGINA_ANTERIOR = 2000;
+
+/** Tokens por página según el modelo efectivo del chat («claude-haiku-5-5»); el desconocido cuenta como 5.x. */
+export function tokensPorPagina(modelo?: string): number {
+  const mayor = /^claude-[a-z]+-(\d+)/.exec(modelo ?? "")?.[1];
+  return mayor !== undefined && Number(mayor) < 5 ? TOKENS_POR_PAGINA_ANTERIOR : TOKENS_POR_PAGINA;
+}
 // Texto solo: la documentación de Anthropic (glosario) da unos 3,5 caracteres por token en inglés y,
 // desde Claude 4.7, un 30 % más de tokens por el mismo texto: 3,5 / 1,3 = 2,7. No hay cifra oficial
 // para el español; se usan bytes UTF-8 (≥ caracteres), así que la estimación queda del lado alto.
@@ -186,14 +194,14 @@ export async function soloTextoDe(adjunto: Adjunto, otros: Adjunto[]): Promise<A
 }
 
 /** Tokens aproximados de un PDF que viaja entero, según sus páginas (medido). */
-export function tokensPdf(paginas: number): number { return paginas * TOKENS_POR_PAGINA; }
+export function tokensPdf(paginas: number, modelo?: string): number { return paginas * tokensPorPagina(modelo); }
 
 /** Tokens aproximados de un texto, según sus bytes UTF-8. */
 export function tokensTexto(bytes: number): number { return Math.ceil(bytes / BYTES_POR_TOKEN_TEXTO); }
 
 /** Tokens aproximados de un PDF adjunto: por páginas si va entero, por el tamaño del texto si va solo el texto. */
-export function tokensAdjuntoPdf(a: Adjunto): number {
-  return a.soloTexto ? tokensTexto(a.bytes ?? 0) : tokensPdf(a.paginas ?? 0);
+export function tokensAdjuntoPdf(a: Adjunto, modelo?: string): number {
+  return a.soloTexto ? tokensTexto(a.bytes ?? 0) : tokensPdf(a.paginas ?? 0, modelo);
 }
 
 /** Los archivos que viajan aparte del texto, en base64. El texto de un PDF va marcado. */

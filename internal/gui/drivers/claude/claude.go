@@ -282,10 +282,19 @@ type conversation struct {
 	// "default" alias stands for. defaults caches the configured effort.
 	resolved     string
 	defaultModel string
-	defaults     effortCache
-	waiters      map[string]chan error
-	changes      int
-	media        drivers.ImageStore
+	// levels holds, by model value, the effort levels the CLI declared for it
+	// (an empty list: the model takes none). A model not in it is unknown.
+	levels map[string][]string
+	// takesEffort is, by model value and by resolved id, what initialize said
+	// about effort support: only a model reported with supportsEffort true has a
+	// default effort to show.
+	takesEffort map[string]bool
+	// aliasOf maps a model value initialize reported to its resolved id.
+	aliasOf  map[string]string
+	defaults effortCache
+	waiters  map[string]chan error
+	changes  int
+	media    drivers.ImageStore
 }
 
 type action struct {

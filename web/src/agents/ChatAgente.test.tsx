@@ -554,7 +554,10 @@ it("muestra el porcentaje de contexto usado y las insignias de guardado y hooks"
     sesion={{kind: "chat", id: "chat", projectId: "project", agent: "claude", agentName: "Claude",
       directory: "/project", running: true}}
     onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
-  expect(await screen.findByText("Contexto: 25 % usado")).toBeDefined();
+  const dato = await screen.findByText("Contexto: 25 % usado");
+  // El tooltip describe el valor que se muestra, no la falta de dato.
+  expect(dato.getAttribute("title")).not.toContain("todavía no informó");
+  expect(dato.getAttribute("title")).toContain("50.000");
   expect(screen.getByText("Conversación guardada en ~/.claude")).toBeDefined();
   expect(screen.getByText("Hooks y reglas locales activos")).toBeDefined();
   cambiarModo("calmo");
@@ -568,7 +571,7 @@ it("marca los modelos anteriores en el selector", async () => {
     sesion={{kind: "chat", id: "chat", projectId: "project", agent: "claude", agentName: "Claude",
       directory: "/project", running: true}}
     onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
-  fireEvent.click(await screen.findByRole("button", {name: /^Modelo/}));
+  fireEvent.click(await screen.findByRole("button", {name: /^Elegir modelo/}));
   expect(await screen.findByText("Viejo (anterior)")).toBeDefined();
 });
 

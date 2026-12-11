@@ -94,3 +94,83 @@ func TestStartedChatReceivesTheEffortFlag(t *testing.T) {
 		t.Fatalf("unknown effort accepted: %v", err)
 	}
 }
+
+func levelsOf(t *testing.T, s *conversation, raw string) {
+	t.Helper()
+	var event wireEvent
+	if err := json.Unmarshal([]byte(`{"type":"control_response","response":{"subtype":"success","request_id":"catalog-initialize","response":{"commands":[],"models":`+raw+`}}}`), &event); err != nil {
+		t.Fatal(err)
+	}
+	s.learnDefaultModel(event.Response.Body.Models)
+}
+
+const twoModels = `[
+	{"value":"opus","displayName":"Opus","resolvedModel":"claude-opus-5-5","supportsEffort":true,"supportedEffortLevels":["low","medium","high","xhigh"]},
+	{"value":"sonnet","displayName":"Sonnet","resolvedModel":"claude-sonnet-5-5","supportsEffort":true,"supportedEffortLevels":["low","medium"]},
+	{"value":"haiku","displayName":"Haiku","supportsEffort":false}]`
+
+func TestChangingModelKeepsAnEffortTheNewModelDeclares(t *testing.T) {
+	s := configurable(t)
+	s.effort = "medium"
+	levelsOf(t, s, twoModels)
+	seen := make(chan map[string]any, 4)
+	answerLikeTheCLI(t, s, "success", seen)
+	if err := s.Configure(context.Background(), drivers.ModelSelection{Model: "sonnet"}); err != nil {
+		t.Fatal(err)
+	}
+	if first := <-seen; first["subtype"] != "set_model" || len(seen) != 0 {
+		t.Fatalf("expected only set_model, got %v", first)
+	}
+	if got := s.Details(); got.Model != "sonnet" || got.Effort != "medium" {
+		t.Fatalf("details = %+v", got)
+	}
+}
+
+func TestChangingModelDropsAnEffortTheNewModelDoesNotDeclare(t *testing.T) {
+	for _, next := range []string{"sonnet", "haiku"} {
+		s := configurable(t)
+		s.effort = "xhigh"
+		levelsOf(t, s, twoModels)
+		seen := make(chan map[string]any, 4)
+		answerLikeTheCLI(t, s, "success", seen)
+		if err := s.Configure(context.Background(), drivers.ModelSelection{Model: next}); err != nil {
+			t.Fatal(err)
+		}
+		first, second := <-seen, <-seen
+		settings, _ := first["settings"].(map[string]any)
+		if value, present := settings["effortLevel"]; first["subtype"] != "apply_flag_settings" || !present || value != nil ||
+			second["subtype"] != "set_model" || second["model"] != next {
+			t.Fatalf("%s: requests = %v, %v", next, first, second)
+		}
+		if got := s.Details(); got.Model != next || got.Effort != "" {
+			t.Fatalf("%s: details = %+v", next, got)
+		}
+	}
+}
+
+func TestChangingToTheDefaultModelChecksItsLevelsToo(t *testing.T) {
+	s := configurable(t)
+	s.effort = "xhigh"
+	levelsOf(t, s, `[{"value":"default","displayName":"Default","resolvedModel":"claude-sonnet-5-5","supportsEffort":true,"supportedEffortLevels":["low","medium"]}]`)
+	seen := make(chan map[string]any, 4)
+	answerLikeTheCLI(t, s, "success", seen)
+	if err := s.Configure(context.Background(), drivers.ModelSelection{Model: drivers.DefaultChoice}); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Details(); got.Model != "" || got.Effort != "" {
+		t.Fatalf("details = %+v", got)
+	}
+}
+
+func TestChangingToAnUnknownModelKeepsTheEffort(t *testing.T) {
+	s := configurable(t)
+	s.effort = "xhigh"
+	seen := make(chan map[string]any, 4)
+	answerLikeTheCLI(t, s, "success", seen)
+	if err := s.Configure(context.Background(), drivers.ModelSelection{Model: "sonnet"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Details(); got.Effort != "xhigh" {
+		t.Fatalf("details = %+v", got)
+	}
+}

@@ -41,6 +41,17 @@
 .panel h2, .panel > p { margin: 0; }
 .meta { color: var(--as-color-text-muted); font-size: var(--as-text-sm); }
 
+/* Marca neutra del punto donde se compactó la conversación (historial retomado). */
+.compactada {
+  display: flex;
+  align-items: center;
+  gap: var(--as-space-3);
+  margin: var(--as-space-3) 0;
+  color: var(--as-color-text-muted);
+  font-size: var(--as-text-sm);
+}
+.compactada::before, .compactada::after { content: ""; flex: 1; border-top: 1px solid var(--as-color-border); }
+
 .messages {
   display: flex;
   flex-direction: column;
@@ -140,13 +151,15 @@
 /* El valor se lee con el color normal; la marca de predeterminado cede espacio antes que el valor. */
 .chipPred { color: inherit; }
 .chipMarca { color: var(--as-color-text-muted); white-space: nowrap; flex: 0 1000 auto; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
-.permisoTexto { white-space: nowrap; }
+.permisoTexto { white-space: nowrap; min-inline-size: 0; }
 .compactar { display: flex; align-items: center; gap: var(--as-space-2); margin-inline-start: auto; }
 .compactar .meta { margin: 0; }
 /* Composer angosto (panel lateral o teléfono): Adjuntar y permisos quedan solo con el icono y se oculta la marca. */
 @container composer (inline-size < 34rem) {
   .fila { gap: var(--as-space-1); }
-  .fila .chipEtiqueta, .fila .permisoTexto, .fila .chipMarca { display: none; }
+  .fila .chipEtiqueta, .fila .chipMarca { display: none; }
+  /* El modo de permisos activo se lee sin pasar el cursor: queda el texto corto, recortado si no entra. */
+  .fila .permisoTexto { max-inline-size: calc(var(--as-space-7) * 2); overflow: hidden; text-overflow: ellipsis; }
 }
 .fila .send { margin-inline-start: auto; flex: none; white-space: nowrap; min-inline-size: max-content; }
 
