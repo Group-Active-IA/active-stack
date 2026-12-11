@@ -276,7 +276,7 @@ func (c *conversation) receive(msg rpcMessage) {
 		c.receiveChild(msg.Method, n)
 		return
 	}
-	if turn == nil && msg.Method == "turn/started" && n.Turn.ID != "" && (c.goalActive() || c.goalChanging || c.goalState.Availability == "checking") {
+	if turn == nil && msg.Method == "turn/started" && n.Turn.ID != "" && c.goalLocksPermission() {
 		turn = newTurn()
 		c.turn = turn
 		clear(c.changes)

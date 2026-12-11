@@ -112,7 +112,8 @@ func (c *conversation) goalActive() bool {
 }
 
 func (c *conversation) goalLocksPermission() bool {
-	return c.goalChanging || c.goalActive() || c.goalState.Availability == "checking"
+	// A failed read does not prove that Codex has no active objective.
+	return c.goalChanging || c.goalActive() || c.goalState.Availability == "checking" || c.goalState.Availability == "error"
 }
 
 func effectiveGoalMode(mode string) string {
@@ -148,6 +149,9 @@ func (c *conversation) goalRequest(change drivers.ThreadGoalChange) (string, map
 	if change.Action != "save" && (goal == nil || change.Objective != "" || change.TokenBudget != nil) {
 		return "", nil, drivers.ErrInvalid
 	}
+	if c.turn != nil && change.Action != "pause" {
+		return "", nil, drivers.ErrPending
+	}
 	params := map[string]any{"threadId": c.thread, "origin": "user"}
 	var status string
 	switch change.Action {
@@ -175,9 +179,6 @@ func (c *conversation) goalRequest(change drivers.ThreadGoalChange) (string, map
 		}
 	default:
 		return "", nil, drivers.ErrInvalid
-	}
-	if c.turn != nil && change.Action != "pause" {
-		return "", nil, drivers.ErrPending
 	}
 	if status == "active" && (effectiveGoalMode(c.mode) != effectiveGoalMode(c.appliedGoalMode) ||
 		(c.planning != nil && c.planning.Mode == "plan") || c.appliedGoalPlan) {

@@ -13,8 +13,7 @@
 - [x] 3.1 Probar persistencia, cambio de estado y límite con fixtures y el App Server instalado.
 - [x] 3.2 Ejecutar las suites afectadas y validar el change.
 
-App Server 0.176.0-alpha.10 con proveedor local sintético. El objetivo de 1 token llegó a `budgetLimited` con 92 tokens informados. La reapertura conservó el objetivo y sus contadores y, al reabrirlo mientras estaba activo, el chat recibió el identificador del turno autónomo. Playwright comprobó edición, pausa y baja, además del rechazo en un hilo efímero. Se inspeccionaron las capturas de escritorio y móvil.
 
-## Verificación sobre la base actual
+- [x] 3.3 Verificar que un error al leer el objetivo permite detectar el turno autónomo y que la baja espera a que termine el turno.
 
-Se probó sobre `main-UI` `8904bc2` con el candidato de Modo Plan del PR #187, que debe integrarse primero. Se conservó el bloqueo de cambio de modo y permisos durante un objetivo activo. En Chrome con App Server y proveedor local descartable se verificaron el hilo efímero, el límite de presupuesto, la reapertura, el turno autónomo, la pausa y la baja. También pasaron 407 pruebas web, TypeScript, build, Go con detector de carreras y OpenSpec estricto.
+[Verificación](verification.md)

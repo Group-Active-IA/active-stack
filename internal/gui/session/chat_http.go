@@ -43,11 +43,11 @@ type chatInput struct {
 
 // ServeChat is exposed by the authenticated loopback router only.
 func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
+	var input chatInput
 	if r.URL.Path == "/api/v1/chat/goal" {
 		m.serveThreadGoal(w, r)
 		return
 	}
-	var input chatInput
 	if r.Method == http.MethodPost {
 		limit := int64(160 << 10)
 		if r.URL.Path == "/api/v1/chat/send" {

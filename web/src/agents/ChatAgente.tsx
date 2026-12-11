@@ -367,7 +367,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   }
 
   const colaOcupada = busy || sending || esperandoInicio || eventosPendientes || !loaded || !sesion.running || desconectado || cambiandoPlan || cambiandoObjetivo;
-  const modoBloqueadoPorObjetivo = cambiandoObjetivo || objetivo?.availability === "checking" || objetivo?.goal?.status === "active";
+  const modoBloqueadoPorObjetivo = cambiandoObjetivo || objetivo?.availability === "checking" || objetivo?.availability === "error" || objetivo?.goal?.status === "active";
   const planBloqueado = colaOcupada || dictado.enCurso || cola.length > 0 || modoBloqueadoPorObjetivo;
 
   async function cambiarPlan(modo: ModoColaboracionCodex, limpiarComando = false) {

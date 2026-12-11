@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, expect, it, vi } from "vitest";
 import { ProveedorIdioma } from "../i18n/idioma";
 import { ChatAgente } from "./ChatAgente";
+import { ObjetivoCodex } from "./ObjetivoCodex";
 import type { CambioObjetivoCodex, ObjetivoCodexEstado } from "./chatApi";
 
 afterEach(() => {
@@ -74,4 +75,23 @@ it.each([
   fireEvent.keyDown(compositor, {key: "Enter"});
   await screen.findByText(mensaje);
   expect(fetcher.mock.calls.some(([route]) => route.endsWith("/goal") || route.endsWith("/send"))).toBe(false);
+});
+
+it("deshabilita la baja si un turno empieza con la confirmación abierta", () => {
+  const cambiar = vi.fn();
+  const estado: ObjetivoCodexEstado = {availability: "available", revision: 1, goal: {
+    objective: "Prueba", status: "active", tokenBudget: null, tokensUsed: 0, timeUsedSeconds: 0,
+  }};
+  const interfaz = (ocupado: boolean) => <ProveedorIdioma inicial="es"><ObjetivoCodex estado={estado}
+    ocupado={ocupado} conectado edicion={undefined} actualizarEdicion={() => {}} mostrar
+    cerrar={() => {}} cambiar={cambiar} /></ProveedorIdioma>;
+  const {rerender} = render(interfaz(true));
+  expect((screen.getByRole("button", {name: "Quitar objetivo"}) as HTMLButtonElement).disabled).toBe(true);
+  rerender(interfaz(false));
+  fireEvent.click(screen.getByRole("button", {name: "Quitar objetivo"}));
+  rerender(interfaz(true));
+  const confirmar = screen.getByRole("button", {name: "Confirmar y quitar objetivo"}) as HTMLButtonElement;
+  expect(confirmar.disabled).toBe(true);
+  fireEvent.click(confirmar);
+  expect(cambiar).not.toHaveBeenCalled();
 });

@@ -98,12 +98,12 @@ export function ObjetivoCodex({estado, ocupado, conectado, edicion, actualizarEd
       <Boton tamano="sm" disabled={deshabilitado || ocupado} onClick={() => actualizarEdicion({texto: goal.objective, presupuesto: goal.tokenBudget?.toString() ?? ""})}>{t("goal.editar")}</Boton>
       {goal.status === "active" && <Boton tamano="sm" disabled={deshabilitado} onClick={() => void aplicar({action: "pause"})}>{t("goal.pausar")}</Boton>}
       {puedeReanudar && <Boton tamano="sm" disabled={deshabilitado || ocupado || puedeAumentarPresupuesto} onClick={() => void aplicar({action: "resume"})}>{t("goal.reanudar")}</Boton>}
-      <Boton tamano="sm" variante="fantasma" disabled={deshabilitado} onClick={() => { setError(undefined); setConfirmarBaja(true); }}>{t("goal.quitar")}</Boton>
+      <Boton tamano="sm" variante="fantasma" disabled={deshabilitado || ocupado} onClick={() => { setError(undefined); setConfirmarBaja(true); }}>{t("goal.quitar")}</Boton>
     </div>}
     {confirmarBaja && !edicion && <div className={styles.editor}>
       <p>{t("goal.confirmarBaja")}</p>
       <div className={styles.acciones}>
-        <Boton tamano="sm" variante="peligro" disabled={!conectado} enCurso={mutando} onClick={() => void aplicar({action: "clear"})}>{t("goal.confirmarQuitar")}</Boton>
+        <Boton tamano="sm" variante="peligro" disabled={deshabilitado || ocupado} enCurso={mutando} onClick={() => void aplicar({action: "clear"})}>{t("goal.confirmarQuitar")}</Boton>
         <Boton tamano="sm" variante="fantasma" disabled={mutando} onClick={() => setConfirmarBaja(false)}>{t("accion.cancelar")}</Boton>
       </div>
     </div>}

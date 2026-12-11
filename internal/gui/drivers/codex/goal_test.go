@@ -98,3 +98,29 @@ func TestNewPermissionModeMustBeAppliedBeforeActivatingGoal(t *testing.T) {
 		t.Fatalf("goal accepted mismatched native permissions: %v", err)
 	}
 }
+
+func TestGoalReadFailureStillTracksAutonomousTurn(t *testing.T) {
+	c := savedConversationFixture(t)
+	c.savedID = c.thread
+	ready := make(chan struct{})
+	go func() { c.loadGoal(); close(ready) }()
+	request := nextWireMessage(t, c)
+	c.receive(rpcMessage{ID: request.ID, Error: json.RawMessage(`{"code":-32603,"message":"read failed"}`)})
+	<-ready
+	if got := c.GoalState().Availability; got != "error" {
+		t.Fatalf("availability = %s", got)
+	}
+	receiveJSON(t, c, `{"method":"turn/started","params":{"threadId":"t","turn":{"id":"autonomous"}}}`)
+	select {
+	case event := <-c.events:
+		if event.Type != "turn.started" || c.ActiveTurnID() != "autonomous" {
+			t.Fatalf("autonomous turn was not announced: %+v", event)
+		}
+	default:
+		t.Fatal("missing autonomous turn after a failed goal read")
+	}
+	receiveJSON(t, c, `{"method":"thread/goal/updated","params":{"threadId":"t","goal":{"threadId":"t","objective":"Fixture","status":"active"}}}`)
+	if _, err := c.ChangeGoal(t.Context(), drivers.ThreadGoalChange{Action: "clear"}); !errors.Is(err, drivers.ErrPending) || len(c.send) != 0 {
+		t.Fatalf("clearing a busy goal should not reach the App Server: %v", err)
+	}
+}
