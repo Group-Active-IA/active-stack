@@ -16,7 +16,7 @@ func TestCostRequiresSufficientNormalizedUsage(t *testing.T) {
 		Model: "gpt-6.2-sol", Subscription: true, Cumulative: true,
 		InputTokens: &input, CachedInputTokens: &cached, CacheWriteInputTokens: &written, OutputTokens: &output,
 	}
-	if value := cost(&u); value == nil || value.USD != "0.00381000" || value.CheckedOn != "2026-12-01" {
+	if value := cost(&u); value == nil || value.USD != "0.00381000" || value.CheckedOn != "2026-12-11" {
 		t.Fatalf("unexpected cost: %+v", value)
 	}
 	u.CacheWriteInputTokens = nil
@@ -33,6 +33,27 @@ func TestCostRequiresSufficientNormalizedUsage(t *testing.T) {
 	store.Observe("fixture", "codex", &u, time.Unix(1, 0))
 	if result := store.List(); len(result) != 1 || result[0].Usage != &u {
 		t.Fatalf("did not replace the session counter: %+v", result)
+	}
+}
+
+func TestCostPerModelAndUnknownModelHasNoCost(t *testing.T) {
+	input, cached, written, output := int64(1000), int64(100), int64(0), int64(200)
+	u := drivers.Usage{
+		Model: "gpt-6-luna", Subscription: true, Cumulative: true,
+		InputTokens: &input, CachedInputTokens: &cached, CacheWriteInputTokens: &written, OutputTokens: &output,
+	}
+	if value := cost(&u); value == nil || value.USD != "0.00019100" || value.Source != "https://developers.openai.com/api/docs/pricing" {
+		t.Fatalf("unexpected luna cost: %+v", value)
+	}
+	u.Model = "gpt-5.6-luna"
+	if value := cost(&u); value == nil || value.USD != "0.00042200" {
+		t.Fatalf("unexpected 5.6 luna cost: %+v", value)
+	}
+	for _, model := range []string{"", "gpt-9-nova", "gpt-6.2-sol-mini"} {
+		u.Model = model
+		if cost(&u) != nil {
+			t.Fatalf("model %q was priced without a table row", model)
+		}
 	}
 }
 
