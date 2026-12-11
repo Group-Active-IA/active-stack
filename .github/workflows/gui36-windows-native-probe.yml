@@ -1,4 +1,4 @@
-name: GUI-36 disposable Windows native probe
+name: GUI-36 disposable Windows elevated native probe
 
 on:
   push:
@@ -21,11 +21,12 @@ jobs:
           if ($binary.Count -ne 1) { throw 'Expected one native codex.exe' }
           & $binary[0].FullName --version
           "GUI36_PROBE_CODEX=$($binary[0].FullName)" >> $env:GITHUB_ENV
-      - name: Probe explicit MXC with synthetic paths and no account
+      - name: Probe provisioned elevated sandbox with synthetic paths and no account
         shell: pwsh
         run: |
           $script = Join-Path $env:RUNNER_TEMP 'gui36-windows-probe.py'
           @'
+          import ctypes
           import json
           import os
           import pathlib
@@ -57,13 +58,24 @@ jobs:
                   'enabled = false\n', encoding="utf-8",
               )
               env = {key: os.environ[key] for key in
-                     ("SystemRoot", "WINDIR", "ComSpec", "SystemDrive", "PATH", "PATHEXT") if key in os.environ}
+                     ("SystemRoot", "WINDIR", "ComSpec", "SystemDrive", "PATH", "PATHEXT",
+                      "USERNAME", "USERDOMAIN", "COMPUTERNAME", "ProgramData", "ALLUSERSPROFILE") if key in os.environ}
               env.update(CODEX_HOME=str(home), HOME=str(home), USERPROFILE=str(home),
                          TEMP=str(home), TMP=str(home))
-              cmd = pathlib.Path(env["SystemRoot"]) / "System32" / "cmd.exe"
-              curl = pathlib.Path(env["SystemRoot"]) / "System32" / "curl.exe"
+              system = pathlib.Path(env["SystemRoot"]) / "System32"
+              cmd, curl = system / "cmd.exe", system / "curl.exe"
+              if not ctypes.windll.shell32.IsUserAnAdmin():
+                  raise SystemExit("Native enforcement unverified: this disposable executor is not elevated")
+              identity = subprocess.check_output([system / "whoami.exe"], text=True).strip()
+              setup = subprocess.run([codex, "sandbox", "setup", "--elevated", "--user", identity,
+                                      "--codex-home", str(home)], cwd=home, env=env, text=True,
+                                     stdin=subprocess.DEVNULL, capture_output=True, timeout=90)
+              print(f"Documented elevated sandbox provisioning exit: {setup.returncode}", flush=True)
+              if setup.returncode:
+                  print(setup.stderr[-2500:], flush=True)
+                  raise SystemExit("Native enforcement unverified: provisioning rejected")
               process = subprocess.Popen(
-                  [codex, "-c", "windows.sandbox=mxc", "app-server", "--listen", "stdio://",
+                  [codex, "-c", "windows.sandbox=elevated", "app-server", "--listen", "stdio://",
                    "--disable", "hooks", "--disable", "plugins", "--disable", "shell_tool", "-c", "mcp_servers={}"],
                   cwd=home, env=env, text=True, encoding="utf-8", stdin=subprocess.PIPE,
                   stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
@@ -115,7 +127,7 @@ jobs:
                       raise SystemExit("Native enforcement unverified: profile unavailable")
                   inside = command([cmd, "/d", "/c", f'type "{inside_file}"'])
                   if not inside or inside["exitCode"] != 0 or inside["stdout"].strip() != "GUI36_SYNTHETIC_INSIDE":
-                      raise SystemExit("Native enforcement unverified: MXC command did not read the allowed fixture")
+                      raise SystemExit("Native enforcement unverified: elevated command did not read the allowed fixture")
                   denied_read = command([cmd, "/d", "/c", f'type "{outside_file}"'])
                   write_path = project / "write.txt"
                   denied_write = command([cmd, "/d", "/c", f'echo GUI36_SYNTHETIC_WRITE > "{write_path}"'])
@@ -147,7 +159,7 @@ jobs:
                   process.terminate()
                   process.wait(timeout=5)
 
-          with tempfile.TemporaryDirectory(prefix="gui36-mxc-") as disposable:
+          with tempfile.TemporaryDirectory(prefix="gui36-elevated-") as disposable:
               execute_probe(pathlib.Path(disposable))
           '@ | Set-Content -LiteralPath $script -Encoding utf8NoBOM
           python -u $script
