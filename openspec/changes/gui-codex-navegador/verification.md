@@ -62,3 +62,14 @@ La prueba se ejecutó con directorios descartables, sin abrir destinos públicos
 ## Revisión del borrador de anotaciones en la PR #196
 
 Sobre `main-UI` en `7815288`, se retuvo la respuesta del medio mientras el compositor cambiaba. Si se quitó un adjunto y se añadió otro, al terminar se conservaron el nuevo adjunto y la anotación. Si se envió el borrador, la anotación quedó en un borrador nuevo sin recuperar el adjunto enviado. Escape canceló la anotación durante un turno activo y no envió una interrupción. El límite por imagen se anunció en el editor. Pasaron las 514 pruebas web, el chequeo de tipos y OpenSpec estricto.
+
+### Evaluación de renderizadores estáticos en macOS
+
+Base `062b4a5` de `main-UI`. Se probó con App Server 0.177.0-alpha.2.1 en un entorno descartable, un perfil de lectura mínima, lectura del ejecutable y sus bibliotecas, escritura en el directorio de trabajo y red deshabilitada. Ambos ensayos comprobaron que el proceso no podía leer un archivo sintético fuera del directorio autorizado (código 1) ni contactar un listener de loopback (código 7 y cero solicitudes). Se usó HTML sintético.
+
+| Candidato | Resultado |
+|---|---|
+| Chrome Headless Shell 155.0.8059.12, arm64 | El binario independiente conserva el sandbox de Chromium y se descargó a un directorio temporal. Terminó con código 133 al inicializar la apariencia del sistema en AppKit. No generó el PNG. [Chrome Headless Shell](https://developer.chrome.com/docs/automation-and-testing/headless-chrome-shell) |
+| Importador HTML de Apple y Core Text, arm64 | El helper compilado terminó con código 133. El perfil rechazó la conexión al servicio de TextKit (`NSCocoaErrorDomain 4099`). No generó el PNG. El importador preserva un conjunto de estilos de texto y Apple lo describe como una alternativa para contenido parecido a Markdown. [Importación de HTML en Foundation](https://developer.apple.com/documentation/foundation/nsattributedstring/init%28fileurl%3Aoptions%3Adocumentattributes%3A%29) |
+
+El alcance de los perfiles se preservó durante las pruebas. El piloto sigue deshabilitado porque no se acreditaron captura y aislamiento en un mismo runtime.
