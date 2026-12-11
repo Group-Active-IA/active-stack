@@ -51,3 +51,51 @@ func TestReadHistoryKeepsTheLastMessagesWithinLimits(t *testing.T) {
 		t.Fatalf("history text %d exceeds cap", total)
 	}
 }
+
+func TestReadHistoryMarksMessagesThatCarriedAnAttachment(t *testing.T) {
+	root := writeTranscript(t, bigAttachmentLine(10))
+	events := readHistory(root, transcriptID)
+	if len(events) != 1 || events[0].Text != "mirá este PDF" || !events[0].HistoryImage || !events[0].History {
+		t.Fatalf("events = %+v", events)
+	}
+}
+
+func TestReadHistoryMarksCompactionAndSkipsItsSummary(t *testing.T) {
+	root := writeTranscript(t,
+		`{"type":"user","message":{"content":"antes"}}`,
+		`{"type":"assistant","message":{"model":"claude-sonnet-5-5","content":[{"type":"text","text":"respuesta"}]}}`,
+		`{"type":"system","subtype":"compact_boundary","isMeta":true,"content":"Conversation compacted","compactMetadata":{"trigger":"manual"}}`,
+		`{"type":"user","isVisibleInTranscriptOnly":true,"isCompactSummary":true,"message":{"content":"This session is being continued from a previous conversation <system-reminder>secreto</system-reminder>"}}`,
+		`{"type":"user","isCompactSummary":true,"message":{"content":[{"type":"text","text":"resumen largo"}]}}`,
+		`{"type":"user","message":{"content":[{"type":"text","text":"<system-reminder>\nrecordatorio interno\n</system-reminder>"},{"type":"text","text":"después"}]}}`,
+		`{"type":"user","message":{"content":"visible <system-reminder>otro recordatorio</system-reminder>"}}`,
+	)
+	events := readHistory(root, transcriptID)
+	var kinds, texts []string
+	for _, e := range events {
+		kinds, texts = append(kinds, e.Type), append(texts, e.Text)
+		if !e.History || strings.Contains(e.Text, "system-reminder") || strings.Contains(e.Text, "recordatorio") ||
+			strings.Contains(e.Text, "continued from") || strings.Contains(e.Text, "resumen") {
+			t.Fatalf("raw notice leaked: %+v", e)
+		}
+	}
+	want := []string{"user.message", "assistant.completed", "history.compacted", "user.message", "user.message"}
+	if strings.Join(kinds, ",") != strings.Join(want, ",") || texts[3] != "después" || texts[4] != "visible" || texts[2] != "" {
+		t.Fatalf("kinds = %v, texts = %q", kinds, texts)
+	}
+}
+
+func TestReadHistoryModelIsTheLastRealAssistantModel(t *testing.T) {
+	root := writeTranscript(t,
+		`{"type":"assistant","message":{"model":"claude-sonnet-5-5","content":[{"type":"text","text":"a"}]}}`,
+		`{"type":"assistant","message":{"model":"claude-haiku-5-5","content":[{"type":"tool_use","name":"Read","input":{}}]}}`,
+		`{"type":"assistant","isSidechain":true,"message":{"model":"claude-opus-5-5","content":[{"type":"text","text":"sub"}]}}`,
+		`{"type":"assistant","message":{"model":"<synthetic>","content":[{"type":"text","text":"error de red"}]}}`,
+	)
+	if _, model := readHistoryModel(root, transcriptID); model != "claude-haiku-5-5" {
+		t.Fatalf("model = %q", model)
+	}
+	if _, model := readHistoryModel(writeTranscript(t, `{"type":"user","message":{"content":"hola"}}`), transcriptID); model != "" {
+		t.Fatalf("model without assistant = %q", model)
+	}
+}

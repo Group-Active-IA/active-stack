@@ -58,9 +58,32 @@ func (s *Store) List() []Snapshot {
 	return rows
 }
 
+// price is USD per million tokens, in cents so the math stays integer.
+type price struct{ input, cached, output int64 }
+
+// prices lists only models whose rates were read on OpenAI's official pages
+// (standard tier, short context: up to 272K input tokens), from the Standard
+// table of https://developers.openai.com/api/docs/pricing, checked 2026-12-11. A model missing here
+// has no equivalent cost: it is never priced as another model. Add a row only
+// with a source and date; when OpenAI changes a rate, update the row and checkedOn.
+var prices = map[string]price{
+	"gpt-6.2-sol":  {input: 200, cached: 10, output: 1000},
+	"gpt-6-luna":   {input: 10, cached: 1, output: 50},
+	"gpt-5.6-luna": {input: 20, cached: 2, output: 120},
+}
+
+const (
+	pricesCheckedOn = "2026-12-11"
+	pricingSource   = "https://developers.openai.com/api/docs/pricing"
+)
+
 func cost(u *drivers.Usage) *Equivalent {
-	if u == nil || u.Model != "gpt-6.2-sol" || !u.Subscription || !u.Cumulative ||
+	if u == nil || !u.Subscription || !u.Cumulative ||
 		u.InputTokens == nil || u.OutputTokens == nil || u.CachedInputTokens == nil || u.CacheWriteInputTokens == nil {
+		return nil
+	}
+	p, known := prices[u.Model]
+	if !known {
 		return nil
 	}
 	input, output := *u.InputTokens, *u.OutputTokens
@@ -71,11 +94,11 @@ func cost(u *drivers.Usage) *Equivalent {
 		return nil
 	}
 	// USD per million expressed in cents, divided only after summing.
-	total := new(big.Int).Mul(big.NewInt(output), big.NewInt(1000))
-	total.Add(total, big.NewInt((input-cached)*200+cached*10))
+	total := new(big.Int).Mul(big.NewInt(output), big.NewInt(p.output))
+	total.Add(total, big.NewInt((input-cached)*p.input+cached*p.cached))
 	usd := new(big.Rat).SetFrac(total, big.NewInt(100_000_000))
 	return &Equivalent{
 		USD: usd.FloatString(8), Tier: "standard-short-context",
-		Source: "https://developers.openai.com/api/docs/models/gpt-6.2-sol", CheckedOn: "2026-12-01",
+		Source: pricingSource, CheckedOn: pricesCheckedOn,
 	}
 }

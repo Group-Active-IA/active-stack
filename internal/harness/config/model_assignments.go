@@ -59,6 +59,9 @@ func ClaudeModelAliases() []string {
 	return slices.Clone(claudeAliases)
 }
 
+// validateModelAssignments accepts only Claude's stable aliases (claudeAliases,
+// see ClaudeModelAliases) for the SDD phases, never full model ids, even though
+// the chat can offer the ids the Claude CLI reports.
 func validateModelAssignments(assignments map[string]string) error {
 	for phase, alias := range assignments {
 		if !slices.Contains(modelPhases, phase) || !slices.Contains(claudeAliases, alias) {

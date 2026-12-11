@@ -20,7 +20,18 @@ type ModelOption struct {
 	Overflow      bool           `json:"overflow,omitempty"`
 	Efforts       []EffortOption `json:"efforts"`
 	DefaultEffort string         `json:"defaultEffort,omitempty"`
+	// Resolved is the model id the alias stands for; Label its short name with
+	// version ("Opus 5.5"), both as the agent reports them.
+	Resolved string `json:"resolved,omitempty"`
+	Label    string `json:"label,omitempty"`
+	// SupportsEffort is set only when the agent says whether the model takes an
+	// effort level; Efforts then lists the levels it declares.
+	SupportsEffort *bool `json:"supportsEffort,omitempty"`
 }
+
+// DefaultChoice, as the model or the effort of a live change, goes back to what
+// the agent uses when nothing is chosen.
+const DefaultChoice = "default"
 
 type ModelSelection struct {
 	Model  string
