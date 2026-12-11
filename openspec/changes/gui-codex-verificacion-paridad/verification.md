@@ -79,4 +79,4 @@ La cobertura de la matriz anterior mantiene su corte declarado `932ff7a`. El PR 
 
 En un `CODEX_HOME` descartable, `thread/start` de App Server 0.176.0-alpha.10 devolvió el perfil de prueba, la raíz exacta solicitada, aprobaciones `never` y red deshabilitada. Se arrancó con hooks, plugins y MCP deshabilitados. La prueba no envió un turno. Acredita la configuración informada al arranque, y deja pendiente verificar el aislamiento efectivo de todo el turno antes de activar GUI-42.
 
-En el corte posterior a #191, TypeScript pasó. La corrida web registró 480 pruebas correctas y tres workers que no llegaron a iniciar. Los tres archivos se repitieron con un worker y pasaron sus 27 pruebas. Se conservan ambas corridas como evidencia.
+En el corte posterior a #191, pasaron TypeScript y la suite completa de Go con un HOME descartable. La corrida web registró 480 pruebas correctas y tres workers que no llegaron a iniciar. Los tres archivos se repitieron con un worker y pasaron sus 27 pruebas. Se conservan ambas corridas como evidencia.
