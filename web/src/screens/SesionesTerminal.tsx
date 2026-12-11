@@ -7,6 +7,8 @@ import { etiquetaEsfuerzo, OpcionesChatCodex, useCatalogoCodex } from "../agents
 import { CambiarModelo } from "./CambiarModelo";
 import { ChatAgente } from "../agents/ChatAgente";
 import { chatAPI, ErrorInicioChat, type PerfilChat, type SesionChat, type TranscripcionResumen } from "../agents/chatApi";
+import { TrasladoChat } from "./TrasladoChat";
+import { Transcripciones } from "../agents/Transcripciones";
 import { PanelSesion } from "./PanelSesion";
 import { GrillaBloques } from "../grilla/GrillaBloques";
 import { GuardarSesion } from "./GuardarSesion";
@@ -36,6 +38,7 @@ interface SolicitudSesion {
   borrador?: {texto: string; ficha?: string};
   persist?: boolean;
   resumeId?: string;
+  resumeResumen?: Omit<TranscripcionResumen, "modified">;
   hooks?: boolean;
   confirmHooks?: boolean;
 }
@@ -100,6 +103,7 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState(false);
   const [workspace, setWorkspace] = useState<CarpetaTrabajo>();
+  const [recuperacionTraslado, setRecuperacionTraslado] = useState<{id:string; path:string}>();
   const [carpeta, setCarpeta] = useState<DirectorioSesion>("current");
   const [captura,setCaptura] = useState(false);
   const [cupoDisponible, setCupoDisponible] = useState(false);
@@ -116,7 +120,9 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
   const [guardarChat, setGuardarChat] = useState(false);
   const [retomarId, setRetomarId] = useState("");
   const [guardadas, setGuardadas] = useState<TranscripcionResumen[]>();
-  const [falloGuardadas, setFalloGuardadas] = useState(false);
+  const [historialCodex, setHistorialCodex] = useState(false);
+  const idHistorial = useId();
+  const [guardadaElegida, setGuardadaElegida] = useState<SolicitudSesion["resumeResumen"]>();
   const [hooksChat, setHooksChat] = useState(true);
   const [hooksProyecto, setHooksProyecto] = useState(true);
   const [confirmarHooks, setConfirmarHooks] = useState<SolicitudSesion>();
@@ -124,7 +130,6 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
   const opcionesCodex = mostrando && Boolean(chatCodex && perfiles.codex?.resume);
   const opcionesGuardado = opcionesClaude || opcionesCodex;
   const retomandoCodex = opcionesCodex && Boolean(retomarId);
-  const guardadaElegida = retomandoCodex ? guardadas?.find(item => item.id === retomarId) : undefined;
   // Codex conserva la carpeta del hilo guardado. En una sesión nueva sin worktree,
   // el ingreso a una carpeta ya ocupada se sigue confirmando.
   const decidirAMano = !retomandoCodex && Boolean(workspace && workspace.shared > 0 && !workspace.createAllowed);
@@ -156,17 +161,16 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
 
   useEffect(() => {
     // La lista de Claude sale de su propio historial en esta máquina, no de nuestra copia: se ve sin «Guardar».
-    if (!opcionesGuardado || !(guardarChat || opcionesClaude) || !projectId) return;
+    if (!opcionesClaude || !projectId) return;
     const control = new AbortController();
     setGuardadas(undefined);
-    setFalloGuardadas(false);
-    chatAPI.transcripciones(projectId, control.signal, opcionesCodex ? "codex" : undefined).then(lista => {
-      if (!control.signal.aborted) setGuardadas(Array.isArray(lista) ? lista : []);
+    chatAPI.transcripciones(projectId, {signal:control.signal}).then(({transcripts}) => {
+      if (!control.signal.aborted) setGuardadas(transcripts);
     }).catch(() => {
-      if (!control.signal.aborted) { setGuardadas([]); setFalloGuardadas(Boolean(opcionesCodex)); }
+      if (!control.signal.aborted) setGuardadas([]);
     });
     return () => control.abort();
-  }, [opcionesGuardado, opcionesCodex, opcionesClaude, guardarChat, projectId]);
+  }, [opcionesClaude, projectId]);
 
   useLayoutEffect(() => {
     if (!restaurarFoco.current) return;
@@ -313,6 +317,7 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
 
   async function iniciarChat(solicitud: SolicitudSesion) {
     setOcupado(true); setArrancandoChat(true); setMostrando(false); setFalloChat(undefined); setConfirmarHooks(undefined); setError(false);
+    setHistorialCodex(false);
     try {
       const {id, running, session} = await chatAPI.iniciar(proyecto, solicitud.agente, solicitud.carpeta, solicitud.compartir, solicitud.workItem, solicitud.model, solicitud.effort,
         {persist: solicitud.persist, resumeId: solicitud.resumeId, hooks: solicitud.hooks, confirmHooks: solicitud.confirmHooks});
@@ -332,7 +337,8 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
     setGuardarChat(false);
     setRetomarId("");
     setGuardadas(undefined);
-    setFalloGuardadas(false);
+    setHistorialCodex(false);
+    setGuardadaElegida(undefined);
   }
 
   async function recuperarOpciones(solicitud: SolicitudSesion, chat: boolean) {
@@ -342,8 +348,9 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
     setEsfuerzo(chat ? solicitud.effort ?? "" : "");
     setUsarChat(chat);
     if (solicitud.agente === "codex") {
-      setGuardarChat(chat && Boolean(solicitud.persist || solicitud.resumeId));
+      setGuardarChat(chat && Boolean(solicitud.persist));
       setRetomarId(chat ? solicitud.resumeId ?? "" : "");
+      setGuardadaElegida(chat ? solicitud.resumeResumen : undefined);
     }
     setCompartirCupo(!chat && solicitud.shareClaudeQuota === true);
     setCarpeta(solicitud.carpeta);
@@ -400,18 +407,26 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
   // En una reanudación, el servidor selecciona la carpeta del hilo.
   const carpetaVista: DirectorioSesion = opcionesGuardado && retomarId ? "current" : carpeta;
 
-  async function abrir() {
+  async function abrir(desdeHistorial?: TranscripcionResumen) {
     if (ocupado || !agente || consultandoSeleccionCodex) return;
+    const resumen = opcionesCodex ? desdeHistorial ?? guardadaElegida : undefined;
+    const resumeId = opcionesGuardado ? desdeHistorial?.id ?? (retomarId || undefined) : undefined;
+    const retomaCodex = opcionesCodex && Boolean(resumeId);
+    if (desdeHistorial) {
+      setRetomarId(desdeHistorial.id);
+      setGuardadaElegida(desdeHistorial);
+    }
     const solicitud = {agente, workItem: desdeObjetivo ? ficha : undefined,
       model: chatCodex ? modeloCodex?.id : modelosDelAgente.includes(modelo) ? modelo : undefined,
       effort: chatCodex ? esfuerzoCodex?.id : esfuerzosDelAgente.includes(esfuerzo) ? esfuerzo : undefined,
       shareClaudeQuota: ofreceCupo && compartirCupo ? true as const : undefined,
-      carpeta: workspace ? carpetaVista : "current" as const,
-      nombre: programas.find(p => p.id === agente)?.name ?? agente, ruta: guardadaElegida?.directory ?? workspace?.directory ?? "",
-      compartir: !retomandoCodex && Boolean(workspace && carpetaVista === "current" && workspace.shared > 0),
+      carpeta: workspace && !retomaCodex ? carpetaVista : "current" as const,
+      nombre: programas.find(p => p.id === agente)?.name ?? agente, ruta: resumen?.directory ?? workspace?.directory ?? "",
+      compartir: !retomaCodex && Boolean(workspace && carpetaVista === "current" && workspace.shared > 0),
       borrador: desdeObjetivo && problemaPendiente ? {texto: problemaPendiente, ficha: fichaVisible} : undefined,
-      persist: opcionesGuardado && guardarChat && !retomarId ? true : undefined,
-      resumeId: opcionesGuardado && retomarId ? retomarId : undefined,
+      persist: opcionesGuardado && guardarChat && !resumeId ? true : undefined,
+      resumeId,
+      resumeResumen: resumen,
       hooks: opcionesClaude && hooksChat !== hooksProyecto ? hooksChat : undefined};
     if (usarChat && perfiles[agente]?.chat) await iniciarChat(solicitud);
     else await abrirTerminal(solicitud);
@@ -420,7 +435,8 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
   function retomarChatGuardado(sesion: SesionChat) {
     if (ocupado || !sesion.agentSessionId) return;
     void iniciarChat({agente: sesion.agent, nombre: sesion.agentName, carpeta: "current", compartir: false,
-      ruta: sesion.directory, resumeId: sesion.agentSessionId, workItem: sesion.workItem});
+      ruta: sesion.directory, resumeId: sesion.agentSessionId, workItem: sesion.workItem,
+      resumeResumen: {id: sesion.agentSessionId, directory: sesion.directory, branch: sesion.branch}});
   }
 
   async function consultarSesiones(anteriores: Sesion[]) {
@@ -630,21 +646,27 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
         {(guardarChat || retomarId) && <>
           <Aviso tono="info">{t(opcionesCodex ? "sesiones.guardarChatAvisoCodex" : "sesiones.guardarChatAviso")}</Aviso>
         </>}
-        {(opcionesClaude || guardarChat || retomarId) && <>
-          {falloGuardadas && <Aviso tono="atencion">{t("sesiones.retomarErrorLista")}</Aviso>}
-          {guardadas === undefined ? <p>{t("sesiones.retomarCarga")}</p> : (guardadas.length > 0 || retomandoCodex) &&
+        {opcionesClaude && <>
+          {guardadas === undefined ? <p>{t("sesiones.retomarCarga")}</p> : guardadas.length > 0 &&
             <Campo como="select" etiqueta={t("sesiones.retomar")} value={retomarId} onChange={e => setRetomarId(e.target.value)} disabled={ocupado}>
               <option value="">{t("sesiones.retomarNueva")}</option>
-              {retomandoCodex && !guardadaElegida && <option value={retomarId} disabled>{retomarId.slice(0, 8)} · {t("sesiones.retomarNoDisponible")}</option>}
-              {guardadas.map(item => <option key={item.id} value={item.id}>
-                {item.preview ? item.preview.slice(0, 60) : item.id.slice(0, 8)} · {new Date(item.modified).toLocaleString(idioma)}
-                {item.branch && ` · ${item.branch}`}
-              </option>)}
+              {guardadas.map(item => <option key={item.id} value={item.id}>{item.preview ? item.preview.slice(0, 60) : item.id.slice(0, 8)} · {new Date(item.modified).toLocaleString(idioma)}</option>)}
             </Campo>}
-          {guardadaElegida && <dl className={estilos.franja}>
-            <div><dt>{t("carpetaTrabajo.carpeta")}</dt><dd>{guardadaElegida.directory}</dd></div>
-            {guardadaElegida.branch && <div><dt>{t("contexto.rama")}</dt><dd>{guardadaElegida.branch}</dd></div>}
-          </dl>}
+        </>}
+        {retomandoCodex && <>
+          <dl className={estilos.franja}>
+            <div><dt>{t("sesiones.retomar")}</dt><dd>{guardadaElegida?.preview || retomarId.slice(0, 8)}</dd></div>
+            {guardadaElegida?.directory && <div><dt>{t("carpetaTrabajo.carpeta")}</dt><dd>{guardadaElegida.directory}</dd></div>}
+            {guardadaElegida?.branch && <div><dt>{t("contexto.rama")}</dt><dd>{guardadaElegida.branch}</dd></div>}
+          </dl>
+          <Boton tamano="sm" onClick={limpiarGuardado}>{t("sesiones.retomarNueva")}</Boton>
+        </>}
+        {opcionesCodex && <>
+          <Boton tamano="sm" variante="fantasma" aria-expanded={historialCodex} aria-controls={idHistorial}
+            onClick={() => setHistorialCodex(!historialCodex)}>{t(historialCodex ? "transcripciones.ocultar" : "transcripciones.abrir")}</Boton>
+          {historialCodex && <div id={idHistorial}>
+            <Transcripciones projectId={projectId} agent="codex" alRetomar={item => void abrir(item)} />
+          </div>}
         </>}
       </fieldset>}
       {opcionesClaude && retomarId && carpeta === "isolated" && <Aviso tono="info">{t("sesiones.retomarCarpetaActual")}</Aviso>}
@@ -683,10 +705,22 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
     </dl>}
     {seleccionada?.directory && seleccionada.directory !== workspace?.directory &&
       <p className={estilos.rutaSesion}>{t("sesiones.carpeta")} <strong>{seleccionada.directory}</strong></p>}
+    {recuperacionTraslado && seleccionada?.id === recuperacionTraslado.id && <Aviso tono="info">
+      {t("traslado.recuperacion")} <strong>{recuperacionTraslado.path}</strong>
+    </Aviso>}
     {seleccionada?.kind === "chat" && seleccionada.agent === "codex" && !seleccionada.running && !mostrando && !falloChat && !arrancandoChat &&
       (seleccionada.persisted && seleccionada.agentSessionId
-        ? <div className={estilos.sesiones}><Boton tamano="sm" disabled={ocupado}
+        ? <div>
+          <div className={estilos.sesiones}><Boton tamano="sm" disabled={ocupado}
             onClick={() => retomarChatGuardado(seleccionada)}>{t("sesiones.retomarGuardada")}</Boton></div>
+          <TrasladoChat key={seleccionada.id} projectId={proyecto} id={seleccionada.id} ocupado={ocupado}
+            alTrasladar={(nueva, recuperacion) => {
+              setRecuperacionTraslado(recuperacion ? {id:nueva.id, path:recuperacion} : undefined);
+              setLista(actuales => (actuales ?? []).map(s => s.id === seleccionada.id ? nueva : s));
+              setVisitadas(anteriores => new Set([...anteriores].filter(id => id !== seleccionada.id).concat(nueva.id)));
+              seleccionar(nueva.id);
+            }} />
+        </div>
         : <Aviso tono="info">{t("sesiones.retomarEfimera")}</Aviso>)}
     {lista.map(s => s.kind === "chat" && visitadas.has(s.id) && <ChatAgente key={s.id} sesion={s} perfil={perfiles[s.agent]}
       opciones={{modelos: modelos[s.agent] ?? [], esfuerzos: esfuerzos[s.agent] ?? []}}

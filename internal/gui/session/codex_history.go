@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
 )
@@ -119,9 +120,15 @@ func (m *Manager) codexResumeDirectory(ctx context.Context, root *os.Root, proje
 
 func (m *Manager) serveCodexTranscripts(w http.ResponseWriter, r *http.Request, root *os.Root) {
 	q := r.URL.Query()
-	id, cursor := q.Get("id"), q.Get("cursor")
-	if len(id) > 96 || len(cursor) > 4096 || (id != "" && cursor != "") {
+	id, term := q.Get("id"), strings.TrimSpace(q.Get("query"))
+	if len(id) > 96 || len(term) > 1024 || !utf8.ValidString(term) || utf8.RuneCountInString(term) > 256 || (id != "" && term != "") {
 		writeReply(w, nil, ErrInvalid)
+		return
+	}
+	term = strings.ToLower(term)
+	cursor, err := decodeCodexSavedCursor(q.Get("cursor"), q.Get("projectId"), term, id)
+	if err != nil {
+		writeReply(w, nil, err)
 		return
 	}
 	ctx, stop := context.WithTimeout(r.Context(), 12*time.Second)
@@ -142,8 +149,17 @@ func (m *Manager) serveCodexTranscripts(w http.ResponseWriter, r *http.Request, 
 			writeReply(w, nil, err)
 			return
 		}
-		page, err := reader.History(ctx, id, "")
-		view := TranscriptView{ID: id, Messages: make([]TranscriptMessage, 0, len(page.Events)), Truncated: page.Cursor != ""}
+		page, err := reader.History(ctx, id, cursor.Items)
+		if err == nil && page.Cursor != "" && page.Cursor == cursor.Items {
+			err = ErrUnavailable
+		}
+		if errors.Is(err, drivers.ErrSavedThreadNotFound) {
+			err = ErrNotFound
+		}
+		view := TranscriptView{
+			ID: id, Messages: make([]TranscriptMessage, 0, len(page.Events)), Truncated: page.Cursor != "",
+			NextCursor: (codexSavedCursor{Scope: cursor.Scope, Items: page.Cursor}).encode(),
+		}
 		for i := len(page.Events) - 1; i >= 0; i-- {
 			event := page.Events[i]
 			switch event.Type {
@@ -159,18 +175,16 @@ func (m *Manager) serveCodexTranscripts(w http.ResponseWriter, r *http.Request, 
 		writeReply(w, view, err)
 		return
 	}
-	page, err := reader.List(ctx, dirs, cursor)
+	matches, next, err := searchCodexSavedPage(ctx, reader, dirs, term, cursor)
 	result := struct {
 		Transcripts []TranscriptInfo `json:"transcripts"`
 		NextCursor  string           `json:"nextCursor,omitempty"`
-	}{Transcripts: []TranscriptInfo{}, NextCursor: page.Cursor}
-	for _, thread := range page.Threads {
-		if slices.Contains(dirs, thread.Directory) {
-			result.Transcripts = append(result.Transcripts, TranscriptInfo{
-				ID: thread.ID, Modified: thread.Modified, Preview: clipText(thread.Preview, 120),
-				Directory: thread.Directory, Branch: thread.Branch,
-			})
-		}
+	}{Transcripts: make([]TranscriptInfo, 0, len(matches)), NextCursor: next.encode()}
+	for _, thread := range matches {
+		result.Transcripts = append(result.Transcripts, TranscriptInfo{
+			ID: thread.ID, Modified: thread.Modified, Preview: clipText(thread.Preview, 120),
+			Directory: thread.Directory, Branch: thread.Branch,
+		})
 	}
 	if err == nil {
 		_, err = canonicalCodexProject(root)

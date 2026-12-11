@@ -93,11 +93,21 @@ export interface InventarioMCP {
 }
 export interface MemoriasCodex {ready: boolean; consolidatedThreads: number}
 export type CatalogoCodex = InventarioMCP | MemoriasCodex | {status: "unsupported"};
+export interface VistaTraslado {
+  source: string;
+  targets: string[];
+  files: CambiosChatDatos["changes"];
+  omitted?: {path: string; reason: "nested" | "change" | "protected" | "source" | "destination"}[];
+  token?: string;
+  blocked?: boolean;
+}
 
 export interface RevisionChatDatos { available: boolean; truncated?: boolean; diff: string }
 
 export interface TranscripcionResumen { id: string; modified: string; preview?: string; directory?: string; branch?: string }
-export interface TranscripcionVista { id: string; messages: {role: "user" | "assistant"; text: string; historyImage?: boolean}[]; truncated?: boolean }
+export interface TranscripcionVista { id: string; messages: {role: "user" | "assistant"; text: string; historyImage?: boolean}[]; truncated?: boolean; nextCursor?: string }
+export interface PaginaTranscripciones { transcripts: TranscripcionResumen[]; nextCursor?: string }
+interface ConsultaTranscripciones { agent?: "codex"; cursor?: string; signal?: AbortSignal }
 
 // "ask" y "read" son los niveles del servidor; el resto son los modos propios del agente (por ejemplo Claude).
 export interface ComandoChat { trigger?: string; name: string; kind: "skill" | "command"; stack: boolean; description?: string; hint?: string }
@@ -121,7 +131,36 @@ export interface TrabajoChat {
 
 export interface TareaChat { text: string; status: "pending" | "in_progress" | "completed"; }
 
+export interface ObjetivoCodexEstado {
+  availability: "ephemeral" | "checking" | "available" | "unsupported" | "error";
+  revision: number;
+  goal: {
+    objective: string;
+    status: "active" | "paused" | "blocked" | "usageLimited" | "budgetLimited" | "complete";
+    tokenBudget: number | null;
+    tokensUsed: number;
+    timeUsedSeconds: number;
+  } | null;
+}
+
+export type CambioObjetivoCodex = {action: "save"; objective: string; tokenBudget: number | null} |
+  {action: "pause" | "resume" | "clear"};
+
+export type ModoColaboracionCodex = "plan" | "default" | "reject";
+export interface PlanCodexEstado {
+  available: boolean;
+  mode: Exclude<ModoColaboracionCodex, "reject">;
+  revision: number;
+  turnId?: string;
+  status?: "running" | "completed" | "cancelled" | "failed" | "rejected";
+  explanation?: string;
+  proposal?: string;
+  steps?: Array<{ text: string; status: "pending" | "inProgress" | "completed" }>;
+}
+
 interface Frame {
+  goal?: ObjetivoCodexEstado;
+  planning?: PlanCodexEstado;
   id: string;
   events: EventoChat[];
   pending?: SolicitudPendiente;
@@ -151,6 +190,12 @@ interface Frame {
   session?: Omit<SesionChat, "kind">;
 }
 
+export class ErrorTraslado extends Error {
+  constructor(readonly recoveryDirectory?: string, readonly currentDirectory?: string) {
+    super("Handoff unavailable");
+  }
+}
+
 export class ErrorCambioChat extends Error {
   constructor(readonly ocupado: boolean) { super(ocupado ? "busy" : "invalid"); }
 }
@@ -166,10 +211,21 @@ export class ErrorInicioChat extends Error {
 }
 
 export class TurnoCambio extends Error {}
+export class TranscripcionNoDisponible extends Error {}
+export class ErrorObjetivoCodex extends Error {
+  constructor(readonly code?: string) { super("Codex goal unavailable"); }
+}
 
 async function pedir<T>(route: string, init?: RequestInit): Promise<T> {
   const response = await fetchAPI("/api/v1/chat" + route, init);
   if (!response.ok) {
+    if (route === "/handoff") {
+      const body: {recoveryDirectory?: unknown; currentDirectory?: unknown} | null = await response.json().catch(() => null);
+      throw new ErrorTraslado(
+        typeof body?.recoveryDirectory === "string" ? body.recoveryDirectory : undefined,
+        typeof body?.currentDirectory === "string" ? body.currentDirectory : undefined,
+      );
+    }
     if (route === "/close" && response.status === 404) return undefined as T;
     if (route === "/start") {
       const data: {code?: unknown; reason?: unknown} | null = await response.json().catch(() => null);
@@ -181,7 +237,12 @@ async function pedir<T>(route: string, init?: RequestInit): Promise<T> {
       const result: {code?: unknown} | undefined = await response.json().catch(() => undefined);
       if (result?.code === "turn_changed") throw new TurnoCambio();
     }
+    if (route.startsWith("/transcripts?") && response.status === 404) throw new TranscripcionNoDisponible();
     if (route === "/config") throw new ErrorCambioChat(response.status === 409);
+    if (route === "/goal") {
+      const result: {code?: unknown} | undefined = await response.json().catch(() => undefined);
+      throw new ErrorObjetivoCodex(typeof result?.code === "string" ? result.code : undefined);
+    }
     throw new Error("Chat unavailable");
   }
   if (response.status === 204) return undefined as T;
@@ -214,6 +275,10 @@ export const chatAPI = {
   redirigir: (projectId: string, id: string, expectedTurnId: string, text: string, attachments?: {name: string; data: string; pdfText?: true}[]) =>
     enviar<void>("/send", {projectId, id, expectedTurnId, text, attachments}),
   interrumpir: (projectId: string, id: string) => enviar<void>("/interrupt", {projectId, id}),
+  objetivo: (projectId: string, id: string, cambio: CambioObjetivoCodex) =>
+    enviar<ObjetivoCodexEstado>("/goal", {projectId, id, ...cambio}),
+  planificar: (projectId: string, id: string, mode: ModoColaboracionCodex) =>
+    enviar<PlanCodexEstado>("/collaboration", {projectId, id, mode}),
   decidir: (projectId: string, id: string, requestId: string, decision: DecisionChat) =>
     enviar<void>("/decision", {projectId, id, requestId, decision}),
   responder: (projectId: string, id: string, requestId: string, answers: Record<string, string>) =>
@@ -222,19 +287,29 @@ export const chatAPI = {
     enviar<void>("/config", {projectId, id, ...cambio}),
   permisos: (projectId: string, id: string, level: NivelPermiso, confirm = false) =>
     enviar<void>("/permissions", {projectId, id, level, confirm}),
+  vistaTraslado: (projectId: string, id: string, target: string, signal: AbortSignal) =>
+    pedir<VistaTraslado>(`/handoff?${new URLSearchParams({projectId, id, target})}`, {signal}),
+  trasladar: (projectId: string, id: string, target: string, token: string, files: string[]) =>
+    enviar<Frame & {recoveryDirectory?: string}>("/handoff", {projectId, id, target, token, files}),
   cambios: (projectId: string, id: string, signal: AbortSignal) =>
     pedir<CambiosChatDatos>(`/changes?${new URLSearchParams({projectId, id})}`, {signal}),
   revision: (projectId: string, id: string, signal: AbortSignal) =>
     pedir<RevisionChatDatos>(`/review?${new URLSearchParams({projectId, id})}`, {signal}),
   instalacion: (projectId: string, id: string, signal: AbortSignal) =>
     pedir<{installed: boolean; tier?: string; pdfReader?: boolean}>(`/install?${new URLSearchParams({projectId, id})}`, {signal}),
-  transcripciones: async (projectId: string, signal: AbortSignal, agent?: "codex") => {
+  transcripciones: (projectId: string, {agent, cursor, query, signal}: ConsultaTranscripciones & {query?: string} = {}) => {
     const params = new URLSearchParams({projectId});
     if (agent) params.set("agent", agent);
-    return (await pedir<{transcripts: TranscripcionResumen[]}>(`/transcripts?${params}`, {signal})).transcripts;
+    if (query) params.set("query", query);
+    if (cursor) params.set("cursor", cursor);
+    return pedir<PaginaTranscripciones>(`/transcripts?${params}`, {signal});
   },
-  transcripcion: (projectId: string, id: string) =>
-    pedir<TranscripcionVista>(`/transcripts?${new URLSearchParams({projectId, id})}`),
+  transcripcion: (projectId: string, id: string, {agent, cursor, signal}: ConsultaTranscripciones = {}) => {
+    const params = new URLSearchParams({projectId, id});
+    if (agent) params.set("agent", agent);
+    if (cursor) params.set("cursor", cursor);
+    return pedir<TranscripcionVista>(`/transcripts?${params}`, {signal});
+  },
   detener: (projectId: string, id: string) => enviar<void>("/stop", {projectId, id}),
   cerrar: (projectId: string, id: string) => enviar<void>("/forget", {projectId, id}),
 };

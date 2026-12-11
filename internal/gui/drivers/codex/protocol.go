@@ -21,6 +21,7 @@ type turnState struct {
 	interrupting    bool
 	subagentsClosed bool
 	pendingChildren map[string]*subagentAttempt
+	planning        bool
 	compaction      bool
 
 	pendingGeneratedImages map[string]struct{}
@@ -47,6 +48,10 @@ type permission struct {
 }
 
 func (c *conversation) Send(ctx context.Context, msg drivers.Message) error {
+	if strings.TrimSpace(msg.Text) == "/plan" && len(msg.Attachments) == 0 {
+		_, err := c.SetPlanningMode(ctx, "plan")
+		return err
+	}
 	call, input, err := c.prepareTurnInput(ctx, msg)
 	if err != nil {
 		return err
@@ -56,7 +61,7 @@ func (c *conversation) Send(ctx context.Context, msg drivers.Message) error {
 		c.mu.Unlock()
 		return drivers.ErrClosed
 	}
-	if c.turn != nil {
+	if c.turn != nil || c.goalChanging {
 		c.mu.Unlock()
 		return drivers.ErrPending
 	}
@@ -68,6 +73,10 @@ func (c *conversation) Send(ctx context.Context, msg drivers.Message) error {
 	thread := c.thread
 	effort, chosen := c.override, c.modelSel
 	mode := c.mode
+	var collaboration map[string]any
+	if !call.compact {
+		collaboration = c.collabParams(turn)
+	}
 	c.emit(drivers.Event{Type: "user.message", Text: shownTurnInput(msg)})
 	c.emit(drivers.Event{Type: "turn.started"})
 	for _, skill := range call.skills {
@@ -93,12 +102,25 @@ func (c *conversation) Send(ctx context.Context, msg drivers.Message) error {
 	if policy, ok := modePolicies[mode]; ok {
 		params["approvalPolicy"], params["sandboxPolicy"] = policy.approval, map[string]any{"type": policy.sandbox}
 	}
+	if collaboration != nil {
+		params["collaborationMode"] = collaboration
+		if turn.planning {
+			params["approvalPolicy"] = "never"
+			params["sandboxPolicy"] = map[string]any{"type": "readOnly"}
+		} else if mode == "" {
+			params["approvalPolicy"] = "on-request"
+			params["sandboxPolicy"] = map[string]any{"type": "readOnly"}
+		}
+	}
 	var started struct{ Turn struct{ ID string } }
 	if err := c.request(ctx, "turn/start", params, &started); err != nil || started.Turn.ID == "" {
-		c.stop()
+		if !c.rejectUnstartedPlan(turn, err) {
+			c.stop()
+		}
 		return drivers.ErrUnavailable
 	}
 	c.mu.Lock()
+	c.appliedGoalMode, c.appliedGoalPlan = mode, turn.planning
 	if c.turn == turn {
 		turn.identify(started.Turn.ID)
 	}
@@ -203,8 +225,11 @@ type notification struct {
 		MCPAppUI          *struct{} `json:"mcpAppUi"`
 		MCPAppResourceURI string    `json:"mcpAppResourceUri"`
 	}
-	GrantRoot  *string
-	TokenUsage struct {
+	GrantRoot   *string
+	Plan        []nativePlanStep
+	Explanation string
+	Delta       string
+	TokenUsage  struct {
 		Total struct {
 			InputTokens           *int64
 			OutputTokens          *int64
@@ -231,6 +256,9 @@ func (c *conversation) receive(msg rpcMessage) {
 		c.observeMCPStartup(msg.Params)
 		return
 	}
+	if len(msg.ID) == 0 && c.receiveGoal(msg) {
+		return
+	}
 	var n notification
 	if len(msg.ID) != 0 {
 		if json.Unmarshal(msg.Params, &n) != nil {
@@ -248,6 +276,13 @@ func (c *conversation) receive(msg rpcMessage) {
 		c.receiveChild(msg.Method, n)
 		return
 	}
+	if turn == nil && msg.Method == "turn/started" && n.Turn.ID != "" && c.goalLocksPermission() {
+		turn = newTurn()
+		c.turn = turn
+		clear(c.changes)
+		clear(c.seen)
+		c.emit(drivers.Event{Type: "turn.started"})
+	}
 	if turn == nil {
 		return
 	}
@@ -262,18 +297,22 @@ func (c *conversation) receive(msg rpcMessage) {
 			turn.pendingChildren = nil
 			switch n.Turn.Status {
 			case "completed":
+				c.finishPlan(turn, "completed")
 				c.emit(drivers.Event{Type: "turn.completed"})
 			case "interrupted":
 				c.endSubagents(turn, "detached")
+				c.finishPlan(turn, "cancelled")
 				c.emit(drivers.Event{Type: "turn.cancelled"})
 			default:
 				c.endSubagents(turn, "detached")
+				c.finishPlan(turn, "failed")
 				c.emit(drivers.Event{Type: "turn.failed"})
 			}
 			close(turn.done)
 		}
 	default:
 		if turn.id != "" && n.TurnID == turn.id {
+			c.applyPlanNotification(msg.Method, n)
 			c.handleNotification(msg.Method, n)
 		}
 	}
@@ -371,7 +410,7 @@ func (c *conversation) handleRequest(msg rpcMessage, n notification) {
 			return
 		}
 		change, ok := c.changes[key]
-		if n.GrantRoot != nil || c.pending != nil || c.turn == nil || c.turn.interrupting || n.ThreadID != c.thread ||
+		if n.GrantRoot != nil || c.pending != nil || c.turn == nil || c.turn.planning || c.turn.interrupting || n.ThreadID != c.thread ||
 			n.TurnID != c.turn.id || c.turn.id == "" || !ok || c.seen[key] || len(c.seen) >= 64 {
 			_ = c.respond(msg.ID, "decline")
 			return

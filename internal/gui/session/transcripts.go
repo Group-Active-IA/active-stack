@@ -44,9 +44,10 @@ type TranscriptMessage struct {
 }
 
 type TranscriptView struct {
-	ID        string              `json:"id"`
-	Messages  []TranscriptMessage `json:"messages"`
-	Truncated bool                `json:"truncated,omitempty"`
+	ID         string              `json:"id"`
+	Messages   []TranscriptMessage `json:"messages"`
+	Truncated  bool                `json:"truncated,omitempty"`
+	NextCursor string              `json:"nextCursor,omitempty"`
 }
 
 // systemReminder is a block the CLI adds around what the person wrote; it is
@@ -282,8 +283,13 @@ func (m *Manager) ServeTranscripts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer root.Close()
-	if q.Get("agent") == codexAgentID {
+	switch q.Get("agent") {
+	case codexAgentID:
 		m.serveCodexTranscripts(w, r, root)
+		return
+	case "", "claude":
+	default:
+		writeReply(w, nil, ErrInvalid)
 		return
 	}
 	dir := root.Name()

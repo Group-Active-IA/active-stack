@@ -86,6 +86,8 @@ type SessionSpec struct {
 	Persist bool
 	// SessionID is a saved conversation to continue. It implies Persist.
 	SessionID string
+	// ResumeSource is the previously verified folder for an authorized Codex handoff.
+	ResumeSource string
 	// Hooks loads the project's hooks and local settings. Off by default for a
 	// driver started directly; the session manager passes the project's choice.
 	Hooks bool

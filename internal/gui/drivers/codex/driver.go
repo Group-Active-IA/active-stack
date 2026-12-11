@@ -51,6 +51,10 @@ func (d Driver) StartWithSelection(ctx context.Context, spec drivers.SessionSpec
 		_ = session.Close()
 		return nil, err
 	}
+	session.loadPlanning(spec.SessionID != "")
+	if session.savedID != "" {
+		go session.loadGoal()
+	}
 	go session.loadSkills()
 	return session, nil
 }
@@ -147,6 +151,16 @@ type conversation struct {
 	subagents subagentTracker
 	mcp       mcpObservations
 	media     drivers.ImageStore
+
+	planning      *drivers.PlanningState
+	planItem      string
+	resetPlanMode bool
+
+	appliedGoalMode string
+	appliedGoalPlan bool
+	goalState       drivers.ThreadGoalState
+	goalChanging    bool
+
 	// These fields are set at startup, before the caller receives the session.
 	savedID     string
 	savedSource string
@@ -242,6 +256,8 @@ func (c *conversation) Interrupt(ctx context.Context) error {
 	// The GUI can show the stop control before Codex assigns the turn ID.
 	select {
 	case <-turn.ready:
+	case <-turn.done:
+		return nil
 	case <-ctx.Done():
 		return ctx.Err()
 	case <-c.ctx.Done():
@@ -417,9 +433,18 @@ func (c *conversation) startThread(ctx context.Context, spec drivers.SessionSpec
 		if err != nil {
 			return err
 		}
-		if saved.Directory != c.dir || !unchangedDirectory(c.dir) {
+		source := c.dir
+		if spec.ResumeSource != "" {
+			source = spec.ResumeSource
+		}
+		if saved.Directory != source || !unchangedDirectory(source) || !unchangedDirectory(c.dir) {
 			return drivers.ErrSavedThreadNotFound
 		}
+		// A saved active goal can start a turn as soon as Codex resumes its thread.
+		c.mu.Lock()
+		c.thread = spec.SessionID
+		c.setGoalState("checking", nil)
+		c.mu.Unlock()
 		method = "thread/resume"
 		threadOptions["threadId"] = spec.SessionID
 		threadOptions["excludeTurns"] = true
@@ -455,6 +480,9 @@ func (c *conversation) startThread(ctx context.Context, spec drivers.SessionSpec
 	}
 	c.mu.Lock()
 	c.thread = started.Thread.ID
+	if persist && c.goalState.Availability == "" {
+		c.setGoalState("checking", nil)
+	}
 	c.modelName, c.provider, c.override = started.Model, started.ModelProvider, selection.Effort
 	if selection.Effort == "" || selection.Effort == started.ReasoningEffort {
 		c.effort = started.ReasoningEffort
