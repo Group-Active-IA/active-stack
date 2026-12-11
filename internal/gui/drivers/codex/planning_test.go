@@ -12,7 +12,7 @@ func TestNativePlanningUsesSelectedModelAndReadOnlyThenRestoresPermissions(t *te
 	c := parityFixture()
 	defer c.stop()
 	c.turn = nil
-	c.waiting = make(map[int64]chan rpcMessage)
+	c.waiting = make(map[int64]pendingRPC)
 	c.modelName, c.modelSel, c.override = "model-default", "model-selected", "high"
 	c.mode = "workspace-write"
 	c.planning = &drivers.PlanningState{Available: true, Mode: "default"}
