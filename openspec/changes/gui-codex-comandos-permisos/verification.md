@@ -33,3 +33,9 @@ Prueba local en macOS con `HOME`, `CODEX_HOME`, carpeta de trabajo y carpeta her
 | Escritura de workspace, misma raíz | Carpeta hermana | 1 | Ausente |
 
 Una cuarta prueba, con `cat` sobre un archivo sintético de la carpeta hermana y política `readOnly`, devolvió código 0 y leyó el marcador. `readOnly` limita las escrituras pero no acredita contención de lectura en el checkout. El primer diagnóstico queda deshabilitado con esa política sola. Quedan pendientes probar un confinamiento con raíces de lectura, el aislamiento de red, la matriz Windows, el worktree vinculado y un turno completo. La prueba no precisó una cuenta autenticada.
+
+### Perfil experimental con raíces declaradas
+
+Una segunda prueba del mismo App Server habilitó `experimentalApi` y seleccionó explícitamente `permissionProfile` en `command/exec`. El perfil de prueba se definió en el `CODEX_HOME` descartable con las lecturas mínimas del runtime y una raíz de solo lectura. Deshabilitó red y omitió raíces de escritura. `permissionProfile/list` devolvió el perfil como permitido. El proceso leyó un marcador dentro (0), rechazó un marcador en la carpeta hermana (1) y rechazó crear un archivo dentro (1). La conexión a un listener local de prueba salió con código 7 y el listener no recibió conexiones. El servidor rechazó un ID de perfil inexistente con error RPC -32600. Los binarios y archivos usados fueron fixtures sin acceso a datos del usuario.
+
+El perfil experimental es una vía candidata para el diagnóstico interactivo de macOS. Restan comprobar worktrees vinculados, configuración efectiva de Git, Windows y el ciclo de un turno completo. [Referencia de OpenAI sobre perfiles de permisos](https://developers.openai.com/blog/securing-persistent-agents-like-openclaw-at-openai)
