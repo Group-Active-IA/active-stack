@@ -63,10 +63,15 @@ func (task scheduledTask) acceptsOccurrence(at time.Time) bool {
 // successful result with status reserved can advance to a running occurrence.
 // In particular, replaying a committed key never yields another lease.
 func (s *scheduledTaskStore) reserve(projectID, taskID string, revision uint64, at time.Time) (scheduledOccurrenceRecord, error) {
+	return s.reserveForExecution(projectID, taskID, revision, at, "")
+}
+
+func (s *scheduledTaskStore) reserveForExecution(projectID, taskID string, revision uint64, at time.Time, executorOwner string) (scheduledOccurrenceRecord, error) {
 	if s.authority == nil {
 		return scheduledOccurrenceRecord{}, ErrUnavailable
 	}
-	if !historyID(taskID) || revision == 0 || !canonicalScheduledUTC(at) {
+	if !historyID(taskID) || revision == 0 || !canonicalScheduledUTC(at) ||
+		(executorOwner != "" && !historyID(executorOwner)) {
 		return scheduledOccurrenceRecord{}, ErrInvalid
 	}
 	var result scheduledOccurrenceRecord
@@ -92,10 +97,15 @@ func (s *scheduledTaskStore) reserve(projectID, taskID string, revision uint64, 
 			}
 		}
 		attestation, err := s.authority.attestReservation(projectID, task, at)
-		if err != nil || !attestation.valid(now) {
-			return false, ErrUnavailable
-		}
-		if at.Before(attestation.dispatchableFrom) {
+		if err != nil || !attestation.valid(now) || (executorOwner != "" && attestation.owner != executorOwner) {
+			if executorOwner == "" {
+				return false, ErrUnavailable
+			}
+			if err := pauseScheduledAfterIncidence(state, task); err != nil {
+				return false, err
+			}
+			attestation.owner, status = executorOwner, occurrenceReview
+		} else if at.Before(attestation.dispatchableFrom) {
 			status = occurrenceExpired
 		}
 		result = scheduledOccurrenceRecord{
@@ -146,10 +156,8 @@ func (s *scheduledTaskStore) changeOccurrence(projectID, taskID string, at time.
 					if task.Status != taskDraft || task.Revision != record.TaskRevision {
 						return false, ErrBusy
 					}
-					attestation, err := s.authority.attestReservation(projectID, task, at)
-					if err != nil || !attestation.valid(s.now()) || attestation.owner != owner ||
-						at.Before(attestation.dispatchableFrom) {
-						return false, ErrUnavailable
+					if err := s.revalidateExecution(projectID, task, at, owner); err != nil {
+						return false, err
 					}
 				case occurrenceUncertain, occurrenceSkipped, occurrenceExpired, occurrenceReview:
 				default:
@@ -174,6 +182,16 @@ func (s *scheduledTaskStore) changeOccurrence(projectID, taskID string, at time.
 		}
 		return false, ErrNotFound
 	})
+}
+
+// revalidateExecution requires a current attestation scoped to the exact task,
+// revision, slot, owner, and active service window.
+func (s *scheduledTaskStore) revalidateExecution(projectID string, task scheduledTask, at time.Time, owner string) error {
+	attestation, err := s.authority.attestReservation(projectID, task, at)
+	if err != nil || !attestation.valid(s.now()) || attestation.owner != owner || at.Before(attestation.dispatchableFrom) {
+		return ErrUnavailable
+	}
+	return nil
 }
 
 // Recover only the established former owner's unfinished reservations. A live

@@ -50,3 +50,28 @@ Las pruebas Go de sesión y servidor comprobaron la reserva única entre proceso
 Pasaron las 522 pruebas web, el chequeo de TypeScript, el build web, Go vet para GUI y CLI y OpenSpec estricto. La corrida completa de Go falló en `launchcontrol.TestAcquireSerializesProfile` al abrir `instance.lock`. El mismo fallo se reprodujo en `595bd11` y ese paquete está idéntico en esta rama. No se modificó el control de arranque del panel.
 
 La aplicación aún no instala un autorizador de reserva ni procesa ocurrencias en segundo plano. Quedan pendientes la autenticación oficial en un perfil aislado y la verificación del confinamiento de producto antes de habilitar corridas.
+
+## Ciclo del ejecutor interno
+
+Se usaron el almacenamiento persistente de GUI-42, un reloj controlado y un transporte de prueba sobre `main-UI` en `062b4a5`.
+
+| Caso | Resultado observado |
+|---|---|
+| Autorización denegada o revocada antes del envío | La consigna no sale. La incidencia se registra para revisión y la tarea queda pausada. |
+| Revocación durante el turno | Se solicita la interrupción y se verifica el cierre. La tarea queda pausada. |
+| Pregunta o solicitud de aprobación | El turno se interrumpe y la tarea queda pausada para revisión. El transporte de prueba no responde ni concede permisos. |
+| Inicio o cierre sin confirmación | La ocurrencia queda incierta y su clave no se vuelve a ejecutar. |
+| Reinicio con ocurrencia reservada o en curso | La ocurrencia solo pasa a incierta cuando se confirma que el dueño anterior se detuvo. Reabrir los datos no vuelve a lanzar esa clave. |
+| Límite de 15 minutos | El reloj de prueba venció el turno. Tras confirmar el cierre, la ocurrencia se registró como vencida. |
+
+Las pruebas de sesión y servidor pasaron con el detector de carreras. También pasaron `go vet` para GUI y CLI, la compilación de las pruebas de sesión para Windows amd64 y OpenSpec en modo estricto.
+
+Por separado, el App Server nativo en macOS con proveedor sintético devolvió `interrupted` al pedir intervención humana. El PR #200 documenta el turno autenticado que se verificó de forma interactiva. La API del panel mantiene `unattendedEnabled: false` y rechaza la acción `run`. Para habilitar corridas queda verificar el perfil desatendido con el transporte de producción.
+
+### Contraste con el transporte de producción
+
+El driver publicado para el chat interactivo solicita `readOnly` y `on-request`, y arranca App Server con el entorno del proceso después de filtrar un conjunto de variables. Sus pruebas de protocolo confirmaron la política de arranque y el rechazo de una sesión que declara una política incompatible. El ejecutor programado solo se construye con un transporte de prueba. El perfil de producción para GUI-42 sigue pendiente.
+
+Una prueba directa con el arranque y la apertura de sesión del driver de producción abrió el App Server nativo de macOS con un `CODEX_HOME` descartable que declaraba un MCP sintético. Se omitió únicamente la comprobación de suscripción para prescindir de credenciales. El App Server confirmó la política interactiva y arrancó el MCP configurado, que creó el único marcador esperado. El arranque interactivo no satisface el aislamiento requerido por GUI-42.
+
+En macOS, App Server 0.177.0-alpha.2.1 con un perfil descartable y proveedor sintético permitió las operaciones dentro del checkout y bloqueó lectura externa, escritura externa, acceso por enlace y conexión de la herramienta al listener. Al agregar un MCP sintético a la configuración del perfil, este sí arrancó pese al override `mcp_servers={}`. Este control confirma que un adaptador para GUI-42 necesita un perfil propio sin configuración heredada y una verificación del aislamiento antes del despacho. La API mantiene las corridas desatendidas deshabilitadas.
