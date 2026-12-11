@@ -212,15 +212,16 @@ export class ErrorInicioChat extends Error {
 
 export class TurnoCambio extends Error {}
 export class TranscripcionNoDisponible extends Error {}
+export class ErrorObjetivoCodex extends Error {
+  constructor(readonly code?: string) { super("Codex goal unavailable"); }
+}
+
 export class DiagnosticoGitNoDisponible extends Error {}
 export interface ResultadoDiagnosticoGit {
   ordinary: number;
   renamed: number;
   unmerged: number;
   exitCode: number;
-}
-export class ErrorObjetivoCodex extends Error {
-  constructor(readonly code?: string) { super("Codex goal unavailable"); }
 }
 
 async function pedir<T>(route: string, init?: RequestInit): Promise<T> {
@@ -245,11 +246,13 @@ async function pedir<T>(route: string, init?: RequestInit): Promise<T> {
       if (result?.code === "turn_changed") throw new TurnoCambio();
     }
     if (route.startsWith("/transcripts?") && response.status === 404) throw new TranscripcionNoDisponible();
-    if (route.startsWith("/git-diagnostic?") && response.status === 503) throw new DiagnosticoGitNoDisponible();
     if (route === "/config") throw new ErrorCambioChat(response.status === 409);
     if (route === "/goal") {
       const result: {code?: unknown} | undefined = await response.json().catch(() => undefined);
       throw new ErrorObjetivoCodex(typeof result?.code === "string" ? result.code : undefined);
+    }
+    if ((route === "/git-diagnostic" || route.startsWith("/git-diagnostic?")) && response.status === 503) {
+      throw new DiagnosticoGitNoDisponible();
     }
     throw new Error("Chat unavailable");
   }

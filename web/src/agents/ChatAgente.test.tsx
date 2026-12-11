@@ -695,10 +695,12 @@ it.each([0, 128])("pide una revisión por cada diagnóstico Git y muestra el res
   expect(panel.queryByRole("button", {name: "Autorizar y resumir cambios preparados"})).toBeNull();
 });
 
-it("informa el diagnóstico Git no disponible y evita ofrecer autorización", async () => {
-  vi.stubGlobal("fetch", vi.fn(async (route: string) => route.includes("/git-diagnostic")
-    ? new Response("Información interna", {status: 503})
-    : Response.json({events: [], running: true, dropped: false})));
+it.each([false, true])("informa el diagnóstico Git no disponible (después de confirmar: %s)", async confirmado => {
+  vi.stubGlobal("fetch", vi.fn(async (route: string) => {
+    if (!route.includes("/git-diagnostic")) return Response.json({events: [], running: true, dropped: false});
+    if (confirmado && route.includes("/git-diagnostic?")) return Response.json({challenge: "fixture"});
+    return new Response("Información interna", {status: 503});
+  }));
   render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
     perfil={{chat: true, approvals: true, diff: true}}
     sesion={{kind: "chat", id: "chat", projectId: "project", agent: "codex", agentName: "Codex",
@@ -708,6 +710,7 @@ it("informa el diagnóstico Git no disponible y evita ofrecer autorización", as
   fireEvent.keyDown(editor, {key: "Enter"});
   const panel = within(await screen.findByRole("region", {name: "Estado de la sesión"}));
   fireEvent.click(panel.getByRole("button", {name: "Revisar diagnóstico Git"}));
+  if (confirmado) fireEvent.click(await panel.findByRole("button", {name: "Autorizar y resumir cambios preparados"}));
   expect(await panel.findByText("El diagnóstico Git no está disponible para esta sesión.")).toBeDefined();
   expect(panel.queryByRole("button", {name: "Autorizar y resumir cambios preparados"})).toBeNull();
   expect(panel.queryByText("Información interna")).toBeNull();
