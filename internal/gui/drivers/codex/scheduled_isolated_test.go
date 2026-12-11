@@ -27,12 +27,18 @@ func TestIsolatedScheduledRejectsBroadProjectAndCredentialEnvironment(t *testing
 		t.Fatal("filesystem root accepted")
 	}
 	home := t.TempDir()
-	project := filepath.Join(home, "project*")
+	project := filepath.Join(home, "project")
 	if err := os.Mkdir(project, 0700); err != nil {
 		t.Fatal(err)
 	}
-	if validIsolatedDirectory(project) {
-		t.Fatal("profile glob accepted as literal project path")
+	if runtime.GOOS != "windows" {
+		glob := project + "*"
+		if err := os.Mkdir(glob, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if validIsolatedDirectory(glob) {
+			t.Fatal("profile glob accepted as literal project path")
+		}
 	}
 	t.Setenv("OPENAI_API_KEY", "synthetic-parent-only")
 	t.Setenv("CODEX_HOME", filepath.Join(home, "not-selected"))
