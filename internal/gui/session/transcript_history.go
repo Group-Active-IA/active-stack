@@ -64,7 +64,7 @@ func readHistory(root *os.Root, id string) []drivers.Event {
 		if message.Role == "assistant" {
 			kind = "assistant.completed"
 		}
-		events = append(events, drivers.Event{Type: kind, Text: message.Text, History: true})
+		events = append(events, drivers.Event{Type: kind, Text: message.Text, History: true, HistoryImage: message.HistoryImage})
 	}
 	return events
 }

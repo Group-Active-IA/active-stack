@@ -155,7 +155,8 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
   }, [opcionesClaude, projectId]);
 
   useEffect(() => {
-    if (!opcionesGuardado || !guardarChat || !projectId) return;
+    // La lista de Claude sale de su propio historial en esta máquina, no de nuestra copia: se ve sin «Guardar».
+    if (!opcionesGuardado || !(guardarChat || opcionesClaude) || !projectId) return;
     const control = new AbortController();
     setGuardadas(undefined);
     setFalloGuardadas(false);
@@ -165,7 +166,7 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
       if (!control.signal.aborted) { setGuardadas([]); setFalloGuardadas(Boolean(opcionesCodex)); }
     });
     return () => control.abort();
-  }, [opcionesGuardado, opcionesCodex, guardarChat, projectId]);
+  }, [opcionesGuardado, opcionesCodex, opcionesClaude, guardarChat, projectId]);
 
   useLayoutEffect(() => {
     if (!restaurarFoco.current) return;
@@ -628,6 +629,8 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
           onChange={e => {setGuardarChat(e.target.checked); if (!e.target.checked) setRetomarId("");}} />{t("sesiones.guardarChat")}</label>
         {(guardarChat || retomarId) && <>
           <Aviso tono="info">{t(opcionesCodex ? "sesiones.guardarChatAvisoCodex" : "sesiones.guardarChatAviso")}</Aviso>
+        </>}
+        {(opcionesClaude || guardarChat || retomarId) && <>
           {falloGuardadas && <Aviso tono="atencion">{t("sesiones.retomarErrorLista")}</Aviso>}
           {guardadas === undefined ? <p>{t("sesiones.retomarCarga")}</p> : (guardadas.length > 0 || retomandoCodex) &&
             <Campo como="select" etiqueta={t("sesiones.retomar")} value={retomarId} onChange={e => setRetomarId(e.target.value)} disabled={ocupado}>

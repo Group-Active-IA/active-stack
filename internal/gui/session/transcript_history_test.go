@@ -51,3 +51,11 @@ func TestReadHistoryKeepsTheLastMessagesWithinLimits(t *testing.T) {
 		t.Fatalf("history text %d exceeds cap", total)
 	}
 }
+
+func TestReadHistoryMarksMessagesThatCarriedAnAttachment(t *testing.T) {
+	root := writeTranscript(t, bigAttachmentLine(10))
+	events := readHistory(root, transcriptID)
+	if len(events) != 1 || events[0].Text != "mirá este PDF" || !events[0].HistoryImage || !events[0].History {
+		t.Fatalf("events = %+v", events)
+	}
+}
