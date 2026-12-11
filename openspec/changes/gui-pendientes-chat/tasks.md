@@ -4,14 +4,14 @@
 - [x] 1.2 Subir el tope de PDF a 30 MB en navegador, HTTP del chat y validación del servidor, con el total de adjuntos acorde. Pruebas Go y web de los límites.
 - [x] 1.3 Contar páginas en el navegador y mostrar páginas, tokens aproximados y que se relee en cada mensaje. Más de 600 páginas: solo texto con aviso. Prueba web.
 - [x] 1.4 Traducir el rechazo de un PDF por el modelo y ofrecer «Enviar solo el texto». Prueba con la API simulada.
-- [ ] 1.5 Prueba en vivo: PDF de 12 MB y 43 páginas con Haiku 4.5 o Haiku 5.5; captura en escritorio y celular.
+- [x] 1.5 Prueba en vivo: PDF de 12 MB y 43 páginas con Haiku 4.5 o Haiku 5.5; captura en escritorio y celular.
 
 ## 2. Retomar en Claude `[revisar]`
 
 - [x] 2.1 Leer el historial por partes sin acumular bloques de adjuntos y marcar el adjunto. Prueba Go con una línea de 10 MB.
 - [x] 2.2 Verificar si Claude Code recupera el modelo al retomar; si no, pasarlo desde el historial. Prueba Go.
 - [x] 2.3 Lista para retomar visible sin activar «Guardar». Prueba web.
-- [ ] 2.4 Prueba en vivo: retomar el chat del PDF; captura del historial y del modelo.
+- [x] 2.4 Prueba en vivo: retomar el chat del PDF; captura del historial y del modelo.
 
 ## 3. Modelo y esfuerzo
 
@@ -40,4 +40,13 @@
 ## 7. Cierre
 
 - [ ] 7.1 Go con detector de carreras donde se pueda, tests web, typecheck, build, OpenSpec estricto y CI en verde.
-- [ ] 7.2 Registrar en `docs/gui/Estado.md` la sección de la rama con los objetivos y lo pendiente.
+- [x] 7.2 Registrar en `docs/gui/Estado.md` la sección de la rama con los objetivos y lo pendiente.
+
+## 8. Sumado durante la rama
+
+- [x] 8.1 Aviso cuando Claude Code quita un PDF (`media_removed`) con «Enviar solo el texto».
+- [x] 8.2 Destino «Anthropic» en el aviso de adjuntos.
+- [x] 8.3 Correcciones de la revisión (compactar, esfuerzo al cambiar de modelo, «Predeterminado» solo en Claude, configuración de proyecto, adjuntos retenidos, accesibilidad, textos) y aviso de contexto (B15).
+- [x] 8.4 Correcciones de las pruebas en vivo (esfuerzo en modelos no informados, ubicación del aviso, tokens por página según modelo, título de «Contexto», modelo al retomar, compactación en el historial).
+- [x] 8.5 Menú `@` de archivos hacia adentro (B10) `[revisar]`.
+- [x] 8.6 Recorrido del proyecto, costo de Codex por modelo (H8) y nota de alias (H12).
