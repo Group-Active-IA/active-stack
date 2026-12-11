@@ -2,7 +2,7 @@
 
 ### Requirement: Buscar y leer el historial de Codex por proyecto
 
-La GUI MUST permitir buscar chats de Codex guardados por la GUI por contenido de conversación o rama del proyecto seleccionado. Los resultados se paginan y cada hilo se comprueba de nuevo al abrirlo.
+La GUI MUST permitir buscar chats de Codex guardados por la GUI por contenido de conversación o rama del proyecto seleccionado. Los resultados se paginan y cada hilo se comprueba de nuevo al abrirlo. La coincidencia textual se busca dentro de cada página de historial. Una consulta cuyo texto queda dividido entre dos páginas puede no coincidir.
 
 #### Scenario: Buscar y abrir un resultado
 
