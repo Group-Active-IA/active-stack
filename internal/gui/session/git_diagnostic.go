@@ -156,7 +156,14 @@ func (p workspacePolicy) gitDiagnosticScope(project, checkout string) (gitDiagno
 		if err != nil || resolved != path {
 			return nil, ErrUnavailable
 		}
-		info, err := os.Stat(path)
+		dir, err := os.Open(path)
+		if err != nil {
+			return nil, ErrUnavailable
+		}
+		defer dir.Close()
+		// Stat through the handle so Windows records the identity now. A
+		// path-based FileInfo may only resolve its identity in os.SameFile.
+		info, err := dir.Stat()
 		if err != nil || !info.IsDir() {
 			return nil, ErrUnavailable
 		}
@@ -187,6 +194,7 @@ func (p workspacePolicy) gitDiagnosticScope(project, checkout string) (gitDiagno
 	}
 	gitFile, err := readGitPointer(checkout, ".git")
 	path, ok := strings.CutPrefix(gitFile, "gitdir: ")
+	path = filepath.FromSlash(path)
 	if err != nil || !ok || !filepath.IsAbs(path) || filepath.Dir(path) != filepath.Join(common, "worktrees") {
 		return gitDiagnosticScope{}, ErrUnavailable
 	}
@@ -195,7 +203,7 @@ func (p workspacePolicy) gitDiagnosticScope(project, checkout string) (gitDiagno
 		return gitDiagnosticScope{}, err
 	}
 	backlink, err := readGitPointer(path, "gitdir")
-	if err != nil || backlink != filepath.Join(checkout, ".git") {
+	if err != nil || filepath.FromSlash(backlink) != filepath.Join(checkout, ".git") {
 		return gitDiagnosticScope{}, ErrUnavailable
 	}
 	commonPointer, err := readGitPointer(path, "commondir")
@@ -229,7 +237,10 @@ func readGitPointer(directory, name string) (string, error) {
 		return "", ErrUnavailable
 	}
 	body, err := io.ReadAll(io.LimitReader(file, 4097))
-	line := strings.TrimSuffix(string(body), "\n")
+	line := string(body)
+	if value, hasNewline := strings.CutSuffix(line, "\n"); hasNewline {
+		line = strings.TrimSuffix(value, "\r")
+	}
 	if err != nil || len(body) > 4096 || line == "" || strings.ContainsAny(line, "\x00\r\n") {
 		return "", ErrUnavailable
 	}

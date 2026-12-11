@@ -98,7 +98,18 @@ func TestGitDiagnosticScopeRestrictsLinkedMetadata(t *testing.T) {
 	if err != nil || scope.metadata != filepath.Join(repo, ".git") {
 		t.Fatalf("linked checkout rejected: %+v %v", scope, err)
 	}
-	if err := os.WriteFile(filepath.Join(tree.path, ".git"), []byte("gitdir: "+t.TempDir()+"\n"), 0600); err != nil {
+	pointer := filepath.Join(tree.path, ".git")
+	raw, err := os.ReadFile(pointer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(pointer, []byte(strings.TrimRight(string(raw), "\r\n")+"\r\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := policy.gitDiagnosticScope(repo, tree.path); err != nil {
+		t.Fatalf("linked metadata with CRLF rejected: %v", err)
+	}
+	if err := os.WriteFile(pointer, []byte("gitdir: "+t.TempDir()+"\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := policy.gitDiagnosticScope(repo, tree.path); err == nil {
