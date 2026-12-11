@@ -221,6 +221,15 @@ export class ErrorObjetivoCodex extends Error {
   constructor(readonly code?: string) { super("Codex goal unavailable"); }
 }
 
+export class DiagnosticoGitNoDisponible extends Error {}
+export class DiagnosticoGitSalidaExcedida extends Error {}
+export interface ResultadoDiagnosticoGit {
+  ordinary: number;
+  renamed: number;
+  unmerged: number;
+  exitCode: number;
+}
+
 async function pedir<T>(route: string, init?: RequestInit): Promise<T> {
   const response = await fetchAPI("/api/v1/chat" + route, init);
   if (!response.ok) {
@@ -249,6 +258,10 @@ async function pedir<T>(route: string, init?: RequestInit): Promise<T> {
       const result: {code?: unknown} | undefined = await response.json().catch(() => undefined);
       throw new ErrorObjetivoCodex(typeof result?.code === "string" ? result.code : undefined);
     }
+    if ((route === "/git-diagnostic" || route.startsWith("/git-diagnostic?")) && response.status === 503) {
+      throw new DiagnosticoGitNoDisponible();
+    }
+    if (route === "/git-diagnostic" && response.status === 422) throw new DiagnosticoGitSalidaExcedida();
     throw new Error("Chat unavailable");
   }
   if (response.status === 204) return undefined as T;
@@ -280,6 +293,13 @@ export const chatAPI = {
     pedir<Frame>(`/events?${new URLSearchParams({projectId, id, after: String(after)})}`, {signal}),
   inspeccionCodex: (projectId: string, id: string, kind: "mcp" | "memories", signal: AbortSignal) =>
     pedir<CatalogoCodex>(`/catalog?${new URLSearchParams({projectId, id, kind})}`, {signal}),
+  prepararDiagnosticoGit: (projectId: string, id: string, signal: AbortSignal) =>
+    pedir<{challenge: string}>(`/git-diagnostic?${new URLSearchParams({projectId, id})}`, {signal}),
+  ejecutarDiagnosticoGit: (projectId: string, id: string, challenge: string, signal: AbortSignal) =>
+    pedir<ResultadoDiagnosticoGit>("/git-diagnostic", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({projectId, id, challenge}), signal,
+    }),
   enviar: (projectId: string, id: string, text: string, attachments?: {name: string; data: string; pdfText?: true}[]) =>
     enviar<void>("/send", {projectId, id, text, attachments}),
   redirigir: (projectId: string, id: string, expectedTurnId: string, text: string, attachments?: {name: string; data: string; pdfText?: true}[]) =>

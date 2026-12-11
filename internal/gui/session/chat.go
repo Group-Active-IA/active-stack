@@ -56,9 +56,11 @@ type chat struct {
 	rulesDir      string
 	// readOnly refuses every edit request without showing it. Set from the chat
 	// permissions control; it only ever makes the chat stricter.
-	readOnly        bool
-	turns           uint64
-	handoffSnapshot handoffSnapshot
+	readOnly             bool
+	turns                uint64
+	handoffSnapshot      handoffSnapshot
+	gitDiagnostic        *gitDiagnosticChallenge
+	gitDiagnosticRunning bool
 	// models is what the agent said it offers; empty until it reports.
 	models []drivers.ModelOption
 	// permissionMode is the agent's own mode last applied from the chat ("" = how it started).

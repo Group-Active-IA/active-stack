@@ -647,6 +647,79 @@ it("Codex resuelve los cuatro comandos de inspección sin enviar otro turno", as
   expect(fetcher.mock.calls.map(([route]) => route).some(route => route.endsWith("/send"))).toBe(false);
 });
 
+it.each([0, 128])("pide una revisión por cada diagnóstico Git y muestra el resultado autorizado (salida %i)", async exitCode => {
+  const fetcher = vi.fn(async (route: string, request?: RequestInit) => {
+    if (route === "/api/v1/chat/git-diagnostic?projectId=project&id=chat") {
+      return Response.json({challenge: "solo-para-esta-operacion"});
+    }
+    if (route === "/api/v1/chat/git-diagnostic" && request?.method === "POST") {
+      return Response.json({ordinary: 7, renamed: 2, unmerged: 3, exitCode, output: "texto privado", paths: ["archivo privado"]});
+    }
+    return Response.json({events: [], running: true, dropped: false});
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+    perfil={{chat: true, approvals: true, diff: true}}
+    sesion={{kind: "chat", id: "chat", projectId: "project", agent: "codex", agentName: "Codex",
+      directory: "/project/worktree", running: true}} onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+  const editor = await screen.findByRole("textbox", {name: "Mensaje"});
+  fireEvent.change(editor, {target: {value: "/status"}});
+  fireEvent.keyDown(editor, {key: "Enter"});
+  const panel = within(await screen.findByRole("region", {name: "Estado de la sesión"}));
+  const preparar = () => fireEvent.click(panel.getByRole("button", {name: "Revisar diagnóstico Git"}));
+  const llamadas = () => fetcher.mock.calls.filter(([route]) => route.includes("/git-diagnostic"));
+  const publicar = () => llamadas().filter(([, request]) => request?.method === "POST");
+  expect(llamadas()).toHaveLength(0);
+
+  preparar();
+  await panel.findByRole("button", {name: "Autorizar y resumir cambios preparados"});
+  const nota = panel.getByText(/solo lectura al proyecto y sus metadatos Git locales, sin red/);
+  expect(document.activeElement).toBe(nota);
+  expect(llamadas()).toHaveLength(1);
+  expect(publicar()).toHaveLength(0);
+  fireEvent.click(panel.getByRole("button", {name: "Cancelar"}));
+  expect(publicar()).toHaveLength(0);
+  expect(document.activeElement).toBe(panel.getByRole("button", {name: "Revisar diagnóstico Git"}));
+
+  preparar();
+  const autorizar = await panel.findByRole("button", {name: "Autorizar y resumir cambios preparados"});
+  fireEvent.click(autorizar);
+  fireEvent.click(autorizar);
+  expect(await panel.findByText("Código de salida")).toBeDefined();
+  expect(panel.getByRole("status").textContent).toBe(exitCode === 0
+    ? "Cambios ordinarios7Renombres2Conflictos3Código de salida0" : "Código de salida128");
+  expect(panel.queryByText(/texto privado|archivo privado|solo-para-esta-operacion/)).toBeNull();
+  expect(llamadas()).toHaveLength(3);
+  expect(publicar()).toHaveLength(1);
+  expect(JSON.parse(String(publicar()[0]?.[1]?.body))).toEqual({projectId: "project", id: "chat", challenge: "solo-para-esta-operacion"});
+  expect(panel.queryByRole("button", {name: "Autorizar y resumir cambios preparados"})).toBeNull();
+});
+
+it.each([
+  {confirmado: false, status: 503, aviso: "El diagnóstico Git no está disponible para esta sesión."},
+  {confirmado: true, status: 503, aviso: "El diagnóstico Git no está disponible para esta sesión."},
+  {confirmado: true, status: 422, aviso: "La salida alcanzó el límite de 4 KiB. Prepará menos archivos y volvé a intentar el diagnóstico."},
+])("muestra el aviso del diagnóstico Git (HTTP $status, confirmado: $confirmado)", async ({confirmado, status, aviso}) => {
+  vi.stubGlobal("fetch", vi.fn(async (route: string) => {
+    if (!route.includes("/git-diagnostic")) return Response.json({events: [], running: true, dropped: false});
+    if (confirmado && route.includes("/git-diagnostic?")) return Response.json({challenge: "fixture"});
+    return new Response("Información interna", {status});
+  }));
+  render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+    perfil={{chat: true, approvals: true, diff: true}}
+    sesion={{kind: "chat", id: "chat", projectId: "project", agent: "codex", agentName: "Codex",
+      directory: "/project", running: true}} onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+  const editor = await screen.findByRole("textbox", {name: "Mensaje"});
+  fireEvent.change(editor, {target: {value: "/status"}});
+  fireEvent.keyDown(editor, {key: "Enter"});
+  const panel = within(await screen.findByRole("region", {name: "Estado de la sesión"}));
+  fireEvent.click(panel.getByRole("button", {name: "Revisar diagnóstico Git"}));
+  if (confirmado) fireEvent.click(await panel.findByRole("button", {name: "Autorizar y resumir cambios preparados"}));
+  expect(await panel.findByText(aviso)).toBeDefined();
+  expect(panel.queryByRole("button", {name: "Autorizar y resumir cambios preparados"})).toBeNull();
+  expect(panel.queryByText("Información interna")).toBeNull();
+});
+
 it("muestra el estado y retorno de comandos de Codex sin texto de salida", async () => {
   const events: EventoChat[] = [
     {sequence: 1, type: "tool.used", id: "ok", text: "Bash"},

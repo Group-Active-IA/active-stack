@@ -25,6 +25,10 @@
 .estado { display: grid; gap: var(--as-space-2); margin: 0; }
 .estado dt, .servidores span { color: var(--as-color-text-muted); }
 .estado dd { margin: 0; }
+.diagnostico { display: grid; gap: var(--as-space-2); }
+.estado + .diagnostico { margin-block-start: var(--as-space-3); }
+.diagnostico p { margin: 0; }
+.accionesDiagnostico { display: flex; flex-wrap: wrap; gap: var(--as-space-2); }
 .servidores { list-style: none; margin: 0; padding: 0; }
 .servidores li { padding-block: var(--as-space-2); }
 .servidores p { margin: 0; }

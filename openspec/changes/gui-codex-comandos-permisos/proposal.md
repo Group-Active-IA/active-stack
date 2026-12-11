@@ -6,6 +6,7 @@ El chat de Codex identifica una llamada de shell, pero la persona no puede compr
 
 - Correlacionar cada ejecución nativa con el turno y el ítem que informa App Server.
 - Mostrar el estado final y el código que informa el servidor.
+- Incorporar en `/status` un diagnóstico interactivo que resume los cambios preparados de Git con confirmación de un solo uso y una política de solo lectura y sin red.
 - Comprobar el comportamiento vigente de los perfiles y sus aprobaciones. La política de ejecución confinada y la mediación nueva requieren una revisión nueva desde `main-UI`.
 
 ## Capabilities
@@ -16,4 +17,4 @@ El chat de Codex identifica una llamada de shell, pero la persona no puede compr
 
 ## Impact
 
-Driver de Codex, sobre de eventos del chat y tarjeta de herramientas de la interfaz.
+Driver de Codex, rutas autenticadas de diagnóstico, sobre de eventos del chat, tarjeta de herramientas y panel `/status`.

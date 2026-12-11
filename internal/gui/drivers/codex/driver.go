@@ -71,12 +71,16 @@ func (d Driver) connect(ctx context.Context, directory string, requireCanonical 
 	if requireCanonical && dir != directory {
 		return nil, drivers.ErrSavedThreadNotFound
 	}
+	return startConnection(ctx, path, dir, subscriptionEnvironment(os.Environ()), true)
+}
+
+func startConnection(ctx context.Context, path, dir string, env []string, requireAccount bool) (*conversation, error) {
 	startup, finish := context.WithTimeout(ctx, 10*time.Second)
 	defer finish()
 	procCtx, stop := context.WithCancel(ctx)
 	proc := exec.CommandContext(procCtx, path, "app-server", "--listen", "stdio://", "--disable", "hooks",
 		"--disable", "plugins", "--disable", "shell_tool", "-c", "mcp_servers={}")
-	proc.Dir, proc.Env = dir, subscriptionEnvironment(os.Environ())
+	proc.Dir, proc.Env = dir, env
 	proc.WaitDelay = 2 * time.Second
 	stdin, err := proc.StdinPipe()
 	if err != nil {
@@ -103,7 +107,7 @@ func (d Driver) connect(ctx context.Context, directory string, requireCanonical 
 	}
 	go client.writeTo(stdin)
 	go client.readFrom(stdout)
-	if err := client.initialize(startup); err != nil {
+	if err := client.initialize(startup, requireAccount); err != nil {
 		_ = client.Close()
 		return nil, err
 	}
@@ -377,7 +381,7 @@ func (c *conversation) request(ctx context.Context, method string, params, resul
 	}
 }
 
-func (c *conversation) initialize(ctx context.Context) error {
+func (c *conversation) initialize(ctx context.Context, requireAccount bool) error {
 	// experimentalApi is what lets the app server send the person a question.
 	params := map[string]any{"clientInfo": map[string]string{"name": "active_stack", "version": "1"},
 		"capabilities": map[string]any{"experimentalApi": true}}
@@ -387,6 +391,9 @@ func (c *conversation) initialize(ctx context.Context) error {
 	}
 	if err := c.queue(map[string]string{"method": "initialized"}); err != nil {
 		return drivers.ErrProtocol
+	}
+	if !requireAccount {
+		return nil
 	}
 	var account struct {
 		Account struct{ Type string } `json:"account"`
