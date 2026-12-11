@@ -31,6 +31,9 @@ func TestScheduledTasksHTTPUsesRegisteredProjectAndKeepsLocalDrafts(t *testing.T
 	home, projectOne, projectTwo := t.TempDir(), t.TempDir(), t.TempDir()
 	manager := NewManager(chatStartProjects{scheduledProjectOne: projectOne, scheduledProjectTwo: projectTwo}, nil)
 	manager.ConfigureScheduledTasks(home)
+	if manager.scheduledTasks.authority != nil {
+		t.Fatal("the panel must not configure an unattended execution authority")
+	}
 	t.Cleanup(manager.Close)
 	path := "/api/v1/chat/scheduled-tasks"
 	request := func(method, suffix string, input any, status int) *httptest.ResponseRecorder {
@@ -80,6 +83,7 @@ func TestScheduledTasksHTTPUsesRegisteredProjectAndKeepsLocalDrafts(t *testing.T
 	request(http.MethodGet, "?projectId=unregistered", nil, http.StatusNotFound)
 	request(http.MethodPost, "", map[string]any{"projectId": scheduledProjectOne, "action": "reserve"}, http.StatusBadRequest)
 	request(http.MethodPost, "", map[string]any{"projectId": scheduledProjectOne, "action": "enable"}, http.StatusBadRequest)
+	request(http.MethodPost, "", map[string]any{"projectId": scheduledProjectOne, "action": "run", "id": task.ID, "revision": task.Revision}, http.StatusBadRequest)
 	request(http.MethodPost, "", map[string]any{"projectId": scheduledProjectOne, "action": "pause", "status": "running"}, http.StatusBadRequest)
 	request(http.MethodPut, "", nil, http.StatusMethodNotAllowed)
 	request(http.MethodPost, "", scheduledTaskEdit{ProjectID: scheduledProjectTwo, Action: "pause", ID: task.ID, Revision: 1}, http.StatusNotFound)
