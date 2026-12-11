@@ -58,9 +58,9 @@ export function SelectorPermisos({projectId, id, niveles, actual, bloqueado, alF
   return <div className={estilos.permisos} ref={raiz} onKeyDown={e => {
     if (e.key === "Escape" && abierto) { e.preventDefault(); setAbierto(false); boton.current?.focus(); }
   }}>
-    <Boton ref={boton} tamano="sm" className={estilos.chipBoton} aria-label={t("chat.permisos")} aria-haspopup="menu"
-      aria-expanded={abierto} aria-controls={menu} disabled={bloqueado} onClick={() => setAbierto(v => !v)}>
-      <Icono nombre="escudo" /> {etiqueta(actual)} <Icono nombre="chevron" />
+    <Boton ref={boton} tamano="sm" className={estilos.chipBoton} aria-label={`${t("chat.permisos")}: ${etiqueta(actual)}`} title={`${t("chat.permisos")}: ${etiqueta(actual)}`}
+      aria-haspopup="menu" aria-expanded={abierto} aria-controls={menu} disabled={bloqueado} onClick={() => setAbierto(v => !v)}>
+      <Icono nombre="escudo" /><span className={estilos.permisoTexto}>{etiqueta(actual)}</span><Icono nombre="chevron" />
     </Boton>
     {abierto && <div id={menu} role="menu" aria-label={t("chat.permisos")} className={estilos.menuPermisos}>
       {niveles.map(valor => <Boton key={valor} variante="fantasma" role="menuitemradio" aria-checked={valor === actual}

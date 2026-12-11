@@ -43,3 +43,18 @@ func TestChatContextKeepsTheLastReport(t *testing.T) {
 		t.Fatalf("context = %+v", got)
 	}
 }
+
+func TestChatTokensKeepTheClaudeCacheApart(t *testing.T) {
+	c := &chat{agent: "claude"}
+	c.addTokens(&drivers.Usage{InputTokens: ptr(10), OutputTokens: ptr(168), CacheWriteInputTokens: ptr(122955), CachedInputTokens: ptr(0)})
+	c.addTokens(&drivers.Usage{InputTokens: ptr(5), OutputTokens: ptr(20), CacheWriteInputTokens: ptr(0), CachedInputTokens: ptr(122955)})
+	if got := c.tokens.copy(); *got != (TokenTotals{Input: 15, Output: 188, CacheWrite: 122955, CacheRead: 122955}) {
+		t.Fatalf("tokens = %+v", got)
+	}
+	// Codex counts the cached tokens inside its input: they are not added again.
+	other := &chat{agent: "codex"}
+	other.addTokens(&drivers.Usage{InputTokens: ptr(100), OutputTokens: ptr(5), CachedInputTokens: ptr(80)})
+	if got := other.tokens.copy(); got.CacheRead != 0 || got.Input != 100 {
+		t.Fatalf("codex tokens = %+v", got)
+	}
+}
