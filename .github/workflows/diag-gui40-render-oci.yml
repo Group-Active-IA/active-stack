@@ -18,6 +18,15 @@ jobs:
             sudo apt-get update -qq
             sudo apt-get install -y podman uidmap slirp4netns
           fi
+          # The hosted runner's default user slice delegates memory and PIDs only.
+          # Delegate CPU in this disposable runtime without changing the browser policy.
+          sudo loginctl enable-linger "$(id -un)"
+          sudo systemctl start "user@$(id -u).service"
+          sudo systemctl set-property --runtime "user@$(id -u).service" "Delegate=cpu cpuset io memory pids"
+          systemctl show "user@$(id -u).service" -p DelegateControllers
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+          printf 'XDG_RUNTIME_DIR=%s\nDBUS_SESSION_BUS_ADDRESS=%s\n' "$XDG_RUNTIME_DIR" "$DBUS_SESSION_BUS_ADDRESS" >> "$GITHUB_ENV"
           podman info --format '{{.Host.Security.Rootless}}' | grep -x true
           podman version
           uname -sm
