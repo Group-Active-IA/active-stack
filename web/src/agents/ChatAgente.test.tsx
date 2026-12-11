@@ -1,8 +1,9 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ProveedorIdioma } from "../i18n/idioma";
 import { cambiarModo } from "../shell/modo";
 import { ChatAgente } from "./ChatAgente";
+import { MAX_IMAGEN } from "./adjuntos";
 import type { EventoChat, SolicitudPendiente } from "./chatApi";
 
 afterEach(() => {
@@ -821,4 +822,92 @@ it("muestra y amplía una imagen de Codex y abre recursos embebidos como texto p
   recurso.open = false;
   fireEvent(recurso, new Event("toggle"));
   await vi.waitFor(() => expect(revocar.mock.calls.map(([url]) => url).sort()).toEqual(["blob:imagen", "blob:texto"]));
+});
+
+it.each(["disponible", "vencida", "grande", "actualizar", "enviar", "escape"])("protege el borrador al anotar (%s)", async caso => {
+  let consultas = 0;
+  let liberarMedio = (_respuesta: Response) => {};
+  const medioPendiente = new Promise<Response>(resolve => { liberarMedio = resolve; });
+  const respuestaPNG = () => new Response(new Uint8Array([1, 2]), {headers: {"Content-Type": "image/png"}});
+  const demora = caso === "actualizar" || caso === "enviar" || caso === "escape";
+  const fetcher = vi.fn(async (route: string) => {
+    if (route.includes("/media?")) {
+      consultas++;
+      if (consultas === 2) {
+        if (caso === "vencida") return new Response(null, {status: 404});
+        if (demora) return medioPendiente;
+      }
+      return respuestaPNG();
+    }
+    if (route.endsWith("/send") || route.endsWith("/interrupt")) return new Response(null, {status: 204});
+    return Response.json({events: [
+      {sequence: 1, type: "tool.used", id: "item", text: "fixture.capture"},
+      {sequence: 2, type: "tool.result", id: "item", images: [{id: "input", mime: "image/png"}]},
+    ], running: true, busy: caso === "escape", dropped: false});
+  });
+  const trazos = {drawImage: vi.fn(), strokeRect: vi.fn(), fillRect: vi.fn(), fillText: vi.fn()};
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(trazos as unknown as CanvasRenderingContext2D);
+  vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(callback => {
+    callback(new Blob([caso === "grande" ? new Uint8Array(MAX_IMAGEN + 1) : "png"], {type: "image/png"}));
+  });
+  vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(320);
+  vi.spyOn(HTMLImageElement.prototype, "naturalHeight", "get").mockReturnValue(180);
+  vi.stubGlobal("fetch", fetcher);
+  vi.stubGlobal("URL", class extends URL {
+    static createObjectURL = () => "blob:captura";
+    static revokeObjectURL = () => {};
+  });
+  try {
+    render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+      perfil={{chat: true, approvals: true, diff: true, attachments: ["image/png"]}}
+      sesion={{kind: "chat", id: "chat", projectId: "project", agent: "codex", agentName: "Codex",
+        directory: "/project", running: true}} onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+    const herramienta = (await screen.findByText("Usó una herramienta")).closest("details")!;
+    herramienta.open = true;
+    fireEvent(herramienta, new Event("toggle"));
+    function agregarPNG(nombre: string) {
+      fireEvent.change(screen.getByLabelText("Elegir archivos"), {target: {files: [new File(["png"], nombre, {type: "image/png"})]}});
+      return screen.findByRole("button", {name: `Quitar ${nombre}`});
+    }
+    const anterior = caso === "actualizar" || caso === "enviar" ? await agregarPNG("anterior.png") : undefined;
+    fireEvent.click(await within(herramienta).findByRole("button", {name: "Anotar imagen"}));
+    const region = screen.getByRole("group", {name: "Área de la anotación"});
+    fireEvent.keyDown(region, {key:"ArrowRight"});
+    fireEvent.change(screen.getByRole("textbox", {name: "Nota opcional"}), {target: {value:"Revisar área"}});
+    fireEvent.click(screen.getByRole("button", {name: "Adjuntar al borrador"}));
+    if (caso === "actualizar") {
+      fireEvent.click(anterior!);
+      await agregarPNG("actual.png");
+    } else if (caso === "enviar") {
+      fireEvent.click(screen.getByRole("button", {name:"Enviar"}));
+      await vi.waitFor(() => expect(screen.queryByText("anterior.png")).toBeNull());
+    } else if (caso === "escape") {
+      fireEvent.keyDown(region, {key:"Escape"});
+      expect(screen.queryByRole("textbox", {name:"Nota opcional"})).toBeNull();
+    }
+    if (demora) await act(async () => liberarMedio(respuestaPNG()));
+
+    if (caso === "vencida" || caso === "grande") {
+      const mensaje = caso === "vencida" ? "La captura puede haber dejado de estar disponible" : "máximo 3,7 MB por imagen";
+      expect((await screen.findByRole("alert")).textContent).toContain(mensaje);
+      expect(screen.getByRole("textbox", {name:"Nota opcional"})).toBeDefined();
+      expect(screen.queryByText("captura-anotada.png")).toBeNull();
+    } else if (caso === "escape") {
+      expect(screen.queryByText("captura-anotada.png")).toBeNull();
+      expect(trazos.drawImage).not.toHaveBeenCalled();
+    } else {
+      expect(await screen.findByText("captura-anotada.png")).toBeDefined();
+      expect(screen.queryByText("anterior.png")).toBeNull();
+      if (caso === "actualizar") expect(screen.getByText("actual.png")).toBeDefined();
+      const [x] = trazos.strokeRect.mock.calls[0]!;
+      expect(x).toBeCloseTo(70.4);
+      expect(trazos.fillText).toHaveBeenCalledWith("Revisar área", expect.any(Number), expect.any(Number), expect.any(Number));
+    }
+    expect(consultas).toBe(2);
+    expect(fetcher.mock.calls.filter(([route]) => route.endsWith("/send"))).toHaveLength(caso === "enviar" ? 1 : 0);
+    expect(fetcher.mock.calls.some(([route]) => route.endsWith("/interrupt"))).toBe(false);
+  } finally {
+    cleanup();
+    vi.restoreAllMocks();
+  }
 });

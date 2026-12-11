@@ -6,4 +6,7 @@
 
 ## 2. Integración sujeta a revisión
 
-- [ ] 2.1 Evaluar una superficie de navegación o anotación con acceso y controles aprobados. Validar cada camino de captura y su origen.
+- [x] 2.1 Contrastar el contrato instalado y registrar las superficies de búsqueda, captura y anotación y sus límites.
+- [x] 2.2 Verificar el visor con anotación local sobre un PNG del turno. Probar la selección, el descarte y el adjunto voluntario, incluido un ID vencido.
+- [x] 2.3 Registrar la aprobación del piloto y comprobar la disponibilidad y el aislamiento de las alternativas instaladas con archivos y servicios sintéticos.
+- [ ] 2.4 Validar un renderizador capaz de capturar con aislamiento de credenciales y red. Comprobar el origen HTTPS confirmado, el cierre de sesión y el rechazo de redirecciones y subrecursos no permitidos antes de habilitar el piloto.
