@@ -105,6 +105,10 @@ Cambios de tokens aplicados: `--as-size-touch` 44→28 px, `--as-size-control-co
 
 Se tomó como referencia el ciclo de búsqueda del App Server y sus acciones de abrir y buscar dentro de una página. Se reprodujo el flujo en una instancia del App Server instalada, con una respuesta sintética y Chrome. La tarjeta conserva la atribución del dominio y la apertura explícita de la fuente, incluso si el host omite las fuentes en otras búsquedas del turno. [Referencia de búsqueda de OpenAI](https://developers.openai.com/api/docs/guides/tools-web-search) · [Verificación de GUI-40](../../openspec/changes/gui-codex-navegador/verification.md)
 
+### Artefactos en el chat de Codex
+
+El visor de medios de Active Stack presenta las imágenes que Codex entrega en línea junto a la herramienta que las produjo. Cada imagen se sirve con el ID opaco de la conversación. Los recursos embebidos compatibles se previsualizan y se pueden abrir como texto plano. Se probó con el App Server instalado y una herramienta MCP de solo lectura que entregó una imagen, un CSV y una referencia a un PDF. [Diseño y formatos admitidos](../../openspec/changes/gui-codex-artefactos/design.md) · [Verificación](../../openspec/changes/gui-codex-artefactos/verification.md)
+
 ## 9. Pendientes (TBD)
 
 1. **Fuente de los arneses de sesión.** Hoy no existe un registro de qué skill o arnés se ejecutó dentro de una sesión. Sin eso, los módulos de ámbito sesión no pueden mostrar datos reales. Hay que decidir de dónde sale (TBD).

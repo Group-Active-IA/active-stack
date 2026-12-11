@@ -5,8 +5,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-
-	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
 )
 
 const historyItemsMethod = "thread/items/list"
@@ -21,7 +19,7 @@ var errOversizedHistory = errors.New("Codex history reply exceeds its wire limit
 // Keep only the start of excess frames while draining them. Codex emits the
 // response identifier before its result, so we can retry just that request.
 func readCodexWireLine(reader *bufio.Reader) (line []byte, tooLong bool, err error) {
-	const limit = max(maxHistoryWireLine, maxWireWithImages)
+	const limit = max(maxHistoryWireLine, maxWireWithImages, maxWireWithGeneratedImage)
 	const headerLimit = 4096
 	for {
 		chunk, more, readErr := reader.ReadLine()
@@ -84,37 +82,12 @@ func (c *conversation) reportOversizedHistory(prefix []byte) bool {
 	return false
 }
 
-func (c *conversation) expectsLargeHistoryReply(line []byte) bool {
-	var header struct {
-		ID     int64
-		Method string
-	}
-	if json.Unmarshal(line, &header) != nil || header.ID == 0 || header.Method != "" {
+func (c *conversation) expectsLargeHistoryReply(msg rpcMessage) bool {
+	var id int64
+	if msg.Method != "" || len(msg.Result) == 0 || json.Unmarshal(msg.ID, &id) != nil || id == 0 {
 		return false
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.waiting[header.ID].history
-}
-
-func (c *conversation) receiveWireLine(line []byte, tooLong bool) {
-	if tooLong && c.reportOversizedHistory(line) {
-		return
-	}
-	var msg rpcMessage
-	if !tooLong && len(line) > drivers.MaxWireLine && !c.expectsLargeHistoryReply(line) {
-		if len(line) <= maxWireWithImages && ignoresOversizedEcho(line) {
-			return
-		}
-		tooLong = true
-	}
-	if tooLong || (len(line) != 0 && json.Unmarshal(line, &msg) != nil) {
-		c.mu.Lock()
-		c.emit(drivers.Event{Type: "protocol.warning"})
-		c.mu.Unlock()
-		return
-	}
-	if len(line) != 0 {
-		c.receive(msg)
-	}
+	return c.waiting[id].history
 }

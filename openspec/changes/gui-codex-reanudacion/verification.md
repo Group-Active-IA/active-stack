@@ -18,3 +18,9 @@ Prueba integrada en macOS ARM64 con Codex CLI 0.176.0-alpha.10 autenticado y Chr
 
 - Se repitió la prueba en Chrome con la GUI compilada y App Server 0.176.0-alpha.10 sobre un proveedor local de prueba. Tras reiniciar el panel, tanto la vista previa como la reanudación conservaron la imagen guardada y el texto adyacente. Las dos respuestas nativas midieron 2.677.832 bytes y se verificaron cero avisos de protocolo, el mismo ID de hilo y la ausencia de Base64 y rutas privadas en la GUI.
 - El fixture de dos imágenes que exceden 16 MiB confirmó los reintentos con el mismo cursor. En la rama actual también pasaron la consulta de memoria, las pruebas de subagentes y redirección, TypeScript, 402 pruebas web, build, OpenSpec y Go con detector de carreras.
+
+### Compatibilidad con GUI-37 integrada
+
+El lector combina los límites de ecos de adjuntos, de notificaciones de generación y de respuestas de historial. Para una línea superior al tope de historial conserva solo la cabecera necesaria para reintentar una petición de historial pendiente. Las imágenes generadas mantienen su tope de 5 MiB y las tarjetas de generación sin resultado mantienen su aviso al cerrar el turno.
+
+En Chrome con el binario actualizado, la vista previa y la reanudación conservaron los mensajes y el ID del hilo en el caso de dos respuestas de 2.677.832 bytes. Los fixtures de generación en la misma compilación verificaron una imagen de 3.562.338 bytes, idéntica por SHA-256, y el aviso de su tarjeta para una notificación descartada de 10.401.555 bytes. Pasaron 403 pruebas web, TypeScript, build, OpenSpec y Go con detector de carreras.

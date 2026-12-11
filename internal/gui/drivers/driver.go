@@ -163,13 +163,21 @@ type Event struct {
 	Parent string `json:"parent,omitempty"`
 	// Images are the pictures a tool returned. The bytes stay in the session
 	// (see MediaSession); the event carries only an id and the type.
-	Images []Image `json:"images,omitempty"`
+	Images              []Image        `json:"images,omitempty"`
+	TextArtifacts       []TextArtifact `json:"textArtifacts,omitempty"`
+	ArtifactUnavailable bool           `json:"artifactUnavailable,omitempty"`
 	// WebSearch is present when a completed search was reported, even without sources.
 	WebSearch *WebSearch `json:"webSearch,omitempty"`
 	// History marks a message loaded from a resumed conversation, not a live one.
 	History bool `json:"history,omitempty"`
 	// HistoryImage identifies a saved attachment without publishing bytes or a path.
 	HistoryImage bool `json:"historyImage,omitempty"`
+}
+
+// TextArtifact is a bounded inline resource displayed and opened as plain text.
+type TextArtifact struct {
+	Name string `json:"name"`
+	Text string `json:"text"`
 }
 
 type WebSearch struct {
