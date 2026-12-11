@@ -42,3 +42,5 @@ Base `932ff7a` posterior a la PR #192. Se regeneraron los esquemas estándar y e
 | Navegador embebido | El diseño y su límite de red están pendientes de aprobación. | El laboratorio y la anotación de PNG existentes carecen de acceso embebido. |
 
 Las pruebas del chat cubrieron la revalidación del mismo medio, el rechazo HTTP 404 tras vencer la captura y el hecho de que adjuntar al borrador no envía el mensaje. Las pruebas del driver y la sesión conservan la correlación y el alcance del medio. La navegación y la captura de Playwright MCP se probaron por separado y no constituyen una llamada nueva que la GUI pueda iniciar.
+
+Después de actualizar la rama con la PR #191 en `93fdc87`, se repitió el recorrido de anotación con el binario recompilado y se inspeccionaron ambas vistas. Pasaron el chequeo de tipos, las 509 pruebas web, Go con detector de carreras para las pruebas de fuentes, medios y autenticación y OpenSpec estricto.
