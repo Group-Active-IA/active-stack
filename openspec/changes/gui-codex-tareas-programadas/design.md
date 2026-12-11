@@ -46,3 +46,12 @@ El cálculo y el historial se prueban con reloj simulado, sin lanzar Codex. Los 
 - La lista de tareas responde `unattendedEnabled: false`. La API de tareas comprueba el registro del proyecto para cada solicitud. Solo permite guardar, pausar y cancelar. La consigna se guarda en el perfil local y no se envía al proveedor en esta entrega.
 - La reserva usa conjuntamente el ID de tarea, la revisión autorizada y el instante UTC correspondiente a la regla civil. El registro de una clave es único. El servicio verificará la ventana de despacho, y una ocurrencia anterior a esa ventana solo se registra como vencida. El inicio vuelve a comprobar la misma revisión, ventana y autorización. Si hay una ocurrencia irresuelta, se conserva y la nueva se registra como omitida. Las reservas sin finalización se pueden pasar a inciertas cuando el servicio tiene evidencia de que su dueño anterior ya no está activo. El reinicio del panel por sí solo no se toma como prueba de esa condición.
 - El código de reserva requiere autorización confiable y no tiene un autorizador de producción en esta entrega. No hay disparador HTTP, bucle en segundo plano ni lanzamiento de Codex. Los casos temporales, de concurrencia y de recuperación se prueban con fixtures locales.
+
+## Validación del ciclo del ejecutor
+
+El ejecutor interno toma una ocurrencia reservada y separa la apertura de sesión del envío de la consigna. Comprueba la autorización, la revisión, el dueño y la ventana de inicio antes de enviar. Durante el turno utiliza puntos de control del transporte para volver a evaluar la autorización y el límite de tiempo. El panel no lo instancia ni expone una operación de ejecución.
+
+- Una pérdida de autorización impide el envío o interrumpe un turno iniciado. Al confirmar el cierre, se registra la incidencia y se pausa la tarea para revisión.
+- Ante una pregunta o una aprobación, el ejecutor interrumpe y cierra la sesión. El transporte de validación no ofrece un método para responder ni para conceder permisos.
+- Un cierre ambiguo conserva la ocurrencia como incierta. La recuperación solo procede cuando la autoridad confirma que el dueño anterior se detuvo. El reinicio no vuelve a ejecutar esa clave.
+- La validación usa un transporte y una autoridad de prueba, con reloj controlado. Las comprobaciones de la sesión nativa aislada son evidencia separada. Para habilitar corridas, todavía hace falta conectar y verificar un transporte de producción que aplique el perfil autorizado.
