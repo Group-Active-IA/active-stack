@@ -8,7 +8,10 @@ import (
 )
 
 // permissionModes are Claude Code's own modes, as `claude --help` lists them
-// and as the CLI accepted them in a live check (version 2.1.335). "manual" is
+// and as the CLI accepted them in a live check. Model preferences are another
+// matter: the SDD phase models in internal/harness/config/model_assignments.go
+// accept only Claude's stable aliases (ClaudeModelAliases), never full model
+// ids, even though this chat can offer the ids the CLI reports. "manual" is
 // the CLI's alias for "default".
 var permissionModes = []string{"manual", "plan", "acceptEdits", "auto", "bypassPermissions"}
 
@@ -17,7 +20,8 @@ func PermissionModes() []string { return slices.Clone(permissionModes) }
 
 // SetPermissionMode switches the open conversation to one of Claude's own
 // modes through the CLI's control request, so the history is kept. The tool set
-// does not change: Edit, Write, Read and Glob stay the only tools.
+// does not change: the --tools list built in claude.go stays as it was when the
+// conversation started (a mode never adds or removes a tool).
 func (s *conversation) SetPermissionMode(ctx context.Context, mode string) error {
 	if !slices.Contains(permissionModes, mode) {
 		return drivers.ErrInvalid
