@@ -50,3 +50,20 @@ Las pruebas Go de sesión y servidor comprobaron la reserva única entre proceso
 Pasaron las 522 pruebas web, el chequeo de TypeScript, el build web, Go vet para GUI y CLI y OpenSpec estricto. La corrida completa de Go falló en `launchcontrol.TestAcquireSerializesProfile` al abrir `instance.lock`. El mismo fallo se reprodujo en `595bd11` y ese paquete está idéntico en esta rama. No se modificó el control de arranque del panel.
 
 La aplicación aún no instala un autorizador de reserva ni procesa ocurrencias en segundo plano. Quedan pendientes la autenticación oficial en un perfil aislado y la verificación del confinamiento de producto antes de habilitar corridas.
+
+## Ciclo del ejecutor interno
+
+Se usaron el almacenamiento persistente de GUI-42, un reloj controlado y un transporte de prueba sobre `main-UI` en `062b4a5`.
+
+| Caso | Resultado observado |
+|---|---|
+| Autorización denegada o revocada antes del envío | La consigna no sale. La incidencia se registra para revisión y la tarea queda pausada. |
+| Revocación durante el turno | Se solicita la interrupción y se verifica el cierre. La tarea queda pausada. |
+| Pregunta o solicitud de aprobación | El turno se interrumpe y la tarea queda pausada para revisión. El transporte de prueba no responde ni concede permisos. |
+| Inicio o cierre sin confirmación | La ocurrencia queda incierta y su clave no se vuelve a ejecutar. |
+| Reinicio con ocurrencia reservada o en curso | La ocurrencia solo pasa a incierta cuando se confirma que el dueño anterior se detuvo. Reabrir los datos no vuelve a lanzar esa clave. |
+| Límite de 15 minutos | El reloj de prueba venció el turno. Tras confirmar el cierre, la ocurrencia se registró como vencida. |
+
+Las pruebas de sesión y servidor pasaron con el detector de carreras. También pasaron `go vet` para GUI y CLI, la compilación de las pruebas de sesión para Windows amd64 y OpenSpec en modo estricto.
+
+Por separado, el App Server nativo en macOS con proveedor sintético devolvió `interrupted` al pedir intervención humana. El PR #200 documenta el turno autenticado que se verificó de forma interactiva. La API del panel mantiene `unattendedEnabled: false` y rechaza la acción `run`. Para habilitar corridas queda verificar el perfil desatendido con el transporte de producción.
