@@ -38,6 +38,9 @@ func (c *conversation) SetPermissionMode(ctx context.Context, mode string) error
 	if c.closing || c.ctx.Err() != nil {
 		return drivers.ErrClosed
 	}
+	if mode != effectiveGoalMode(c.mode) && c.goalLocksPermission() {
+		return drivers.ErrPending
+	}
 	c.mode = mode
 	return nil
 }

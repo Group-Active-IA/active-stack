@@ -63,7 +63,7 @@ func (c *conversation) SetPlanningMode(ctx context.Context, mode string) (*drive
 	if c.planning == nil || !c.planning.Available {
 		return nil, drivers.ErrUnsupported
 	}
-	if c.turn != nil {
+	if c.turn != nil || c.goalLocksPermission() {
 		return nil, drivers.ErrPending
 	}
 	switch mode {

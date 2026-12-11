@@ -61,7 +61,7 @@ func (c *conversation) Send(ctx context.Context, msg drivers.Message) error {
 		c.mu.Unlock()
 		return drivers.ErrClosed
 	}
-	if c.turn != nil {
+	if c.turn != nil || c.goalChanging {
 		c.mu.Unlock()
 		return drivers.ErrPending
 	}
@@ -120,6 +120,7 @@ func (c *conversation) Send(ctx context.Context, msg drivers.Message) error {
 		return drivers.ErrUnavailable
 	}
 	c.mu.Lock()
+	c.appliedGoalMode, c.appliedGoalPlan = mode, turn.planning
 	if c.turn == turn {
 		turn.identify(started.Turn.ID)
 	}
@@ -255,6 +256,9 @@ func (c *conversation) receive(msg rpcMessage) {
 		c.observeMCPStartup(msg.Params)
 		return
 	}
+	if len(msg.ID) == 0 && c.receiveGoal(msg) {
+		return
+	}
 	var n notification
 	if len(msg.ID) != 0 {
 		if json.Unmarshal(msg.Params, &n) != nil {
@@ -271,6 +275,13 @@ func (c *conversation) receive(msg rpcMessage) {
 	if n.ThreadID != c.thread {
 		c.receiveChild(msg.Method, n)
 		return
+	}
+	if turn == nil && msg.Method == "turn/started" && n.Turn.ID != "" && (c.goalActive() || c.goalChanging || c.goalState.Availability == "checking") {
+		turn = newTurn()
+		c.turn = turn
+		clear(c.changes)
+		clear(c.seen)
+		c.emit(drivers.Event{Type: "turn.started"})
 	}
 	if turn == nil {
 		return

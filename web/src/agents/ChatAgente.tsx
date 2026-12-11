@@ -13,6 +13,8 @@ import { bytesUtf8, conAdjuntos, leerAdjunto, limitesTexto, type Adjunto, type M
 import { Miniatura } from "./Miniatura";
 import { SelectorPermisos } from "./SelectorPermisos";
 import { ProgresoPlanCodex, SelectorPlanCodex } from "./PlanCodex";
+import { ObjetivoCodex, type EdicionObjetivo } from "./ObjetivoCodex";
+import type { CambioObjetivoCodex, ObjetivoCodexEstado } from "./chatApi";
 import type { ModoColaboracionCodex, PlanCodexEstado } from "./chatApi";
 import { Aviso, Boton, Campo, EstadoCarga, Icono, Insignia, Pestanas } from "../ui";
 import { aplicarEventos, aplicarSalidas } from "./eventosChat";
@@ -86,6 +88,10 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const [message, setMessage] = useState(initialMessage ?? "");
   const editorMensaje = useRef<HTMLTextAreaElement>(null);
   const [inspeccion, setInspeccion] = useState<{tipo: TipoInspeccionCodex; version: number}>();
+  const [objetivo, setObjetivo] = useState<ObjetivoCodexEstado>();
+  const [edicionObjetivo, setEdicionObjetivo] = useState<EdicionObjetivo>();
+  const [mostrarObjetivo, setMostrarObjetivo] = useState(false);
+  const [cambiandoObjetivo, setCambiandoObjetivo] = useState(false);
   const [events, setEvents] = useState<EventoChat[]>([]);
   const [salidas, setSalidas] = useState<Record<string, EventoChat>>({});
   const [approval, setApproval] = useState<SolicitudPendiente>();
@@ -205,6 +211,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
         setReglas(next.rules);
         setTareas(next.todos);
         if (next.planning) setPlan(actual => recibirEstadoPlan(actual, next.planning));
+        actualizarObjetivo(next.goal);
         setCosto(next.costUsd);
         setTrabajos(next.jobs);
         setTokens(next.tokens);
@@ -292,7 +299,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
     setInicialEnviado(true);
     if (abrirInspeccion(initialMessage)) { onSendInitial(); return; }
     if (sesion.agent === "codex" && initialMessage.trim() === "/plan") void cambiarPlan("plan", true);
-    else void enviarTexto({texto: initialMessage, archivos: []}, initialMessage);
+    else if (!comandoObjetivo(initialMessage)) void enviarTexto({texto: initialMessage, archivos: []}, initialMessage);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enviarAlAbrir, initialMessage, inicialEnviado, visible, sesion.running, loaded, desconectado, sending]);
 
@@ -359,8 +366,9 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
     return true;
   }
 
-  const colaOcupada = busy || sending || esperandoInicio || eventosPendientes || !loaded || !sesion.running || desconectado || cambiandoPlan;
-  const planBloqueado = colaOcupada || dictado.enCurso || cola.length > 0;
+  const colaOcupada = busy || sending || esperandoInicio || eventosPendientes || !loaded || !sesion.running || desconectado || cambiandoPlan || cambiandoObjetivo;
+  const modoBloqueadoPorObjetivo = cambiandoObjetivo || objetivo?.availability === "checking" || objetivo?.goal?.status === "active";
+  const planBloqueado = colaOcupada || dictado.enCurso || cola.length > 0 || modoBloqueadoPorObjetivo;
 
   async function cambiarPlan(modo: ModoColaboracionCodex, limpiarComando = false) {
     if (!plan?.available || planBloqueado || solicitudPlan.current) {
@@ -385,9 +393,35 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
     }
   }
 
+  function actualizarObjetivo(nuevo?: ObjetivoCodexEstado) {
+    if (nuevo) setObjetivo(actual => !actual || nuevo.revision >= actual.revision ? nuevo : actual);
+  }
+
+  function comandoObjetivo(entrada: string) {
+    if (sesion.agent !== "codex") return false;
+    const coincidencia = /^\/goal(?:\s+([\s\S]+))?$/.exec(entrada.trim());
+    if (!coincidencia) return false;
+    setMostrarObjetivo(true);
+    if (coincidencia[1] || !objetivo?.goal) {
+      setEdicionObjetivo({texto: coincidencia[1] ?? "", presupuesto: objetivo?.goal?.tokenBudget?.toString() ?? ""});
+    }
+    setMessage(actual => actual === entrada ? "" : actual);
+    return true;
+  }
+
+  async function cambiarObjetivo(cambio: CambioObjetivoCodex) {
+    setCambiandoObjetivo(true);
+    try {
+      actualizarObjetivo(await chatAPI.objetivo(projectId, id, cambio));
+    } finally {
+      setCambiandoObjetivo(false);
+    }
+  }
+
   function send() {
     if (dictado.enCurso || sending || solicitudPlan.current || !hayQueEnviar || !sesion.running || desconectado || !loaded) return;
     if (abrirInspeccion(message)) return;
+    if (comandoObjetivo(message)) return;
     if (sesion.agent === "codex" && message.trim() === "/plan" && adjuntos.length === 0) {
       void cambiarPlan("plan", true);
       return;
@@ -396,7 +430,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
     const texto = conAdjuntos(message, adjuntos);
     const archivos = adjuntos;
     setAdjuntos([]);
-    if (busy || esperandoInicio || eventosPendientes || cola.length > 0) {
+    if (busy || esperandoInicio || eventosPendientes || cambiandoObjetivo || cola.length > 0) {
       if (cola.length < MAX_COLA) setCola(actual => [...actual, {texto, archivos}]);
       else setAdjuntos(archivos);
       if (cola.length < MAX_COLA) setMessage("");
@@ -424,10 +458,18 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const comandosLocales: ComandoChat[] = sesion.agent === "codex" ? INSPECCIONES_CODEX.map(name => ({
     name, kind: "command", stack: false, description: t(`inspeccionCodex.${name}`),
   })) : [];
-  const opcionesMenu = menuCerrado ? [] : comandosFiltrados([...comandosLocales, ...comandos], message);
+  const comandosDisponibles: ComandoChat[] = sesion.agent === "codex" && !comandos.some(c => c.name === "goal" && c.trigger !== "$")
+    ? [...comandos, {name: "goal", kind: "command", stack: false, description: t("goal.comando")}]
+    : comandos;
+  const opcionesMenu = menuCerrado ? [] : comandosFiltrados([...comandosLocales, ...comandosDisponibles], message);
   const idMenu = `${logId}-menu`;
   function elegirComando(c: ComandoChat) {
     if (c.kind === "command" && abrirInspeccion(`/${c.name}`)) return;
+    if (c.name === "goal" && c.trigger !== "$" && comandoObjetivo("/goal")) {
+      setMessage("");
+      setIndiceMenu(0);
+      return;
+    }
     setMessage(`${c.trigger ?? "/"}${c.name} `);
     setIndiceMenu(0);
   }
@@ -457,6 +499,9 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
       {ilegibles && <Aviso tono="atencion">{t("chat.formatoDesconocido")}</Aviso>}
       {sesion.running && (nivelActual === "bypassPermissions" || nivelActual === "danger-full-access") &&
         <Aviso tono="atencion">{t("chat.permisos.avisoOmitir")}</Aviso>}
+      {sesion.agent === "codex" && <ObjetivoCodex estado={objetivo} conectado={loaded && sesion.running && !desconectado}
+        ocupado={colaOcupada || cola.length > 0} edicion={edicionObjetivo} actualizarEdicion={setEdicionObjetivo}
+        mostrar={mostrarObjetivo} cerrar={() => { setMostrarObjetivo(false); setEdicionObjetivo(undefined); }} cambiar={cambiarObjetivo} />}
       <div id={logId} ref={log} className={styles.messages} role="log" aria-label={t("chat.conversacion")} tabIndex={0}
         onScroll={e => {
           const area = e.currentTarget;
@@ -624,7 +669,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
           </>}
           <SelectorModeloChat projectId={projectId} id={id} agente={sesion.agent} detalles={details} opciones={opciones} informados={modelos} bloqueado={desconectado} />
           {niveles.length > 1 && <SelectorPermisos projectId={projectId} id={id} niveles={niveles} actual={nivelActual}
-            bloqueado={desconectado} alCambiar={setNivelActual} alFallar={() => setError("errorPermisos")} />}
+            bloqueado={desconectado || modoBloqueadoPorObjetivo} alCambiar={setNivelActual} alFallar={() => setError("errorPermisos")} />}
           {plan && <SelectorPlanCodex plan={plan} bloqueado={planBloqueado} cambiar={modo => void cambiarPlan(modo)} />}
           {busy && sesion.agent === "codex" && <>
             <Boton tamano="sm" type="submit" disabled={desconectado || sending || !hayQueEnviar || cola.length >= MAX_COLA}>{t("chat.encolar")}</Boton>
