@@ -20,10 +20,12 @@ jobs:
           fi
           # The hosted runner's default user slice delegates memory and PIDs only.
           # Delegate CPU in this disposable runtime without changing the browser policy.
+          sudo install -d /etc/systemd/system/user@.service.d
+          printf '[Service]\nDelegate=cpu cpuset io memory pids\n' | sudo tee /etc/systemd/system/user@.service.d/gui40-lab.conf
+          sudo systemctl daemon-reload
           sudo loginctl enable-linger "$(id -un)"
-          sudo systemctl start "user@$(id -u).service"
-          sudo systemctl set-property --runtime "user@$(id -u).service" "Delegate=cpu cpuset io memory pids"
-          systemctl show "user@$(id -u).service" -p DelegateControllers
+          sudo systemctl restart "user@$(id -u).service"
+          grep -w cpu "/sys/fs/cgroup/user.slice/user-$(id -u).slice/user@$(id -u).service/cgroup.controllers"
           export XDG_RUNTIME_DIR="/run/user/$(id -u)"
           export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
           printf 'XDG_RUNTIME_DIR=%s\nDBUS_SESSION_BUS_ADDRESS=%s\n' "$XDG_RUNTIME_DIR" "$DBUS_SESSION_BUS_ADDRESS" >> "$GITHUB_ENV"
