@@ -1,0 +1,40 @@
+name: GUI-42 Windows native confinement validation
+
+on:
+  push:
+    branches: [ci/gui42-windows-native-validation]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-native:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        codex: ['0.177.0-alpha.2.1', '0.177.1']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install pinned official Codex for Windows x64
+        shell: pwsh
+        env:
+          CODEX_VERSION: ${{ matrix.codex }}
+        run: |
+          $prefix = Join-Path $env:RUNNER_TEMP 'gui42-codex'
+          npm install --prefix $prefix --no-audit --no-fund "@openai/codex@$env:CODEX_VERSION"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $binary = @(Get-ChildItem -LiteralPath (Join-Path $prefix 'node_modules/@openai') -Filter codex.exe -Recurse)
+          if ($binary.Count -ne 1) { throw 'Expected one native codex.exe' }
+          & $binary[0].FullName --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "GUI42_PROBE_CODEX=$($binary[0].FullName)" >> $env:GITHUB_ENV
+      - name: Validate exact checkout scope without an account or model turn
+        shell: pwsh
+        run: |
+          python -u openspec/changes/gui-codex-tareas-programadas/fixtures/windows-native-confinement.py
+          exit $LASTEXITCODE
