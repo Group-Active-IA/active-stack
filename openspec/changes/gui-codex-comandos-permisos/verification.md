@@ -32,4 +32,4 @@ Prueba local en macOS con `HOME`, `CODEX_HOME`, carpeta de trabajo y carpeta her
 | Escritura de workspace, raíz explícita | Dentro | 0 | Presente |
 | Escritura de workspace, misma raíz | Carpeta hermana | 1 | Ausente |
 
-Estos resultados acreditan el control de escritura de la operación aislada. Quedan pendientes la matriz Windows, las restricciones de lectura y red, el worktree vinculado y el confinamiento de un turno completo. La prueba no precisó una cuenta autenticada.
+Una cuarta prueba, con `cat` sobre un archivo sintético de la carpeta hermana y política `readOnly`, devolvió código 0 y leyó el marcador. `readOnly` limita las escrituras pero no acredita contención de lectura en el checkout. El primer diagnóstico queda deshabilitado con esa política sola. Quedan pendientes probar un confinamiento con raíces de lectura, el aislamiento de red, la matriz Windows, el worktree vinculado y un turno completo. La prueba no precisó una cuenta autenticada.
