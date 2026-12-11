@@ -182,6 +182,9 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 				} else {
 					err = drivers.ErrUnsupported
 				}
+				if errors.Is(err, drivers.ErrUnsupported) {
+					err = ErrUnavailable
+				}
 			case "/api/v1/chat/interrupt":
 				err = c.session.Interrupt(r.Context())
 			case "/api/v1/chat/stop":
