@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
 )
@@ -133,6 +134,8 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 		m.serveChatCatalog(w, r)
 	case "/api/v1/chat/media":
 		m.serveMedia(w, r)
+	case "/api/v1/chat/calendar-preview":
+		m.serveCalendarPreview(w, r, time.Now())
 	case "/api/v1/chat/project":
 		m.serveProjectChat(w, r.URL.Query().Get("projectId"))
 	case "/api/v1/chat/transcripts":
