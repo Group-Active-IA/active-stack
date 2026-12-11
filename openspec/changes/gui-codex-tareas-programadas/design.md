@@ -27,3 +27,13 @@ stateDiagram-v2
   Ejecutando --> Vencida: límite de ejecución
   Ejecutando --> Incierta: reinicio sin resultado
 ```
+
+
+## Secuencia de implementación desde main-UI
+
+1. **Calendario y vista previa.** Construir un cálculo puro con reloj inyectable, que pueda consumir el manejador del proyecto sin crear tareas ni iniciar sesiones. Guardar una regla civil con fecha de inicio, hora, zona IANA y frecuencia. Una vez, diaria y semanal avanzan por fecha de calendario. Convertir la hora civil a instantes UTC válidos usando los offsets de los tramos de la zona y comprobación de vuelta a la hora original. Si la hora es inexistente, omitirla. Si se repite, elegir el primer instante, incluso si ya pasó al hacer la consulta. La segunda aparición no crea una ocurrencia adicional.
+2. **Persistencia y reserva.** Al implementar el almacenamiento, usar una transacción que valide la revisión de la tarea, inserte de forma única `(taskID, instanteUTC)` y establezca la única ejecución activa de la tarea. Arrancar desde el servidor local solo después de la confirmación de esa transacción. Tras una respuesta ambigua, conservar la ocurrencia incierta. Ante apagado, al recuperar una reserva sin desenlace, registrarla como incierta y suspender la tarea. Guardar la hora planificada, la revisión de la definición y el estado terminal. Mantener las credenciales fuera de definiciones e historial.
+3. **Integración de sesiones.** Desde una tarea habilitada por una persona, revalidar autorización y confinamiento antes de reservar y de iniciar. Para registrar una incidencia de ejecución, usar el estado terminal del turno confirmado por el gestor. Preservar el límite de 15 minutos y el cierre al pedir intervención. Un cambio de permisos lleva la tarea a revisión. El diagnóstico interactivo de GUI-36 no alcanza para habilitar este paso. La política se verifica para un turno completo.
+4. **Controles de proyecto.** Consumir el calendario y el registro con el mismo control de pertenencia de proyecto para listado, vista previa, edición, pausa e historial. Reutilizar el control del chat para detener un turno que esté activo. La revisión del contexto de ejecución precede el control de habilitación.
+
+El cálculo y el historial se prueban con reloj simulado, sin lanzar Codex. Los escenarios de concurrencia deben cubrir dos reservas simultáneas, la edición entre reserva y arranque, pausa durante un turno, reinicio con una reserva incierta y una clave que ya pasó por estado terminal. El alta e inicio real dependen de un perfil desatendido validado para la plataforma.
