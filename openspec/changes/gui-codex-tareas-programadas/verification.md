@@ -23,3 +23,7 @@ Se ejercitó un prototipo temporal de resolución civil en Go con `time.ZoneBoun
 | America/Argentina/Mendoza | 2026-12-11 09:30 | Un instante, 12:30 UTC. |
 
 El prototipo verifica la política de calendario. Quedan pendientes la integración con el servidor, las pruebas de reserva persistente y la aprobación del perfil para las ejecuciones.
+
+### Reserva de ocurrencias
+
+En una base SQLite descartable se probó el contrato transaccional con dos conexiones que intentaron reservar la misma clave al mismo tiempo. Solo una reservó. Una ocurrencia distinta quedó bloqueada mientras la primera estuvo reservada. Tras reabrir la base, la primera pasó a incierta y ambas claves siguieron bloqueadas. Luego de resolver manualmente la primera, solo la nueva clave se pudo reservar. Este experimento verifica los estados y restricciones propuestos. La elección del almacenamiento de producto sigue abierta.
