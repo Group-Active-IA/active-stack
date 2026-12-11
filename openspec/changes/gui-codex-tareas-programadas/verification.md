@@ -92,7 +92,7 @@ En la revisión de #202, una prueba nativa abrió un checkout bajo un HOME desca
 
 En macOS, App Server 0.177.0-alpha.2.1 devolvió la URL oficial para el perfil descartable. Se rechazó la apertura del navegador dos veces. El driver canceló cada solicitud y no entregó la consigna, incluso después de recibir las notificaciones de cancelación. La prueba de URL y la de identificadores también rechazan destinos y notificaciones de otra solicitud.
 
-La prueba nativa completa requiere que una persona autorice el perfil descartable. Se puede ejecutar en macOS con `ACTIVE_STACK_TEST_ISOLATED_CODEX` apuntando al binario oficial y `ACTIVE_STACK_TEST_ISOLATED_BROWSER_LOGIN=1 go test ./internal/gui/drivers/codex -run '^TestLiveIsolatedScheduledAuthenticatedTurn$'`. La prueba abre el navegador oficial, envía una consigna sintética al confirmarse la cuenta y elimina el perfil al terminar. La API de tareas mantiene `unattendedEnabled: false`.
+La prueba nativa completa requiere que una persona autorice el perfil descartable. Se puede ejecutar en macOS con `ACTIVE_STACK_TEST_ISOLATED_CODEX` apuntando al binario oficial y `ACTIVE_STACK_TEST_ISOLATED_BROWSER_LOGIN=1 go test -v -timeout 14m ./internal/gui/drivers/codex -run '^TestLiveIsolatedScheduledAuthenticatedTurn$'`. En la prueba manual, el cliente espera hasta 12 minutos por el retorno de Safari. Dos intentos anteriores vencieron a los cinco minutos y Safari mostró un error de conexión al puerto local tras autorizar. La prueba usa un perfil nuevo, envía una consigna sintética al confirmarse la cuenta y elimina el perfil al terminar. La API de tareas mantiene `unattendedEnabled: false`.
 
 ### Prueba nativa en Windows
 

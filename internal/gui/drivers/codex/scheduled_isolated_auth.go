@@ -17,6 +17,12 @@ type isolatedLoginResult struct {
 // The caller presents the URL to the person and must not retain or log it.
 // Codex handles credentials and the OAuth callback inside its own process.
 func (s *IsolatedScheduledSession) SignIn(ctx context.Context, openBrowser func(context.Context, string) error) error {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	defer cancel()
+	return s.signIn(ctx, openBrowser)
+}
+
+func (s *IsolatedScheduledSession) signIn(ctx context.Context, openBrowser func(context.Context, string) error) error {
 	if openBrowser == nil {
 		return drivers.ErrInvalid
 	}
@@ -38,7 +44,7 @@ func (s *IsolatedScheduledSession) SignIn(ctx context.Context, openBrowser func(
 		s.mu.Unlock()
 	}()
 
-	loginCtx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	loginCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	stopIntervention := context.AfterFunc(s.interrupted, cancel)
 	defer stopIntervention()

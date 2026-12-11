@@ -16,7 +16,7 @@ func TestLiveIsolatedScheduledAuthenticatedTurn(t *testing.T) {
 		t.Skip("requires a person to sign into a new disposable Codex profile")
 	}
 	driver, project := isolatedNativeFixture(t)
-	ctx, cancel := context.WithTimeout(t.Context(), 6*time.Minute)
+	ctx, cancel := context.WithTimeout(t.Context(), 13*time.Minute)
 	defer cancel()
 	session, err := driver.OpenIsolatedScheduled(ctx, project)
 	if err != nil {
@@ -29,11 +29,19 @@ func TestLiveIsolatedScheduledAuthenticatedTurn(t *testing.T) {
 			t.Error(err)
 		}
 	}()
-	if err := session.SignIn(ctx, func(ctx context.Context, link string) error {
-		return exec.CommandContext(ctx, "/usr/bin/open", link).Run()
-	}); err != nil {
+	loginCtx, stopLogin := context.WithTimeout(ctx, 12*time.Minute)
+	err = session.signIn(loginCtx, func(ctx context.Context, link string) error {
+		if err := exec.CommandContext(ctx, "/usr/bin/open", link).Run(); err != nil {
+			return err
+		}
+		t.Log("Official sign-in opened. Waiting for the browser callback.")
+		return nil
+	})
+	stopLogin()
+	if err != nil {
 		t.Fatalf("dedicated sign-in failed: %v", err)
 	}
+	t.Log("Codex confirmed the dedicated account. Starting one isolated turn.")
 	if err := session.Start(ctx, func() (string, error) {
 		return "Respondé únicamente GUI42-AUTH-OK. No uses herramientas.", nil
 	}); err != nil {
