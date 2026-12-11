@@ -215,3 +215,10 @@
 .punto { display: inline-block; inline-size: var(--as-space-2); block-size: var(--as-space-2); margin-inline-end: var(--as-space-2); border-radius: var(--as-radius-pill); background: var(--as-color-text-muted); }
 .puntoActivo { background: var(--as-color-ok-dot); }
 .puntoNuevo { background: var(--as-color-accent); }
+
+.traslado { min-inline-size: 0; overflow-wrap: anywhere; }
+.traslado select,
+.traslado fieldset,
+.traslado label { min-inline-size: 0; max-inline-size: 100%; }
+.traslado select { inline-size: 100%; }
+.traslado fieldset { margin: 0; border-color: var(--as-color-line); }

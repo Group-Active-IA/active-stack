@@ -56,8 +56,9 @@ type chat struct {
 	rulesDir      string
 	// readOnly refuses every edit request without showing it. Set from the chat
 	// permissions control; it only ever makes the chat stricter.
-	readOnly bool
-	turns    uint64
+	readOnly        bool
+	turns           uint64
+	handoffSnapshot handoffSnapshot
 	// models is what the agent said it offers; empty until it reports.
 	models []drivers.ModelOption
 	// permissionMode is the agent's own mode last applied from the chat ("" = how it started).
@@ -275,6 +276,7 @@ type chatOptions struct {
 	resumeID     string
 	hooks        *bool
 	confirmHooks bool
+	handoff      *handoffRequest
 }
 
 // errHooksConfirmation: the project has not yet confirmed that chats run its hooks and local rules.
@@ -356,6 +358,13 @@ func (m *Manager) startChatWith(request context.Context, project, agent string, 
 			return nil, ErrInvalid
 		}
 	}
+	resumeSource := ""
+	if opts.handoff != nil {
+		if !resumeCodex || directory != opts.handoff.source {
+			return nil, errHandoffChanged
+		}
+		resumeSource, directory = directory, opts.handoff.Target
+	}
 	var random [16]byte
 	if _, err := rand.Read(random[:]); err != nil {
 		return nil, ErrUnavailable
@@ -382,7 +391,7 @@ func (m *Manager) startChatWith(request context.Context, project, agent string, 
 	if request.Err() != nil {
 		cancel()
 	}
-	spec := drivers.SessionSpec{Directory: reservation.directory}
+	spec := drivers.SessionSpec{Directory: reservation.directory, ResumeSource: resumeSource}
 	if agent == codexAgentID {
 		spec.ProjectID = project
 	}
@@ -405,11 +414,17 @@ func (m *Manager) startChatWith(request context.Context, project, agent string, 
 		model = m.preferences.Model(agent)
 	}
 	starter, supportsSelection := driver.(selectionChatStarter)
-	if selection != (drivers.ModelSelection{}) && supportsSelection {
+	var finishHandoff func(bool) error
+	if opts.handoff != nil {
+		finishHandoff, err = m.prepareHandoff(request, opts.handoff)
+	}
+	switch {
+	case err != nil:
+	case selection != (drivers.ModelSelection{}) && supportsSelection:
 		session, err = starter.StartWithSelection(life, spec, selection)
-	} else if model != "" && supportsModel {
+	case model != "" && supportsModel:
 		session, err = configurable.StartWithModel(life, spec, model)
-	} else {
+	default:
 		session, err = driver.Start(life, spec)
 	}
 	stopRequest()
@@ -454,6 +469,9 @@ func (m *Manager) startChatWith(request context.Context, project, agent string, 
 		m.consumption.Observe(id, agent, nil, time.Now())
 		go m.watchChat(c)
 		m.mu.Unlock()
+		if finishHandoff != nil {
+			_ = finishHandoff(true)
+		}
 		return c, nil
 	}
 	m.mu.Unlock()
@@ -465,6 +483,9 @@ func (m *Manager) startChatWith(request context.Context, project, agent string, 
 	if session != nil {
 		_ = session.Close()
 	}
+	if finishHandoff != nil {
+		err = errors.Join(err, finishHandoff(false))
+	}
 	m.mu.Lock()
 	delete(m.startingChats, id)
 	closed := m.closed
@@ -474,6 +495,9 @@ func (m *Manager) startChatWith(request context.Context, project, agent string, 
 	}
 	if errors.Is(err, drivers.ErrSavedThreadNotFound) {
 		return nil, ErrNotFound
+	}
+	if opts.handoff != nil && err != nil {
+		return nil, err
 	}
 	return nil, classifyChatStartFailure(err)
 }

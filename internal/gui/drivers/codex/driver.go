@@ -425,7 +425,11 @@ func (c *conversation) startThread(ctx context.Context, spec drivers.SessionSpec
 		if err != nil {
 			return err
 		}
-		if saved.Directory != c.dir || !unchangedDirectory(c.dir) {
+		source := c.dir
+		if spec.ResumeSource != "" {
+			source = spec.ResumeSource
+		}
+		if saved.Directory != source || !unchangedDirectory(source) || !unchangedDirectory(c.dir) {
 			return drivers.ErrSavedThreadNotFound
 		}
 		method = "thread/resume"

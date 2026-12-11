@@ -71,6 +71,14 @@ export interface InventarioMCP {
 }
 export interface MemoriasCodex {ready: boolean; consolidatedThreads: number}
 export type CatalogoCodex = InventarioMCP | MemoriasCodex | {status: "unsupported"};
+export interface VistaTraslado {
+  source: string;
+  targets: string[];
+  files: CambiosChatDatos["changes"];
+  omitted?: {path: string; reason: "nested" | "change" | "protected" | "source" | "destination"}[];
+  token?: string;
+  blocked?: boolean;
+}
 
 export interface RevisionChatDatos { available: boolean; truncated?: boolean; diff: string }
 
@@ -144,6 +152,12 @@ interface Frame {
   session?: Omit<SesionChat, "kind">;
 }
 
+export class ErrorTraslado extends Error {
+  constructor(readonly recoveryDirectory?: string, readonly currentDirectory?: string) {
+    super("Handoff unavailable");
+  }
+}
+
 export class ErrorCambioChat extends Error {
   constructor(readonly ocupado: boolean) { super(ocupado ? "busy" : "invalid"); }
 }
@@ -164,6 +178,13 @@ export class TranscripcionNoDisponible extends Error {}
 async function pedir<T>(route: string, init?: RequestInit): Promise<T> {
   const response = await fetchAPI("/api/v1/chat" + route, init);
   if (!response.ok) {
+    if (route === "/handoff") {
+      const body: {recoveryDirectory?: unknown; currentDirectory?: unknown} | null = await response.json().catch(() => null);
+      throw new ErrorTraslado(
+        typeof body?.recoveryDirectory === "string" ? body.recoveryDirectory : undefined,
+        typeof body?.currentDirectory === "string" ? body.currentDirectory : undefined,
+      );
+    }
     if (route === "/close" && response.status === 404) return undefined as T;
     if (route === "/start") {
       const data: {code?: unknown; reason?: unknown} | null = await response.json().catch(() => null);
@@ -219,6 +240,10 @@ export const chatAPI = {
     enviar<void>("/config", {projectId, id, ...cambio}),
   permisos: (projectId: string, id: string, level: NivelPermiso, confirm = false) =>
     enviar<void>("/permissions", {projectId, id, level, confirm}),
+  vistaTraslado: (projectId: string, id: string, target: string, signal: AbortSignal) =>
+    pedir<VistaTraslado>(`/handoff?${new URLSearchParams({projectId, id, target})}`, {signal}),
+  trasladar: (projectId: string, id: string, target: string, token: string, files: string[]) =>
+    enviar<Frame & {recoveryDirectory?: string}>("/handoff", {projectId, id, target, token, files}),
   cambios: (projectId: string, id: string, signal: AbortSignal) =>
     pedir<CambiosChatDatos>(`/changes?${new URLSearchParams({projectId, id})}`, {signal}),
   revision: (projectId: string, id: string, signal: AbortSignal) =>
