@@ -48,7 +48,7 @@ jq '.syscalls += [{"names":["clone","setns","unshare"],"action":"SCMP_ACT_ALLOW"
 export GUI40_PROBE_CREDENTIAL="synthetic-only"
 timeout 45s podman run --rm -i --name gui40-isolated-probe \
   --network none --http-proxy=false --read-only --cap-drop ALL --security-opt no-new-privileges \
-  --security-opt "seccomp=$temp/seccomp.json" --memory 1g --cpus 1 --pids-limit 256 --shm-size=256m \
+  --security-opt "seccomp=$temp/seccomp.json" --memory 1g --ulimit cpu=30:30 --pids-limit 256 --shm-size=256m \
   gui40-capture-lab < "$temp/fixture.json" > "$temp/capture.png"
 test "$(wc -l < "$temp/requests")" -eq 1
 file "$temp/capture.png" | grep 'PNG image data, 480 x 270'
