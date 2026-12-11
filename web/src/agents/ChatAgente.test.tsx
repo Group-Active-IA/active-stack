@@ -695,11 +695,15 @@ it.each([0, 128])("pide una revisión por cada diagnóstico Git y muestra el res
   expect(panel.queryByRole("button", {name: "Autorizar y resumir cambios preparados"})).toBeNull();
 });
 
-it.each([false, true])("informa el diagnóstico Git no disponible (después de confirmar: %s)", async confirmado => {
+it.each([
+  {confirmado: false, status: 503, aviso: "El diagnóstico Git no está disponible para esta sesión."},
+  {confirmado: true, status: 503, aviso: "El diagnóstico Git no está disponible para esta sesión."},
+  {confirmado: true, status: 422, aviso: "La salida alcanzó el límite de 4 KiB. Prepará menos archivos y volvé a intentar el diagnóstico."},
+])("muestra el aviso del diagnóstico Git (HTTP $status, confirmado: $confirmado)", async ({confirmado, status, aviso}) => {
   vi.stubGlobal("fetch", vi.fn(async (route: string) => {
     if (!route.includes("/git-diagnostic")) return Response.json({events: [], running: true, dropped: false});
     if (confirmado && route.includes("/git-diagnostic?")) return Response.json({challenge: "fixture"});
-    return new Response("Información interna", {status: 503});
+    return new Response("Información interna", {status});
   }));
   render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
     perfil={{chat: true, approvals: true, diff: true}}
@@ -711,7 +715,7 @@ it.each([false, true])("informa el diagnóstico Git no disponible (después de c
   const panel = within(await screen.findByRole("region", {name: "Estado de la sesión"}));
   fireEvent.click(panel.getByRole("button", {name: "Revisar diagnóstico Git"}));
   if (confirmado) fireEvent.click(await panel.findByRole("button", {name: "Autorizar y resumir cambios preparados"}));
-  expect(await panel.findByText("El diagnóstico Git no está disponible para esta sesión.")).toBeDefined();
+  expect(await panel.findByText(aviso)).toBeDefined();
   expect(panel.queryByRole("button", {name: "Autorizar y resumir cambios preparados"})).toBeNull();
   expect(panel.queryByText("Información interna")).toBeNull();
 });

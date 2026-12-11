@@ -407,6 +407,7 @@ export const en: Diccionario = {
   "inspeccionCodex.git.preparando": "Preparing Git diagnostic",
   "inspeccionCodex.git.ejecutando": "Running Git diagnostic",
   "inspeccionCodex.git.noDisponible": "The Git diagnostic is unavailable for this session.",
+  "inspeccionCodex.git.salidaExcedida": "The output reached the 4 KiB limit. Stage fewer files and retry the diagnostic.",
   "inspeccionCodex.git.error": "Could not complete the Git diagnostic. Review the operation again to retry.",
   "inspeccionCodex.git.ordinary": "Ordinary changes",
   "inspeccionCodex.git.renamed": "Renames",

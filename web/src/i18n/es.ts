@@ -405,6 +405,7 @@ export const es = {
   "inspeccionCodex.git.preparando": "Preparando diagnóstico Git",
   "inspeccionCodex.git.ejecutando": "Ejecutando diagnóstico Git",
   "inspeccionCodex.git.noDisponible": "El diagnóstico Git no está disponible para esta sesión.",
+  "inspeccionCodex.git.salidaExcedida": "La salida alcanzó el límite de 4 KiB. Prepará menos archivos y volvé a intentar el diagnóstico.",
   "inspeccionCodex.git.error": "No se pudo completar el diagnóstico Git. Volvé a revisar la operación para intentarlo otra vez.",
   "inspeccionCodex.git.ordinary": "Cambios ordinarios",
   "inspeccionCodex.git.renamed": "Renombres",

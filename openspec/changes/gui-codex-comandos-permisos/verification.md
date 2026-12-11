@@ -72,3 +72,9 @@ node openspec/changes/gui-codex-comandos-permisos/fixtures/confined-turn.cjs --i
 ```
 
 Lo comprobado es el turno nativo con perfil y proveedor de prueba. Quedan por verificar el mismo contrato en Windows, la identidad oficial del proveedor con perfil descartable, la exclusión de reglas recordadas de la sesión real y la interrupción automática al pedir intervención dentro de la integración del planificador.
+
+### Revisión del lanzador npm y del límite de salida
+
+El App Server descartable agrega al `PATH` el directorio de Node que resuelve el proceso principal, para que funcione el lanzador de npm. El entorno de `command/exec` vuelve a fijar `PATH=/usr/bin:/bin` y conserva el perfil de solo lectura, la exclusión de configuración heredada y las comprobaciones de red. La prueba nativa incluye un lanzador con `#!/usr/bin/env node` y un índice sintético que excede el límite de salida.
+
+Con 4 KiB de salida se devuelve un estado específico sin conteos parciales. El panel informa que se alcanzó el límite de diagnóstico. Se comprueban el estado HTTP y el aviso del compositor.

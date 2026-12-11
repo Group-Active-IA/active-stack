@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -143,6 +144,10 @@ func (m *Manager) serveGitDiagnostic(w http.ResponseWriter, r *http.Request) {
 		current, err := m.workspacePolicy.gitDiagnosticScope(project, c.directory)
 		return err == nil && scope.same(current)
 	})
+	if ctx.Err() == nil && errors.Is(err, codex.ErrGitDiagnosticOutputLimit) {
+		http.Error(w, http.StatusText(http.StatusUnprocessableEntity), http.StatusUnprocessableEntity)
+		return
+	}
 	if err != nil || ctx.Err() != nil {
 		writeReply(w, nil, ErrUnavailable)
 		return

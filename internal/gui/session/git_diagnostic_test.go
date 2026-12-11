@@ -17,12 +17,13 @@ import (
 type diagnosticFixture struct {
 	codexHistoryFixture
 	runs int
+	err  error
 }
 
 func (*diagnosticFixture) GitDiagnosticAvailable() bool { return true }
 func (d *diagnosticFixture) RunGitDiagnostic(context.Context, string, string, func() bool) (codex.GitDiagnostic, error) {
 	d.runs++
-	return codex.GitDiagnostic{Ordinary: 2}, nil
+	return codex.GitDiagnostic{Ordinary: 2}, d.err
 }
 
 func TestGitDiagnosticRequiresLiveConfirmation(t *testing.T) {
@@ -66,6 +67,8 @@ func TestGitDiagnosticRequiresLiveConfirmation(t *testing.T) {
 	expired := preview()
 	c.gitDiagnostic.expires = time.Now().Add(-time.Minute)
 	execute("p", expired, http.StatusConflict)
+	driver.err = codex.ErrGitDiagnosticOutputLimit
+	execute("p", preview(), http.StatusUnprocessableEntity)
 	changed := preview()
 	if err := os.Rename(filepath.Join(repo, ".git"), filepath.Join(repo, "former-git")); err != nil {
 		t.Fatal(err)
@@ -74,7 +77,7 @@ func TestGitDiagnosticRequiresLiveConfirmation(t *testing.T) {
 		t.Fatal(err)
 	}
 	execute("p", changed, http.StatusConflict)
-	if driver.runs != 1 {
+	if driver.runs != 2 {
 		t.Fatalf("diagnostic ran %d times", driver.runs)
 	}
 }

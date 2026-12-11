@@ -222,6 +222,7 @@ export class ErrorObjetivoCodex extends Error {
 }
 
 export class DiagnosticoGitNoDisponible extends Error {}
+export class DiagnosticoGitSalidaExcedida extends Error {}
 export interface ResultadoDiagnosticoGit {
   ordinary: number;
   renamed: number;
@@ -260,6 +261,7 @@ async function pedir<T>(route: string, init?: RequestInit): Promise<T> {
     if ((route === "/git-diagnostic" || route.startsWith("/git-diagnostic?")) && response.status === 503) {
       throw new DiagnosticoGitNoDisponible();
     }
+    if (route === "/git-diagnostic" && response.status === 422) throw new DiagnosticoGitSalidaExcedida();
     throw new Error("Chat unavailable");
   }
   if (response.status === 204) return undefined as T;

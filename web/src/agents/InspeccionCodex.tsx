@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useIdioma } from "../i18n/idioma";
 import { Aviso, Boton, EstadoCarga, Icono } from "../ui";
-import { chatAPI, DiagnosticoGitNoDisponible, type CatalogoCodex, type ResultadoDiagnosticoGit } from "./chatApi";
+import { chatAPI, DiagnosticoGitNoDisponible, DiagnosticoGitSalidaExcedida, type CatalogoCodex, type ResultadoDiagnosticoGit } from "./chatApi";
 import { RevisionChat } from "./RevisionChat";
 import styles from "./InspeccionCodex.module.css";
 
@@ -52,7 +52,7 @@ export function InspeccionCodex({tipo, projectId, id, proveedor, modelo, carpeta
   </section>;
 }
 
-type EstadoDiagnosticoGit = {fase: "inicial" | "preparando" | "ejecutando" | "noDisponible" | "error"} |
+type EstadoDiagnosticoGit = {fase: "inicial" | "preparando" | "ejecutando" | "noDisponible" | "salidaExcedida" | "error"} |
   {fase: "revisar"; challenge: string} | {fase: "resultado"; resultado: ResultadoDiagnosticoGit};
 
 function DiagnosticoGit({projectId, id, habilitado}: {projectId: string; id: string; habilitado: boolean}) {
@@ -102,7 +102,11 @@ function DiagnosticoGit({projectId, id, habilitado}: {projectId: string; id: str
         if (!control.signal.aborted) setEstado({fase: "revisar", challenge: datos.challenge});
       }
     } catch (error) {
-      if (!control.signal.aborted) setEstado({fase: error instanceof DiagnosticoGitNoDisponible ? "noDisponible" : "error"});
+      if (!control.signal.aborted) {
+        const fase = error instanceof DiagnosticoGitNoDisponible ? "noDisponible" :
+          error instanceof DiagnosticoGitSalidaExcedida ? "salidaExcedida" : "error";
+        setEstado({fase});
+      }
     } finally {
       if (operacion.current === control) operacion.current = null;
     }
@@ -122,6 +126,7 @@ function DiagnosticoGit({projectId, id, habilitado}: {projectId: string; id: str
       </Boton>
     </div>}
     {estado.fase === "noDisponible" && <Aviso tono="atencion">{t("inspeccionCodex.git.noDisponible")}</Aviso>}
+    {estado.fase === "salidaExcedida" && <Aviso tono="atencion">{t("inspeccionCodex.git.salidaExcedida")}</Aviso>}
     {estado.fase === "error" && <Aviso tono="error">{t("inspeccionCodex.git.error")}</Aviso>}
     {estado.fase === "resultado" && <div ref={resultado} role="status">
       <dl className={styles.estado}>

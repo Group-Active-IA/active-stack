@@ -3,6 +3,7 @@ package codex
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net"
 	"os"
 	"os/exec"
@@ -13,7 +14,13 @@ import (
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
 )
 
-const diagnosticProfile = "active-stack-git-diagnostic"
+const (
+	diagnosticProfile     = "active-stack-git-diagnostic"
+	diagnosticCommandPath = "/usr/bin:/bin"
+	diagnosticOutputLimit = 4096
+)
+
+var ErrGitDiagnosticOutputLimit = errors.New("git diagnostic output limit exceeded")
 
 type GitDiagnostic struct {
 	Ordinary int `json:"ordinary"`
@@ -49,9 +56,9 @@ func (d Driver) RunGitDiagnostic(ctx context.Context, directory, metadata string
 	if err != nil {
 		return GitDiagnostic{}, drivers.ErrUnavailable
 	}
-	env := []string{"HOME=" + scratch, "CODEX_HOME=" + scratch, "TMPDIR=" + scratch, "PATH=/usr/bin:/bin"}
+	env := []string{"HOME=" + scratch, "CODEX_HOME=" + scratch, "TMPDIR=" + scratch}
 	resolve := exec.CommandContext(ctx, "/usr/bin/xcrun", "--find", "git")
-	resolve.Dir, resolve.Env = scratch, env
+	resolve.Dir, resolve.Env = scratch, append(env, "PATH="+diagnosticCommandPath)
 	output, err := resolve.Output()
 	git := strings.TrimSpace(string(output))
 	if err != nil || !filepath.IsAbs(git) || git == "/usr/bin/git" {
@@ -89,7 +96,13 @@ func (d Driver) RunGitDiagnostic(ctx context.Context, directory, metadata string
 	if os.WriteFile(probe, []byte("active stack diagnostic fixture"), 0600) != nil {
 		return GitDiagnostic{}, drivers.ErrUnavailable
 	}
-	client, err := startConnection(ctx, binary, scratch, env, false)
+	// npm installs Codex through a launcher with a /usr/bin/env node
+	// shebang. Only the App Server gets the resolved Node directory.
+	serverPath := diagnosticCommandPath
+	if node, err := exec.LookPath("node"); err == nil && filepath.IsAbs(node) {
+		serverPath = filepath.Dir(node) + string(os.PathListSeparator) + serverPath
+	}
+	client, err := startConnection(ctx, binary, scratch, append(env, "PATH="+serverPath), false)
 	if err != nil {
 		return GitDiagnostic{}, drivers.ErrUnavailable
 	}
@@ -118,8 +131,8 @@ func (d Driver) RunGitDiagnostic(ctx context.Context, directory, metadata string
 		var result diagnosticExecResult
 		err := client.request(ctx, "command/exec", map[string]any{
 			"command": argv, "cwd": directory, "permissionProfile": diagnosticProfile,
-			"timeoutMs": 5000, "outputBytesCap": 4096,
-			"env": map[string]string{"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.DevNull,
+			"timeoutMs": 5000, "outputBytesCap": diagnosticOutputLimit,
+			"env": map[string]string{"PATH": diagnosticCommandPath, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.DevNull,
 				"GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0", "GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": ""},
 		}, &result)
 		if err != nil || result.ExitCode == nil {
@@ -168,7 +181,10 @@ func summarizeGitDiagnostic(text string) (GitDiagnostic, error) {
 		return summary, nil
 	}
 	// The App Server may truncate byte output. A partial record must never be counted.
-	if len(text) >= 4096 || !strings.HasSuffix(text, "\x00") {
+	if len(text) >= diagnosticOutputLimit {
+		return summary, ErrGitDiagnosticOutputLimit
+	}
+	if !strings.HasSuffix(text, "\x00") {
 		return summary, drivers.ErrUnavailable
 	}
 	parts := strings.Split(strings.TrimSuffix(text, "\x00"), "\x00")
