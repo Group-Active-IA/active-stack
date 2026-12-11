@@ -37,6 +37,12 @@ type SavedThreadDriver interface {
 	OpenSavedThreads(ctx context.Context, directory, projectID string) (SavedThreads, error)
 }
 
+// HistoryModelSession takes the model the resumed conversation last used, as
+// read from its saved history, until the agent itself reports one.
+type HistoryModelSession interface {
+	LearnHistoryModel(model string)
+}
+
 type SavedThreadSession interface {
 	SavedThreadID() string
 	SavedHistory() []Event

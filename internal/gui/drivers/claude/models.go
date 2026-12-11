@@ -24,6 +24,33 @@ type wireModel struct {
 	Name  string `json:"displayName"`
 	// Overflow marks the older models the CLI keeps behind its short list.
 	Overflow bool `json:"overflow"`
+	// The CLI also says which model an alias stands for and which effort levels it takes.
+	Resolved       string   `json:"resolvedModel"`
+	Description    string   `json:"description"`
+	SupportsEffort *bool    `json:"supportsEffort"`
+	EffortLevels   []string `json:"supportedEffortLevels"`
+}
+
+// modelLabel is the short name with version the CLI writes before " · " in the
+// description ("Opus 5.5 · Best for…"); empty when it does not say it that way.
+func modelLabel(description string) string {
+	label, _, found := strings.Cut(description, " · ")
+	label = strings.TrimSpace(label)
+	if !found || label == "" || len(label) > 40 || !utf8.ValidString(label) {
+		return ""
+	}
+	return label
+}
+
+// effortLevels keeps the levels the CLI declares for a model, in its order.
+func effortLevels(levels []string) []drivers.EffortOption {
+	out := []drivers.EffortOption{}
+	for _, level := range levels {
+		if modelValue.MatchString(level) && len(out) < 8 {
+			out = append(out, drivers.EffortOption{ID: level})
+		}
+	}
+	return out
 }
 
 // modelOptions keeps every model the CLI offers; the older ones it keeps behind
@@ -32,6 +59,7 @@ type wireModel struct {
 func modelOptions(reported []wireModel) []drivers.ModelOption {
 	var out []drivers.ModelOption
 	for _, m := range reported {
+		m = declaredByTable(m)
 		name := strings.TrimSpace(m.Name)
 		if m.Value == "default" || !modelValue.MatchString(m.Value) || len(out) == maxModels {
 			continue
@@ -39,7 +67,18 @@ func modelOptions(reported []wireModel) []drivers.ModelOption {
 		if name == "" || len(name) > 64 || !utf8.ValidString(name) {
 			name = m.Value
 		}
-		out = append(out, drivers.ModelOption{ID: m.Value, Name: name, Overflow: m.Overflow})
+		option := drivers.ModelOption{ID: m.Value, Name: name, Overflow: m.Overflow, Efforts: []drivers.EffortOption{}, Label: modelLabel(m.Description),
+			SupportsEffort: m.SupportsEffort}
+		if modelValue.MatchString(m.Resolved) {
+			option.Resolved = m.Resolved
+		}
+		if m.SupportsEffort != nil && *m.SupportsEffort {
+			option.Efforts = effortLevels(m.EffortLevels)
+			if spec, known := effortForAny(m.Resolved, m.Value); known && spec.supports {
+				option.DefaultEffort = spec.def
+			}
+		}
+		out = append(out, option)
 	}
 	return out
 }

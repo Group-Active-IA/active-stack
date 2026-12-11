@@ -443,8 +443,12 @@ func (m *Manager) startChatWith(request context.Context, project, agent string, 
 	}
 	if err == nil && agent == "claude" && opts.resumeID != "" {
 		if transcripts, openErr := openTranscriptRoot(reservation.directory); openErr == nil {
-			history = readHistory(transcripts, opts.resumeID)
+			var model string
+			history, model = readHistoryModel(transcripts, opts.resumeID)
 			transcripts.Close()
+			if learner, ok := session.(drivers.HistoryModelSession); ok && model != "" {
+				learner.LearnHistoryModel(model)
+			}
 		}
 	}
 	m.mu.Lock()
@@ -759,7 +763,7 @@ func (c *chat) output(after uint64) (chatOutput, error) {
 	}
 	if described, ok := c.session.(drivers.DescribedSession); ok {
 		current := described.Details()
-		if current != (drivers.SessionDetails{}) {
+		if !current.Empty() {
 			details = &current
 		}
 	}
@@ -788,10 +792,14 @@ func (m *Manager) stopChat(c *chat) error {
 	return nil
 }
 
-// TokenTotals are input and output tokens as the agent reported them.
+// TokenTotals are input and output tokens as the agent reported them. For
+// Claude, Input counts only the new tokens: what it wrote to and read from the
+// cache comes apart in CacheWrite and CacheRead, and all of it is processed.
 type TokenTotals struct {
-	Input  int64 `json:"input"`
-	Output int64 `json:"output"`
+	Input      int64 `json:"input"`
+	Output     int64 `json:"output"`
+	CacheWrite int64 `json:"cacheWrite,omitempty"`
+	CacheRead  int64 `json:"cacheRead,omitempty"`
 }
 
 func (t *TokenTotals) copy() *TokenTotals {
@@ -827,6 +835,16 @@ func (c *chat) addTokens(u *drivers.Usage) {
 	}
 	if c.tokens == nil || u.Cumulative {
 		c.tokens = &TokenTotals{}
+	}
+	// Only Claude reports the cache apart from the input. Codex counts its cached
+	// tokens inside the input, so adding them would count them twice.
+	if c.agent == "claude" {
+		if u.CacheWriteInputTokens != nil && *u.CacheWriteInputTokens > 0 {
+			c.tokens.CacheWrite += *u.CacheWriteInputTokens
+		}
+		if u.CachedInputTokens != nil && *u.CachedInputTokens > 0 {
+			c.tokens.CacheRead += *u.CachedInputTokens
+		}
 	}
 	if u.InputTokens != nil && *u.InputTokens > 0 {
 		c.tokens.Input += *u.InputTokens

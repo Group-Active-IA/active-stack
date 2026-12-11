@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { fetchAPI } from "../generic/api";
 import { esClaveTexto, useIdioma } from "../i18n/idioma";
 import { Boton, Icono, Insignia } from "../ui";
@@ -17,8 +17,21 @@ const resuelta = (fase: Fase) => fase.display === "present" || fase.display === 
   ((fase.display === "skipped" || fase.display === "deferred") && fase.required === false);
 
 const ESPERA_FASES = 5000;
-const CLAVE_PLEGADO = "active-stack.recorrido";
-const leerPlegado = () => { try { return localStorage.getItem(CLAVE_PLEGADO) === "plegado"; } catch { return false; } };
+// La preferencia es por proyecto. La clave global anterior se migra una vez: si decía «plegado»,
+// pasa al primer proyecto que se abre y se borra, así no oculta el recorrido de todos los demás.
+const CLAVE_ANTIGUA = "active-stack.recorrido";
+const clavePlegado = (id: string) => `${CLAVE_ANTIGUA}.${id}`;
+function leerPlegado(id: string): boolean {
+  try {
+    const propio = localStorage.getItem(clavePlegado(id));
+    if (propio !== null) return propio === "plegado";
+    const antiguo = localStorage.getItem(CLAVE_ANTIGUA);
+    if (antiguo === null) return false;
+    localStorage.removeItem(CLAVE_ANTIGUA);
+    if (antiguo === "plegado") localStorage.setItem(clavePlegado(id), "plegado");
+    return antiguo === "plegado";
+  } catch { return false; }
+}
 
 /**
  * Recorrido del proyecto, englobado en un solo bloque. Mientras la fundación se arma, muestra
@@ -33,11 +46,23 @@ export function RielFases({ projectId, enviar = fetch }: { projectId: string; en
   const [fichas, guardarFichas] = useState<Ficha[]>();
   const [abierto, setAbierto] = useState(false);
   const [esperando, setEsperando] = useState(false);
-  const [plegado, setPlegado] = useState(leerPlegado);
+  const [plegado, setPlegado] = useState(() => leerPlegado(projectId));
+  const botonOcultar = useRef<HTMLButtonElement>(null);
+  const botonMostrar = useRef<HTMLButtonElement>(null);
+  const moverFoco = useRef(false);
   const plegar = (valor: boolean) => {
+    moverFoco.current = true;
     setPlegado(valor);
-    try { localStorage.setItem(CLAVE_PLEGADO, valor ? "plegado" : "abierto"); } catch { /* sin almacenamiento: vale hasta salir */ }
+    try { localStorage.setItem(clavePlegado(projectId), valor ? "plegado" : "abierto"); } catch { /* sin almacenamiento: vale hasta salir */ }
   };
+  // Al cambiar de proyecto se lee la preferencia de ese proyecto.
+  useEffect(() => { setPlegado(leerPlegado(projectId)); }, [projectId]);
+  // El botón que se activó desaparece: el foco pasa a su contraparte para no perderlo.
+  useEffect(() => {
+    if (!moverFoco.current) return;
+    moverFoco.current = false;
+    (plegado ? botonMostrar : botonOcultar).current?.focus();
+  }, [plegado]);
 
   useEffect(() => {
     const control = new AbortController();
@@ -124,15 +149,16 @@ export function RielFases({ projectId, enviar = fetch }: { projectId: string; en
   </ol>;
 
   if (plegado) return <nav aria-label={t("riel.titulo")} className={estilos.plegado}>
-    <Boton variante="fantasma" tamano="sm" aria-expanded={false} aria-label={t("riel.mostrar")} title={t("riel.mostrar")} onClick={() => plegar(false)}>
-      {`${hechas}/${fases.length}`}
+    <Boton ref={botonMostrar} variante="secundario" tamano="sm" className={estilos.mostrar} aria-expanded={false}
+      icono={<Icono nombre="chevron" />} onClick={() => plegar(false)}>
+      {t("riel.mostrar", String(hechas), String(fases.length))}
     </Boton>
   </nav>;
 
   return <nav aria-label={t("riel.titulo")} className={estilos.riel}>
     <div className={estilos.cabecera}>
       <h2 className={estilos.titulo}>{t("riel.titulo")}</h2>
-      <Boton variante="enlace" tamano="sm" aria-expanded={true} onClick={() => plegar(true)}>{t("riel.ocultar")}</Boton>
+      <Boton ref={botonOcultar} variante="enlace" tamano="sm" aria-expanded={true} icono={<Icono nombre="chevron" clase={estilos.arriba} />} onClick={() => plegar(true)}>{t("riel.ocultar")}</Boton>
     </div>
     {completa ? <>
       <div className={estilos.completada} role="status">

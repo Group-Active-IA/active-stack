@@ -100,3 +100,16 @@ it("resumes a saved conversation in the current folder even when a separate one 
   await waitFor(() => expect(cuerpos(fetcher)).toHaveLength(1));
   expect(cuerpos(fetcher)[0]).toMatchObject({resumeId:guardada, directoryChoice:"current"});
 });
+
+it("lists the saved Claude conversations without asking to save this one, and resumes one", async () => {
+  const fetcher = preparar({hooks:true, hooksConfirmed:true, available:true}, () => Response.json(chat));
+  await abrirFormulario();
+  expect((screen.getByLabelText(/Guardar la conversación/) as HTMLInputElement).checked).toBe(false);
+  const lista = await screen.findByLabelText("Retomar una conversación anterior");
+  expect(screen.queryByText(/se guarda en ~\/\.claude/)).toBeNull();
+  fireEvent.change(lista, {target:{value:guardada}});
+  fireEvent.click(screen.getByRole("button", {name:"Abrir chat"}));
+  await waitFor(() => expect(cuerpos(fetcher)).toHaveLength(1));
+  expect(cuerpos(fetcher)[0]).toMatchObject({resumeId:guardada});
+  expect(cuerpos(fetcher)[0]).not.toHaveProperty("persist");
+});

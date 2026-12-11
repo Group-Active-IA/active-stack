@@ -174,7 +174,36 @@ type Event struct {
 	History bool `json:"history,omitempty"`
 	// HistoryImage identifies a saved attachment without publishing bytes or a path.
 	HistoryImage bool `json:"historyImage,omitempty"`
+	// ResetsAt is when a plan usage limit ends, in Unix seconds (turn.failed
+	// with reason usageLimit), when the agent says it.
+	ResetsAt int64 `json:"resetsAt,omitempty"`
+	// Retry is the agent's own retry of a failed request (turn.retrying). The
+	// turn goes on; the event only tells why it is slow.
+	Retry *Retry `json:"retry,omitempty"`
 }
+
+// Retry says which attempt the agent is on and how long it waits before it.
+type Retry struct {
+	Attempt int `json:"attempt"`
+	Max     int `json:"max"`
+	DelayMs int `json:"delayMs"`
+	// Status is the HTTP status that caused the retry (429, 529...), when known.
+	Status int `json:"status,omitempty"`
+}
+
+// NoticeMediaRemoved is the reason of a turn.notice: the agent answered without
+// an attachment the model could not process.
+const NoticeMediaRemoved = "mediaRemoved"
+
+// Reasons of a turn.failed event. Text carries the agent's own words, bounded.
+const (
+	FailContextExceeded = "contextExceeded"
+	FailPDFRejected     = "pdfRejected"
+	FailUsageLimit      = "usageLimit"
+	FailRateLimited     = "rateLimited"
+	FailOverloaded      = "overloaded"
+	FailOther           = "other"
+)
 
 // TextArtifact is a bounded inline resource displayed and opened as plain text.
 type TextArtifact struct {

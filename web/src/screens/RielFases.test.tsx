@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProveedorIdioma } from "../i18n/idioma";
 import { RielFases } from "./RielFases";
 
@@ -115,15 +115,64 @@ it("vuelve a consultar las fases y refleja el avance sin recargar", async () => 
   expect(await screen.findByText("Fundación completada", {}, {timeout: 8000})).toBeDefined();
 }, 12000);
 
-it("se puede ocultar con la fundación en curso y recuerda la elección", async () => {
-  const cuerpo = {status: "available", phases: [{id: "discovery", display: "present"}, {id: "kb", display: "in_progress"}]};
-  montar(cuerpo);
-  fireEvent.click(await screen.findByRole("button", {name: "Ocultar"}));
-  expect(screen.getByRole("button", {name: "Mostrar el recorrido"}).textContent).toBe("1/2");
-  expect(screen.queryByRole("listitem")).toBeNull();
+const enCurso = {status: "available", phases: [{id: "discovery", display: "present"}, {id: "kb", display: "in_progress"}]};
 
-  cleanup();
-  montar(cuerpo);
-  fireEvent.click(await screen.findByRole("button", {name: "Mostrar el recorrido"}));
-  expect(screen.getAllByRole("listitem")).toHaveLength(2);
+function montarEn(id: string, idioma: "es" | "en" = "es") {
+  const enviar = vi.fn(async () => Response.json(enCurso));
+  return render(<ProveedorIdioma inicial={idioma}><RielFases projectId={id} enviar={enviar as unknown as typeof fetch} /></ProveedorIdioma>);
+}
+
+describe("recorrido plegable", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("al ocultarlo queda un botón con texto y avance, recuerda la elección y devuelve el foco", async () => {
+    montarEn("p");
+    fireEvent.click(await screen.findByRole("button", {name: "Ocultar"}));
+    const mostrar = screen.getByRole("button", {name: "Mostrar recorrido · 1 de 2"});
+    expect(mostrar.textContent).toBe("Mostrar recorrido · 1 de 2");
+    expect(mostrar.querySelector("svg")).not.toBeNull();
+    expect(document.activeElement).toBe(mostrar);
+    expect(screen.queryByRole("listitem")).toBeNull();
+
+    cleanup();
+    montarEn("p");
+    fireEvent.click(await screen.findByRole("button", {name: "Mostrar recorrido · 1 de 2"}));
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(document.activeElement).toBe(screen.getByRole("button", {name: "Ocultar"}));
+  });
+
+  it("«Ocultar» tiene ícono y en inglés dice «Show journey»", async () => {
+    montarEn("p", "en");
+    const ocultar = await screen.findByRole("button", {name: "Hide"});
+    expect(ocultar.querySelector("svg")).not.toBeNull();
+    fireEvent.click(ocultar);
+    expect(screen.getByRole("button", {name: "Show journey · 1 of 2"})).toBeDefined();
+  });
+
+  it("la preferencia es por proyecto", async () => {
+    montarEn("a");
+    fireEvent.click(await screen.findByRole("button", {name: "Ocultar"}));
+    cleanup();
+    montarEn("b");
+    expect(await screen.findByRole("button", {name: "Ocultar"})).toBeDefined();
+  });
+
+  it("migra la clave global antigua una sola vez y la borra", async () => {
+    localStorage.setItem("active-stack.recorrido", "plegado");
+    montarEn("a");
+    expect(await screen.findByRole("button", {name: /Mostrar recorrido/})).toBeDefined();
+    expect(localStorage.getItem("active-stack.recorrido")).toBeNull();
+    cleanup();
+    montarEn("b");
+    expect(await screen.findByRole("button", {name: "Ocultar"})).toBeDefined();
+  });
+
+  it("tolera un almacenamiento que falla", async () => {
+    const get = vi.spyOn(Storage.prototype, "getItem").mockImplementation(clave => { if (String(clave).startsWith("active-stack.recorrido")) throw new Error("bloqueado"); return null; });
+    const set = vi.spyOn(Storage.prototype, "setItem").mockImplementation(clave => { if (String(clave).startsWith("active-stack.recorrido")) throw new Error("bloqueado"); });
+    montarEn("p");
+    fireEvent.click(await screen.findByRole("button", {name: "Ocultar"}));
+    expect(screen.getByRole("button", {name: /Mostrar recorrido/})).toBeDefined();
+    get.mockRestore(); set.mockRestore();
+  });
 });
