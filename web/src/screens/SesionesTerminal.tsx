@@ -160,7 +160,8 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
   }, [opcionesClaude, projectId]);
 
   useEffect(() => {
-    if (!opcionesClaude || !guardarChat || !projectId) return;
+    // La lista de Claude sale de su propio historial en esta máquina, no de nuestra copia: se ve sin «Guardar».
+    if (!opcionesClaude || !projectId) return;
     const control = new AbortController();
     setGuardadas(undefined);
     chatAPI.transcripciones(projectId, {signal:control.signal}).then(({transcripts}) => {
@@ -169,7 +170,7 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
       if (!control.signal.aborted) setGuardadas([]);
     });
     return () => control.abort();
-  }, [opcionesClaude, guardarChat, projectId]);
+  }, [opcionesClaude, projectId]);
 
   useLayoutEffect(() => {
     if (!restaurarFoco.current) return;
@@ -644,11 +645,13 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto}: {projec
           onChange={e => {setGuardarChat(e.target.checked); if (!e.target.checked) setRetomarId("");}} />{t("sesiones.guardarChat")}</label>
         {(guardarChat || retomarId) && <>
           <Aviso tono="info">{t(opcionesCodex ? "sesiones.guardarChatAvisoCodex" : "sesiones.guardarChatAviso")}</Aviso>
-          {opcionesClaude && (guardadas === undefined ? <p>{t("sesiones.retomarCarga")}</p> : guardadas.length > 0 &&
+        </>}
+        {opcionesClaude && <>
+          {guardadas === undefined ? <p>{t("sesiones.retomarCarga")}</p> : guardadas.length > 0 &&
             <Campo como="select" etiqueta={t("sesiones.retomar")} value={retomarId} onChange={e => setRetomarId(e.target.value)} disabled={ocupado}>
               <option value="">{t("sesiones.retomarNueva")}</option>
               {guardadas.map(item => <option key={item.id} value={item.id}>{item.preview ? item.preview.slice(0, 60) : item.id.slice(0, 8)} · {new Date(item.modified).toLocaleString(idioma)}</option>)}
-            </Campo>)}
+            </Campo>}
         </>}
         {retomandoCodex && <>
           <dl className={estilos.franja}>

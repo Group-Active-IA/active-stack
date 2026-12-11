@@ -293,6 +293,7 @@ func (s *Server) routes() []route {
 			route{http.MethodPost, "/api/v1/chat/git-diagnostic", false, s.chat},
 			route{http.MethodPost, "/api/v1/chat/collaboration", false, s.chat},
 			route{http.MethodGet, "/api/v1/chat/changes", false, s.chat},
+			route{http.MethodGet, "/api/v1/chat/files", false, s.chat},
 			route{http.MethodGet, "/api/v1/chat/review", false, s.chat},
 			route{http.MethodGet, "/api/v1/chat/install", false, s.chat},
 			route{http.MethodGet, "/api/v1/chat/transcripts", false, s.chat},

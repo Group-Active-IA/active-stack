@@ -3,13 +3,40 @@ import { useIdioma } from "../i18n/idioma";
 import type { ComandoChat } from "./chatApi";
 import estilos from "./MenuComandos.module.css";
 
-/** Comandos que el agente informó, filtrados por lo que se escribe tras «/». Los de Active Stack van aparte. */
-export function comandosFiltrados(comandos: ComandoChat[], texto: string): ComandoChat[] {
-  const signo = texto[0];
-  if ((signo !== "/" && signo !== "$") || /\s/.test(texto)) return [];
-  const consulta = texto.slice(1).toLowerCase();
-  // «/» muestra todo; «$» solo lo que el agente llama así (las skills de Codex).
-  return comandos.filter(c => (signo === "/" || c.trigger === "$") && c.name.toLowerCase().includes(consulta));
+/** El `$token` que se escribe junto al cursor, en cualquier posición del mensaje (las skills de Codex). */
+export function tokenSkill(texto: string, cursor: number): {inicio: number; fin: number; consulta: string} | undefined {
+  const pos = Math.max(0, Math.min(cursor, texto.length));
+  let inicio = pos;
+  while (inicio > 0 && !/\s/.test(texto[inicio - 1]!)) inicio--;
+  if (texto[inicio] !== "$" || inicio === pos) return undefined;
+  let fin = pos;
+  while (fin < texto.length && !/\s/.test(texto[fin]!)) fin++;
+  return {inicio, fin, consulta: texto.slice(inicio + 1, pos).toLowerCase()};
+}
+
+/**
+ * Comandos que el agente informó. «/» solo cuenta al comienzo del mensaje y sin espacios; «$» (las skills
+ * de Codex) también en medio del texto, si el cursor está sobre un `$token`. Los de Active Stack van aparte.
+ */
+export function comandosFiltrados(comandos: ComandoChat[], texto: string, cursor: number = texto.length): ComandoChat[] {
+  if (texto[0] === "/" && !/\s/.test(texto)) {
+    const consulta = texto.slice(1).toLowerCase();
+    return comandos.filter(c => c.name.toLowerCase().includes(consulta));
+  }
+  const token = tokenSkill(texto, cursor);
+  if (!token) return [];
+  return comandos.filter(c => c.trigger === "$" && c.name.toLowerCase().includes(token.consulta));
+}
+
+/** El mensaje con el comando elegido: «/» reemplaza todo el texto; «$» solo el token junto al cursor. */
+export function insertarComando(texto: string, cursor: number, c: ComandoChat): {texto: string; cursor: number} {
+  const signo = c.trigger ?? "/";
+  const token = signo === "$" ? tokenSkill(texto, cursor) : undefined;
+  if (!token) { const nuevo = `${signo}${c.name} `; return {texto: nuevo, cursor: nuevo.length}; }
+  const antes = texto.slice(0, token.inicio) + `$${c.name}`;
+  const despues = texto.slice(token.fin);
+  const resto = despues.startsWith(" ") ? despues : " " + despues;
+  return {texto: antes + resto, cursor: antes.length + 1};
 }
 
 export function MenuComandos({lista, activo, alElegir, id}: {

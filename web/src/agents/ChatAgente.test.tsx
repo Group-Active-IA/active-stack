@@ -114,7 +114,7 @@ it.each([
     onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
 
   await screen.findByRole("textbox", {name: "Mensaje"});
-  const selector = visible ? await screen.findByRole("button", {name: "Permisos del chat"}) : screen.queryByRole("button", {name: "Permisos del chat"});
+  const selector = visible ? await screen.findByRole("button", {name: /^Permisos del chat/}) : screen.queryByRole("button", {name: /^Permisos del chat/});
   expect(Boolean(selector)).toBe(visible);
   if (!visible) return;
   fireEvent.click(selector!);
@@ -137,7 +137,7 @@ it("ofrece los modos propios del agente y pide confirmar antes de omitir permiso
       directory: "/project", running: true}}
     onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
 
-  const selector = await screen.findByRole("button", {name: "Permisos del chat"});
+  const selector = await screen.findByRole("button", {name: /^Permisos del chat/});
   fireEvent.click(selector);
   const menu = screen.getByRole("menu", {name: "Permisos del chat"});
   expect(within(menu).getAllByRole("menuitemradio").map(o => o.querySelector("strong")?.textContent)).toEqual([
@@ -336,6 +336,31 @@ it("al escribir «/» muestra solo los comandos del agente, con los de Active St
   expect(screen.queryByRole("listbox")).toBeNull();
 });
 
+it("al escribir «$» en medio del mensaje ofrece las skills y deja el cursor tras la elegida", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({events: [], running: true, dropped: false, commands: [
+    {name: "revisar", kind: "skill", stack: false, trigger: "$"},
+    {name: "otra", kind: "skill", stack: false, trigger: "$"},
+    {name: "compact", kind: "command", stack: false},
+  ]})));
+  render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+    perfil={{chat: true, approvals: true, diff: true}}
+    sesion={{kind: "chat", id: "chat", projectId: "project", agent: "codex", agentName: "Codex",
+      directory: "/project", running: true}}
+    onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+
+  const caja = await screen.findByRole("textbox", {name: "Mensaje"}) as HTMLTextAreaElement;
+  await screen.findByRole("textbox", {name: "Mensaje"});
+  fireEvent.change(caja, {target: {value: "usá $re para el cambio"}});
+  caja.setSelectionRange(7, 7);
+  fireEvent.select(caja);
+  const menu = await screen.findByRole("listbox", {name: "Comandos disponibles"});
+  expect(within(menu).getAllByRole("option")).toHaveLength(1);
+  fireEvent.keyDown(caja, {key: "Enter"});
+  expect(caja.value).toBe("usá $revisar para el cambio");
+  expect(caja.selectionStart).toBe("usá $revisar ".length);
+  expect(screen.queryByRole("listbox")).toBeNull();
+});
+
 it("adjunta archivos de texto con aviso, rechaza los secretos y envía su contenido en el mensaje", async () => {
   const fetcher = vi.fn(async (route: string, _?: RequestInit) => {
     if (route.endsWith("/send")) return new Response(null, {status: 204});
@@ -529,7 +554,10 @@ it("muestra el porcentaje de contexto usado y las insignias de guardado y hooks"
     sesion={{kind: "chat", id: "chat", projectId: "project", agent: "claude", agentName: "Claude",
       directory: "/project", running: true}}
     onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
-  expect(await screen.findByText("Contexto: 25 % usado")).toBeDefined();
+  const dato = await screen.findByText("Contexto: 25 % usado");
+  // El tooltip describe el valor que se muestra, no la falta de dato.
+  expect(dato.getAttribute("title")).not.toContain("todavía no informó");
+  expect(dato.getAttribute("title")).toContain("50.000");
   expect(screen.getByText("Conversación guardada en ~/.claude")).toBeDefined();
   expect(screen.getByText("Hooks y reglas locales activos")).toBeDefined();
   cambiarModo("calmo");
@@ -543,7 +571,7 @@ it("marca los modelos anteriores en el selector", async () => {
     sesion={{kind: "chat", id: "chat", projectId: "project", agent: "claude", agentName: "Claude",
       directory: "/project", running: true}}
     onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
-  fireEvent.click(await screen.findByRole("button", {name: "Modelo"}));
+  fireEvent.click(await screen.findByRole("button", {name: /^Elegir modelo/}));
   expect(await screen.findByText("Viejo (anterior)")).toBeDefined();
 });
 
@@ -557,7 +585,7 @@ it("muestra una imagen guardada aunque el mensaje no tenga texto", async () => {
     sesion={{kind: "chat", id: "chat", projectId: "project", agent: "codex", agentName: "Codex",
       directory: "/project", running: true}} onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
 
-  expect(await screen.findByText(/Imagen adjunta en esta conversación/)).toBeDefined();
+  expect(await screen.findByText(/Adjunto en esta conversación/)).toBeDefined();
   expect(screen.getByText("Respuesta conservada")).toBeDefined();
   expect(screen.queryByRole("img")).toBeNull();
 });

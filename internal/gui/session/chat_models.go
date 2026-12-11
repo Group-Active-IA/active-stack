@@ -63,10 +63,16 @@ func (m *Manager) validateChatModel(ctx context.Context, agent string, selection
 		return errInvalidModel
 	}
 	if agent != string(model.AgentCodex) {
-		if !validSessionModel(agent, selection.Model) || (selection.Effort != "" && !slices.Contains(preferences.Efforts(agent), selection.Effort)) {
+		// Going back to the default is a live change only Claude answers.
+		back := func(value string) bool { return agent == string(model.AgentClaude) && value == drivers.DefaultChoice }
+		if !(back(selection.Model) || validSessionModel(agent, selection.Model)) ||
+			(selection.Effort != "" && !back(selection.Effort) && !slices.Contains(preferences.Efforts(agent), selection.Effort)) {
 			return errInvalidModel
 		}
 		return nil
+	}
+	if selection.Model == drivers.DefaultChoice || selection.Effort == drivers.DefaultChoice {
+		return errInvalidModel
 	}
 	if selection.Model == "" {
 		return errInvalidModel // a Codex effort belongs to a model of the catalog

@@ -55,6 +55,8 @@ func TestChatConfigChangesModelOnlyWithAValidPairAndAnOpenChat(t *testing.T) {
 		{`"model":"second","effort":"high"`, http.StatusBadRequest},
 		{`"model":"missing"`, http.StatusBadRequest},
 		{`"effort":"high"`, http.StatusBadRequest},
+		{`"model":"first","effort":"default"`, http.StatusBadRequest},
+		{`"model":"default"`, http.StatusBadRequest},
 		{``, http.StatusBadRequest},
 	} {
 		reply := httptest.NewRecorder()
@@ -95,5 +97,18 @@ func TestChatConfigIsRefusedWhenTheDriverCannotKeepTheHistory(t *testing.T) {
 		strings.NewReader(`{"projectId":"project","id":"`+started.ID+`","model":"first"}`)))
 	if reply.Code != http.StatusConflict || len(f.selections) != 1 {
 		t.Fatalf("reply = %d %s", reply.Code, reply.Body)
+	}
+}
+
+func TestOnlyClaudeCanGoBackToTheDefault(t *testing.T) {
+	m := NewManager(workspaceResolver{t.TempDir()}, nil)
+	t.Cleanup(m.Close)
+	for _, selection := range []drivers.ModelSelection{{Effort: drivers.DefaultChoice}, {Model: drivers.DefaultChoice}} {
+		if err := m.validateChatModel(context.Background(), "claude", selection); err != nil {
+			t.Errorf("claude %+v: %v", selection, err)
+		}
+	}
+	if err := m.validateChatModel(context.Background(), "claude", drivers.ModelSelection{Effort: "turbo"}); err == nil {
+		t.Error("an unknown effort was accepted")
 	}
 }

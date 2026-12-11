@@ -4,7 +4,7 @@ const MAX_EVENTOS = 1024;
 const MAX_SALIDAS = 256;
 
 /** Tipos que se muestran en la conversación; el resto solo mueve el estado. */
-export const TIPOS_VISIBLES = ["user.message", "assistant.completed", "assistant.delta", "tool.used", "thinking"];
+export const TIPOS_VISIBLES = ["user.message", "assistant.completed", "assistant.delta", "tool.used", "thinking", "history.compacted"];
 
 /**
  * Suma eventos nuevos a la conversación. Un `assistant.delta` trae el texto del bloque hasta ese

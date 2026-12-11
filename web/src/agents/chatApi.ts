@@ -46,8 +46,30 @@ export interface EventoChat extends DecisionCambio {
   /** Llamada de herramienta (subagente) que originó este evento. */
   parent?: string;
   historyImage?: boolean;
+  /** `turn.failed` de Claude: cuándo termina el límite del plan, en segundos Unix. */
+  resetsAt?: number;
+  /** `turn.retrying`: el agente reintenta un pedido fallido. */
+  retry?: {attempt: number; max: number; delayMs: number; status?: number};
 }
-export interface DetallesChat {provider?: string; model?: string; effort?: string; protocol?: string}
+/** Un cambio en vivo; `PREDETERMINADO` vuelve a lo que Claude usa cuando no se elige nada. */
+export const PREDETERMINADO = "default";
+/** Por qué falló un turno, según el agente (`reason` de `turn.failed`). */
+export type MotivoFallo = "contextExceeded" | "pdfRejected" | "mediaRemoved" | "usageLimit" | "rateLimited" | "overloaded" | "other";
+export interface FalloTurno {motivo: MotivoFallo; texto?: string; resetsAt?: number}
+export interface DetallesChat {
+  provider?: string; model?: string; effort?: string; protocol?: string;
+  /** El modelo que el agente usa de verdad, también si la persona no eligió ninguno. */
+  resolvedModel?: string;
+  /** El esfuerzo de la configuración de la persona, cuando no eligió uno y la configuración lo dice. */
+  defaultEffort?: string;
+  /** Solo para un modelo que el agente no incluyó en su catálogo: si admite esfuerzo y con qué niveles (tabla oficial). */
+  supportsEffort?: boolean; efforts?: {id: string}[];
+}
+/** Un modelo que informó el propio agente. `supportsEffort` y `efforts` solo si el agente los declara. */
+export interface ModeloInformado {
+  id: string; name: string; overflow?: boolean;
+  resolved?: string; label?: string; supportsEffort?: boolean; efforts?: {id: string}[];
+}
 export interface ModeloCodex {
   id: string;
   name: string;
@@ -151,11 +173,11 @@ interface Frame {
   rules?: ReglasChat;
   readOnly?: boolean;
   permissionMode?: string;
-  models?: {id: string; name: string; overflow?: boolean}[];
+  models?: ModeloInformado[];
   todos?: TareaChat[];
   costUsd?: number;
   jobs?: TrabajoChat[];
-  tokens?: {input: number; output: number};
+  tokens?: {input: number; output: number; cacheWrite?: number; cacheRead?: number};
   /** Cuánto del contexto del modelo lleva usado, según el agente. */
   context?: {used: number; window: number};
   commands?: ComandoChat[];
@@ -263,9 +285,9 @@ export const chatAPI = {
       method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({projectId, id, challenge}), signal,
     }),
-  enviar: (projectId: string, id: string, text: string, attachments?: {name: string; data: string}[]) =>
+  enviar: (projectId: string, id: string, text: string, attachments?: {name: string; data: string; pdfText?: true}[]) =>
     enviar<void>("/send", {projectId, id, text, attachments}),
-  redirigir: (projectId: string, id: string, expectedTurnId: string, text: string, attachments?: {name: string; data: string}[]) =>
+  redirigir: (projectId: string, id: string, expectedTurnId: string, text: string, attachments?: {name: string; data: string; pdfText?: true}[]) =>
     enviar<void>("/send", {projectId, id, expectedTurnId, text, attachments}),
   interrumpir: (projectId: string, id: string) => enviar<void>("/interrupt", {projectId, id}),
   objetivo: (projectId: string, id: string, cambio: CambioObjetivoCodex) =>

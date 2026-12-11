@@ -41,6 +41,17 @@
 .panel h2, .panel > p { margin: 0; }
 .meta { color: var(--as-color-text-muted); font-size: var(--as-text-sm); }
 
+/* Marca neutra del punto donde se compactó la conversación (historial retomado). */
+.compactada {
+  display: flex;
+  align-items: center;
+  gap: var(--as-space-3);
+  margin: var(--as-space-3) 0;
+  color: var(--as-color-text-muted);
+  font-size: var(--as-text-sm);
+}
+.compactada::before, .compactada::after { content: ""; flex: 1; border-top: 1px solid var(--as-color-border); }
+
 .messages {
   display: flex;
   flex-direction: column;
@@ -124,11 +135,33 @@
   border: 1px solid var(--as-color-line-strong);
   border-radius: var(--as-radius-lg);
   background: var(--as-color-surface);
+  container: composer / inline-size;
 }
-/* Adjuntar, modelo, permisos y Enviar en una sola línea. */
-.insignias { display: flex; flex-wrap: wrap; gap: var(--as-space-2); }
-.fila { display: flex; flex-wrap: wrap; align-items: center; gap: var(--as-space-2); }
-.fila .send { margin-inline-start: auto; }
+/* Insignias y «Compactar» en una línea; «Compactar» queda a la derecha. */
+.insignias { display: flex; flex-wrap: wrap; align-items: center; gap: var(--as-space-2); }
+/* Adjuntar, modelo, esfuerzo, permisos y Enviar van en una sola línea. Las etiquetas muestran solo el valor (el
+   título y el nombre accesible traen el texto completo); si algo no entra, el valor se recorta con puntos suspensivos. */
+.fila { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--as-space-2); min-inline-size: 0; }
+.fila > * { min-inline-size: 0; }
+.fila .barra { flex: 0 1 auto; flex-wrap: nowrap; min-inline-size: 0; }
+.fila .barra > .permisos { flex: 0 1 auto; }
+.fila .permisos { min-inline-size: 0; }
+.fila .chipBoton { max-inline-size: 100%; white-space: nowrap; }
+.fila .chipValor { overflow: hidden; text-overflow: ellipsis; min-inline-size: 0; }
+/* El valor se lee con el color normal; la marca de predeterminado cede espacio antes que el valor. */
+.chipPred { color: inherit; }
+.chipMarca { color: var(--as-color-text-muted); white-space: nowrap; flex: 0 1000 auto; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
+.permisoTexto { white-space: nowrap; min-inline-size: 0; }
+.compactar { display: flex; align-items: center; gap: var(--as-space-2); margin-inline-start: auto; }
+.compactar .meta { margin: 0; }
+/* Composer angosto (panel lateral o teléfono): Adjuntar y permisos quedan solo con el icono y se oculta la marca. */
+@container composer (inline-size < 34rem) {
+  .fila { gap: var(--as-space-1); }
+  .fila .chipEtiqueta, .fila .chipMarca { display: none; }
+  /* El modo de permisos activo se lee sin pasar el cursor: queda el texto corto, recortado si no entra. */
+  .fila .permisoTexto { max-inline-size: calc(var(--as-space-7) * 2); overflow: hidden; text-overflow: ellipsis; }
+}
+.fila .send { margin-inline-start: auto; flex: none; white-space: nowrap; min-inline-size: max-content; }
 
 /* Adjuntar, modelo, esfuerzo y permisos: etiquetas redondeadas, no controles de formulario. */
 .chip, .fila .chipBoton {
@@ -254,9 +287,14 @@
 
 .adjuntos ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--as-space-2); }
 .adjuntos li {
-  display: inline-flex; align-items: center; gap: var(--as-space-1); padding: var(--as-space-1) var(--as-space-3);
-  border-radius: var(--as-radius-pill); background: var(--as-color-accent-soft); color: var(--as-color-accent-deep); font-size: var(--as-text-sm);
+  display: inline-grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; max-inline-size: 100%; gap: var(--as-space-1); padding: var(--as-space-1) var(--as-space-3);
+  border-radius: var(--as-radius-lg); background: var(--as-color-accent-soft); color: var(--as-color-accent-deep); font-size: var(--as-text-sm);
 }
+.adjuntos li > :first-child:not(.adjuntoNombre) { grid-column: 1; grid-row: 1 / span 2; }
+.adjuntos .adjuntoNombre { grid-column: 2; grid-row: 1; min-inline-size: 0; overflow-wrap: anywhere; }
+/* La información del PDF va en su propia línea bajo el nombre y se ajusta, sin recortarse. */
+.adjuntos .infoPdf { grid-column: 2; grid-row: 2; color: var(--as-color-text-muted); white-space: normal; overflow-wrap: anywhere; }
+.adjuntos li > button { grid-column: 3; grid-row: 1 / span 2; }
 .adjuntos p { margin: var(--as-space-1) 0 0; font-size: var(--as-text-sm); color: var(--as-color-text-muted); }
 
 .rechazo { display: flex; align-items: center; gap: var(--as-space-2); }
@@ -269,3 +307,8 @@
   .messages { flex-basis: auto; max-block-size: var(--alto-chat); }
   .inspector { inline-size: 100%; }
 }
+
+.fallo { display: flex; flex-direction: column; align-items: flex-start; gap: var(--as-space-2); }
+.fallo > :first-child { align-self: stretch; }
+.falloTexto { color: var(--as-color-text-muted); font-size: var(--as-text-sm); }
+.falloTexto p { margin: var(--as-space-1) 0 0; overflow-wrap: anywhere; }

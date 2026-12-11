@@ -22,7 +22,11 @@ const (
 	maxTranscriptLines = 4000
 	maxTranscriptText  = 8 << 10
 	maxTranscriptRows  = 500
-	maxTranscriptLine  = 4 << 20
+	// A line is never held whole: readBoundedLine keeps at most maxTranscriptLine
+	// bytes of structure and cuts each string to maxTranscriptString, so a message
+	// that carried a 30 MB PDF (a ~40 MB line) costs a few KiB of memory.
+	maxTranscriptLine   = 4 << 20
+	maxTranscriptString = 32 << 10
 )
 
 type TranscriptInfo struct {
@@ -45,6 +49,10 @@ type TranscriptView struct {
 	Truncated  bool                `json:"truncated,omitempty"`
 	NextCursor string              `json:"nextCursor,omitempty"`
 }
+
+// systemReminder is a block the CLI adds around what the person wrote; it is
+// never part of the conversation shown.
+var systemReminder = regexp.MustCompile(`(?s)<system-reminder>.*?(?:</system-reminder>|$)`)
 
 var nonPathChars = regexp.MustCompile(`[^A-Za-z0-9]`)
 
@@ -142,24 +150,81 @@ func readTranscript(root *os.Root, id string, limit int) (TranscriptView, error)
 	return view, nil
 }
 
-// readBoundedLine returns one line, or nil when it is longer than limit (the rest is skipped).
+// readBoundedLine returns one JSON line with every string value cut to
+// maxTranscriptString bytes. The base64 of a document or image block is the
+// only thing that makes a line huge, and it is dropped while reading, never
+// accumulated. It returns nil when the structure itself exceeds limit.
 func readBoundedLine(r *bufio.Reader, limit int) ([]byte, error) {
-	var line []byte
-	tooLong := false
+	var out []byte
+	overflow := false
+	inString, escaped, dropping := false, false, false
+	kept, unicodeLeft := 0, 0
+	emit := func(c byte) {
+		if overflow {
+			return
+		}
+		if len(out) >= limit {
+			overflow, out = true, nil
+			return
+		}
+		out = append(out, c)
+	}
 	for {
-		chunk, prefix, err := r.ReadLine()
+		c, err := r.ReadByte()
 		if err != nil {
-			return line, err
-		}
-		if !tooLong {
-			if len(line)+len(chunk) > limit {
-				tooLong, line = true, nil
-			} else {
-				line = append(line, chunk...)
+			if overflow {
+				out = nil
 			}
+			return out, err
 		}
-		if !prefix {
-			return line, nil
+		if c == '\n' {
+			if overflow {
+				return nil, nil
+			}
+			return out, nil
+		}
+		if !inString {
+			if c == '"' {
+				inString, escaped, dropping, kept, unicodeLeft = true, false, false, 0, 0
+			}
+			emit(c)
+			continue
+		}
+		switch {
+		case escaped:
+			escaped = false
+			if c == 'u' {
+				unicodeLeft = 4
+			}
+			if !dropping {
+				emit(c)
+			}
+		case unicodeLeft > 0:
+			unicodeLeft--
+			if !dropping {
+				emit(c)
+			}
+		case c == '\\':
+			escaped = true
+			// Past the cap only at a boundary: an escape is never cut in half.
+			if !dropping && kept >= maxTranscriptString {
+				dropping = true
+			}
+			if !dropping {
+				emit(c)
+				kept++
+			}
+		case c == '"':
+			inString = false
+			emit(c)
+		default:
+			if !dropping && kept >= maxTranscriptString {
+				dropping = true
+			}
+			if !dropping {
+				emit(c)
+				kept++
+			}
 		}
 	}
 }
@@ -175,7 +240,10 @@ func transcriptMessage(line []byte) (TranscriptMessage, bool) {
 		return TranscriptMessage{}, false
 	}
 	var text string
-	if json.Unmarshal(entry.Message.Content, &text) != nil {
+	attachment := false
+	if json.Unmarshal(entry.Message.Content, &text) == nil {
+		text = systemReminder.ReplaceAllString(text, "")
+	} else {
 		var parts []struct {
 			Type string `json:"type"`
 			Text string `json:"text"`
@@ -185,20 +253,25 @@ func transcriptMessage(line []byte) (TranscriptMessage, bool) {
 		}
 		var texts []string
 		for _, part := range parts {
+			if part.Type == "image" || part.Type == "document" {
+				attachment = true // its bytes were dropped while reading the line
+			}
 			if part.Type == "text" && part.Text != "" {
-				texts = append(texts, part.Text)
+				if shown := strings.TrimSpace(systemReminder.ReplaceAllString(part.Text, "")); shown != "" {
+					texts = append(texts, shown)
+				}
 			}
 		}
 		text = strings.Join(texts, "\n")
 	}
 	text = strings.TrimSpace(text)
-	if text == "" || strings.HasPrefix(text, "<") {
+	if (text == "" && !attachment) || strings.HasPrefix(text, "<") {
 		return TranscriptMessage{}, false // the CLI's own notices, not conversation
 	}
 	if len(text) > maxTranscriptText {
 		text = strings.ToValidUTF8(text[:maxTranscriptText], "") + "…"
 	}
-	return TranscriptMessage{Role: entry.Type, Text: text}, true
+	return TranscriptMessage{Role: entry.Type, Text: text, HistoryImage: attachment}, true
 }
 
 // ServeTranscripts lists the project's saved Claude conversations or reads one.

@@ -18,10 +18,43 @@ type wireEvent struct {
 	// SlashCommands and Skills come on the init message.
 	SessionID     string   `json:"session_id"`
 	SlashCommands []string `json:"slash_commands"`
-	Skills        []string `json:"skills"`
-	Type          string   `json:"type"`
-	Subtype       string   `json:"subtype"`
-	IsError       bool     `json:"is_error"`
+	// Model is the model the CLI uses, on the init message.
+	Model string `json:"model"`
+	// Status and CompactResult describe a compaction (system/status).
+	Status        string `json:"status"`
+	CompactResult string `json:"compact_result"`
+	CompactError  string `json:"compact_error"`
+	// LocalCommandRun and LocalCommandOutcome describe a slash command the CLI
+	// ran itself (such as /compact with nothing to compact).
+	LocalCommandRun struct {
+		Command string `json:"command"`
+	} `json:"local_command_run"`
+	LocalCommandOutcome struct {
+		Kind string `json:"kind"`
+	} `json:"local_command_outcome"`
+	Skills  []string `json:"skills"`
+	Type    string   `json:"type"`
+	Subtype string   `json:"subtype"`
+	IsError bool     `json:"is_error"`
+	// The result of a turn that failed, and the synthetic assistant message that
+	// precedes it, say why: an API status, an error code and the CLI's own text.
+	Result         string `json:"result"`
+	APIErrorStatus int    `json:"api_error_status"`
+	APIError       string `json:"api_error"`
+	TerminalReason string `json:"terminal_reason"`
+	// IsAPIErrorMessage marks the assistant message the CLI writes itself to
+	// report an API failure; it repeats the text of the result.
+	IsAPIErrorMessage bool `json:"is_api_error_message"`
+	APIErrorParams    struct {
+		RateLimitInfo wireRateLimit `json:"rate_limit_info"`
+	} `json:"api_error_params"`
+	// RateLimitInfo comes with rate_limit_event, before the failure it explains.
+	RateLimitInfo wireRateLimit `json:"rate_limit_info"`
+	// api_retry: the CLI retries a failed request by itself.
+	Attempt     int `json:"attempt"`
+	MaxRetries  int `json:"max_retries"`
+	RetryDelay  int `json:"retry_delay_ms"`
+	ErrorStatus int `json:"error_status"`
 	// ToolUseResult carries the outcome of a tool call on "user" messages; its shape depends on the tool.
 	ToolUseResult json.RawMessage `json:"tool_use_result"`
 	// Tasks comes with background_tasks_changed: what runs in the background now.
@@ -49,6 +82,8 @@ type wireEvent struct {
 				ArgumentHint string `json:"argumentHint"`
 			} `json:"commands"`
 			Models []wireModel `json:"models"`
+			// Model answers set_model with the model now in use.
+			Model string `json:"model"`
 		} `json:"response"`
 	} `json:"response"`
 	Message struct {
@@ -77,6 +112,11 @@ type wireEvent struct {
 		CacheRead  *int64 `json:"cache_read_input_tokens"`
 		CacheWrite *int64 `json:"cache_creation_input_tokens"`
 	} `json:"usage"`
+}
+
+type wireRateLimit struct {
+	Status   string `json:"status"`
+	ResetsAt int64  `json:"resetsAt"`
 }
 
 type contentPart struct {
@@ -196,6 +236,8 @@ func (c *contentParts) UnmarshalJSON(data []byte) error {
 type protocolState struct {
 	// lastContext is the size of the latest request of the main agent, in tokens.
 	lastContext int64
+	// resetsAt is when the plan limit ends, as the CLI said just before failing.
+	resetsAt int64
 	// pending is the request the person sees now; waiting holds the ones that
 	// arrived meanwhile, in order. Each one is answered by its own id.
 	pending *approval
@@ -205,6 +247,12 @@ type protocolState struct {
 	// interruptAt is set while an interruption waits for the CLI to end the turn.
 	interruptAt time.Time
 	interrupts  int
+	// compactDoneAt is when a compaction finished inside an open turn. Claude
+	// Code 2.1.319 closes that turn with a result a few milliseconds later; if
+	// it never comes, the turn is closed here so the chat is not left busy.
+	compactDoneAt time.Time
+	// compactAsked: the open turn was started by a /compact message.
+	compactAsked bool
 	// tasks is the agent's task list, built from TaskCreate and TaskUpdate results.
 	tasks []drivers.Todo
 	// Streaming: the message being streamed, the text of each text block so far
@@ -308,6 +356,10 @@ type approval struct {
 // interruptGrace is how long the CLI has to end an interrupted turn before the
 // process is stopped instead.
 const interruptGrace = 10 * time.Second
+
+// compactGrace is how long the CLI has, after a compaction finished, to send
+// the result that ends the turn.
+const compactGrace = 5 * time.Second
 
 func controlResponse(id string, decision drivers.Decision, input json.RawMessage, rules []any) any {
 	response := map[string]any{"behavior": "deny"}
@@ -450,6 +502,12 @@ func (p *protocolState) expire(s *conversation) {
 		// The CLI did not end the interrupted turn: stop the process.
 		s.cancel()
 	}
+	if p.turn && !p.compactDoneAt.IsZero() && now.After(p.compactDoneAt.Add(compactGrace)) {
+		// Compaction finished and no result followed: close the turn.
+		p.compactDoneAt, p.interruptAt, p.compactAsked = time.Time{}, time.Time{}, false
+		p.turn = false
+		s.emit(drivers.Event{Type: "turn.completed"})
+	}
 }
 
 // openTurn starts a turn the agent began by itself, if none is open.
@@ -522,6 +580,10 @@ func (p *protocolState) handle(s *conversation, a action) error {
 		return err
 	}
 	p.turn = true
+	// Only a compaction the person asked for ends its turn early: the CLI also
+	// compacts by itself in the middle of a long turn that goes on afterwards.
+	fields := strings.Fields(a.text)
+	p.compactAsked = len(fields) > 0 && fields[0] == "/compact"
 	s.emit(drivers.Event{Type: "user.message", Text: shownText(a.text, a.files)})
 	s.emit(drivers.Event{Type: "turn.started"})
 	return nil
@@ -536,11 +598,31 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 		return p.stream(s, e)
 	case "system":
 		if e.Subtype == "init" {
+			s.learnModel(e.Model)
 			return s.emit(drivers.Event{Type: "session.commands", Catalog: s.learnCatalog(e), AgentSessionID: validSessionID(e.SessionID)})
+		}
+		if e.Subtype == "status" {
+			if e.Status == "compacting" {
+				return s.emit(drivers.Event{Type: "compact.started"})
+			}
+			if e.CompactResult != "" {
+				if p.turn && p.compactAsked {
+					p.compactDoneAt = time.Now()
+				}
+				text, _ := cut(strings.Join(strings.Fields(e.CompactError), " "), maxFailureText)
+				return s.emit(drivers.Event{Type: "compact.finished", Reason: e.CompactResult, Text: text})
+			}
+			return true
 		}
 		if e.Subtype == "background_tasks_changed" {
 			return s.emit(drivers.Event{Type: "background.updated", Jobs: parseJobs(e)})
 		}
+		if e.Subtype == "api_retry" && p.turn && e.Attempt > 0 && e.MaxRetries > 0 {
+			return s.emit(drivers.Event{Type: "turn.retrying", Retry: &drivers.Retry{
+				Attempt: e.Attempt, Max: e.MaxRetries, DelayMs: max(e.RetryDelay, 0), Status: e.ErrorStatus}})
+		}
+	case "rate_limit_event":
+		p.learnReset(e.RateLimitInfo)
 	case "user":
 		for _, part := range e.Message.Content {
 			if part.Type != "tool_result" || part.ToolUseID == "" || len(part.ToolUseID) > 128 {
@@ -559,6 +641,37 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 		// A line the reader could not use. The session keeps running.
 		return s.emit(drivers.Event{Type: "protocol.warning", Text: e.Subtype})
 	case "assistant":
+		if e.LocalCommandRun.Command == "compact" && e.LocalCommandOutcome.Kind == "failed" {
+			// Nothing to compact: the CLI answers with an error message of its own and
+			// no status. It is reported as a failed compaction, not as something the
+			// agent said; the result that follows ends the turn.
+			var text string
+			for _, part := range e.Message.Content {
+				if part.Type == "text" {
+					text, _ = cut(strings.Join(strings.Fields(part.Text), " "), maxFailureText)
+					break
+				}
+			}
+			return s.emit(drivers.Event{Type: "compact.finished", Reason: "failed", Text: text})
+		}
+		if e.IsAPIErrorMessage {
+			// The CLI's own report of an API failure. The result that follows says it
+			// again with its reason, so it is not shown as something the agent said.
+			p.learnReset(e.APIErrorParams.RateLimitInfo)
+			if e.APIError == "media_removed" {
+				// Not a failure: the CLI retried without the document the API could not
+				// process, and the turn goes on. The person has to know it was not read.
+				var text string
+				for _, part := range e.Message.Content {
+					if part.Type == "text" {
+						text, _ = cut(strings.Join(strings.Fields(part.Text), " "), maxFailureText)
+						break
+					}
+				}
+				return s.emit(drivers.Event{Type: "turn.notice", Reason: drivers.NoticeMediaRemoved, Text: text})
+			}
+			return true
+		}
 		// The agent can speak after the result, when a background task finishes:
 		// that is a turn of its own and ends with its own result.
 		if e.ParentToolUseID == "" && !p.openTurn(s) {
@@ -633,6 +746,7 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 				}
 			}
 			catalog.Models = modelOptions(e.Response.Body.Models)
+			s.learnDefaultModel(e.Response.Body.Models)
 			return s.emit(drivers.Event{Type: "session.commands", Catalog: catalog})
 		}
 		s.answered(e)
@@ -642,7 +756,7 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 		p.denyAll(s)
 		inTurn := p.turn
 		interrupted := !p.interruptAt.IsZero()
-		p.turn, p.interruptAt = false, time.Time{}
+		p.turn, p.interruptAt, p.compactDoneAt, p.compactAsked = false, time.Time{}, time.Time{}, false
 		if e.Usage != nil {
 			s.emit(drivers.Event{Type: "usage.reported", Usage: &drivers.Usage{
 				InputTokens: e.Usage.Input, OutputTokens: e.Usage.Output,
@@ -660,11 +774,49 @@ func (p *protocolState) decode(s *conversation, e wireEvent) bool {
 			return s.emit(drivers.Event{Type: "turn.cancelled"})
 		}
 		if e.IsError || e.Subtype != "success" {
-			return s.emit(drivers.Event{Type: "turn.failed"})
+			failure := failureOf(e, p.resetsAt)
+			p.resetsAt = 0
+			return s.emit(failure)
 		}
+		p.resetsAt = 0
 		return s.emit(drivers.Event{Type: "turn.completed"})
 	}
 	return true
+}
+
+// learnReset keeps the time a rejected request says the plan limit ends.
+func (p *protocolState) learnReset(info wireRateLimit) {
+	if info.Status == "rejected" && info.ResetsAt > 0 {
+		p.resetsAt = info.ResetsAt
+	}
+}
+
+const maxFailureText = 1 << 10
+
+// failureOf turns a failed result into a turn.failed event with a reason code
+// and the CLI's readable text. The codes come from what Claude Code 2.1.319
+// reports: terminal_reason prompt_too_long, api_error pdf_too_large and
+// usage_limit_reached, and the HTTP status for throttling (429) and overload (529).
+func failureOf(e wireEvent, resetsAt int64) drivers.Event {
+	reason := drivers.FailOther
+	switch {
+	case e.TerminalReason == "prompt_too_long":
+		reason = drivers.FailContextExceeded
+	case e.APIError == "pdf_too_large":
+		reason = drivers.FailPDFRejected
+	case e.APIErrorStatus == 429 && e.APIError == "usage_limit_reached":
+		reason = drivers.FailUsageLimit
+	case e.APIErrorStatus == 429:
+		reason = drivers.FailRateLimited
+	case e.APIErrorStatus == 529:
+		reason = drivers.FailOverloaded
+	}
+	text, _ := cut(strings.Join(strings.Fields(e.Result), " "), maxFailureText)
+	event := drivers.Event{Type: "turn.failed", Reason: reason, Text: text}
+	if reason == drivers.FailUsageLimit {
+		event.ResetsAt = resetsAt
+	}
+	return event
 }
 
 func (p *protocolState) permission(s *conversation, e wireEvent) bool {
