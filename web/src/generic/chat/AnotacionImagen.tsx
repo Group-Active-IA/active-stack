@@ -62,9 +62,10 @@ async function rasterizar(origen: HTMLImageElement, region: Region, nota: string
   });
 }
 
-export function AnotacionImagen({url, alt, comprobar, adjuntar, cerrar}: {
+export function AnotacionImagen({url, alt, comprobar, adjuntar, cerrar, maxBytes}: {
   url: string;
   alt: string;
+  maxBytes: number;
   comprobar: (signal: AbortSignal) => Promise<boolean>;
   adjuntar: (file: File, signal: AbortSignal) => Promise<boolean>;
   cerrar: () => void;
@@ -74,7 +75,7 @@ export function AnotacionImagen({url, alt, comprobar, adjuntar, cerrar}: {
   const [region, setRegion] = useState(REGION_INICIAL);
   const [nota, setNota] = useState("");
   const [procesando, setProcesando] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<"grande" | "noDisponible">();
   const lienzo = useRef<HTMLDivElement>(null);
   const imagen = useRef<HTMLImageElement>(null);
   const inicio = useRef<{punto: Punto; id: number} | null>(null);
@@ -90,24 +91,38 @@ export function AnotacionImagen({url, alt, comprobar, adjuntar, cerrar}: {
     const abortar = new AbortController();
     solicitud.current = abortar;
     setProcesando(true);
-    setError(false);
+    setError(undefined);
     try {
       const origen = imagen.current;
       if (!await comprobar(abortar.signal)) throw new Error("capture unavailable");
       if (abortar.signal.aborted) return;
       const png = await rasterizar(origen, region, nota.trim());
       if (abortar.signal.aborted) return;
+      if (png.size > maxBytes) {
+        setError("grande");
+        return;
+      }
       const archivo = new File([png], t("chat.anotacionArchivo"), {type: "image/png"});
       if (await adjuntar(archivo, abortar.signal)) cerrar();
     } catch {
-      if (!abortar.signal.aborted) setError(true);
+      if (!abortar.signal.aborted) setError("noDisponible");
     } finally {
       solicitud.current = null;
       if (!abortar.signal.aborted) setProcesando(false);
     }
   }
 
-  return <div className={styles.anotacion}>
+  function cancelar() {
+    solicitud.current?.abort();
+    cerrar();
+  }
+
+  return <div className={styles.anotacion} onKeyDown={event => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.repeat) cancelar();
+  }}>
     <p id={instruccionesId}>{t("chat.anotacionTeclado")}</p>
     <div ref={lienzo} className={styles.lienzo} tabIndex={0} role="group" aria-label={t("chat.anotacionRegion")}
       aria-describedby={instruccionesId} onKeyDown={event => {
@@ -136,10 +151,12 @@ export function AnotacionImagen({url, alt, comprobar, adjuntar, cerrar}: {
     <Campo etiqueta={t("chat.anotacionNota")} maxLength={100} value={nota} disabled={procesando}
       onChange={event => setNota(event.target.value)} />
     <p>{t("chat.anotacionEnvio")}</p>
-    {error && <p role="alert">{t("chat.anotacionNoDisponible")}</p>}
+    {error && <p role="alert">{error === "grande"
+      ? t("adjuntos.rechazo.imagenGrande", t("chat.anotacionArchivo"))
+      : t("chat.anotacionNoDisponible")}</p>}
     <div className={styles.anotacionAcciones}>
       <Boton tamano="sm" enCurso={procesando} onClick={() => void irAlBorrador()}>{t("chat.anotacionAdjuntar")}</Boton>
-      <Boton tamano="sm" variante="fantasma" disabled={procesando} onClick={cerrar}>{t("chat.anotacionCancelar")}</Boton>
+      <Boton tamano="sm" variante="fantasma" onClick={cancelar}>{t("chat.anotacionCancelar")}</Boton>
     </div>
   </div>;
 }

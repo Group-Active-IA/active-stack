@@ -30,8 +30,9 @@ export function imagenPermitida(src: string): boolean {
 export const transformarUrl = (url: string) => imagenPermitida(url) ? url : defaultUrlTransform(url);
 
 /** Imagen de un resultado de herramienta: se baja con la sesión (no hay cabecera en un <img>) y se muestra desde un blob local. */
-export function ImagenMedia({id, alt, projectId, chatId, adjuntar}: {
-  id: string; alt: string; projectId: string; chatId: string; adjuntar?: (file: File, signal: AbortSignal) => Promise<boolean>;
+export function ImagenMedia({id, alt, projectId, chatId, anotacion}: {
+  id: string; alt: string; projectId: string; chatId: string;
+  anotacion?: {maxBytes: number; adjuntar: (file: File, signal: AbortSignal) => Promise<boolean>};
 }) {
   const {t} = useIdioma();
   const [url, setUrl] = useState<string>();
@@ -56,8 +57,8 @@ export function ImagenMedia({id, alt, projectId, chatId, adjuntar}: {
   }, [ruta]);
   if (fallo) return <span role="status">{t("chat.imagenNoDisponible", alt)}</span>;
   if (!url) return <span className={styles.cargando} role="status">{t("chat.imagenCargando")}</span>;
-  if (anotando && adjuntar && esPng) return <AnotacionImagen url={url} alt={alt} cerrar={() => setAnotando(false)}
-    adjuntar={adjuntar} comprobar={async signal => {
+  if (anotando && anotacion && esPng) return <AnotacionImagen url={url} alt={alt} cerrar={() => setAnotando(false)}
+    {...anotacion} comprobar={async signal => {
       const respuesta = await fetchAPI(ruta, {signal});
       await respuesta.body?.cancel();
       return respuesta.ok && respuesta.headers.get("Content-Type") === "image/png";
@@ -67,7 +68,7 @@ export function ImagenMedia({id, alt, projectId, chatId, adjuntar}: {
       onClick={() => setGrande(g => !g)}>
       <img src={url} alt={alt} onError={() => setFallo(true)} className={grande ? styles.grande : styles.chica} />
     </Boton>
-    {adjuntar && esPng && <Boton variante="fantasma" tamano="sm" onClick={() => setAnotando(true)}>{t("chat.anotacionAbrir")}</Boton>}
+    {anotacion && esPng && <Boton variante="fantasma" tamano="sm" onClick={() => setAnotando(true)}>{t("chat.anotacionAbrir")}</Boton>}
   </>;
 }
 

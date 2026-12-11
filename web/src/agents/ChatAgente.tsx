@@ -11,7 +11,7 @@ import { modeloEnUso, nombreModeloEnUso } from "./modeloChat";
 import { SelectorModeloChat, type OpcionesModeloChat } from "./SelectorModeloChat";
 import { comandosFiltrados, insertarComando, MenuComandos } from "./MenuComandos";
 import { insertarArchivo, MenuArchivos, useArchivos } from "./MenuArchivos";
-import { bytesUtf8, conAdjuntos, esPdfEntero, leerAdjunto, limitePdf, limitesTexto, paraEnviar, soloTextoDe, tokensAdjuntoPdf, type Adjunto, type MotivoRechazo } from "./adjuntos";
+import { MAX_IMAGEN, bytesUtf8, conAdjuntos, esPdfEntero, leerAdjunto, limitePdf, limitesTexto, paraEnviar, soloTextoDe, tokensAdjuntoPdf, type Adjunto, type MotivoRechazo } from "./adjuntos";
 import { Miniatura } from "./Miniatura";
 import { SelectorPermisos } from "./SelectorPermisos";
 import { ProgresoPlanCodex, SelectorPlanCodex } from "./PlanCodex";
@@ -115,6 +115,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const [archivosCerrado, setArchivosCerrado] = useState(false);
   const [menuCerrado, setMenuCerrado] = useState(false);
   const [adjuntos, setAdjuntos] = useState<Adjunto[]>([]);
+  const adjuntosBorrador = useRef(adjuntos);
   const [leyendoArchivos, setLeyendoArchivos] = useState(false);
   const leyendoArchivosRef = useRef(false);
   const [rechazo, setRechazo] = useState<{nombre: string; motivo: MotivoRechazo}>();
@@ -323,7 +324,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
       else if (escrito === undefined) setFalloCola(true);
       else {
         setMessage(current => current || escrito);
-        if (archivos.length) setAdjuntos(actual => actual.length ? actual : archivos);
+        if (archivos.length) cambiarAdjuntos(actual => actual.length ? actual : archivos);
       }
     } finally { setSending(false); }
   }
@@ -355,26 +356,39 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
     } finally { setReenviando(false); }
   }
 
+  function cambiarAdjuntos(actualizar: (actuales: Adjunto[]) => Adjunto[]) {
+    const siguientes = actualizar(adjuntosBorrador.current);
+    adjuntosBorrador.current = siguientes;
+    setAdjuntos(siguientes);
+  }
+
   async function agregarArchivos(lista: FileList | File[], signal?: AbortSignal) {
     if (leyendoArchivosRef.current || signal?.aborted) return false;
     leyendoArchivosRef.current = true;
     setLeyendoArchivos(true);
     setRechazo(undefined);
-    let actuales = adjuntos;
+    let agregado = false;
     try {
       for (const archivo of Array.from(lista)) {
-        const resultado = await leerAdjunto(archivo, actuales, perfil?.attachments, sesion.agent, perfil?.pdfText);
-        if (signal?.aborted) return false;
+        let base: Adjunto[];
+        let resultado: Adjunto | MotivoRechazo;
+        // Un envío o una redirección puede confirmar sus adjuntos mientras se lee el archivo.
+        do {
+          base = adjuntosBorrador.current;
+          resultado = await leerAdjunto(archivo, base, perfil?.attachments, sesion.agent, perfil?.pdfText);
+          if (signal?.aborted) return false;
+        } while (base !== adjuntosBorrador.current);
         if (typeof resultado === "string") { setRechazo({nombre: archivo.name, motivo: resultado}); continue; }
-        const combinados = [...actuales, resultado];
-        if (bytesUtf8(conAdjuntos(message, combinados)) > limitesTexto(sesion.agent).mensaje) {
+        const combinados = [...base, resultado];
+        const textoActual = editorMensaje.current?.value ?? message;
+        if (bytesUtf8(conAdjuntos(textoActual, combinados)) > limitesTexto(sesion.agent).mensaje) {
           setRechazo({nombre: archivo.name, motivo: "mensaje"});
           continue;
         }
-        actuales = combinados;
-        setAdjuntos(actuales);
+        cambiarAdjuntos(() => combinados);
+        agregado = true;
       }
-      return actuales.length > adjuntos.length;
+      return agregado;
     } finally {
       leyendoArchivosRef.current = false;
       setLeyendoArchivos(false);
@@ -408,7 +422,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
       await chatAPI.redirigir(projectId, id, turnoActivo, texto, archivos.length ? archivos : undefined);
       seguir.current = true;
       setMessage(actual => actual === escrito ? "" : actual);
-      setAdjuntos(actual => actual.filter(archivo => !adjuntosEnviados.includes(archivo)));
+      cambiarAdjuntos(actual => actual.filter(archivo => !adjuntosEnviados.includes(archivo)));
     } catch (err) {
       setError(err instanceof TurnoCambio ? "turnoCambio" : "errorRedireccion");
     } finally {
@@ -517,10 +531,10 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
     // Con el agente trabajando, el mensaje espera su turno en vez de perderse.
     const texto = conAdjuntos(message, adjuntos);
     const archivos = adjuntos;
-    setAdjuntos([]);
+    cambiarAdjuntos(() => []);
     if (busy || esperandoInicio || eventosPendientes || cambiandoObjetivo || cola.length > 0) {
       if (cola.length < MAX_COLA) setCola(actual => [...actual, {texto, archivos}]);
-      else setAdjuntos(archivos);
+      else cambiarAdjuntos(() => archivos);
       if (cola.length < MAX_COLA) setMessage("");
       return;
     }
@@ -669,12 +683,12 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
                   : <p className={styles.fuentesWeb}>{t("chat.sinFuentesWeb")}</p>)}
                 {salida?.images?.map((imagen, n) => <ImagenMedia key={imagen.id} id={imagen.id} projectId={projectId} chatId={id}
                   alt={t("chat.herramientaImagen", String(n + 1))}
-                  adjuntar={sesion.agent === "codex" && sesion.running && imagen.mime === "image/png" && perfil?.attachments?.includes("image/png")
-                    ? async (file, signal) => {
+                  anotacion={sesion.agent === "codex" && sesion.running && imagen.mime === "image/png" && perfil?.attachments?.includes("image/png")
+                    ? {maxBytes: MAX_IMAGEN, adjuntar: async (file, signal) => {
                       const ok = await agregarArchivos([file], signal);
                       if (ok) editorMensaje.current?.focus();
                       return ok;
-                    }
+                    }}
                     : undefined} />)}
                 {salida?.textArtifacts?.map(({name, text}, n) => <ArtefactoTexto key={`${name}-${n}`} nombre={name} texto={text}
                   claseVista={styles.salida} />)}
@@ -791,7 +805,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
               <Boton variante="fantasma" tamano="sm" icono={<Icono nombre="cerrar" />}
                 aria-label={t("adjuntos.quitar", a.nombre)} title={t("adjuntos.quitar", a.nombre)}
                 disabled={leyendoArchivos}
-                onClick={() => setAdjuntos(actual => actual.filter(x => x !== a))} />
+                onClick={() => cambiarAdjuntos(actual => actual.filter(x => x !== a))} />
             </li>)}
           </ul>
           <p role="note">{t("adjuntos.aviso", details?.provider ?? t("chat.proveedorSinInformar"))}</p>
