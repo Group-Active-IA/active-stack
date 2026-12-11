@@ -1,6 +1,10 @@
 package session
 
 import (
+	"bufio"
+	"encoding/json"
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -61,5 +65,67 @@ func TestReadTranscriptRejectsOtherNamesAndCapsRows(t *testing.T) {
 func TestClaudeProjectSlug(t *testing.T) {
 	if got := claudeProjectSlug(`C:\Users\Ana\mi app`); got != "C--Users-Ana-mi-app" {
 		t.Fatalf("slug = %q", got)
+	}
+}
+
+func bigAttachmentLine(megabytes int) string {
+	return `{"type":"user","message":{"content":[{"type":"text","text":"mirá este PDF"},{"type":"document","source":{"type":"base64","media_type":"application/pdf","data":"` +
+		strings.Repeat("QUJD", megabytes<<18) + `"}}]}}`
+}
+
+func TestReadTranscriptKeepsTextOfMessagesWithHugeAttachments(t *testing.T) {
+	for _, mb := range []int{10, 40} {
+		line := bigAttachmentLine(mb)
+		if len(line) < mb<<20 {
+			t.Fatalf("fixture too small: %d", len(line))
+		}
+		root := writeTranscript(t, `{"type":"user","message":{"content":"antes"}}`, line,
+			`{"type":"assistant","message":{"content":[{"type":"text","text":"leí el PDF"}]}}`)
+		view, err := readTranscript(root, transcriptID, 100)
+		if err != nil || len(view.Messages) != 3 {
+			t.Fatalf("%d MB: view = %+v err=%v", mb, view, err)
+		}
+		if got := view.Messages[1]; got.Text != "mirá este PDF" || !got.HistoryImage {
+			t.Fatalf("%d MB: message = %+v", mb, got)
+		}
+		if view.Messages[2].Text != "leí el PDF" {
+			t.Fatalf("line after the attachment lost: %+v", view.Messages[2])
+		}
+	}
+}
+
+func TestReadBoundedLineNeverBuffersTheWholeLine(t *testing.T) {
+	line := bigAttachmentLine(40)
+	got, err := readBoundedLine(bufio.NewReaderSize(strings.NewReader(line+"\n"), 64<<10), maxTranscriptLine)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) > 2*maxTranscriptString || cap(got) > 4*maxTranscriptString {
+		t.Fatalf("kept %d bytes (cap %d) of a %d byte line", len(got), cap(got), len(line))
+	}
+	var parsed map[string]any
+	if json.Unmarshal(got, &parsed) != nil {
+		t.Fatal("the shortened line is not valid JSON")
+	}
+}
+
+func TestReadBoundedLineCutsStringsOnEscapeBoundaries(t *testing.T) {
+	text := strings.Repeat("a", maxTranscriptString-1) + `\u00e9\n` + strings.Repeat(`\"x`, 100)
+	line := `{"type":"user","message":{"content":"` + text + `"}}`
+	got, err := readBoundedLine(bufio.NewReader(strings.NewReader(line)), maxTranscriptLine)
+	if !errors.Is(err, io.EOF) {
+		t.Fatalf("err = %v", err)
+	}
+	if message, ok := transcriptMessage(got); !ok || !strings.HasPrefix(message.Text, "aaaa") {
+		t.Fatalf("message = %+v ok=%v (line %d bytes)", message, ok, len(got))
+	}
+}
+
+func TestReadBoundedLineSkipsLinesWhoseStructureIsTooBig(t *testing.T) {
+	huge := strings.Repeat("1,", maxTranscriptLine)
+	root := writeTranscript(t, `[`+huge+`1]`, `{"type":"user","message":{"content":"sigue"}}`)
+	view, err := readTranscript(root, transcriptID, 10)
+	if err != nil || len(view.Messages) != 1 || view.Messages[0].Text != "sigue" {
+		t.Fatalf("view = %+v err=%v", view, err)
 	}
 }

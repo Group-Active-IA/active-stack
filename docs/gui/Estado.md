@@ -2,6 +2,20 @@
 
 Rama de trabajo de G14: `ui33-chat-layout-y-cierre-datos-UI` (y `ui32-ocultar-consola-claude-codex-UI`, `ui31-propuesta-chat-consola-UI`), derivadas de `main-UI` con G13 integrado. La fase 1 se trabajó en `ui-mejoras-UI`. Este archivo es la fuente de verdad para retomar las fases.
 
+## Pendientes del chat: V31 e informe del 09/12 (2026-12-11)
+
+Rama `ui48-pendientes-chat-UI`, desde `main-UI` (`8904bc2`). Change OpenSpec `gui-pendientes-chat` (propuesta, diseño, specs, tareas y verificación con las pruebas en vivo). Probado con Claude de verdad (Claude Code 2.1.319, Haiku 5.5 y Haiku 4.5) además de las pruebas automáticas.
+
+- G1 PDF grandes en Claude: hasta 30 MB (32 MB por mensaje), páginas y tokens aproximados según el modelo, más de 600 páginas como texto, aviso cuando Claude no puede leer el PDF y «Enviar solo el texto», destino «Anthropic» en el aviso de adjuntos.
+- G2 Motivo de un turno fallido (contexto excedido, PDF rechazado, tope del plan con hora, saturación) y reintentos visibles.
+- G3 Retomar sin perder mensajes: historial leído sin cargar adjuntos, marca de adjunto, modelo de la conversación antes del primer mensaje, compactación como separador; lista para retomar sin «Guardar».
+- G4 Modelo y esfuerzo: «Predeterminado» con el modelo real y el esfuerzo de la configuración (usuario, proyecto y local; `medium` medido para 5.x), niveles por modelo, volver a «Predeterminado», contador con caché, «Compactar» y aviso de contexto al 80 %.
+- G5 Codex del lado del navegador: menú `$` en cualquier posición, tope de texto de 64 KiB, PDF que supera el tope, selector de esfuerzo al abrir. Sin tocar el driver de Codex.
+- G6 Menú `@` de archivos, solo hacia adentro de la carpeta, carpeta por carpeta, sin archivos sensibles `[revisar]`.
+- G7 Recorrido del proyecto: botón «Mostrar recorrido · N de M» y preferencia por proyecto; costo de Codex por modelo con precios oficiales (H8); nota de alias en `model_assignments.go` (H12).
+
+**Falta o queda a decidir:** reabrir pestañas solas al reiniciar el panel y «Guardar» activado por defecto (fuera de alcance, decisión del equipo); el menú `@` no ejecuta los hooks `PreToolUse` de Claude (documentado por Anthropic) y queda a revisión; el `medium` por defecto de 5.x hay que volver a medirlo cuando cambie Claude Code; aprobación del PR por otra persona.
+
 ## Paridad del chat de Claude con Claude desktop (2026-12-09)
 
 Rama `ui47-paridad-claude-UI`, desde `main-UI` (`c43fecc`), en revisión en el PR #174. Siete goals, un commit por goal, más los arreglos de la revisión.

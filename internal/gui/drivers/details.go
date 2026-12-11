@@ -9,6 +9,22 @@ type SessionDetails struct {
 	Model    string `json:"model,omitempty"`
 	Effort   string `json:"effort,omitempty"`
 	Protocol string `json:"protocol,omitempty"`
+	// ResolvedModel is the model the agent really uses, as it reports it, also
+	// when the person chose none (Model empty).
+	ResolvedModel string `json:"resolvedModel,omitempty"`
+	// DefaultEffort is the effort the agent applies when none was chosen, only when
+	// the person's own configuration says it (never invented).
+	DefaultEffort string `json:"defaultEffort,omitempty"`
+	// SupportsEffort and Efforts say whether the model in use takes an effort level
+	// and which ones, only for a model the agent's catalog did not report.
+	SupportsEffort *bool          `json:"supportsEffort,omitempty"`
+	Efforts        []EffortOption `json:"efforts,omitempty"`
+}
+
+// Empty reports whether the agent said nothing about the session yet.
+func (d SessionDetails) Empty() bool {
+	return d.Provider == "" && d.Model == "" && d.Effort == "" && d.Protocol == "" && d.ResolvedModel == "" &&
+		d.DefaultEffort == "" && d.SupportsEffort == nil && len(d.Efforts) == 0
 }
 
 // DescribedSession is an optional capability separate from Session.
