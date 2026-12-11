@@ -107,7 +107,7 @@ jobs:
               def command(argv):
                   return request("command/exec", {
                       "command": list(map(str, argv)), "cwd": str(project), "permissionProfile": profile,
-                      "timeoutMs": 3000, "outputBytesCap": 4096,
+                      "timeoutMs": 3000,
                   })
               try:
                   initialized = request("initialize", {
