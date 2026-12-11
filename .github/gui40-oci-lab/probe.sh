@@ -44,7 +44,7 @@ json.dump({
 }, sys.stdout)
 PY
 test -f /usr/share/containers/seccomp.json
-jq '.syscalls += [{"names":["clone","setns","unshare"],"action":"SCMP_ACT_ALLOW"}]' /usr/share/containers/seccomp.json > "$temp/seccomp.json"
+jq '.syscalls += [{"names":["clone","setns","unshare","chroot"],"action":"SCMP_ACT_ALLOW"}]' /usr/share/containers/seccomp.json > "$temp/seccomp.json"
 export GUI40_PROBE_CREDENTIAL="synthetic-only"
 timeout 45s podman run --rm -i --name gui40-isolated-probe \
   --network none --http-proxy=false --read-only --cap-drop ALL --security-opt no-new-privileges \
