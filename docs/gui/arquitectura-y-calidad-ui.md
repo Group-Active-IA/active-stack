@@ -208,3 +208,9 @@ La vista usa el identificador de tarea que Codex informa y distingue cada intent
 ## Dictado editable en el chat de Codex
 
 El compositor sigue la secuencia observada en Codex Desktop de dictar, revisar el texto y enviar. En Active Stack la voz se habilita cuando el navegador confirma el motor y el paquete de idioma locales. Se comprobó en Chrome 159 con el compositor real y voz sintética. El navegador de prueba tenía los dos paquetes disponibles para descargar. Con esa disponibilidad, el compositor ofrece el dictado del teclado y devuelve el foco al borrador. [Verificación de GUI-43](../../openspec/changes/gui-codex-dictado/verification.md) · [Web Speech API local](https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API/Using_the_Web_Speech_API)
+
+## 17. Plan de Codex
+
+El compositor ofrece el modo Plan cuando el App Server anuncia los modos de colaboración necesarios. La referencia funcional es el flujo de Codex con lista de pasos, preguntas estructuradas y propuesta explícita. Se probó con Codex App Server 0.176.0-alpha.10 en un directorio temporal. El agente pidió elegir un lenguaje mediante una pregunta estructurada y devolvió la propuesta tras recibir la respuesta. [Documentación del App Server](https://learn.chatgpt.com/docs/app-server)
+
+La interfaz muestra los pasos y la propuesta del turno en la conversación junto a la tarjeta de preguntas compartida. Los pasos tienen estados en texto. Durante Plan, el driver aplica solo lectura y deniega solicitudes de escritura. El botón «Pasar a implementación» recupera el perfil de permisos elegido para el próximo mensaje. [Diseño de GUI-33](../../openspec/changes/gui-codex-modo-plan/design.md)

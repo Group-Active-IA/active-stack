@@ -82,7 +82,9 @@ export interface VistaTraslado {
 export interface RevisionChatDatos { available: boolean; truncated?: boolean; diff: string }
 
 export interface TranscripcionResumen { id: string; modified: string; preview?: string; directory?: string; branch?: string }
-export interface TranscripcionVista { id: string; messages: {role: "user" | "assistant"; text: string; historyImage?: boolean}[]; truncated?: boolean }
+export interface TranscripcionVista { id: string; messages: {role: "user" | "assistant"; text: string; historyImage?: boolean}[]; truncated?: boolean; nextCursor?: string }
+export interface PaginaTranscripciones { transcripts: TranscripcionResumen[]; nextCursor?: string }
+interface ConsultaTranscripciones { agent?: "codex"; cursor?: string; signal?: AbortSignal }
 
 // "ask" y "read" son los niveles del servidor; el resto son los modos propios del agente (por ejemplo Claude).
 export interface ComandoChat { trigger?: string; name: string; kind: "skill" | "command"; stack: boolean; description?: string; hint?: string }
@@ -106,7 +108,20 @@ export interface TrabajoChat {
 
 export interface TareaChat { text: string; status: "pending" | "in_progress" | "completed"; }
 
+export type ModoColaboracionCodex = "plan" | "default" | "reject";
+export interface PlanCodexEstado {
+  available: boolean;
+  mode: Exclude<ModoColaboracionCodex, "reject">;
+  revision: number;
+  turnId?: string;
+  status?: "running" | "completed" | "cancelled" | "failed" | "rejected";
+  explanation?: string;
+  proposal?: string;
+  steps?: Array<{ text: string; status: "pending" | "inProgress" | "completed" }>;
+}
+
 interface Frame {
+  planning?: PlanCodexEstado;
   id: string;
   events: EventoChat[];
   pending?: SolicitudPendiente;
@@ -157,6 +172,7 @@ export class ErrorInicioChat extends Error {
 }
 
 export class TurnoCambio extends Error {}
+export class TranscripcionNoDisponible extends Error {}
 
 async function pedir<T>(route: string, init?: RequestInit): Promise<T> {
   const response = await fetchAPI("/api/v1/chat" + route, init);
@@ -179,6 +195,7 @@ async function pedir<T>(route: string, init?: RequestInit): Promise<T> {
       const result: {code?: unknown} | undefined = await response.json().catch(() => undefined);
       if (result?.code === "turn_changed") throw new TurnoCambio();
     }
+    if (route.startsWith("/transcripts?") && response.status === 404) throw new TranscripcionNoDisponible();
     if (route === "/config") throw new ErrorCambioChat(response.status === 409);
     throw new Error("Chat unavailable");
   }
@@ -212,6 +229,8 @@ export const chatAPI = {
   redirigir: (projectId: string, id: string, expectedTurnId: string, text: string, attachments?: {name: string; data: string}[]) =>
     enviar<void>("/send", {projectId, id, expectedTurnId, text, attachments}),
   interrumpir: (projectId: string, id: string) => enviar<void>("/interrupt", {projectId, id}),
+  planificar: (projectId: string, id: string, mode: ModoColaboracionCodex) =>
+    enviar<PlanCodexEstado>("/collaboration", {projectId, id, mode}),
   decidir: (projectId: string, id: string, requestId: string, decision: DecisionChat) =>
     enviar<void>("/decision", {projectId, id, requestId, decision}),
   responder: (projectId: string, id: string, requestId: string, answers: Record<string, string>) =>
@@ -230,13 +249,19 @@ export const chatAPI = {
     pedir<RevisionChatDatos>(`/review?${new URLSearchParams({projectId, id})}`, {signal}),
   instalacion: (projectId: string, id: string, signal: AbortSignal) =>
     pedir<{installed: boolean; tier?: string; pdfReader?: boolean}>(`/install?${new URLSearchParams({projectId, id})}`, {signal}),
-  transcripciones: async (projectId: string, signal: AbortSignal, agent?: "codex") => {
+  transcripciones: (projectId: string, {agent, cursor, query, signal}: ConsultaTranscripciones & {query?: string} = {}) => {
     const params = new URLSearchParams({projectId});
     if (agent) params.set("agent", agent);
-    return (await pedir<{transcripts: TranscripcionResumen[]}>(`/transcripts?${params}`, {signal})).transcripts;
+    if (query) params.set("query", query);
+    if (cursor) params.set("cursor", cursor);
+    return pedir<PaginaTranscripciones>(`/transcripts?${params}`, {signal});
   },
-  transcripcion: (projectId: string, id: string) =>
-    pedir<TranscripcionVista>(`/transcripts?${new URLSearchParams({projectId, id})}`),
+  transcripcion: (projectId: string, id: string, {agent, cursor, signal}: ConsultaTranscripciones = {}) => {
+    const params = new URLSearchParams({projectId, id});
+    if (agent) params.set("agent", agent);
+    if (cursor) params.set("cursor", cursor);
+    return pedir<TranscripcionVista>(`/transcripts?${params}`, {signal});
+  },
   detener: (projectId: string, id: string) => enviar<void>("/stop", {projectId, id}),
   cerrar: (projectId: string, id: string) => enviar<void>("/forget", {projectId, id}),
 };
