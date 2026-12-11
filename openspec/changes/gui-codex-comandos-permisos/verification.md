@@ -18,3 +18,18 @@ La PR cubre el perfil persistido, el ejecutor útil bajo sandbox, la escritura m
 - El App Server de esta instalación en macOS no anunció herramientas nativas de shell en este chat de solo lectura. El control con proveedor Responses local confirmó la ausencia en el manifiesto. El modelo autenticado respondió a la prueba sin generar eventos de ejecución. Queda pendiente comprobar ejecuciones y salidas reales con un ejecutor confinado aprobado en una revisión nueva.
 - Playwright sobre la GUI compilada y el App Server instalado con notificaciones de ejecución sintéticas verificó los códigos 0 y 1, el rechazo sin código y la ausencia de la credencial sintética. Se inspeccionaron las pantallas a 1440 × 900 y 390 × 844. El fixture no registró errores de página.
 - 374 pruebas web, comprobación de tipos, build web, Go con detector de carreras en driver, sesión y servidor, y validación estricta de OpenSpec pasaron.
+
+
+## Línea base del seguimiento tras #192
+
+Contra `main-UI` `932ff7a` se regeneraron los esquemas estable y experimental de Codex App Server 0.176.0-alpha.10. `command/exec` expone argv, timeout, límite de salida y política de sandbox. `thread/shellCommand` está descrito como shell sin sandbox. `permissionProfile/list` enumera ID y disponibilidad. El esquema experimental informa perfil y raíces del workspace en `thread/start`, sin demostrar por sí solo el alcance de políticas heredadas.
+
+Prueba local en macOS con `HOME`, `CODEX_HOME`, carpeta de trabajo y carpeta hermana descartables. `command/exec` usó `touch` para intentar crear marcas sintéticas:
+
+| Política | Destino | Código | Marca |
+|---|---|---|---|
+| Solo lectura | Dentro | 1 | Ausente |
+| Escritura de workspace, raíz explícita | Dentro | 0 | Presente |
+| Escritura de workspace, misma raíz | Carpeta hermana | 1 | Ausente |
+
+Estos resultados acreditan el control de escritura de la operación aislada. Quedan pendientes la matriz Windows, las restricciones de lectura y red, el worktree vinculado y el confinamiento de un turno completo. La prueba no precisó una cuenta autenticada.
