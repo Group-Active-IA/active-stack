@@ -346,9 +346,10 @@ func TestScheduledExecutorUnconfirmedOpenAndConfirmedRestartRecovery(t *testing.
 
 type revokingExecutorAuthority struct {
 	*executorAuthorityFixture
-	atCall int
-	calls  int
-	checks chan<- struct{}
+	atCall      int
+	calls       int
+	checks      chan<- struct{}
+	afterRevoke func()
 }
 
 func (a *revokingExecutorAuthority) attestReservation(projectID string, task scheduledTask, at time.Time) (scheduledAttestation, error) {
@@ -358,6 +359,9 @@ func (a *revokingExecutorAuthority) attestReservation(projectID string, task sch
 		// Revoke after obtaining the formerly positive result, but before
 		// returning from the authority. The executor must notice the signal.
 		a.allowed.Store(false)
+		if a.afterRevoke != nil {
+			a.afterRevoke()
+		}
 		a.checks <- struct{}{}
 	}
 	return attestation, err
@@ -386,6 +390,22 @@ func TestScheduledExecutorFailsClosedOnCheckpointDuringAttestation(t *testing.T)
 			}
 		})
 	}
+}
+
+func TestScheduledExecutorPreservesCancellationDuringAttestation(t *testing.T) {
+	f := newExecutorFixture(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	f.executor.store.authority = &revokingExecutorAuthority{
+		executorAuthorityFixture: f.authority,
+		atCall:                   5,
+		checks:                   f.checks,
+		afterRevoke:              cancel,
+	}
+	if err := f.run(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancellation was lost during attestation: %v", err)
+	}
+	f.expect(t, occurrenceReview, taskPaused)
 }
 
 func TestScheduledExecutorCanCloseAfterInterruptBudgetExhausted(t *testing.T) {

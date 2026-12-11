@@ -123,6 +123,9 @@ func (e scheduledExecutor) execute(ctx context.Context, projectID, taskID string
 				// that attestation. Stop without granting or reusing it.
 				select {
 				case <-checks:
+					if err := guardTime(); err != nil {
+						return scheduledTask{}, err
+					}
 					return scheduledTask{}, ErrUnavailable
 				default:
 					return task, guardTime()
