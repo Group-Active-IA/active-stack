@@ -33,7 +33,7 @@ La persona abre un PNG en línea que un turno ya entregó y que GUI-37 admite. E
 
 Para ofrecer el control se exige una captura en línea del turno, un ID recibido de la sesión actual y un tipo raster admitido. El nombre de una herramienta y `readOnlyHint` se consideran metadatos descriptivos. Si la captura se expulsó del almacén, proviene de otra sesión o depende de una referencia de archivo u origen que el visor no admite, el control informa la causa y conserva el borrador. La vista monta solo los píxeles y las anotaciones de la persona. Las dimensiones se comprueban antes de rasterizar. La capa de interacción usa los componentes y tokens de Active Stack.
 
-### Navegación embebida para decisión separada
+### Alcance aprobado para el piloto de navegación embebida
 
 La propuesta para un piloto de apertura y captura es un proceso de renderizado aislado por sesión y separado del servidor de la GUI. Presenta una captura estática del área visible. Cada navegación requiere que la persona confirme una dirección HTTPS de un origen público exacto previamente aprobado. Solo admite una página y solicitudes de lectura del origen. Usa un perfil sin credenciales y carece de acceso a descargas, archivos locales, ejecución arbitraria de código, páginas del usuario o navegación iniciada por el modelo. El servidor del panel conserva sus controles de Host, procedencia, autenticación y CSP.
 
@@ -49,4 +49,8 @@ flowchart LR
   G -->|PNG del área visible| C
 ```
 
-**Decisión pendiente.** Aprobar el alcance del piloto de apertura de sitios antes de implementar el proceso aislado y su control de red. La apertura manual de fuentes en pestaña externa está cubierta por la PR #182.
+**Alcance aprobado el 2026-12-11.** El piloto comienza deshabilitado. La persona confirma una única página de un origen HTTPS público exacto previamente aprobado. El renderizador se ejecuta en un proceso separado con perfil descartable. El límite que rechaza redes privadas y redirecciones fuera del origen debe aplicarse fuera del navegador. La apertura manual de fuentes en pestaña externa está cubierta por la PR #182.
+
+**Disponibilidad del piloto.** La GUI conserva el estado deshabilitado mientras no haya un renderizador compatible que pase las comprobaciones de aislamiento y captura. En el laboratorio se comprobó que el perfil del App Server bloquea un archivo sintético ajeno y la salida a loopback. Chrome no logró renderizar bajo ese perfil. Un perfil descartable por sí solo no acredita aislamiento de archivos ni de red. [Resultados de los ensayos](verification.md#aislamiento-del-piloto-aprobado)
+
+La primera implementación puede separar la descarga y la captura. Un componente limitado al origen aprobado obtiene el documento directamente con verificación TLS y valida la dirección de destino de cada conexión. El renderizador recibe contenido acotado y funciona sin salida de red. Esa opción puede presentar una captura estática si ambos componentes demuestran los límites por separado y en conjunto. Las pruebas deben cubrir destinos no públicos, redirecciones fuera del origen, aislamiento de credenciales y cierre del proceso. Se excluyen páginas que requieren sesión, red adicional o interacción dinámica.
