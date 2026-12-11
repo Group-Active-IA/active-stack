@@ -50,3 +50,7 @@ Las pruebas Go de sesión y servidor comprobaron la reserva única entre proceso
 Pasaron las 522 pruebas web, el chequeo de TypeScript, el build web, Go vet para GUI y CLI y OpenSpec estricto. La corrida completa de Go falló en `launchcontrol.TestAcquireSerializesProfile` al abrir `instance.lock`. El mismo fallo se reprodujo en `595bd11` y ese paquete está idéntico en esta rama. No se modificó el control de arranque del panel.
 
 La aplicación aún no instala un autorizador de reserva ni procesa ocurrencias en segundo plano. Quedan pendientes la autenticación oficial en un perfil aislado y la verificación del confinamiento de producto antes de habilitar corridas.
+
+### Evidencia de autenticación oficial
+
+Codex App Server 0.177.0-alpha.2.1 completó un turno con autenticación oficial de ChatGPT y aislamiento aplicado en macOS. Se probó desde un perfil descartable con los controles de lectura, escritura, enlaces, red de herramientas y configuración heredada descritos en [GUI-36](../gui-codex-comandos-permisos/verification.md#turno-con-autenticación-oficial-y-perfil-aislado). Esta verificación usó App Server directamente. Sigue pendiente verificar el mismo contrato con el ejecutor de GUI-42 y los escenarios de autorización, intervención humana y reinicio. Las corridas desatendidas siguen deshabilitadas.
