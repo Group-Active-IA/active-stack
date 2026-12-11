@@ -212,6 +212,11 @@ export class ErrorInicioChat extends Error {
 
 export class TurnoCambio extends Error {}
 export class TranscripcionNoDisponible extends Error {}
+export class ErrorCalendarioCodex extends Error {}
+
+type ReglaCalendario = {frequency: string; date: string; time: string; zone: string};
+export type VistaPreviaCalendario = {nextAt: null} | {nextAt: string; date: string; time: string; zone: string};
+
 export class ErrorObjetivoCodex extends Error {
   constructor(readonly code?: string) { super("Codex goal unavailable"); }
 }
@@ -238,6 +243,7 @@ async function pedir<T>(route: string, init?: RequestInit): Promise<T> {
       if (result?.code === "turn_changed") throw new TurnoCambio();
     }
     if (route.startsWith("/transcripts?") && response.status === 404) throw new TranscripcionNoDisponible();
+    if (route.startsWith("/calendar-preview?") && response.status === 400) throw new ErrorCalendarioCodex();
     if (route === "/config") throw new ErrorCambioChat(response.status === 409);
     if (route === "/goal") {
       const result: {code?: unknown} | undefined = await response.json().catch(() => undefined);
@@ -257,6 +263,10 @@ function enviar<T>(route: string, body: object) {
 export type DecisionChat = "allow" | "deny" | "allow_session" | "allow_always";
 
 export const chatAPI = {
+  calendario(projectId: string, regla: ReglaCalendario, signal: AbortSignal) {
+    const params = new URLSearchParams({projectId, ...regla});
+    return pedir<VistaPreviaCalendario>(`/calendar-preview?${params}`, {signal});
+  },
   modelosCodex: async (projectId: string, signal: AbortSignal) => {
     const respuesta = await pedir<{models: ModeloCodex[]}>(`/drivers?${new URLSearchParams({projectId, catalog:"codex"})}`, {signal});
     if (!Array.isArray(respuesta?.models)) throw new Error("Codex model catalog unavailable");

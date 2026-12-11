@@ -5,6 +5,7 @@
 
 ## 2. Implementación
 
+- [x] Vista previa de calendario por proyecto desde Sesiones, con reloj de prueba, recurrencia civil y casos de cambios de hora.
 - [ ] 2.1 Revisar la autorización de ejecución sin supervisión y su confinamiento con GUI-36.
 - [ ] 2.2 Implementar definiciones, persistencia, reloj inyectable y reserva duradera de ocurrencias.
 - [ ] 2.3 Implementar edición, pausa, cancelación e historial por proyecto.
