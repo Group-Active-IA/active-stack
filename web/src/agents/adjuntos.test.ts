@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { conAdjuntos, esSensible, leerAdjunto, MAX_ARCHIVOS, MAX_PDF, MAX_POR_ARCHIVO, limitesTexto } from "./adjuntos";
-import { extraerTextoPdf } from "./textoPdf";
+import { conAdjuntos, esSensible, leerAdjunto, MAX_ARCHIVOS, MAX_BINARIO_TOTAL, MAX_IMAGEN, MAX_IMAGENES_TOTAL, MAX_PDF, MAX_PDF_TEXTO,
+  MAX_POR_ARCHIVO, MAX_TEXTO_PDF, base64, limitePdf, limitesTexto, paraEnviar, tokensAdjuntoPdf, tokensPdf, tokensTexto } from "./adjuntos";
+import { extraerTextoPdf, leerPdfClaude } from "./textoPdf";
 
-vi.mock("./textoPdf", () => ({extraerTextoPdf: vi.fn()}));
+vi.mock("./textoPdf", () => ({extraerTextoPdf: vi.fn(), leerPdfClaude: vi.fn(async () => "ilegible")}));
 
 const archivo = (nombre: string, contenido: string) => new File([contenido], nombre);
 
@@ -68,7 +69,7 @@ describe("imágenes y PDF", () => {
 
   it("respeta el límite del PDF y el de los adjuntos de texto", async () => {
     vi.mocked(extraerTextoPdf).mockClear();
-    const grande = new File([new Uint8Array(MAX_PDF+1)], "grande.pdf", {type:"application/pdf"});
+    const grande = new File([new Uint8Array(MAX_PDF_TEXTO+1)], "grande.pdf", {type:"application/pdf"});
     expect(await leerAdjunto(grande, [], [], "codex", true)).toBe("pdfGrande");
     expect(extraerTextoPdf).not.toHaveBeenCalled();
     vi.mocked(extraerTextoPdf).mockResolvedValueOnce("grande");
@@ -91,5 +92,118 @@ describe("adjuntos: tope por agente", () => {
     expect(limitesTexto("gemini").mensaje).toBe(32 << 10);
     expect(await leerAdjunto(archivo("x.txt", texto), [], [], "gemini")).toBe("grande");
     expect(typeof await leerAdjunto(archivo("x.txt", texto), [], [], "claude")).toBe("object");
+  });
+});
+
+describe("adjuntos: Codex y OpenCode conservan sus topes", () => {
+  it("mantiene los topes de texto y el del PDF que se extrae", () => {
+    // Codex acepta 64 KiB por mensaje (drivers/codex/turn_input.go); OpenCode y ACP, 32 KiB (drivers/acp/protocol.go).
+    expect(limitesTexto("codex")).toEqual(limitesTexto("claude"));
+    expect(limitesTexto("codex")).toEqual({mensaje: 64 << 10, archivo: 40 << 10, total: 52 << 10});
+    expect(limitesTexto("opencode")).toEqual({mensaje: 32 << 10, archivo: 20 << 10, total: 26 << 10});
+    expect(limitePdf(true)).toBe(6 << 20);
+    expect(MAX_PDF_TEXTO).toBe(6 << 20);
+    expect(MAX_IMAGENES_TOTAL).toBe(8 << 20);
+  });
+
+  it("no cuenta páginas en el PDF que extrae Codex", async () => {
+    vi.mocked(leerPdfClaude).mockClear();
+    vi.mocked(extraerTextoPdf).mockResolvedValueOnce({texto: "hola"});
+    await leerAdjunto(new File(["%PDF-"], "a.pdf", {type: "application/pdf"}), [], ["image/png"], "codex", true);
+    expect(leerPdfClaude).not.toHaveBeenCalled();
+  });
+
+  it("rechaza más de 8 MB en imágenes como antes", async () => {
+    const imagen = (nombre: string) => new File([new Uint8Array(MAX_IMAGEN)], nombre, {type: "image/png"});
+    const previas = [{nombre: "a.png", texto: "", tipo: "image/png", bytes: MAX_IMAGEN, datos: "x"},
+      {nombre: "b.png", texto: "", tipo: "image/png", bytes: MAX_IMAGEN, datos: "x"}];
+    expect(await leerAdjunto(imagen("c.png"), previas, ["image/png"], "codex")).toBe("totalImagenes");
+  });
+});
+
+describe("PDF en el chat de Claude", () => {
+  const admitidos = ["application/pdf", "text/plain"];
+  const pdf = new File(["%PDF-"], "informe.pdf", {type: "application/pdf"});
+
+  it("acepta un PDF de 30 MB y rechaza uno más grande", async () => {
+    expect(MAX_PDF).toBe(30 << 20);
+    expect(MAX_BINARIO_TOTAL).toBe(32 << 20);
+    const tope = new File([new Uint8Array(MAX_PDF)], "tope.pdf", {type: "application/pdf"});
+    vi.mocked(leerPdfClaude).mockResolvedValueOnce({paginas: 43});
+    expect(await leerAdjunto(tope, [], admitidos, "claude")).toMatchObject({nombre: "tope.pdf", bytes: MAX_PDF, paginas: 43});
+    const grande = new File([new Uint8Array(MAX_PDF + 1)], "grande.pdf", {type: "application/pdf"});
+    expect(await leerAdjunto(grande, [], admitidos, "claude")).toBe("pdfGrande");
+  });
+
+  it("cuenta las páginas y manda el PDF entero hasta 600", async () => {
+    vi.mocked(leerPdfClaude).mockResolvedValueOnce({paginas: 43});
+    const adjunto = await leerAdjunto(pdf, [], admitidos, "claude");
+    expect(adjunto).toMatchObject({nombre: "informe.pdf", datos: "JVBERi0=", paginas: 43});
+    expect(leerPdfClaude).toHaveBeenLastCalledWith(pdf, 600, MAX_TEXTO_PDF);
+    expect(tokensPdf(43)).toBe(86_000);
+    expect(paraEnviar([adjunto as never])).toEqual([{name: "informe.pdf", data: "JVBERi0="}]);
+  });
+
+  it("con más de 600 páginas manda solo el texto, marcado", async () => {
+    vi.mocked(leerPdfClaude).mockResolvedValueOnce({paginas: 700, texto: "ñandú"});
+    const adjunto = await leerAdjunto(pdf, [], admitidos, "claude");
+    expect(adjunto).toEqual({nombre: "informe.pdf", texto: "", tipo: "application/pdf", bytes: 7, paginas: 700, soloTexto: true,
+      datos: btoa(String.fromCharCode(...new TextEncoder().encode("ñandú")))});
+    expect(paraEnviar([adjunto as never])).toEqual([{name: "informe.pdf", data: (adjunto as {datos: string}).datos, pdfText: true}]);
+    expect(conAdjuntos("mirá", [adjunto as never])).toBe("mirá");
+  });
+
+  it("sin texto de PDF admitido solo cuenta las páginas", async () => {
+    vi.mocked(leerPdfClaude).mockResolvedValueOnce({paginas: 700});
+    expect(await leerAdjunto(pdf, [], ["application/pdf"], "claude")).toMatchObject({paginas: 700, datos: "JVBERi0="});
+    expect(leerPdfClaude).toHaveBeenLastCalledWith(pdf, Infinity, MAX_TEXTO_PDF);
+  });
+
+  it("explica un texto demasiado grande o ausente y manda igual un PDF que el navegador no lee", async () => {
+    vi.mocked(leerPdfClaude).mockResolvedValueOnce("grande");
+    expect(await leerAdjunto(pdf, [], admitidos, "claude")).toBe("pdfTextoGrande");
+    vi.mocked(leerPdfClaude).mockResolvedValueOnce("pdfSinTexto");
+    expect(await leerAdjunto(pdf, [], admitidos, "claude")).toBe("pdfSinTexto");
+    vi.mocked(leerPdfClaude).mockResolvedValueOnce("ilegible");
+    const adjunto = await leerAdjunto(pdf, [], admitidos, "claude");
+    expect(adjunto).toMatchObject({datos: "JVBERi0="});
+    expect(adjunto).not.toHaveProperty("paginas");
+  });
+
+  it("respeta el total de 32 MB con el PDF", async () => {
+    vi.mocked(leerPdfClaude).mockResolvedValueOnce({paginas: 1});
+    const previo = [{nombre: "a.pdf", texto: "", tipo: "application/pdf", bytes: MAX_BINARIO_TOTAL - 4, datos: "x"}];
+    expect(await leerAdjunto(pdf, previo, admitidos, "claude")).toBe("totalBinario");
+  });
+});
+
+describe("adjuntos: Codex acepta un texto de hasta 64 KiB", () => {
+  it("admite un archivo de 30 KiB con Codex y lo rechaza con OpenCode", async () => {
+    const texto = "a".repeat(30 << 10);
+    expect(typeof await leerAdjunto(archivo("x.txt", texto), [], [], "codex")).toBe("object");
+    expect(await leerAdjunto(archivo("x.txt", texto), [], [], "opencode")).toBe("grande");
+  });
+});
+
+describe("adjuntos: tokens aproximados", () => {
+  it("un PDF entero cuenta 2.000 por página y solo el texto, por su tamaño (2,7 bytes por token)", () => {
+    expect(tokensPdf(43)).toBe(86000);
+    expect(tokensTexto(2700)).toBe(1000);
+    expect(tokensTexto(1)).toBe(1);
+    expect(tokensAdjuntoPdf({nombre: "a.pdf", texto: "", paginas: 700, bytes: 2700})).toBe(1_400_000);
+    expect(tokensAdjuntoPdf({nombre: "a.pdf", texto: "", paginas: 700, bytes: 2700, soloTexto: true})).toBe(1000);
+  });
+});
+
+describe("adjuntos: base64 de un archivo grande", () => {
+  it("codifica 30 MiB sin desbordar la pila y coincide con la referencia", async () => {
+    const bytes = new Uint8Array(30 << 20);
+    for (let i = 0; i < bytes.length; i += 251) bytes[i] = i & 255;
+    const inicio = performance.now();
+    const codificado = await base64(new File([bytes], "grande.pdf", {type: "application/pdf"}));
+    console.log(`base64 30 MiB en jsdom: ${Math.round(performance.now() - inicio)} ms`);
+    expect(codificado.length).toBe(Math.ceil(bytes.length / 3) * 4);
+    expect(codificado).toBe(Buffer.from(bytes).toString("base64"));
+    await expect(base64(bytes.subarray(0, 5))).resolves.toBe(Buffer.from(bytes.subarray(0, 5)).toString("base64"));
   });
 });

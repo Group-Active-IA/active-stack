@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
@@ -34,9 +35,11 @@ type chatInput struct {
 	Confirm        bool              `json:"confirm"`
 	Answers        map[string]string `json:"answers"`
 	// Attachments are accepted only by /chat/send. The bytes arrive in base64.
+	// PDFText flags the UTF-8 text the browser extracted from a PDF.
 	Attachments []struct {
-		Name string `json:"name"`
-		Data []byte `json:"data"`
+		Name    string `json:"name"`
+		Data    []byte `json:"data"`
+		PDFText bool   `json:"pdfText"`
 	} `json:"attachments"`
 }
 
@@ -47,7 +50,7 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 		limit := int64(160 << 10)
 		if r.URL.Path == "/api/v1/chat/send" {
 			// Text up to the driver's 64 KiB can grow 6x once JSON-escaped.
-			limit += (drivers.MaxAttachmentBytes+2)/3*4 + 6*(64<<10)
+			limit += (drivers.MaxMessageFileBytes+2)/3*4 + 6*(64<<10)
 		}
 		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 		decoder.DisallowUnknownFields()
@@ -149,14 +152,16 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 		if err == nil {
 			switch r.URL.Path {
 			case "/api/v1/chat/send":
-				names, contents := make([]string, len(input.Attachments)), make([][]byte, len(input.Attachments))
+				received := make([]drivers.File, len(input.Attachments))
 				for i, file := range input.Attachments {
-					names[i], contents[i] = file.Name, file.Data
+					received[i] = drivers.File{Name: file.Name, Data: file.Data, PDFText: file.PDFText}
 				}
 				var files []drivers.Attachment
-				if files, err = drivers.NewAttachments(names, contents); err == nil {
+				if files, err = drivers.NewFiles(received); err == nil {
 					message := drivers.Message{Text: input.Text, Attachments: files}
-					if input.ExpectedTurnID == "" {
+					if !c.acceptsPDFText(files) {
+						err = drivers.ErrUnsupported
+					} else if input.ExpectedTurnID == "" {
 						err = c.session.Send(r.Context(), message)
 					} else if steering, ok := c.session.(drivers.SteeringSession); ok {
 						err = steering.Steer(r.Context(), input.ExpectedTurnID, message)
@@ -216,4 +221,15 @@ func (m *Manager) serveProjectChat(w http.ResponseWriter, project string) {
 		return
 	}
 	writeReply(w, map[string]bool{"hooks": saved.HooksEnabled(), "hooksConfirmed": saved.HooksConfirmed, "available": true}, nil)
+}
+
+// acceptsPDFText refuses the text extracted from a PDF unless the agent
+// declares it: the whole message is refused, as with any other file.
+func (c *chat) acceptsPDFText(files []drivers.Attachment) bool {
+	for _, file := range files {
+		if file.MediaType == drivers.MediaPDFText && !slices.Contains(c.capabilities.Attachments, drivers.MediaPDFText) {
+			return false
+		}
+	}
+	return true
 }

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -39,6 +40,41 @@ func TestFilesTravelAsContentBlocks(t *testing.T) {
 	if strings.Contains(shown, "cG5n") || !strings.Contains(shown, "a.png") {
 		t.Fatalf("shown = %q", shown)
 	}
+}
+
+func TestPDFTextTravelsAsAPlainTextDocument(t *testing.T) {
+	files, err := drivers.NewFiles([]drivers.File{{Name: "libro.pdf", Data: []byte("Capítulo 1\nTexto"), PDFText: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(userContent("resumilo", files))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var blocks []map[string]any
+	if err := json.Unmarshal(raw, &blocks); err != nil || len(blocks) != 2 {
+		t.Fatalf("blocks = %s", raw)
+	}
+	want := map[string]any{"type": "document", "title": "libro.pdf",
+		"source": map[string]any{"type": "text", "media_type": "text/plain", "data": "Capítulo 1\nTexto"}}
+	if got, _ := json.Marshal(blocks[0]); string(got) != mustJSON(t, want) || blocks[1]["text"] != "resumilo" {
+		t.Fatalf("blocks = %s", raw)
+	}
+	if shown := shownText("resumilo", files); strings.Contains(shown, "Capítulo") || !strings.Contains(shown, "libro.pdf (1 KB)") {
+		t.Fatalf("shown = %q", shown)
+	}
+	if !slices.Contains(New("claude").Capabilities().Attachments, drivers.MediaPDFText) {
+		t.Fatal("Claude does not declare the text of a PDF")
+	}
+}
+
+func mustJSON(t *testing.T, v any) string {
+	t.Helper()
+	raw, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
 }
 
 // The turn must complete with a message far larger than one wire line.
