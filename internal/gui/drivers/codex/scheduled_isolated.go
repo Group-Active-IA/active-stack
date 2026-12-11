@@ -46,13 +46,17 @@ type IsolatedScheduledSession struct {
 	thread    string
 	turn      string
 	attempted bool
+	signingIn bool
+	signedIn  bool
+	loginID   string
+	logins    chan isolatedLoginResult
 	ended     chan struct{}
 	closed    bool
 	stopOnce  sync.Once
 }
 
 // OpenIsolatedScheduled is deliberately separate from ordinary chat. This
-// bootstrap has no production account or provider provisioning.
+// A caller must explicitly authenticate this one disposable session.
 func (d Driver) OpenIsolatedScheduled(ctx context.Context, directory string) (*IsolatedScheduledSession, error) {
 	return d.openIsolatedScheduled(ctx, directory, nil)
 }
@@ -248,6 +252,7 @@ func launchIsolatedScheduled(ctx context.Context, path string, project *os.Root,
 		rpc: &conversation{ctx: procCtx, stop: stop, process: proc, dir: project.Name(),
 			events: make(chan drivers.Event, 4), done: make(chan struct{}), send: make(chan any, 8), waiting: make(map[int64]pendingRPC)},
 		project: project, scratch: scratch, config: config, interrupted: interrupted, intervene: intervene, ended: make(chan struct{}),
+		logins: make(chan isolatedLoginResult, 1),
 	}
 	go s.rpc.writeTo(stdin)
 	go s.readIsolated(stdout)
@@ -256,6 +261,7 @@ func launchIsolatedScheduled(ctx context.Context, path string, project *os.Root,
 
 type isolatedThreadPolicy struct {
 	Cwd                     string
+	ModelProvider           string
 	ApprovalPolicy          string
 	RuntimeWorkspaceRoots   []string
 	InstructionSources      []string
@@ -294,19 +300,24 @@ func (s *IsolatedScheduledSession) prepare(ctx context.Context) error {
 	if err := s.rpc.initialize(ctx, false); err != nil {
 		return err
 	}
-	if err := s.verifySources(ctx); err != nil {
-		return err
-	}
+	return s.verifySources(ctx)
+}
+
+func (s *IsolatedScheduledSession) startThread(ctx context.Context) (string, error) {
 	var p isolatedThreadPolicy
+	provider := "openai"
+	if s.fixture {
+		provider = isolatedFixtureProvider
+	}
 	if err := s.rpc.request(ctx, "thread/start", map[string]any{
 		"cwd": s.project.Name(), "runtimeWorkspaceRoots": []string{s.project.Name()}, "ephemeral": true, "approvalPolicy": "never",
-	}, &p); err != nil || !p.valid(s.project.Name()) {
-		return drivers.ErrSessionPolicy
+	}, &p); err != nil || !p.valid(s.project.Name()) || p.ModelProvider != provider {
+		return "", drivers.ErrSessionPolicy
 	}
 	s.mu.Lock()
 	s.thread = p.Thread.ID
 	s.mu.Unlock()
-	return nil
+	return p.Thread.ID, nil
 }
 
 func (s *IsolatedScheduledSession) scopeValid() bool {
@@ -354,12 +365,12 @@ func (s *IsolatedScheduledSession) Start(ctx context.Context, admit func() (stri
 		return drivers.ErrInvalid
 	}
 	s.mu.Lock()
-	if s.attempted || s.closed || s.thread == "" {
+	if s.attempted || s.closed || s.signingIn {
 		s.mu.Unlock()
 		return drivers.ErrClosed
 	}
 	s.attempted = true
-	thread := s.thread
+	signedIn := s.signedIn
 	s.mu.Unlock()
 
 	rpcCtx, cancel := context.WithCancel(ctx)
@@ -372,10 +383,17 @@ func (s *IsolatedScheduledSession) Start(ctx context.Context, admit func() (stri
 	if err := s.verifyProbes(rpcCtx); err != nil {
 		return err
 	}
-	// No interactive credentials can be inherited and no production
-	// isolated account provisioning exists. Only the loopback fixture runs.
 	if !s.fixture {
-		return drivers.ErrSubscription
+		if !signedIn {
+			return drivers.ErrSubscription
+		}
+		if err := s.rpc.requireChatGPTAccount(rpcCtx); err != nil {
+			return err
+		}
+	}
+	thread, err := s.startThread(rpcCtx)
+	if err != nil {
+		return err
 	}
 	prompt, err := admit()
 	if err != nil {
@@ -450,6 +468,11 @@ func (s *IsolatedScheduledSession) isolatedNotification(msg rpcMessage) {
 		return
 	}
 	switch msg.Method {
+	case "account/login/completed":
+		var result isolatedLoginResult
+		if json.Unmarshal(msg.Params, &result) == nil && result.LoginID != "" {
+			s.acceptLoginResult(result)
+		}
 	case mcpStartupStatusMethod:
 		s.requestIntervention()
 	case "turn/started", "turn/completed":

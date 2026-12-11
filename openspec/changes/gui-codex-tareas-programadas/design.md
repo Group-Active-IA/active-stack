@@ -65,3 +65,9 @@ El perfil excluye la configuración del chat interactivo y de la cuenta local. U
 El transporte admite macOS y rechaza otras plataformas hasta contar con una prueba nativa equivalente. También rechaza proyectos o equipos con capas de configuración que no puede excluir con garantías. El perfil permite operaciones dentro del checkout seleccionado y bloquea la red de herramientas. La prueba de red de herramientas es independiente de la conexión que usa App Server para llegar al proveedor.
 
 El panel mantiene el calendario y el historial, con `unattendedEnabled: false`. La incorporación de un perfil autenticado dedicado y la autorización para arrancar automáticamente siguen siendo requisitos de una activación posterior.
+
+## Inicio de sesión dedicado
+
+La sesión descartable permite un inicio de sesión interactivo explícito con el navegador oficial que anuncia App Server. La aplicación acepta solo la URL HTTPS de autorización de OpenAI y entrega esa URL al llamador para que la persona continúe. Codex guarda y administra la sesión de la cuenta dentro del perfil descartable. La aplicación no recibe ni copia credenciales.
+
+La confirmación debe corresponder al identificador de la solicitud activa. Luego el driver verifica una cuenta de tipo ChatGPT y vuelve a inspeccionar las fuentes de configuración. Antes del turno repite la comprobación de cuenta y del aislamiento, y exige que el hilo confirme el proveedor oficial. Cancelar el inicio deja el perfil sin autorización para enviar la consigna. El panel sigue sin construir ni iniciar el ejecutor.
