@@ -74,7 +74,8 @@ func TestLargeGeneratedImagesOverWire(t *testing.T) {
 	}{
 		{name: "689KiB", width: 587},
 		{name: "900KiB", width: 768, oversizedFrame: true},
-		{name: "over 2MiB", width: 1800, oversizedFrame: true, unavailable: true},
+		{name: "3.4MiB", width: 2968, oversizedFrame: true},
+		{name: "over 5MiB", width: 4450, oversizedFrame: true, unavailable: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := parityFixture()
@@ -87,7 +88,7 @@ func TestLargeGeneratedImagesOverWire(t *testing.T) {
 			if err := (&png.Encoder{CompressionLevel: png.NoCompression}).Encode(&pngBytes, bitmap); err != nil {
 				t.Fatal(err)
 			}
-			if pngBytes.Len() <= 512<<10 || (pngBytes.Len() > maxArtifactImage) != tc.unavailable {
+			if pngBytes.Len() <= 512<<10 || (pngBytes.Len() > maxGeneratedImage) != tc.unavailable {
 				t.Fatalf("unexpected fixture weight: %d", pngBytes.Len())
 			}
 			encoded := base64.StdEncoding.EncodeToString(pngBytes.Bytes())
@@ -131,6 +132,76 @@ func TestLargeGeneratedImagesOverWire(t *testing.T) {
 				t.Fatal("the native result produced no visible event")
 			}
 		})
+	}
+}
+
+func TestDiscardedGenerationMarksOnlyItsOwnCardUnavailable(t *testing.T) {
+	c := parityFixture()
+	defer c.stop()
+	const valid = `{"type":"imageGeneration","id":"valid"}`
+	const dropped = `{"type":"imageGeneration","id":"dropped"}`
+	sendArtifactItem(t, c, "item/started", "t", "u", valid)
+	validStart := <-c.events
+	sendArtifactItem(t, c, "item/started", "t", "u", dropped)
+	droppedStart := <-c.events
+
+	var pngBytes bytes.Buffer
+	if err := png.Encode(&pngBytes, image.NewRGBA(image.Rect(0, 0, 2, 2))); err != nil {
+		t.Fatal(err)
+	}
+	item := fmt.Sprintf(`{"type":"imageGeneration","id":"valid","result":%q}`, base64.StdEncoding.EncodeToString(pngBytes.Bytes()))
+	sendArtifactItem(t, c, "item/completed", "t", "u", item)
+	if got := <-c.events; got.ID != validStart.ID || len(got.Images) != 1 || got.ArtifactUnavailable {
+		t.Fatalf("valid result: %+v", got)
+	}
+
+	const endTurn = `{"method":"turn/completed","params":{"threadId":"t","turn":{"id":"u","status":"completed"}}}`
+	limit := max(maxWireWithImages, maxWireWithGeneratedImage)
+	wire := `{"method":"item/completed","params":{"threadId":"t","turnId":"u","item":{"type":"imageGeneration","id":"dropped","result":"` +
+		strings.Repeat("A", limit) + `"}}}` + "\n" + endTurn + "\n"
+	reader := bufio.NewReader(strings.NewReader(wire))
+	line, tooLong, err := drivers.ReadLine(reader, limit)
+	if err != nil || !tooLong {
+		t.Fatalf("overlong image: tooLong=%v, err=%v", tooLong, err)
+	}
+	c.receiveWireLine(line, tooLong)
+	if got := <-c.events; got.Type != "protocol.warning" {
+		t.Fatalf("discarded frame: %+v", got)
+	}
+	line, tooLong, err = drivers.ReadLine(reader, limit)
+	if err != nil || tooLong {
+		t.Fatalf("next frame: tooLong=%v, err=%v", tooLong, err)
+	}
+	c.receiveWireLine(line, tooLong)
+	if got := <-c.events; got.Type != "tool.result" || got.ID != droppedStart.ID || !got.ArtifactUnavailable {
+		t.Fatalf("pending card result: %+v", got)
+	}
+	if got := <-c.events; got.Type != "turn.completed" || len(c.events) != 0 {
+		t.Fatalf("unexpected events at turn end: %+v", got)
+	}
+}
+
+func TestArtifactLimitIgnoresPlainToolText(t *testing.T) {
+	c := parityFixture()
+	defer c.stop()
+	var pngBytes bytes.Buffer
+	if err := png.Encode(&pngBytes, image.NewRGBA(image.Rect(0, 0, 2, 2))); err != nil {
+		t.Fatal(err)
+	}
+	picture := artifactContent{Type: "image", MimeType: drivers.MediaPNG, Data: base64.StdEncoding.EncodeToString(pngBytes.Bytes())}
+	parts := make([]artifactContent, 0, maxArtifacts+2)
+	for range maxArtifacts {
+		parts = append(parts, picture)
+	}
+	parts = append(parts, artifactContent{Type: "text"})
+	var result drivers.Event
+	c.addArtifactContent(&result, parts)
+	if len(result.Images) != maxArtifacts || result.ArtifactUnavailable {
+		t.Fatalf("plain tool text changed artifact status: %+v", result)
+	}
+	c.addArtifactContent(&result, []artifactContent{picture})
+	if len(result.Images) != maxArtifacts || !result.ArtifactUnavailable {
+		t.Fatalf("extra artifact did not set the unavailable state: %+v", result)
 	}
 }
 
@@ -210,7 +281,7 @@ func TestArtifactRejectsOversizedRasterDimensions(t *testing.T) {
 	binary.BigEndian.PutUint32(data[20:24], 8000)
 	binary.BigEndian.PutUint32(data[29:33], crc32.ChecksumIEEE(data[12:29]))
 	var out drivers.Event
-	c.addArtifactImage(&out, drivers.MediaPNG, base64.StdEncoding.EncodeToString(data))
+	c.addArtifactImage(&out, drivers.MediaPNG, base64.StdEncoding.EncodeToString(data), maxArtifactImage)
 	if !out.ArtifactUnavailable || len(out.Images) != 0 {
 		t.Fatalf("oversized raster was accepted: %+v", out)
 	}

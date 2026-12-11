@@ -416,7 +416,7 @@ func (c *conversation) writeTo(output io.WriteCloser) {
 const maxWireWithImages = drivers.MaxWireLine + ((drivers.MaxAttachmentBytes+2)/3+drivers.MaxAttachments)*4
 
 // A completed native generation can carry one base64 image plus the envelope.
-const maxWireWithGeneratedImage = drivers.MaxWireLine + (maxArtifactImage+2)/3*4
+const maxWireWithGeneratedImage = drivers.MaxWireLine + (maxGeneratedImage+2)/3*4
 
 func largeWireItem(msg rpcMessage) string {
 	if len(msg.ID) != 0 || (msg.Method != "item/started" && msg.Method != "item/completed") {
@@ -476,6 +476,7 @@ func (c *conversation) readFrom(input io.ReadCloser) {
 	c.clearQuestion()
 	c.endSubagents(nil, "unavailable")
 	if c.ctx.Err() == nil {
+		c.finishGeneratedImages(c.turn)
 		c.emit(drivers.Event{Type: "turn.failed"})
 		c.emit(drivers.Event{Type: "session.failed", Text: "process_exited_or_unreadable"})
 	}

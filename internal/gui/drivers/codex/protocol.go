@@ -22,6 +22,8 @@ type turnState struct {
 	subagentsClosed bool
 	pendingChildren map[string]*subagentAttempt
 	compaction      bool
+
+	pendingGeneratedImages map[string]struct{}
 }
 
 func newTurn() *turnState {
@@ -253,6 +255,7 @@ func (c *conversation) receive(msg rpcMessage) {
 	case "turn/completed":
 		if turn.id != "" && n.Turn.ID == turn.id {
 			c.invalidate("turnEnded")
+			c.finishGeneratedImages(turn)
 			c.turn = nil
 			turn.pendingChildren = nil
 			switch n.Turn.Status {
@@ -296,6 +299,12 @@ func (c *conversation) handleNotification(method string, n notification) {
 				if id == "" {
 					id = webToolID(n)
 				}
+			}
+			if n.Item.Type == "imageGeneration" && id != "" {
+				if c.turn.pendingGeneratedImages == nil {
+					c.turn.pendingGeneratedImages = make(map[string]struct{})
+				}
+				c.turn.pendingGeneratedImages[id] = struct{}{}
 			}
 			c.emit(drivers.Event{Type: "tool.used", ID: id, Text: tool, Reason: target})
 		}

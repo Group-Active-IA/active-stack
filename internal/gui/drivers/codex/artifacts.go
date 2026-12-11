@@ -19,6 +19,7 @@ import (
 
 const (
 	maxArtifactImage  = 2 << 20
+	maxGeneratedImage = 5 << 20
 	maxArtifactPixels = 16 << 20
 	maxArtifactText   = 16 << 10
 	maxArtifacts      = 4
@@ -48,11 +49,12 @@ func (c *conversation) publishArtifacts(n notification) {
 	case "imageView":
 		result.ArtifactUnavailable = true
 	case "imageGeneration":
+		delete(c.turn.pendingGeneratedImages, id)
 		var data string
 		if n.Item.FileID != nil || json.Unmarshal(n.Item.Result, &data) != nil || data == "" {
 			result.ArtifactUnavailable = true
 		} else {
-			c.addArtifactImage(&result, "", data)
+			c.addArtifactImage(&result, "", data, maxGeneratedImage)
 		}
 	case "mcpToolCall":
 		if n.Item.Status == "failed" {
@@ -71,6 +73,18 @@ func (c *conversation) publishArtifacts(n notification) {
 	}
 }
 
+// A discarded frame cannot be correlated reliably. Close only the cards that
+// were announced and never received a result in this turn.
+func (c *conversation) finishGeneratedImages(turn *turnState) {
+	if turn == nil {
+		return
+	}
+	for id := range turn.pendingGeneratedImages {
+		c.emit(drivers.Event{Type: "tool.result", ID: id, ArtifactUnavailable: true})
+	}
+	clear(turn.pendingGeneratedImages)
+}
+
 type artifactContent struct {
 	Type     string
 	Data     string
@@ -86,16 +100,12 @@ type artifactContent struct {
 
 func (c *conversation) addArtifactContent(ev *drivers.Event, content []artifactContent) {
 	for _, part := range content {
-		if len(ev.Images)+len(ev.TextArtifacts) >= maxArtifacts {
-			ev.ArtifactUnavailable = true
-			return
-		}
 		switch part.Type {
 		case "image":
-			c.addArtifactImage(ev, part.MimeType, part.Data)
+			c.addArtifactImage(ev, part.MimeType, part.Data, maxArtifactImage)
 		case "inputImage":
 			if strings.HasPrefix(part.ImageURL, "data:") {
-				c.addArtifactImage(ev, "", part.ImageURL)
+				c.addArtifactImage(ev, "", part.ImageURL, maxArtifactImage)
 			} else {
 				ev.ArtifactUnavailable = true
 			}
@@ -110,9 +120,11 @@ func (c *conversation) addArtifactContent(ev *drivers.Event, content []artifactC
 			}
 			switch {
 			case res.Blob != "" && drivers.MediaTypes[res.MimeType]:
-				c.addArtifactImage(ev, res.MimeType, res.Blob)
+				c.addArtifactImage(ev, res.MimeType, res.Blob, maxArtifactImage)
 			case res.Text != nil && len(*res.Text) <= maxArtifactText && textArtifactSuffix(res.MimeType) != "":
-				ev.TextArtifacts = append(ev.TextArtifacts, drivers.TextArtifact{Name: name, Text: *res.Text})
+				if artifactRoom(ev) {
+					ev.TextArtifacts = append(ev.TextArtifacts, drivers.TextArtifact{Name: name, Text: *res.Text})
+				}
 			default:
 				ev.ArtifactUnavailable = true
 			}
@@ -120,7 +132,20 @@ func (c *conversation) addArtifactContent(ev *drivers.Event, content []artifactC
 	}
 }
 
-func (c *conversation) addArtifactImage(ev *drivers.Event, mime, source string) {
+// Only supported image or text resources can consume a slot. Plain tool text
+// is part of the tool response, not a separate artifact.
+func artifactRoom(ev *drivers.Event) bool {
+	if len(ev.Images)+len(ev.TextArtifacts) < maxArtifacts {
+		return true
+	}
+	ev.ArtifactUnavailable = true
+	return false
+}
+
+func (c *conversation) addArtifactImage(ev *drivers.Event, mime, source string, maxBytes int) {
+	if !artifactRoom(ev) {
+		return
+	}
 	if strings.HasPrefix(source, "data:") {
 		header, body, ok := strings.Cut(source[len("data:"):], ",")
 		resultMIME, encoded := strings.CutSuffix(header, ";base64")
@@ -130,13 +155,13 @@ func (c *conversation) addArtifactImage(ev *drivers.Event, mime, source string) 
 		}
 		mime, source = resultMIME, body
 	}
-	if len(source) == 0 || len(source) > base64.StdEncoding.EncodedLen(maxArtifactImage) {
+	if len(source) == 0 || len(source) > base64.StdEncoding.EncodedLen(maxBytes) {
 		ev.ArtifactUnavailable = true
 		return
 	}
 	data, err := base64.StdEncoding.Strict().DecodeString(source)
 	detected := http.DetectContentType(data)
-	if err != nil || len(data) > maxArtifactImage ||
+	if err != nil || len(data) > maxBytes ||
 		(detected != drivers.MediaPNG && detected != drivers.MediaJPEG && detected != drivers.MediaGIF) ||
 		(mime != "" && mime != detected) {
 		ev.ArtifactUnavailable = true

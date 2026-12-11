@@ -18,3 +18,13 @@ El chat MUST mostrar imágenes PNG, JPEG o GIF válidas y recursos de texto admi
 
 - **WHEN** el resultado contiene una referencia remota, una ruta local, contenido no válido o un formato que el panel no puede abrir
 - **THEN** el chat informa que el artefacto no está disponible y conserva el resto del resultado sin acceder a la referencia
+
+#### Scenario: Generación que supera el límite de transporte
+
+- **WHEN** una generación anunciada no recibe su resultado porque el transporte supera el límite y el turno termina
+- **THEN** la tarjeta correspondiente muestra que el artefacto no está disponible y se conservan las imágenes recibidas de otras generaciones
+
+#### Scenario: Texto común después de cuatro artefactos
+
+- **WHEN** un resultado contiene cuatro artefactos admitidos seguidos de texto común de la herramienta
+- **THEN** el texto no ocupa el cupo de artefactos ni genera un aviso por artefactos omitidos

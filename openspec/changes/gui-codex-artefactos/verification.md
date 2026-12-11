@@ -22,3 +22,8 @@ Pasaron las pruebas Go de los drivers y del panel con detector de carreras, 374 
 
 - Codex App Server 0.176.0-alpha.10 generó una imagen real de 1254 × 1254. El resultado en línea contenía 1.592.968 caracteres Base64 y 1.194.724 bytes de imagen. Se reprodujo la notificación capturada en la GUI compilada con otro hilo de prueba, ajustando solo la correlación de hilo y turno. Chrome mostró la misma imagen a 1440 × 900 y 390 × 844. El endpoint de medios entregó un contenido idéntico por SHA-256, sin avisos de protocolo ni errores de página.
 - Con fuentes web ya integradas, cada llamada MCP conserva el mismo identificador desde su inicio. El resultado de falla produce un solo evento y la tarjeta conserva sus fuentes o artefactos cuando corresponde. Pasaron TypeScript, 399 pruebas web, build, OpenSpec y Go con detector de carreras.
+
+### Segunda revisión del PR #178
+
+- Se verificó una generación en línea de aproximadamente 3,4 MiB y el estado no disponible para una imagen por encima de 5 MiB. El fixture descarta una notificación que excede el límite del lector, procesa el siguiente mensaje del turno y comprueba que solo la tarjeta pendiente queda como no disponible.
+- Un resultado con cuatro imágenes y texto común conserva sus cuatro imágenes sin aviso. Una quinta imagen mantiene el límite y produce el aviso de artefacto omitido. La lectura desde `savedPath` queda fuera del alcance de esta revisión.
