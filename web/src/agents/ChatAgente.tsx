@@ -1,9 +1,10 @@
-import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { EstadoDecision, PermisoPendiente, type DecisionCambio } from "../generic/chat/PermisoPendiente";
 import { HerramientaPendiente, PlanPendiente, PreguntaPendiente } from "../generic/chat/SolicitudesAgente";
 import { componentesMarkdown, ContextoMedia, EnlaceExternoChat, ImagenMedia, transformarUrl } from "../generic/chat/markdownSeguro";
+import { ArtefactoTexto } from "../generic/chat/ArtefactoTexto";
 import { useIdioma } from "../i18n/idioma";
 import { etiquetaEsfuerzo } from "./modelosCodex";
 import { SelectorModeloChat, type OpcionesModeloChat } from "./SelectorModeloChat";
@@ -41,6 +42,16 @@ const CLAVE_RECHAZO = {
   documento: "adjuntos.rechazo.documento", total: "adjuntos.rechazo.total", cantidad: "adjuntos.rechazo.cantidad", ilegible: "adjuntos.rechazo.ilegible",
   pdfSinTexto: "adjuntos.rechazo.pdfSinTexto", pdfPaginas: "adjuntos.rechazo.pdfPaginas", mensaje: "adjuntos.rechazo.mensaje",
 } as const;
+
+function DetalleHerramienta({clase, linea, diferir, children}: {
+  clase: string; linea: ReactNode; diferir: boolean; children: ReactNode;
+}) {
+  const [abierto, setAbierto] = useState(false);
+  return <details className={clase} onToggle={event => setAbierto(event.currentTarget.open)}>
+    <summary>{linea}</summary>
+    {(!diferir || abierto) && children}
+  </details>;
+}
 
 export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initialMessage, enviarAlAbrir, onSendInitial, onStop}: {
   sesion: SesionChat;
@@ -421,7 +432,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
               </details>;
             }
             if (event.type === "tool.used") {
-              const accion = t(`chat.herramienta.${["Read", "Edit", "Write", "Glob", "Bash", "Task", "TaskCreate", "TaskUpdate", "AskUserQuestion", "Monitor", "TaskStop", "Skill", "WebSearch", "Compact"].includes(event.text ?? "") ? event.text : "otra"}` as ClaveTexto);
+              const accion = t(`chat.herramienta.${["Read", "Edit", "Write", "Glob", "Bash", "Task", "TaskCreate", "TaskUpdate", "AskUserQuestion", "Monitor", "TaskStop", "Skill", "WebSearch", "Compact", "ImageGen"].includes(event.text ?? "") ? event.text : "otra"}` as ClaveTexto);
               const salida = event.id ? salidas[event.id] : undefined;
               const etiqueta = modo === "detallado"
                 ? [event.text, event.reason].filter(Boolean).join(" · ")
@@ -433,9 +444,10 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
                 {salida?.failed && !salida.commandStatus && !salida.output && <span className={styles.salidaError}>{t("chat.herramientaFallo")}</span>}
               </>;
               const clase = `${styles.herramienta} ${event.parent ? styles.subagente : ""}`;
-              if (!event.detail && !salida?.output && !salida?.images?.length && !salida?.webSearch) return <p key={event.sequence} className={clase}>{linea}</p>;
-              return <details key={event.sequence} className={`${clase} ${styles.herramientaDetalle}`}>
-                <summary>{linea}</summary>
+              if (!event.detail && !salida?.output && !salida?.images?.length && !salida?.textArtifacts?.length && !salida?.artifactUnavailable && !salida?.webSearch) return <p key={event.sequence} className={clase}>{linea}</p>;
+              const diferir = sesion.agent === "codex" && Boolean(salida?.images?.length || salida?.textArtifacts?.length);
+              return <DetalleHerramienta key={event.sequence} clase={`${clase} ${styles.herramientaDetalle}`}
+                linea={linea} diferir={diferir}>
                 {event.detail && <pre className={styles.salida} aria-label={t("chat.herramientaComando")}>{event.detail}</pre>}
                 {salida?.output && <pre className={`${styles.salida} ${salida.failed ? styles.salidaError : ""}`} aria-label={t("chat.herramientaSalida")}>
                   {salida.output}{salida.truncated ? `\n${t("chat.herramientaRecortada")}` : ""}
@@ -451,7 +463,10 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
                   : <p className={styles.fuentesWeb}>{t("chat.sinFuentesWeb")}</p>)}
                 {salida?.images?.map((imagen, n) => <ImagenMedia key={imagen.id} id={imagen.id} projectId={projectId} chatId={id}
                   alt={t("chat.herramientaImagen", String(n + 1))} />)}
-              </details>;
+                {salida?.textArtifacts?.map(({name, text}, n) => <ArtefactoTexto key={`${name}-${n}`} nombre={name} texto={text}
+                  claseVista={styles.salida} />)}
+                {salida?.artifactUnavailable && <p>{t("chat.artefactoNoDisponible")}</p>}
+              </DetalleHerramienta>;
             }
             const user = event.type === "user.message";
             const seguido = indice > 0 && events[indice - 1].type === event.type;

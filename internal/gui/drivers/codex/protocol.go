@@ -22,6 +22,8 @@ type turnState struct {
 	subagentsClosed bool
 	pendingChildren map[string]*subagentAttempt
 	compaction      bool
+
+	pendingGeneratedImages map[string]struct{}
 }
 
 func newTurn() *turnState {
@@ -195,6 +197,11 @@ type notification struct {
 		SubagentKind  string `json:"kind"`
 		AgentThreadID string
 		collaborationItem
+		Result            json.RawMessage
+		FileID            *string
+		ContentItems      []artifactContent
+		MCPAppUI          *struct{} `json:"mcpAppUi"`
+		MCPAppResourceURI string    `json:"mcpAppResourceUri"`
 	}
 	GrantRoot  *string
 	TokenUsage struct {
@@ -248,6 +255,7 @@ func (c *conversation) receive(msg rpcMessage) {
 	case "turn/completed":
 		if turn.id != "" && n.Turn.ID == turn.id {
 			c.invalidate("turnEnded")
+			c.finishGeneratedImages(turn)
 			c.turn = nil
 			turn.pendingChildren = nil
 			switch n.Turn.Status {
@@ -287,7 +295,16 @@ func (c *conversation) handleNotification(method string, n notification) {
 		if tool, target, ok := toolUsed(n); ok {
 			id := commandEventID(n)
 			if id == "" {
-				id = webToolID(n)
+				id = artifactToolID(n)
+				if id == "" {
+					id = webToolID(n)
+				}
+			}
+			if n.Item.Type == "imageGeneration" && id != "" {
+				if c.turn.pendingGeneratedImages == nil {
+					c.turn.pendingGeneratedImages = make(map[string]struct{})
+				}
+				c.turn.pendingGeneratedImages[id] = struct{}{}
 			}
 			c.emit(drivers.Event{Type: "tool.used", ID: id, Text: tool, Reason: target})
 		}
@@ -316,6 +333,7 @@ func (c *conversation) handleNotification(method string, n notification) {
 		if event, ok := commandResult(n); ok {
 			c.emit(event)
 		}
+		c.publishArtifacts(n)
 		c.publishWebToolResult(n)
 		delete(c.changes, key)
 		if c.pending != nil && c.pending.key == key {

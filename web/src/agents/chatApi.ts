@@ -39,6 +39,8 @@ export interface EventoChat extends DecisionCambio {
   webSearch?: {sources?: {url?: string; host: string; title?: string}[]};
   /** Imágenes que devolvió la herramienta; los bytes se piden aparte con `chatAPI.media`. */
   images?: {id: string; mime: string}[];
+  textArtifacts?: {name: string; text: string}[];
+  artifactUnavailable?: boolean;
   /** Llamada de herramienta (subagente) que originó este evento. */
   parent?: string;
 }

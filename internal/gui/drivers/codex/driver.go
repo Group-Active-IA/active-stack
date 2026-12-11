@@ -133,6 +133,7 @@ type conversation struct {
 	question  *question
 	subagents subagentTracker
 	mcp       mcpObservations
+	media     drivers.ImageStore
 	// skills maps each enabled skill to the file Codex reported for it.
 	skills      map[string]string
 	skillsReady chan struct{}
@@ -414,39 +415,56 @@ func (c *conversation) writeTo(output io.WriteCloser) {
 // for the encoded attachment budget, per-image padding and the normal envelope.
 const maxWireWithImages = drivers.MaxWireLine + ((drivers.MaxAttachmentBytes+2)/3+drivers.MaxAttachments)*4
 
-func ignoresOversizedEcho(line []byte) bool {
-	var envelope struct {
-		ID     json.RawMessage
-		Method string
-		Params struct {
-			Item struct{ Type string }
+// A completed native generation can carry one base64 image plus the envelope.
+const maxWireWithGeneratedImage = drivers.MaxWireLine + (maxGeneratedImage+2)/3*4
+
+func largeWireItem(msg rpcMessage) string {
+	if len(msg.ID) != 0 || (msg.Method != "item/started" && msg.Method != "item/completed") {
+		return ""
+	}
+	var params struct {
+		Item struct{ Type string }
+	}
+	if json.Unmarshal(msg.Params, &params) != nil {
+		return ""
+	}
+	return params.Item.Type
+}
+
+func (c *conversation) receiveWireLine(line []byte, tooLong bool) {
+	if len(line) == 0 && !tooLong {
+		return
+	}
+	var msg rpcMessage
+	if !tooLong && json.Unmarshal(line, &msg) == nil {
+		if len(line) <= drivers.MaxWireLine {
+			c.receive(msg)
+			return
+		}
+		switch largeWireItem(msg) {
+		case "userMessage":
+			// The chat already shows the message before the server echoes it.
+			if len(line) <= maxWireWithImages {
+				return
+			}
+		case "imageGeneration":
+			if msg.Method == "item/completed" && len(line) <= maxWireWithGeneratedImage {
+				c.receive(msg)
+				return
+			}
 		}
 	}
-	return json.Unmarshal(line, &envelope) == nil && len(envelope.ID) == 0 &&
-		(envelope.Method == "item/started" || envelope.Method == "item/completed") &&
-		envelope.Params.Item.Type == "userMessage"
+	// Skip stray or oversized output and keep reading the stream.
+	c.mu.Lock()
+	c.emit(drivers.Event{Type: "protocol.warning"})
+	c.mu.Unlock()
 }
 
 func (c *conversation) readFrom(input io.ReadCloser) {
 	reader := bufio.NewReaderSize(input, 64<<10)
 	for {
-		line, tooLong, err := drivers.ReadLine(reader, maxWireWithImages)
-		oversized := len(line) > drivers.MaxWireLine
-		if tooLong || (oversized && !ignoresOversizedEcho(line)) {
-			c.mu.Lock()
-			c.emit(drivers.Event{Type: "protocol.warning"})
-			c.mu.Unlock()
-		} else if !oversized && len(line) > 0 {
-			var msg rpcMessage
-			if json.Unmarshal(line, &msg) != nil {
-				// A stray line from the program is noted and skipped, as for Claude.
-				c.mu.Lock()
-				c.emit(drivers.Event{Type: "protocol.warning"})
-				c.mu.Unlock()
-			} else {
-				c.receive(msg)
-			}
-		}
+		line, tooLong, err := drivers.ReadLine(reader, max(maxWireWithImages, maxWireWithGeneratedImage))
+		c.receiveWireLine(line, tooLong)
 		if err != nil {
 			break
 		}
@@ -458,6 +476,7 @@ func (c *conversation) readFrom(input io.ReadCloser) {
 	c.clearQuestion()
 	c.endSubagents(nil, "unavailable")
 	if c.ctx.Err() == nil {
+		c.finishGeneratedImages(c.turn)
 		c.emit(drivers.Event{Type: "turn.failed"})
 		c.emit(drivers.Event{Type: "session.failed", Text: "process_exited_or_unreadable"})
 	}

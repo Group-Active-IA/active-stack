@@ -39,15 +39,19 @@ export function ImagenMedia({id, alt, projectId, chatId}: {id: string; alt: stri
     let objeto: string | undefined;
     fetchAPI(`/api/v1/chat/media?${new URLSearchParams({projectId, chat: chatId, id})}`, {signal: parar.signal})
       .then(r => r.ok ? r.blob() : Promise.reject(new Error("media")))
-      .then(blob => { objeto = URL.createObjectURL(blob); setUrl(objeto); })
+      .then(blob => {
+        if (parar.signal.aborted) return;
+        objeto = URL.createObjectURL(blob);
+        setUrl(objeto);
+      })
       .catch(() => { if (!parar.signal.aborted) setFallo(true); });
     return () => { parar.abort(); if (objeto) URL.revokeObjectURL(objeto); };
   }, [id, projectId, chatId]);
-  if (fallo) return <span>{alt}</span>;
+  if (fallo) return <span role="status">{t("chat.imagenNoDisponible", alt)}</span>;
   if (!url) return <span className={styles.cargando} role="status">{t("chat.imagenCargando")}</span>;
   return <Boton variante="fantasma" className={styles.imagen} aria-pressed={grande} aria-label={`${alt}. ${t(grande ? "chat.imagenReducir" : "chat.imagenAmpliar")}`}
     onClick={() => setGrande(g => !g)}>
-    <img src={url} alt={alt} className={grande ? styles.grande : styles.chica} />
+    <img src={url} alt={alt} onError={() => setFallo(true)} className={grande ? styles.grande : styles.chica} />
   </Boton>;
 }
 

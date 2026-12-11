@@ -660,3 +660,49 @@ it("muestra fuentes informadas por Codex y separa las búsquedas sin fuentes de 
   expect(list.querySelectorAll("a")).toHaveLength(1);
   expect(fetcher.mock.calls.every(([route]) => route.startsWith("/api/v1/"))).toBe(true);
 });
+
+it("muestra y amplía una imagen de Codex y abre recursos embebidos como texto plano", async () => {
+  const crear = vi.fn((blob: Blob) => blob.type.startsWith("text/") ? "blob:texto" : "blob:imagen");
+  const revocar = vi.fn();
+  vi.stubGlobal("URL", class extends URL {
+    static createObjectURL = crear;
+    static revokeObjectURL = revocar;
+  });
+  const fetcher = vi.fn(async (route: string) => {
+    if (route.includes("/media?")) return new Response(new Uint8Array([1, 2, 3]), {headers: {"Content-Type": "image/png"}});
+    return Response.json({events: [
+      {sequence: 1, type: "tool.used", id: "result", text: "fixture.capture"},
+      {sequence: 2, type: "tool.result", id: "result", images: [{id: "pic", mime: "image/png"}],
+        textArtifacts: [{name: "informe.csv", text: "<script>no ejecutar</script>"}], artifactUnavailable: true},
+    ], running: true, dropped: false});
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+    perfil={{chat: true, approvals: true, diff: true}}
+    sesion={{kind: "chat", id: "chat", projectId: "project", agent: "codex", agentName: "Codex",
+      directory: "/project", running: true}}
+    onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+  const recurso = (await screen.findByText("Usó una herramienta")).closest("details")!;
+  expect(recurso.open).toBe(false);
+  expect(crear).not.toHaveBeenCalled();
+  expect(fetcher.mock.calls.some(([route]) => route.includes("/media?"))).toBe(false);
+  recurso.open = true;
+  fireEvent(recurso, new Event("toggle"));
+  await within(recurso).findByText("informe.csv");
+  expect(within(recurso).getByText("<script>no ejecutar</script>")).toBeDefined();
+  expect(recurso.querySelector("script")).toBeNull();
+  const abrir = await within(recurso).findByRole("link", {name: "Abrir informe.csv como texto"});
+  expect(abrir.getAttribute("href")).toBe("blob:texto");
+  expect(abrir.getAttribute("rel")).toBe("noreferrer");
+  expect(crear.mock.calls.some(([blob]) => blob?.type === "text/plain;charset=utf-8")).toBe(true);
+  const ampliar = await within(recurso).findByRole("button", {name: /ampliar/i});
+  expect(ampliar.getAttribute("aria-pressed")).toBe("false");
+  fireEvent.click(ampliar);
+  expect(ampliar.getAttribute("aria-pressed")).toBe("true");
+  expect(within(recurso).getByText("Hay un artefacto que esta sesión no puede mostrar.")).toBeDefined();
+  const consultas = fetcher.mock.calls.map(([route]) => route).filter(route => route.includes("/media?"));
+  expect(consultas).toEqual(["/api/v1/chat/media?projectId=project&chat=chat&id=pic"]);
+  recurso.open = false;
+  fireEvent(recurso, new Event("toggle"));
+  await vi.waitFor(() => expect(revocar.mock.calls.map(([url]) => url).sort()).toEqual(["blob:imagen", "blob:texto"]));
+});
