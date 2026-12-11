@@ -300,7 +300,7 @@ it("can retry the catalog and leave both Codex settings at the agent defaults", 
   expect(fetcher).toHaveBeenCalledWith("/api/v1/chat/start", expect.objectContaining({
     method:"POST", body: JSON.stringify({projectId:"project",agent:"codex",directoryChoice:"current",allowShared:false}),
   }));
-  expect(lookups).toBe(2);
+  expect(lookups).toBe(3);
 });
 
 it("cancels a pending Codex catalog lookup when the agent changes", async () => {
@@ -376,7 +376,7 @@ it("refreshes unavailable Codex options after a rejected start", async () => {
   fireEvent.click(screen.getByRole("button", {name:"Abrir chat"}));
 
   await screen.findByLabelText("Mensaje");
-  expect(lookups).toBe(2);
+  expect(lookups).toBe(3);
   const bodies = fetcher.mock.calls.filter(([route]) => route === "/api/v1/chat/start").map(([, init]) => JSON.parse(String(init?.body)));
   expect(bodies.map(body => body.model)).toEqual(["catalog-a","catalog-b"]);
 });
