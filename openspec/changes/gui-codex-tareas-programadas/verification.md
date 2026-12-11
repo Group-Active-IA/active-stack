@@ -79,3 +79,15 @@ El driver publicado para el chat interactivo solicita `readOnly` y `on-request`,
 Una prueba directa con el arranque y la apertura de sesión del driver de producción abrió el App Server nativo de macOS con un `CODEX_HOME` descartable que declaraba un MCP sintético. Se omitió únicamente la comprobación de suscripción para prescindir de credenciales. El App Server confirmó la política interactiva y arrancó el MCP configurado, que creó el único marcador esperado. El arranque interactivo no satisface el aislamiento requerido por GUI-42.
 
 En macOS, App Server 0.177.0-alpha.2.1 con un perfil descartable y proveedor sintético permitió las operaciones dentro del checkout y bloqueó lectura externa, escritura externa, acceso por enlace y conexión de la herramienta al listener. Al agregar un MCP sintético a la configuración del perfil, este sí arrancó pese al override `mcp_servers={}`. Este control confirma que un adaptador para GUI-42 necesita un perfil propio sin configuración heredada y una verificación del aislamiento antes del despacho. La API mantiene las corridas desatendidas deshabilitadas.
+
+### Verificación del transporte aislado
+
+El adaptador del ejecutor volvió a resolver el proyecto inmediatamente antes de entregar la consigna. Las pruebas verificaron que un cambio de checkout, una denegación del perfil o un proyecto desconocido impiden el despacho. Una pregunta o una aprobación interrumpe la sesión y deja la tarea en revisión.
+
+En macOS arm64, el ejecutor abrió el App Server 0.177.0-alpha.2.1 con un perfil propio y realizó las comprobaciones de confinamiento. El perfil carecía de una cuenta dedicada y el arranque devolvió el error de suscripción antes de recibir la consigna. La tarea quedó pausada para revisión. Esta prueba no necesita la cuenta interactiva.
+
+Con un proveedor sintético de loopback, la misma implementación completó un turno y envió exactamente una consigna autorizada. Las sondas permitieron lectura y escritura dentro del checkout, bloquearon lectura y escritura externas, lectura por un enlace simbólico y conexión de la herramienta al listener, y eliminaron las marcas de prueba. El proveedor no recibió el marcador de instrucciones del proyecto. Cuando se añadió una raíz al perfil después de abrir la sesión o durante la admisión, el transporte rechazó el arranque y el proveedor no recibió una solicitud adicional. Se comprobó el cierre del proceso y la eliminación del perfil temporal.
+
+Pasaron las pruebas del driver, la sesión y el servidor con el detector de carreras, `go vet`, la compilación de las pruebas de sesión para Windows amd64 y OpenSpec estricto. La compilación en Windows no acredita el confinamiento en esa plataforma.
+
+En la revisión de #202, una prueba nativa abrió un checkout bajo un HOME descartable con un MCP configurado en el perfil personal. El transporte abrió la sesión aislada y el MCP personal no se inició. Un archivo `.codex/config.toml` en un ancestro del proyecto distinto del HOME siguió bloqueando la apertura. El perfil sin cuenta se detuvo antes de crear las marcas de prueba en el checkout.
