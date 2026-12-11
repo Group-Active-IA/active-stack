@@ -78,3 +78,11 @@ Lo comprobado es el turno nativo con perfil y proveedor de prueba. Quedan por ve
 El App Server descartable agrega al `PATH` el directorio de Node que resuelve el proceso principal, para que funcione el lanzador de npm. El entorno de `command/exec` vuelve a fijar `PATH=/usr/bin:/bin` y conserva el perfil de solo lectura, la exclusión de configuración heredada y las comprobaciones de red. La prueba nativa incluye un lanzador con `#!/usr/bin/env node` y un índice sintético que excede el límite de salida.
 
 Con 4 KiB de salida se devuelve un estado específico sin conteos parciales. El panel informa que se alcanzó el límite de diagnóstico. Se comprueban el estado HTTP y el aviso del compositor.
+
+### Turno con autenticación oficial y perfil aislado
+
+El 2026-12-11 se probó Codex App Server 0.177.0-alpha.2.1 en macOS arm64 sobre un checkout descartable, con `main-UI` en `062b4a5`. El proceso inició sin sesión en un perfil nuevo. La persona completó el inicio de sesión oficial de ChatGPT y App Server confirmó una cuenta de tipo `chatgpt`. La prueba usó el proveedor oficial, con un `HOME` y un `CODEX_HOME` descartables, sin importar configuraciones o credenciales existentes. Se retiró el perfil de prueba al terminar.
+
+`thread/start` confirmó el perfil nombrado, la raíz exacta del checkout, la red de herramientas deshabilitada y la política `never`. El turno autenticado ejecutó un solo script de prueba y finalizó como `completed`. El script comprobó el permiso de lectura de un archivo y creó una marca dentro del checkout. Rechazó lectura y escritura de un marcador externo, lectura a través de un enlace simbólico y conexión al listener local sintético. No se ejecutaron los marcadores de hook ni del MCP que proponía la configuración no confiable del proyecto.
+
+La prueba acredita un turno nativo autenticado dentro del perfil aislado en este entorno. La pérdida de autorización, los reinicios y la intervención humana todavía requieren verificación en el ejecutor del planificador. Windows queda pendiente de un sandbox con raíces de lectura equivalentes.
