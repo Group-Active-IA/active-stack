@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { VistaProyecto } from "../harnesses/Proyecto";
 import { useIdioma } from "../i18n/idioma";
 import { Actualizaciones } from "../screens/Actualizaciones";
@@ -16,7 +16,6 @@ import { SesionesTerminal } from "../screens/SesionesTerminal";
 import { RielFases } from "../screens/RielFases";
 import { useAvisos, useVigiaChats } from "./avisos";
 import { useActividadProyecto } from "../screens/useActividadProyecto";
-import { SelectorModo } from "./SelectorModo";
 import { FundacionResumen } from "../screens/FundacionResumen";
 import { Trabajo } from "../screens/Trabajo";
 import { UsoAgentes } from "../screens/UsoAgentes";
@@ -41,7 +40,7 @@ function ProyectoPendiente({ estado, reintentar }: Contexto) {
   </>;
 }
 
-function pantallaProyecto(ruta: string, proyecto: Proyecto, actual: string) {
+function pantallaProyecto(ruta: string, proyecto: Proyecto, actual: string, alSesion?: (abierta: boolean) => void) {
   const id = proyecto.id;
   switch (ruta) {
     case "resumen":
@@ -58,7 +57,7 @@ function pantallaProyecto(ruta: string, proyecto: Proyecto, actual: string) {
       };
       const chat = destino("chat");
       const ficha = destino("ficha");
-      return <SesionesTerminal key={`${id}:${chat ?? ""}:${ficha ?? ""}`} projectId={id} chatId={chat} fichaId={ficha} contexto={<FundacionResumen projectId={id} />} />;
+      return <SesionesTerminal key={`${id}:${chat ?? ""}:${ficha ?? ""}`} projectId={id} chatId={chat} fichaId={ficha} contexto={<FundacionResumen projectId={id} />} alSesion={alSesion} />;
     }
     case "fundacion":
       return <FundacionProyecto key={id} proyecto={proyecto} />;
@@ -70,6 +69,10 @@ function pantallaProyecto(ruta: string, proyecto: Proyecto, actual: string) {
 export function Pantalla({ actual, ruta, contexto }: { actual: string; ruta?: Ruta; contexto: Contexto }) {
   const { t } = useIdioma();
   const titulo = useRef<HTMLHeadingElement>(null);
+  // Lugar en la cabecera donde el recorrido plegado deja su botón, así no ocupa una columna.
+  const [lugarRiel, setLugarRiel] = useState<HTMLElement | null>(null);
+  // La cabecera de Sesiones se compacta solo con una sesión a la vista; sin sesión es como las demás páginas.
+  const [sesionVista, setSesionVista] = useState(false);
   const anterior = useRef(actual);
   const proyecto = contexto.proyecto;
   const actividad = useActividadProyecto(proyecto?.id);
@@ -100,7 +103,7 @@ export function Pantalla({ actual, ruta, contexto }: { actual: string; ruta?: Ru
   </>;
 
   if (ruta.grupo === "proyecto") return <>
-    <header className={estilos.encabezado + (ruta.ruta === "sesiones" ? " " + estilos.compacto : "")}>
+    <header className={estilos.encabezado + (ruta.ruta === "sesiones" && sesionVista ? " " + estilos.compacto : "")}>
       {proyecto && <nav aria-label={t("proyecto.migas")}>
         <ol className={estilos.migas}>
           <li><a href="#/proyectos">{t("ruta.proyectos")}</a></li>
@@ -109,17 +112,17 @@ export function Pantalla({ actual, ruta, contexto }: { actual: string; ruta?: Ru
       </nav>}
       <div className={estilos.fila1}>
         <h1 ref={titulo} tabIndex={-1}>{nombrePantalla}</h1>
+        {proyecto && <span ref={setLugarRiel} className={estilos.lugarRiel} />}
         {proyecto && actividad.trabajando > 0 && <Insignia tono="ok">{t("proyecto.trabajando")}</Insignia>}
         {sinLeerAqui > 0 && <Insignia tono="info">{t("proyecto.sinLeer", String(sinLeerAqui))}</Insignia>}
         {proyecto && actividad.esperando > 0 && <Insignia tono="atencion">{t("proyecto.atencion", String(actividad.esperando))}</Insignia>}
-        {proyecto && <span className={estilos.modo}><SelectorModo /></span>}
       </div>
       {proyecto && <p className={estilos.carpeta + " " + identidad.carpeta} title={proyecto.path}>{proyecto.path}</p>}
     </header>
     <div className={estilos.cuerpo}>
-      {proyecto && (ruta.ruta === "resumen" || ruta.ruta === "sesiones") && <RielFases key={proyecto.id} projectId={proyecto.id} />}
+      {proyecto && (ruta.ruta === "resumen" || ruta.ruta === "sesiones") && <RielFases key={proyecto.id} projectId={proyecto.id} lugarPlegado={lugarRiel} />}
       <div className={estilos.contenido}>
-        {proyecto ? pantallaProyecto(ruta.ruta, proyecto, actual) : <ProyectoPendiente {...contexto} />}
+        {proyecto ? pantallaProyecto(ruta.ruta, proyecto, actual, setSesionVista) : <ProyectoPendiente {...contexto} />}
       </div>
     </div>
   </>;

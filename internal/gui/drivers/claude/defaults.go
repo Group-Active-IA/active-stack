@@ -12,8 +12,58 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
 	"github.com/Group-Active-IA/active-stack/internal/gui/preferences"
 )
+
+// ConfiguredDefaults says what Claude Code will use in a chat that is not open
+// yet, from the same files the chat reads: the model label ("Opus 5.5") and the
+// effort level. Either is "" when it cannot be told (no models discovered yet, or
+// a model that takes no effort). models is what DiscoverModels returned.
+func ConfiguredDefaults(project string, local bool, models []drivers.ModelOption) (label, effort string) {
+	label, effort, _ = configuredDefaults(project, local, models)
+	return label, effort
+}
+
+// ConfiguredModelID is the ID, in the list, of the model a chat not yet open
+// will use, or "" when it cannot be told.
+func ConfiguredModelID(project string, local bool, models []drivers.ModelOption) string {
+	_, _, id := configuredDefaults(project, local, models)
+	return id
+}
+
+func configuredDefaults(project string, local bool, models []drivers.ModelOption) (label, effort, id string) {
+	dir := claudeConfigDir()
+	alias := configuredModel(dir, project, local)
+	base := strings.TrimSuffix(alias, "[1m]")
+	var chosen *drivers.ModelOption
+	for i, m := range models {
+		matches := alias != "" && (m.ID == alias || m.ID == base || (m.Resolved != "" && m.Resolved == base))
+		if matches || (alias == "" && m.IsDefault) {
+			chosen = &models[i]
+			break
+		}
+	}
+	resolved := ""
+	switch {
+	case chosen != nil:
+		label = chosen.Label
+		if label == "" {
+			label = chosen.Name
+		}
+		resolved, alias, id = chosen.Resolved, chosen.ID, chosen.ID
+	case strings.HasPrefix(base, "claude-"):
+		// A full id the list does not know: show it as written.
+		label, resolved = base, base
+	default:
+		// Unknown alias, or no default reported yet: nothing reliable to say.
+		return "", "", ""
+	}
+	if chosen != nil && chosen.SupportsEffort != nil && !*chosen.SupportsEffort {
+		return label, "", id
+	}
+	return label, configuredEffort(dir, project, resolved, alias), id
+}
 
 // configuredEffort reads, read-only, the effort the person configured for
 // Claude, to show it as "Default (…)". The chat runs the CLI with
@@ -84,6 +134,7 @@ func configuredEffort(dir, project, resolved, alias string) string {
 }
 
 type effortSettings struct {
+	Model         string `json:"model"`
 	EffortLevel   string `json:"effortLevel"`
 	ModelSettings map[string]struct {
 		EffortLevel string `json:"effortLevel"`
@@ -161,4 +212,133 @@ func (c *effortCache) get(project, resolved, alias string) string {
 	}
 	c.key, c.at = key, time.Now()
 	return c.value
+}
+
+// configuredModel is the model Claude Code will use at the first turn when the
+// person did not pick one in the chat: ANTHROPIC_MODEL, then the local, project
+// and user settings, as the CLI resolves them. The local file counts only when
+// the session loads it (hooks), like --setting-sources in buildArguments. The
+// "default" alias of initialize ignores all of this, so it is not enough.
+// It returns "" when nothing valid is configured.
+func configuredModel(dir, project string, local bool) string {
+	model, _ := configuredModelSource(dir, project, local)
+	return model
+}
+
+// Where the configured model comes from: the environment variable, the
+// project's local or shared settings, or the person's user settings.
+const (
+	SourceEnv     = "env"
+	SourceLocal   = "local"
+	SourceProject = "project"
+	SourceUser    = "user"
+)
+
+// configuredModelSource is configuredModel plus where the value came from.
+func configuredModelSource(dir, project string, local bool) (string, string) {
+	valid := func(model string) string {
+		model = strings.TrimSpace(model)
+		if model == "" || len(model) > 64 || !modelValue.MatchString(strings.TrimSuffix(model, "[1m]")) {
+			return ""
+		}
+		return model
+	}
+	if model := valid(os.Getenv("ANTHROPIC_MODEL")); model != "" {
+		return model, SourceEnv
+	}
+	type place struct{ path, source string }
+	var places []place
+	if project != "" {
+		if local {
+			places = append(places, place{filepath.Join(project, ".claude", "settings.local.json"), SourceLocal})
+		}
+		places = append(places, place{filepath.Join(project, ".claude", "settings.json"), SourceProject})
+	}
+	if dir != "" {
+		places = append(places, place{filepath.Join(dir, "settings.json"), SourceUser})
+	}
+	for _, p := range places {
+		if model := valid(readSettings(p.path).Model); model != "" {
+			return model, p.source
+		}
+	}
+	return "", ""
+}
+
+// ConfiguredSource says where the model Claude will use comes from (Source*),
+// or "" when nothing is configured and the account's default applies.
+func ConfiguredSource(project string, local bool) string {
+	_, source := configuredModelSource(claudeConfigDir(), project, local)
+	return source
+}
+
+// modelCache avoids reading the settings files on every poll of the chat.
+type modelCache struct {
+	mu    sync.Mutex
+	at    time.Time
+	key   string
+	value string
+}
+
+// configuredModels is shared by the conversations: its key holds everything
+// the answer depends on.
+var configuredModels modelCache
+
+func (c *modelCache) get(project string, local bool) string {
+	dir := claudeConfigDir()
+	key := project + "|" + strconv.FormatBool(local) + "|" + dir + "|" + os.Getenv("ANTHROPIC_MODEL")
+	c.mu.Lock()
+	if key == c.key && time.Since(c.at) < 5*time.Second {
+		value := c.value
+		c.mu.Unlock()
+		return value
+	}
+	c.mu.Unlock()
+	// Files are read outside the lock.
+	value := configuredModel(dir, project, local)
+	c.mu.Lock()
+	c.key, c.value, c.at = key, value, time.Now()
+	c.mu.Unlock()
+	return value
+}
+
+// ModelEffort is, for one model of the list, the levels it takes (none when it
+// takes no effort) and the one the person's settings give it ("" when none).
+type ModelEffort struct {
+	Default string   `json:"default,omitempty"`
+	Levels  []string `json:"levels"`
+}
+
+// ConfiguredEfforts is ModelEffort for every model of the list, keyed by its ID,
+// so a form can show the right "Default (…)" for the model the person picks.
+func ConfiguredEfforts(project string, models []drivers.ModelOption) map[string]ModelEffort {
+	dir := claudeConfigDir()
+	out := make(map[string]ModelEffort, len(models))
+	for _, m := range models {
+		levels := preferences.Efforts("claude")
+		switch {
+		case m.SupportsEffort != nil && !*m.SupportsEffort:
+			levels = nil
+		case len(m.Efforts) > 0:
+			levels = make([]string, 0, len(m.Efforts))
+			for _, e := range m.Efforts {
+				levels = append(levels, e.ID)
+			}
+		case m.SupportsEffort == nil:
+			if spec, known := effortForAny(m.Resolved, m.ID); known {
+				levels = nil
+				if spec.supports {
+					levels = slices.Clone(spec.levels)
+				}
+			}
+		}
+		entry := ModelEffort{Levels: levels}
+		if entry.Levels == nil {
+			entry.Levels = []string{}
+		} else {
+			entry.Default = configuredEffort(dir, project, m.Resolved, m.ID)
+		}
+		out[m.ID] = entry
+	}
+	return out
 }

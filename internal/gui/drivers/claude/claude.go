@@ -77,6 +77,9 @@ type launchOptions struct {
 	resumeID string
 	// hooks loads the project's hooks and the local settings file, as Claude desktop does.
 	hooks bool
+	// filesDir is the chat's folder of uploaded files, added as a readable directory
+	// when Read is offered. Nothing else outside the project becomes readable.
+	filesDir string
 }
 
 var sessionIDPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
@@ -117,6 +120,10 @@ func buildArguments(edit bool, model string, personalDeny []string, read bool, o
 		tools += ",EnterPlanMode,ExitPlanMode"
 		args = append(args, "--permission-mode", "default", "--tools", tools, "--permission-prompt-tool", "stdio",
 			"--settings", editSettings(personalDeny, opts.hooks), "--allow-dangerously-skip-permissions")
+		if read && opts.filesDir != "" {
+			// The chat's upload folder, so Read opens it without asking in any mode.
+			args = append(args, "--add-dir", opts.filesDir)
+		}
 	} else {
 		args = append(args, "--permission-mode", "plan", "--tools", "", "--settings", `{"disableAllHooks":true}`)
 	}
@@ -136,6 +143,7 @@ func (d Driver) Agent() model.Agent { return model.AgentClaude }
 func (d Driver) Capabilities() drivers.Capabilities {
 	caps := drivers.Capabilities{Chat: true, Approvals: d.edit, Diff: d.edit, Usage: true, RememberPermissions: d.edit, Resume: d.edit}
 	caps.Attachments = slices.Clone(attachmentTypes)
+	caps.LocalFiles = d.edit
 	if d.edit {
 		caps.PermissionModes = PermissionModes()
 	}
@@ -169,8 +177,13 @@ func (d Driver) StartWithSelection(ctx context.Context, spec drivers.SessionSpec
 	ctx, cancel := context.WithCancel(ctx)
 	home, _ := os.UserHomeDir()
 	personalDeny, read := readDenyRules(home, spec.Directory)
+	// Uploads need Read, and no deny rule of the person may reach the chat's folder.
+	filesDir := ""
+	if d.edit && read && isDirectory(spec.FilesDir) && !denyBlocksFolder(personalDeny, spec.FilesDir) {
+		filesDir = spec.FilesDir
+	}
 	args := buildArguments(d.edit, model, personalDeny, read,
-		launchOptions{persist: spec.Persist, resumeID: spec.SessionID, hooks: spec.Hooks})
+		launchOptions{persist: spec.Persist, resumeID: spec.SessionID, hooks: spec.Hooks, filesDir: filesDir})
 	var policy permissionPolicy
 	if d.edit {
 		policy = startPolicy(home, spec.Directory)
@@ -185,6 +198,9 @@ func (d Driver) StartWithSelection(ctx context.Context, spec drivers.SessionSpec
 	cmd := exec.CommandContext(ctx, path, args...)
 	cmd.Dir = spec.Directory
 	cmd.Env = subscriptionEnv()
+	if spec.PathPrefix != "" {
+		cmd.Env = withPathPrefix(cmd.Env, spec.PathPrefix)
+	}
 	if d.verifySubscription {
 		authCtx, stop := context.WithTimeout(ctx, 10*time.Second)
 		auth := exec.CommandContext(authCtx, path, "auth", "status")
@@ -230,6 +246,7 @@ func (d Driver) StartWithSelection(ctx context.Context, spec drivers.SessionSpec
 		model: model, effort: selection.Effort, waiters: make(map[string]chan error),
 		catalogReady: make(chan struct{}),
 		mode:         policy.mode, asksForFiles: policy.asksForFiles,
+		filesDir: filesDir,
 	}
 	if d.verifySubscription {
 		// The chat only starts after the CLI confirmed a claude.ai sign-in with
@@ -295,11 +312,14 @@ type conversation struct {
 	waiters  map[string]chan error
 	changes  int
 	media    drivers.ImageStore
+	// filesDir is the folder uploaded files may come from; empty: the chat takes none.
+	filesDir string
 }
 
 type action struct {
 	answers   map[string]string
 	files     []drivers.Attachment
+	local     []drivers.LocalFile
 	text      string
 	requestID string
 	decision  drivers.Decision
@@ -334,15 +354,21 @@ func (s *conversation) request(ctx context.Context, a action) error {
 }
 
 func (s *conversation) Send(ctx context.Context, msg drivers.Message) error {
-	if (strings.TrimSpace(msg.Text) == "" && len(msg.Attachments) == 0) || len(msg.Text) > maxMessage {
+	if (strings.TrimSpace(msg.Text) == "" && len(msg.Attachments) == 0 && len(msg.Files) == 0) || len(msg.Text) > maxMessage {
 		return drivers.ErrInvalid
+	}
+	if err := s.checkLocalFiles(msg); err != nil {
+		return err
 	}
 	s.awaitCatalog(ctx, msg.Text)
 	if !s.allowedSlash(msg.Text) {
 		return drivers.ErrInvalid
 	}
-	return s.request(ctx, action{text: msg.Text, files: msg.Attachments})
+	return s.request(ctx, action{text: msg.Text, files: msg.Attachments, local: msg.Files})
 }
+
+// AcceptsLocalFiles says whether Read can open the chat's upload folder.
+func (s *conversation) AcceptsLocalFiles() bool { return s.filesDir != "" }
 
 func (s *conversation) Decide(ctx context.Context, id string, d drivers.Decision) error {
 	if d != drivers.Allow && d != drivers.Deny && !d.Remembers() {

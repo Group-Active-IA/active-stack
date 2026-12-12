@@ -58,6 +58,14 @@ func effortLevels(levels []string) []drivers.EffortOption {
 // left out because the panel already offers not choosing a model.
 func modelOptions(reported []wireModel) []drivers.ModelOption {
 	var out []drivers.ModelOption
+	// The account default is not an option of its own: the entry it stands for is
+	// marked, so the panel can say what "default" means before a chat exists.
+	accountDefault := ""
+	for _, m := range reported {
+		if m.Value == "default" && modelValue.MatchString(m.Resolved) {
+			accountDefault = m.Resolved
+		}
+	}
 	for _, m := range reported {
 		m = declaredByTable(m)
 		name := strings.TrimSpace(m.Name)
@@ -71,6 +79,7 @@ func modelOptions(reported []wireModel) []drivers.ModelOption {
 			SupportsEffort: m.SupportsEffort}
 		if modelValue.MatchString(m.Resolved) {
 			option.Resolved = m.Resolved
+			option.IsDefault = accountDefault != "" && m.Resolved == accountDefault
 		}
 		if m.SupportsEffort != nil && *m.SupportsEffort {
 			option.Efforts = effortLevels(m.EffortLevels)

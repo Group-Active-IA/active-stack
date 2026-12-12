@@ -222,3 +222,26 @@
 .traslado label { min-inline-size: 0; max-inline-size: 100%; }
 .traslado select { inline-size: 100%; }
 .traslado fieldset { margin: 0; border-color: var(--as-color-line); }
+
+/* Sin sesiones: qué hacer y el botón para empezar, a la vista apenas se entra. */
+.vacio {
+  display: flex; flex-direction: column; align-items: center; gap: var(--as-space-3); text-align: center;
+  padding: var(--as-space-6) var(--as-space-4);
+  border: 1px dashed var(--as-color-line-strong); border-radius: var(--as-radius-lg); background: var(--as-color-surface);
+}
+.vacio h2 { margin: 0; font-size: var(--as-text-lg); }
+.vacio p { margin: 0; max-inline-size: 40ch; color: var(--as-color-text-secondary); }
+.barra > .modo { flex: none; }
+
+/* Opciones del chat nuevo (hooks, guardar, retomar): cada una separada, con su ayuda debajo y alineada al texto. */
+.opcionesChat {
+  display: grid; gap: var(--as-space-4); margin: 0; min-inline-size: 0;
+  padding: var(--as-space-4); border: 1px solid var(--as-color-line); border-radius: var(--as-radius-lg); background: var(--as-color-surface);
+}
+.opcion { display: grid; gap: var(--as-space-1); }
+.opcion label { display: flex; align-items: flex-start; gap: var(--as-space-2); font-weight: var(--as-weight-medium); }
+.opcion input { margin: 0; margin-block-start: var(--as-space-1); flex: none; }
+.opcion p { margin: 0; padding-inline-start: calc(var(--as-space-4) + var(--as-space-2)); color: var(--as-color-text-secondary); font-size: var(--as-text-sm); }
+
+/* Aviso bajo el modelo cuando lo fija el proyecto o una variable, no la configuración de esta máquina. */
+.ayudaModelo { flex-basis: 100%; margin: 0; color: var(--as-color-text-muted); font-size: var(--as-text-sm); }

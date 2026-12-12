@@ -137,8 +137,6 @@
   background: var(--as-color-surface);
   container: composer / inline-size;
 }
-/* Insignias y «Compactar» en una línea; «Compactar» queda a la derecha. */
-.insignias { display: flex; flex-wrap: wrap; align-items: center; gap: var(--as-space-2); }
 /* Adjuntar, modelo, esfuerzo, permisos y Enviar van en una sola línea. Las etiquetas muestran solo el valor (el
    título y el nombre accesible traen el texto completo); si algo no entra, el valor se recorta con puntos suspensivos. */
 .fila { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--as-space-2); min-inline-size: 0; }
@@ -146,18 +144,18 @@
 .fila .barra { flex: 0 1 auto; flex-wrap: nowrap; min-inline-size: 0; }
 .fila .barra > .permisos { flex: 0 1 auto; }
 .fila .permisos { min-inline-size: 0; }
-.fila .chipBoton { max-inline-size: 100%; white-space: nowrap; }
+/* Si falta lugar, el texto de permisos se recorta antes que el modelo y el esfuerzo. */
+.fila .permisosNivel { flex-shrink: 100; }
+.fila .chipBoton { max-inline-size: 100%; min-inline-size: 0; white-space: nowrap; }
 .fila .chipValor { overflow: hidden; text-overflow: ellipsis; min-inline-size: 0; }
-/* El valor se lee con el color normal; la marca de predeterminado cede espacio antes que el valor. */
-.chipPred { color: inherit; }
-.chipMarca { color: var(--as-color-text-muted); white-space: nowrap; flex: 0 1000 auto; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
-.permisoTexto { white-space: nowrap; min-inline-size: 0; }
+/* El texto del chip se recorta con puntos suspensivos y nunca pisa el chevrón. */
+.permisoTexto { white-space: nowrap; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
 .compactar { display: flex; align-items: center; gap: var(--as-space-2); margin-inline-start: auto; }
 .compactar .meta { margin: 0; }
-/* Composer angosto (panel lateral o teléfono): Adjuntar y permisos quedan solo con el icono y se oculta la marca. */
+/* Composer angosto (panel lateral o teléfono): Adjuntar y permisos quedan solo con el icono. */
 @container composer (inline-size < 34rem) {
   .fila { gap: var(--as-space-1); }
-  .fila .chipEtiqueta, .fila .chipMarca { display: none; }
+  .fila .chipEtiqueta { display: none; }
   /* El modo de permisos activo se lee sin pasar el cursor: queda el texto corto, recortado si no entra. */
   .fila .permisoTexto { max-inline-size: calc(var(--as-space-7) * 2); overflow: hidden; text-overflow: ellipsis; }
 }
@@ -184,7 +182,11 @@
   border: 1px solid var(--as-color-line); border-radius: var(--as-radius-lg);
   background: var(--as-color-surface); box-shadow: var(--as-shadow-card);
 }
-.menuCorto { --ancho-menu: 12rem; }
+/* Modelo y esfuerzo: tan ancho como su opción más larga («Predeterminado (Sonnet 5.5)»), sin partirla. */
+.menuCorto { --ancho-menu: max-content; --ancho-minimo-menu: 12rem; min-inline-size: var(--ancho-minimo-menu); }
+.menuCorto .opcionPermiso { white-space: nowrap; flex: none; }
+.menuCorto { overflow-y: auto; overscroll-behavior: contain; }
+.menuAbajo { inset-block-end: auto; inset-block-start: calc(100% + var(--as-space-2)); }
 .opcionPermiso {
   display: flex; flex-direction: column; align-items: flex-start; gap: var(--as-space-1); text-align: start;
   padding: var(--as-space-2) var(--as-space-3); border: 0; border-radius: var(--as-radius-md);
@@ -312,3 +314,41 @@
 .fallo > :first-child { align-self: stretch; }
 .falloTexto { color: var(--as-color-text-muted); font-size: var(--as-text-sm); }
 .falloTexto p { margin: var(--as-space-1) 0 0; overflow-wrap: anywhere; }
+
+/* El aviso de todo el chat (complemento de lectura de PDF) va arriba del cuadro, con su mismo ancho. */
+.avisoSobreEntrada { inline-size: 100%; max-inline-size: var(--ancho-lectura); margin-inline: auto; }
+.avisoSobreEntrada > * { max-inline-size: none; }
+/* Lo de cada archivo va en el mismo archivo: lo rechazado queda en rojo en la lista. */
+.adjuntos li.adjRechazo { background: var(--as-color-danger-bg); color: var(--as-color-danger); }
+.adjuntos li.adjRechazo .infoPdf { color: inherit; }
+.adjuntos li.adjRechazo > .infoPdf:first-child { grid-column: 2; grid-row: 1 / span 2; }
+.accionAdjunto { min-block-size: 0; min-inline-size: 0; padding: 0; border: 0; background: none; color: inherit; font-size: inherit; font-weight: var(--as-weight-semibold); text-decoration: underline; text-underline-offset: 2px; }
+/* Anillo de contexto junto a «Enviar»: al tocarlo abre el menú con «Compactar». */
+.contextoAnillo { position: relative; flex: none; margin-inline-start: auto; }
+.fila .anillo {
+  --relleno: var(--as-color-accent);
+  position: relative; display: grid; place-items: center;
+  inline-size: var(--as-size-control-compact); block-size: var(--as-size-control-compact); min-inline-size: 0; min-block-size: 0; padding: 0;
+  border: 1px solid var(--as-color-accent-line); border-radius: var(--as-radius-pill); cursor: pointer;
+  background: conic-gradient(var(--relleno) 0 var(--pct), var(--as-color-accent-soft) var(--pct) 100%);
+  color: var(--as-color-accent-deep); font: inherit; font-size: var(--as-text-xs); font-weight: var(--as-weight-semibold);
+}
+.fila .anillo::after { content: ""; position: absolute; inset: var(--as-space-1); border-radius: var(--as-radius-pill); background: var(--as-color-surface); }
+.fila .anillo > span { position: relative; z-index: 1; }
+.fila .anillo:focus-visible { outline: 2px solid var(--as-color-accent); outline-offset: 2px; }
+.fila .anilloAlto { --relleno: var(--as-color-warn-dot); color: var(--as-color-warn); }
+.menuContexto {
+  position: absolute; inset-block-end: calc(100% + var(--as-space-2)); inset-inline-end: 0; z-index: 10;
+  --ancho-menu-contexto: 16rem;
+  inline-size: var(--ancho-menu-contexto); max-inline-size: 90vw;
+  display: flex; flex-direction: column; align-items: start; gap: var(--as-space-2); padding: var(--as-space-3);
+  border: 1px solid var(--as-color-line); border-radius: var(--as-radius-lg);
+  background: var(--as-color-surface); box-shadow: var(--as-shadow-card); font-size: var(--as-text-sm);
+}
+.menuContexto p { margin: 0; color: var(--as-color-text-secondary); }
+.barraContexto { align-self: stretch; block-size: var(--as-space-1); border-radius: var(--as-radius-pill); background: var(--as-color-surface-sunken); overflow: hidden; }
+.barraContexto i { --relleno: var(--as-color-accent); display: block; inline-size: var(--pct); block-size: 100%; background: var(--relleno); }
+.barraContexto i.anilloAlto { --relleno: var(--as-color-warn-dot); }
+.fila .contextoAnillo + .send { margin-inline-start: 0; }
+/* Pie del cuadro: «Qué datos recibe el agente» y las insignias de guardado y hooks, en chico. */
+.pie { display: flex; flex-wrap: wrap; align-items: center; gap: var(--as-space-2); }

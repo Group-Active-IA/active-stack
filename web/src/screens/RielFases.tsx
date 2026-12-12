@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { fetchAPI } from "../generic/api";
 import { esClaveTexto, useIdioma } from "../i18n/idioma";
-import { Boton, Icono, Insignia } from "../ui";
+import { Boton, BotonIcono, Icono, Insignia } from "../ui";
 import type { Tono } from "../ui";
 import { useEntrega } from "./EntregaProyecto";
 import estilos from "./RielFases.module.css";
@@ -39,7 +40,7 @@ function leerPlegado(id: string): boolean {
  * cómo sigue el desarrollo: ODD o SDD por trabajo, con los pasos de OPSX.
  * Solo aparece si el proyecto usa Fundación.
  */
-export function RielFases({ projectId, enviar = fetch }: { projectId: string; enviar?: typeof fetch }) {
+export function RielFases({ projectId, enviar = fetch, lugarPlegado }: { projectId: string; enviar?: typeof fetch; lugarPlegado?: HTMLElement | null }) {
   const { t } = useIdioma();
   const idDetalle = useId();
   const [vista, guardar] = useState<Vista | null>(null);
@@ -148,17 +149,22 @@ export function RielFases({ projectId, enviar = fetch }: { projectId: string; en
     })}
   </ol>;
 
-  if (plegado) return <nav aria-label={t("riel.titulo")} className={estilos.plegado}>
-    <Boton ref={botonMostrar} variante="secundario" tamano="sm" className={estilos.mostrar} aria-expanded={false}
-      icono={<Icono nombre="chevron" />} onClick={() => plegar(false)}>
-      {t("riel.mostrar", String(hechas), String(fases.length))}
-    </Boton>
-  </nav>;
+  // Plegado no ocupa una columna: deja un botón con el avance en la cabecera de la pantalla y el
+  // contenido usa todo el ancho. Sin lugar en la cabecera (pruebas, otra pantalla) queda en su sitio.
+  if (plegado) {
+    const boton = <nav aria-label={t("riel.titulo")} className={estilos.plegado}>
+      <Boton ref={botonMostrar} variante="secundario" tamano="sm" aria-expanded={false}
+        icono={<Icono nombre="expandirBarra" />} onClick={() => plegar(false)}>
+        {t("riel.mostrar", String(hechas), String(fases.length))}
+      </Boton>
+    </nav>;
+    return lugarPlegado ? createPortal(boton, lugarPlegado) : boton;
+  }
 
   return <nav aria-label={t("riel.titulo")} className={estilos.riel}>
     <div className={estilos.cabecera}>
       <h2 className={estilos.titulo}>{t("riel.titulo")}</h2>
-      <Boton ref={botonOcultar} variante="enlace" tamano="sm" aria-expanded={true} icono={<Icono nombre="chevron" clase={estilos.arriba} />} onClick={() => plegar(true)}>{t("riel.ocultar")}</Boton>
+      <BotonIcono ref={botonOcultar} icono="contraerBarra" etiqueta={t("riel.ocultar")} aria-expanded={true} onClick={() => plegar(true)} />
     </div>
     {completa ? <>
       <div className={estilos.completada} role="status">

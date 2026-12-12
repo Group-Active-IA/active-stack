@@ -22,6 +22,7 @@ func TestTerminalUsesSavedModelOnlyForMatchingAgent(t *testing.T) {
 	}
 	manager := NewManager(workspaceResolver{t.TempDir()}, []Program{{ID: "claude", Bin: bin}, {ID: "codex", Bin: bin}})
 	t.Cleanup(manager.Close)
+	t.Setenv("CLAUDE_CONFIG_DIR", "") // the saved Claude model goes to the temporary home, never the real settings
 	prefs := preferences.New(t.TempDir(), []string{"claude", "codex"})
 	if err := prefs.Save(preferences.Values{Agent: "claude", Model: "sonnet"}); err != nil {
 		t.Fatal(err)
@@ -35,7 +36,7 @@ func TestTerminalUsesSavedModelOnlyForMatchingAgent(t *testing.T) {
 	for _, test := range []struct {
 		agent string
 		args  []string
-	}{{"claude", []string{"--model", "sonnet"}}, {"codex", nil}} {
+	}{{"claude", nil}, {"codex", nil}} { // Claude reads its default model from its own settings
 		out, err := manager.Start("project", test.agent, "SDD")
 		if err != nil {
 			t.Fatal(err)
@@ -56,6 +57,7 @@ func TestSessionModelOptionsAndTerminalOverride(t *testing.T) {
 	}
 	m := NewManager(workspaceResolver{t.TempDir()}, []Program{{ID: "claude", Bin: bin}, {ID: "codex", Bin: bin}})
 	t.Cleanup(m.Close)
+	t.Setenv("CLAUDE_CONFIG_DIR", "") // the saved Claude model goes to the temporary home, never the real settings
 	prefs := preferences.New(t.TempDir(), []string{"claude", "codex"})
 	if err := prefs.Save(preferences.Values{Agent: "claude", Model: "sonnet"}); err != nil {
 		t.Fatal(err)

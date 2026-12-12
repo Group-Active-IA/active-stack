@@ -36,13 +36,16 @@ type chatInput struct {
 	Confirm           bool              `json:"confirm"`
 	Answers           map[string]string `json:"answers"`
 	CollaborationMode string            `json:"mode"`
-	// Attachments are accepted only by /chat/send. The bytes arrive in base64.
-	// PDFText flags the UTF-8 text the browser extracted from a PDF.
+	// Attachments are accepted only by /chat/send. The bytes arrive in base64 and
+	// are images; a PDF goes by upload. PDFText flags the UTF-8 text the browser extracted from a PDF.
 	Attachments []struct {
 		Name    string `json:"name"`
 		Data    []byte `json:"data"`
 		PDFText bool   `json:"pdfText"`
 	} `json:"attachments"`
+	// Uploads name files sent before with /chat/upload, by the id the server gave.
+	// Accepted only by /chat/send; a path never comes from the browser.
+	Uploads []uploadRef `json:"uploads"`
 }
 
 // ServeChat is exposed by the authenticated loopback router only.
@@ -64,16 +67,25 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 		m.serveThreadGoal(w, r)
 		return
 	}
+	switch r.URL.Path {
+	case "/api/v1/chat/upload":
+		m.serveUpload(w, r)
+		return
+	case "/api/v1/chat/pdf-support":
+		m.servePDFSupport(w, r)
+		return
+	}
 	if r.Method == http.MethodPost {
 		limit := int64(160 << 10)
 		if r.URL.Path == "/api/v1/chat/send" {
-			// Text up to the driver's 64 KiB can grow 6x once JSON-escaped.
+			// Images and PDF text in base64; PDFs go by upload. Text up to the
+			// driver's 64 KiB can grow 6x once JSON-escaped.
 			limit += (drivers.MaxMessageFileBytes+2)/3*4 + 6*(64<<10)
 		}
 		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 		decoder.DisallowUnknownFields()
 		if decoder.Decode(&input) != nil || decoder.Decode(new(any)) != io.EOF ||
-			((len(input.Attachments) != 0 || input.ExpectedTurnID != "") && r.URL.Path != "/api/v1/chat/send") {
+			((len(input.Attachments) != 0 || len(input.Uploads) != 0 || input.ExpectedTurnID != "") && r.URL.Path != "/api/v1/chat/send") {
 			writeReply(w, nil, ErrInvalid)
 			return
 		}
@@ -81,6 +93,11 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Path {
 	case "/api/v1/chat/drivers":
 		q := r.URL.Query()
+		if q.Get("defaults") == "claude" {
+			reply, err := m.claudeDefaults(q.Get("projectId"), q.Get("hooks") != "false")
+			writeReply(w, reply, err)
+			return
+		}
 		if !q.Has("catalog") {
 			writeReply(w, m.listChatDrivers(), nil)
 			return
@@ -181,8 +198,13 @@ func (m *Manager) ServeChat(w http.ResponseWriter, r *http.Request) {
 				}
 				var files []drivers.Attachment
 				if files, err = drivers.NewFiles(received); err == nil {
-					message := drivers.Message{Text: input.Text, Attachments: files}
-					if !c.acceptsPDFText(files) {
+					var local []drivers.LocalFile
+					if local, err = c.uploads.resolve(input.Uploads); err != nil {
+						break
+					}
+					m.markPageImages(local)
+					message := drivers.Message{Text: input.Text, Attachments: files, Files: local}
+					if !c.acceptsFiles(files) || (len(local) != 0 && !c.acceptsUploads()) {
 						err = drivers.ErrUnsupported
 					} else if input.ExpectedTurnID == "" {
 						err = c.session.Send(r.Context(), message)
@@ -259,11 +281,11 @@ func (m *Manager) serveProjectChat(w http.ResponseWriter, project string) {
 	writeReply(w, map[string]bool{"hooks": saved.HooksEnabled(), "hooksConfirmed": saved.HooksConfirmed, "available": true}, nil)
 }
 
-// acceptsPDFText refuses the text extracted from a PDF unless the agent
-// declares it: the whole message is refused, as with any other file.
-func (c *chat) acceptsPDFText(files []drivers.Attachment) bool {
+// acceptsFiles refuses the text extracted from a PDF, and a PDF itself, unless the
+// agent declares the type: the whole message is refused, as with any other file.
+func (c *chat) acceptsFiles(files []drivers.Attachment) bool {
 	for _, file := range files {
-		if file.MediaType == drivers.MediaPDFText && !slices.Contains(c.capabilities.Attachments, drivers.MediaPDFText) {
+		if (file.MediaType == drivers.MediaPDFText || file.MediaType == drivers.MediaPDF) && !slices.Contains(c.capabilities.Attachments, file.MediaType) {
 			return false
 		}
 	}

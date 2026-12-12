@@ -17,6 +17,7 @@ import (
 
 	"github.com/Group-Active-IA/active-stack/internal/consumption"
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
+	"github.com/Group-Active-IA/active-stack/internal/gui/pdftools"
 	"github.com/Group-Active-IA/active-stack/internal/gui/preferences"
 )
 
@@ -119,6 +120,7 @@ type Manager struct {
 	store            *ContentStore
 	scheduledTasks   *scheduledTaskStore
 	preferences      *preferences.Store
+	claudeModels     []drivers.ModelOption // discovered by ConfigureClaudeChat; guarded by mu
 	claudeQuotaExe   string
 	claudeQuotaHome  string
 	claudeQuota      *claudeQuotaStore
@@ -126,6 +128,10 @@ type Manager struct {
 	closed           bool
 	workspacePolicy  workspacePolicy
 	startProcess     func(string, []string, string, uint16, uint16) (process, error)
+	// uploadsDir is ~/.active-stack/adjuntos and pdf the PDF tools; both empty until
+	// ConfigureLocalFiles runs, so chats take no uploads by default.
+	uploadsDir string
+	pdf        *pdftools.Tools
 	// hasConversation says whether Claude saved the conversation of this id, so a
 	// relaunch has something to resume. Tests replace it.
 	hasConversation func(string) bool
@@ -584,6 +590,7 @@ func (m *Manager) Close() {
 	}
 	m.mu.Lock()
 	m.sessions = nil
+	m.pdf.Close()
 	if m.claudeQuota != nil {
 		m.claudeQuota.close()
 	}

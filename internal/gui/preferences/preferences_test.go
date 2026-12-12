@@ -11,6 +11,7 @@ import (
 
 func TestPreferencesSaveValidValuesWithRestorePoint(t *testing.T) {
 	home := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", "") // never the real Claude settings
 	s := New(home, []string{"claude", "codex"})
 	if got, err := s.Load(); err != nil || got != (Values{}) {
 		t.Fatalf("initial values: %+v, %v", got, err)
@@ -40,6 +41,7 @@ func TestPreferencesSaveValidValuesWithRestorePoint(t *testing.T) {
 
 func TestPreferencesRejectLinkedLocation(t *testing.T) {
 	home, outside := t.TempDir(), t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
 	if err := os.Symlink(outside, filepath.Join(home, ".active-stack")); err != nil {
 		t.Skipf("symlink unavailable: %v", err)
 	}
@@ -54,6 +56,7 @@ func TestPreferencesRejectLinkedLocation(t *testing.T) {
 
 func TestPreferencesForgetAModelTheAgentNoLongerOffers(t *testing.T) {
 	home := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", "") // never the real Claude settings
 	s := New(home, []string{"claude"})
 	if err := s.Save(Values{Agent: "claude", Model: "haiku"}); err != nil {
 		t.Fatal(err)
@@ -70,6 +73,7 @@ func TestPreferencesForgetAModelTheAgentNoLongerOffers(t *testing.T) {
 
 func TestPreferencesKeepAModelUntilTheAgentListArrives(t *testing.T) {
 	home := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", "") // never the real Claude settings
 	s := New(home, []string{"claude"})
 	ReportModels("claude", []string{"claude-opus-5-5"}, nil)
 	chosen := Values{Agent: "claude", Model: "claude-opus-5-5"}
@@ -92,7 +96,11 @@ func TestPreferencesKeepAModelUntilTheAgentListArrives(t *testing.T) {
 		t.Fatalf("an unknown new model was accepted: %v", err)
 	}
 	ReportModels("claude", []string{"claude-opus-5-5", "sonnet"}, nil)
-	if s.Model("claude") != "claude-opus-5-5" {
-		t.Fatal("the confirmed model was not used")
+	if got, err := s.Load(); err != nil || got != chosen {
+		t.Fatalf("confirmed model = %+v, %v", got, err)
+	}
+	// Claude reads its default from its own settings: nothing is passed with --model.
+	if s.Model("claude") != "" {
+		t.Fatal("the panel passed a model of its own to Claude")
 	}
 }

@@ -24,7 +24,7 @@ const (
 	maxTranscriptRows  = 500
 	// A line is never held whole: readBoundedLine keeps at most maxTranscriptLine
 	// bytes of structure and cuts each string to maxTranscriptString, so a message
-	// that carried a 30 MB PDF (a ~40 MB line) costs a few KiB of memory.
+	// that carried a large PDF (a line of tens of MB) costs a few KiB of memory.
 	maxTranscriptLine   = 4 << 20
 	maxTranscriptString = 32 << 10
 )

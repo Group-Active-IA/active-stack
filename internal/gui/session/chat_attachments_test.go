@@ -66,7 +66,7 @@ func TestChatSendsPDFTextOnlyToAnAgentThatDeclaresIt(t *testing.T) {
 	text := base64.StdEncoding.EncodeToString([]byte("Texto del PDF"))
 	flagged := `{"name":"libro.pdf","data":"` + text + `","pdfText":true}`
 
-	claude := &attachmentDriver{agent: model.AgentClaude, media: []string{drivers.MediaPDF, drivers.MediaPDFText}}
+	claude := &attachmentDriver{agent: model.AgentClaude, media: []string{drivers.MediaPDFText}}
 	m, id := startAttachmentChat(t, claude)
 	if reply := sendFile(m, id, flagged); reply.Code != http.StatusNoContent {
 		t.Fatalf("claude = %d %s", reply.Code, reply.Body)
@@ -87,16 +87,12 @@ func TestChatSendsPDFTextOnlyToAnAgentThatDeclaresIt(t *testing.T) {
 	}
 }
 
-func TestChatSendAcceptsAPDFUpToTheDocumentLimit(t *testing.T) {
-	claude := &attachmentDriver{agent: model.AgentClaude, media: []string{drivers.MediaPDF}}
+func TestChatSendRefusesAnInlinePDFWhenTheAgentDoesNotDeclareIt(t *testing.T) {
+	// Claude declares images and PDF text only: a PDF goes by upload.
+	claude := &attachmentDriver{agent: model.AgentClaude, media: []string{drivers.MediaPNG, drivers.MediaPDFText}}
 	m, id := startAttachmentChat(t, claude)
-	pdf := append([]byte("%PDF-"), make([]byte, drivers.MaxDocumentBytes-5)...)
-	file := `{"name":"grande.pdf","data":"` + base64.StdEncoding.EncodeToString(pdf) + `"}`
-	if reply := sendFile(m, id, file); reply.Code != http.StatusNoContent || len(claude.session.sent) != 1 {
+	file := `{"name":"grande.pdf","data":"` + base64.StdEncoding.EncodeToString([]byte("%PDF-1.7 x")) + `"}`
+	if reply := sendFile(m, id, file); reply.Code != http.StatusConflict || len(claude.session.sent) != 0 {
 		t.Fatalf("reply = %d %s", reply.Code, reply.Body)
-	}
-	file = `{"name":"grande.pdf","data":"` + base64.StdEncoding.EncodeToString(append(pdf, 0)) + `"}`
-	if reply := sendFile(m, id, file); reply.Code != http.StatusBadRequest {
-		t.Fatalf("over the limit = %d %s", reply.Code, reply.Body)
 	}
 }

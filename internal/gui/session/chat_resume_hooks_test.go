@@ -69,6 +69,7 @@ func newResumeFixture(t *testing.T) resumeFixture {
 	home, proj := t.TempDir(), t.TempDir()
 	t.Setenv("USERPROFILE", home)
 	t.Setenv("HOME", home)
+	t.Setenv("CLAUDE_CONFIG_DIR", "") // never the real Claude settings
 	exe, _ := os.Executable()
 	m := NewManager(chatStartProjects{"p": proj}, []Program{{ID: "claude", Name: "Claude", Bin: exe}})
 	t.Cleanup(m.Close)

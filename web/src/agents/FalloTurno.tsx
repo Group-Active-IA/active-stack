@@ -4,13 +4,8 @@ import type { FalloTurno as Fallo } from "./chatApi";
 import styles from "./ChatAgente.module.css";
 
 /** Por qué terminó mal el turno, qué puede hacer la persona y, aparte, el texto original de Claude. */
-export function FalloTurno({fallo, puedeSoloTexto, ocupado, onSoloTexto, onCerrar}: {
+export function FalloTurno({fallo, onCerrar}: {
   fallo: Fallo;
-  /** El mensaje llevaba un PDF entero que se puede reenviar como texto. */
-  puedeSoloTexto: boolean;
-  ocupado: boolean;
-  onSoloTexto: () => void;
-  /** Cierra el aviso y suelta lo guardado para reenviar. */
   onCerrar?: () => void;
 }) {
   const { t, idioma } = useIdioma();
@@ -21,8 +16,6 @@ export function FalloTurno({fallo, puedeSoloTexto, ocupado, onSoloTexto, onCerra
     : motivo === "other" ? t("chat.error") : t(`chat.fallo.${motivo}`);
   return <div className={styles.fallo}>
     <Aviso tono={aviso ? "atencion" : "error"}>{mensaje}</Aviso>
-    {puedeSoloTexto && (motivo === "pdfRejected" || motivo === "contextExceeded" || aviso) &&
-      <Boton tamano="sm" enCurso={ocupado} disabled={ocupado} onClick={onSoloTexto}>{t("chat.fallo.soloTexto")}</Boton>}
     {onCerrar && <Boton tamano="sm" variante="fantasma" icono={<Icono nombre="cerrar" />}
       aria-label={t("adjuntos.cerrarAviso")} title={t("adjuntos.cerrarAviso")} onClick={onCerrar} />}
     {texto && <details className={styles.falloTexto}>

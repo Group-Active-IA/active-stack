@@ -27,9 +27,10 @@
   margin-block-end: var(--as-space-3);
   border-block-end: 1px solid var(--as-color-line);
 }
-.fila1 { display: flex; align-items: center; flex-wrap: wrap; gap: var(--as-space-3); }
-.modo { margin-inline-start: auto; }
+/* La fila conserva el alto que le daba el selector Calmo / Detallado (ahora está en el chat), así el título no queda pegado a las migas. */
+.fila1 { display: flex; align-items: center; flex-wrap: wrap; gap: var(--as-space-3); min-block-size: calc(var(--as-size-control-compact) + var(--as-space-3)); }
 .fila1 h1 { margin: 0; }
+.lugarRiel { display: contents; }
 
 /* Recorrido a la izquierda y contenido a la derecha; sin recorrido, el contenido ocupa todo. */
 .cuerpo { display: flex; align-items: flex-start; gap: var(--as-space-4); }
@@ -40,18 +41,15 @@
 /* En pantallas bajas (por ejemplo 1360×768) el encabezado cede alto a la conversación. */
 @media (--as-bajo) {
   .encabezado { margin-block-end: var(--as-space-2); padding-block-end: var(--as-space-1); }
-  .migas, .carpeta { margin: 0; }
-  .fila1 h1 { font-size: var(--as-text-lg); }
 }
 
-/* Sesiones: migas, título, carpeta y modo en una sola fila; la ruta completa queda en el tooltip. */
+/* Sesiones con una sesión a la vista: migas, título y carpeta en una sola fila; la ruta completa queda en el tooltip. */
 .compacto { display: flex; align-items: center; gap: var(--as-space-3); margin-block-end: var(--as-space-2); }
 .compacto nav { order: 0; min-inline-size: 0; max-inline-size: 100%; }
 .compacto .migas { margin: 0; flex-wrap: nowrap; }
 .compacto .migas li:first-child { flex-shrink: 0; }
 .compacto .fila1 { display: contents; }
-.compacto .fila1 > * { order: 1; }
+.compacto .fila1 > *, .compacto .lugarRiel > * { order: 1; }
 .compacto .fila1 h1 { font-size: var(--as-text-lg); }
 .compacto .carpeta { order: 2; flex: 1 1 0; min-inline-size: 0; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; overflow-wrap: normal; }
-.compacto .modo { order: 3; margin-inline-start: auto; }
 @media (--as-movil) { .compacto { flex-wrap: wrap; } .compacto .carpeta { flex-basis: 100%; order: 4; } }

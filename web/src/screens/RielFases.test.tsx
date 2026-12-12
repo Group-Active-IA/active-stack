@@ -127,7 +127,7 @@ describe("recorrido plegable", () => {
 
   it("al ocultarlo queda un botón con texto y avance, recuerda la elección y devuelve el foco", async () => {
     montarEn("p");
-    fireEvent.click(await screen.findByRole("button", {name: "Ocultar"}));
+    fireEvent.click(await screen.findByRole("button", {name: "Ocultar recorrido"}));
     const mostrar = screen.getByRole("button", {name: "Mostrar recorrido · 1 de 2"});
     expect(mostrar.textContent).toBe("Mostrar recorrido · 1 de 2");
     expect(mostrar.querySelector("svg")).not.toBeNull();
@@ -138,12 +138,12 @@ describe("recorrido plegable", () => {
     montarEn("p");
     fireEvent.click(await screen.findByRole("button", {name: "Mostrar recorrido · 1 de 2"}));
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
-    expect(document.activeElement).toBe(screen.getByRole("button", {name: "Ocultar"}));
+    expect(document.activeElement).toBe(screen.getByRole("button", {name: "Ocultar recorrido"}));
   });
 
   it("«Ocultar» tiene ícono y en inglés dice «Show journey»", async () => {
     montarEn("p", "en");
-    const ocultar = await screen.findByRole("button", {name: "Hide"});
+    const ocultar = await screen.findByRole("button", {name: "Hide journey"});
     expect(ocultar.querySelector("svg")).not.toBeNull();
     fireEvent.click(ocultar);
     expect(screen.getByRole("button", {name: "Show journey · 1 of 2"})).toBeDefined();
@@ -151,10 +151,10 @@ describe("recorrido plegable", () => {
 
   it("la preferencia es por proyecto", async () => {
     montarEn("a");
-    fireEvent.click(await screen.findByRole("button", {name: "Ocultar"}));
+    fireEvent.click(await screen.findByRole("button", {name: "Ocultar recorrido"}));
     cleanup();
     montarEn("b");
-    expect(await screen.findByRole("button", {name: "Ocultar"})).toBeDefined();
+    expect(await screen.findByRole("button", {name: "Ocultar recorrido"})).toBeDefined();
   });
 
   it("migra la clave global antigua una sola vez y la borra", async () => {
@@ -164,14 +164,14 @@ describe("recorrido plegable", () => {
     expect(localStorage.getItem("active-stack.recorrido")).toBeNull();
     cleanup();
     montarEn("b");
-    expect(await screen.findByRole("button", {name: "Ocultar"})).toBeDefined();
+    expect(await screen.findByRole("button", {name: "Ocultar recorrido"})).toBeDefined();
   });
 
   it("tolera un almacenamiento que falla", async () => {
     const get = vi.spyOn(Storage.prototype, "getItem").mockImplementation(clave => { if (String(clave).startsWith("active-stack.recorrido")) throw new Error("bloqueado"); return null; });
     const set = vi.spyOn(Storage.prototype, "setItem").mockImplementation(clave => { if (String(clave).startsWith("active-stack.recorrido")) throw new Error("bloqueado"); });
     montarEn("p");
-    fireEvent.click(await screen.findByRole("button", {name: "Ocultar"}));
+    fireEvent.click(await screen.findByRole("button", {name: "Ocultar recorrido"}));
     expect(screen.getByRole("button", {name: /Mostrar recorrido/})).toBeDefined();
     get.mockRestore(); set.mockRestore();
   });

@@ -1,13 +1,9 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
 import { ProveedorIdioma } from "../i18n/idioma";
 import { ChatAgente } from "./ChatAgente";
 import type { EventoChat } from "./chatApi";
-import { leerPdfClaude } from "./textoPdf";
 
-vi.mock("./textoPdf", () => ({extraerTextoPdf: vi.fn(), leerPdfClaude: vi.fn()}));
-
-beforeEach(() => vi.mocked(leerPdfClaude).mockReset());
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -42,18 +38,13 @@ function montar({idioma = "es", atributos = ["application/pdf", "text/plain"], e
   return {fetcher, servidor};
 }
 
-const envios = (fetcher: ReturnType<typeof montar>["fetcher"]) =>
-  fetcher.mock.calls.filter(([route]) => route.endsWith("/send")).map(([, request]) => JSON.parse(String(request?.body)));
-
-const pdf = () => new File(["%PDF-"], "informe.pdf", {type: "application/pdf"});
-
 const CASOS: {motivo: string; texto: string; es: string; en: string}[] = [
   {motivo: "contextExceeded", texto: TEXTO_CONTEXTO,
     es: "El mensaje no entra en la memoria de trabajo del modelo. Probá con un modelo de más contexto, con un adjunto más chico o compactando la conversación con el botón «Compactar».",
     en: "The message does not fit in the model's working memory. Try a model with a larger context, a smaller attachment, or compacting the conversation with the Compact button."},
   {motivo: "pdfRejected", texto: TEXTO_PDF,
-    es: "El modelo elegido no puede leer ese PDF completo. Probá con otro modelo o enviá solo el texto del PDF.",
-    en: "The chosen model cannot read that whole PDF. Try another model or send only the PDF's text."},
+    es: "El modelo elegido no puede leer ese PDF. Probá con otro modelo.",
+    en: "The chosen model cannot read that PDF. Try another model."},
   {motivo: "usageLimit", texto: "You've hit your 5-hour limit", es: "Llegaste al límite de uso de tu plan.", en: "You reached your plan's usage limit."},
   {motivo: "rateLimited", texto: "API Error: Server is temporarily limiting requests", es: "El servicio está limitando los pedidos por un rato. Es temporal: esperá unos minutos y probá de nuevo.",
     en: "The service is limiting requests for a while. It is temporary: wait a few minutes and try again."},
@@ -107,97 +98,18 @@ it("al terminar un turno con error no queda el reintento", async () => {
   expect(screen.queryByText(/Reintentando/)).toBeNull();
 });
 
-async function enviarPdf(opciones: Parameters<typeof montar>[0]) {
-  vi.mocked(leerPdfClaude).mockResolvedValueOnce({paginas: 43});
-  const montado = montar(opciones);
-  await screen.findByRole("textbox", {name: "Mensaje"});
-  fireEvent.change(screen.getByLabelText("Elegir archivos"), {target: {files: [pdf()]}});
-  await screen.findByText(/43 páginas/);
-  fireEvent.change(screen.getByRole("textbox", {name: "Mensaje"}), {target: {value: "resumilo"}});
-  fireEvent.click(screen.getByRole("button", {name: "Enviar"}));
-  await vi.waitFor(() => expect(envios(montado.fetcher)).toHaveLength(1));
-  return montado;
-}
-
-it("ofrece «Enviar solo el texto» y reenvía el mismo mensaje con el PDF como texto", async () => {
-  const {fetcher, servidor} = await enviarPdf({});
-  expect(envios(fetcher)[0]).toEqual({projectId: "project", id: "chat", text: "resumilo", attachments: [{name: "informe.pdf", data: "JVBERi0="}]});
-  servidor.eventos.push({sequence: 1, type: "turn.started"}, fallido(2, {reason: "pdfRejected", text: TEXTO_PDF}));
-  const boton = await screen.findByRole("button", {name: "Enviar solo el texto"}, {timeout: 4000});
-  vi.mocked(leerPdfClaude).mockResolvedValueOnce({paginas: 43, texto: "hola"});
-  fireEvent.click(boton);
-  await vi.waitFor(() => expect(envios(fetcher)).toHaveLength(2));
-  expect(vi.mocked(leerPdfClaude).mock.calls[1]?.[1]).toBe(0);
-  expect(envios(fetcher)[1]).toEqual({projectId: "project", id: "chat", text: "resumilo",
-    attachments: [{name: "informe.pdf", data: btoa("hola"), pdfText: true}]});
-  // El aviso se va; el borrador sigue vacío.
-  await vi.waitFor(() => expect(screen.queryByRole("button", {name: "Enviar solo el texto"})).toBeNull());
-  expect((screen.getByRole("textbox", {name: "Mensaje"}) as HTMLTextAreaElement).value).toBe("");
-}, 10000);
-
-it("también lo ofrece cuando el contexto no alcanza", async () => {
-  const {servidor} = await enviarPdf({idioma: "es"});
-  servidor.eventos.push({sequence: 1, type: "turn.started"}, fallido(2, {reason: "contextExceeded", text: TEXTO_CONTEXTO}));
-  expect(await screen.findByRole("button", {name: "Enviar solo el texto"}, {timeout: 4000})).toBeDefined();
-}, 10000);
-
-it("si el PDF no tiene texto, dice por qué y no envía nada", async () => {
-  const {fetcher, servidor} = await enviarPdf({});
-  servidor.eventos.push({sequence: 1, type: "turn.started"}, fallido(2, {reason: "pdfRejected", text: TEXTO_PDF}));
-  const boton = await screen.findByRole("button", {name: "Enviar solo el texto"}, {timeout: 4000});
-  vi.mocked(leerPdfClaude).mockResolvedValueOnce("pdfSinTexto");
-  fireEvent.click(boton);
-  expect(await screen.findByText(/«informe.pdf» no contiene texto seleccionable/)).toBeDefined();
-  expect(envios(fetcher)).toHaveLength(1);
-  expect(screen.getByRole("button", {name: "Enviar solo el texto"})).toBeDefined();
-}, 10000);
-
-it("si el PDF tiene demasiado texto, usa el aviso de tope existente", async () => {
-  const {servidor} = await enviarPdf({});
-  servidor.eventos.push({sequence: 1, type: "turn.started"}, fallido(2, {reason: "pdfRejected", text: TEXTO_PDF}));
-  const boton = await screen.findByRole("button", {name: "Enviar solo el texto"}, {timeout: 4000});
-  vi.mocked(leerPdfClaude).mockResolvedValueOnce("grande");
-  fireEvent.click(boton);
-  expect(await screen.findByText(/tiene más de 8 MB de texto/)).toBeDefined();
-}, 10000);
-
-it("no lo ofrece si el agente no recibe texto plano, ni si el mensaje no llevaba un PDF entero", async () => {
-  const {servidor} = await enviarPdf({atributos: ["application/pdf"]});
-  servidor.eventos.push({sequence: 1, type: "turn.started"}, fallido(2, {reason: "pdfRejected", text: TEXTO_PDF}));
+it("ya no ofrece «Enviar solo el texto»: el PDF de Claude se sube y Claude lo abre desde el disco", async () => {
+  montar({eventos: [{sequence: 1, type: "turn.started"}, fallido(2, {reason: "pdfRejected", text: TEXTO_PDF})]});
   await screen.findByText("Texto original de Claude", {}, {timeout: 4000});
-  expect(screen.queryByRole("button", {name: "Enviar solo el texto"})).toBeNull();
-  cleanup();
-  montar({eventos: [fallido(1, {reason: "contextExceeded", text: TEXTO_CONTEXTO})]});
-  await screen.findByRole("alert");
-  expect(screen.queryByRole("button", {name: "Enviar solo el texto"})).toBeNull();
-}, 10000);
+  expect(screen.queryByRole("button", {name: /solo el texto/i})).toBeNull();
+});
 
-it("al cerrar el fallo suelta el mensaje guardado: un rechazo posterior ya no ofrece reenviar", async () => {
-  const {servidor} = await enviarPdf({});
-  servidor.eventos.push({sequence: 1, type: "turn.started"}, fallido(2, {reason: "pdfRejected", text: TEXTO_PDF}));
-  await screen.findByRole("button", {name: "Enviar solo el texto"}, {timeout: 4000});
-  fireEvent.click(screen.getByRole("button", {name: "Cerrar el aviso"}));
-  expect(screen.queryByRole("button", {name: "Enviar solo el texto"})).toBeNull();
-  servidor.eventos.push(fallido(3, {reason: "pdfRejected", text: TEXTO_PDF}));
-  await screen.findByText("Texto original de Claude", {}, {timeout: 4000});
-  expect(screen.queryByRole("button", {name: "Enviar solo el texto"})).toBeNull();
-}, 10000);
-
-it("un fallo de otra causa suelta el mensaje guardado", async () => {
-  const {servidor} = await enviarPdf({});
-  servidor.eventos.push({sequence: 1, type: "turn.started"}, fallido(2, {reason: "overloaded", text: "x"}));
-  await screen.findByRole("alert", {}, {timeout: 4000});
-  servidor.eventos.push(fallido(3, {reason: "pdfRejected", text: TEXTO_PDF}));
-  await vi.waitFor(() => expect(screen.getByRole("alert").textContent).toContain("no puede leer ese PDF"), {timeout: 4000});
-  expect(screen.queryByRole("button", {name: "Enviar solo el texto"})).toBeNull();
-}, 10000);
-
-it("al terminar bien el turno suelta el mensaje guardado", async () => {
-  const {servidor} = await enviarPdf({});
-  servidor.eventos.push({sequence: 1, type: "turn.started"}, {sequence: 2, type: "turn.completed"}, fallido(3, {reason: "pdfRejected", text: TEXTO_PDF}));
-  await screen.findByText("Texto original de Claude", {}, {timeout: 4000});
-  expect(screen.queryByRole("button", {name: "Enviar solo el texto"})).toBeNull();
-}, 10000);
+it("un documento quitado de la conversación se avisa sin culpar al PDF ni al modelo", async () => {
+  montar({eventos: [{sequence: 1, type: "turn.started"}, {sequence: 2, type: "turn.notice", reason: "mediaRemoved", text: "[media removed]"} as EventoChat,
+    {sequence: 3, type: "turn.completed"}]});
+  expect((await screen.findByText(/respondió sin un archivo o una imagen que ya no entraba/, {}, {timeout: 4000}))).toBeDefined();
+  expect(screen.queryByRole("button", {name: /solo el texto/i})).toBeNull();
+});
 
 it("el fallo va al final de la conversación, después de los mensajes, y se trae a la vista", async () => {
   const mover = vi.fn();

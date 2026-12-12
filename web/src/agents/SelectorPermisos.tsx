@@ -55,7 +55,7 @@ export function SelectorPermisos({projectId, id, niveles, actual, bloqueado, alF
   }
 
   const etiqueta = (nivel: NivelPermiso) => corto(t(`chat.permisos.${nivel}` as ClaveTexto));
-  return <div className={estilos.permisos} ref={raiz} onKeyDown={e => {
+  return <div className={`${estilos.permisos} ${estilos.permisosNivel}`} ref={raiz} onKeyDown={e => {
     if (e.key === "Escape" && abierto) { e.preventDefault(); setAbierto(false); boton.current?.focus(); }
   }}>
     <Boton ref={boton} tamano="sm" className={estilos.chipBoton} aria-label={`${t("chat.permisos")}: ${etiqueta(actual)}`} title={`${t("chat.permisos")}: ${etiqueta(actual)}`}

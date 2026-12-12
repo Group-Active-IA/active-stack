@@ -13,7 +13,8 @@ const ICONOS: Record<Tono, NombreIcono> = {
 };
 
 // El error interrumpe (alert); lo demás se anuncia sin interrumpir (status).
-export function Aviso({ tono, titulo, children }: { tono: Tono; titulo?: string; children: ReactNode }) {
+// `accion`: un botón que va dentro de la tarjeta, al final (por ejemplo «Instalar»).
+export function Aviso({ tono, titulo, accion, children }: { tono: Tono; titulo?: string; accion?: ReactNode; children: ReactNode }) {
   return (
     <div role={tono === "error" ? "alert" : "status"} className={`${estilos.aviso} ${estilos[tono]}`}>
       <Icono nombre={ICONOS[tono]} />
@@ -21,6 +22,7 @@ export function Aviso({ tono, titulo, children }: { tono: Tono; titulo?: string;
         {titulo && <Insignia tono={tono}>{titulo}</Insignia>}
         <span>{children}</span>
       </div>
+      {accion && <div className={estilos.accion}>{accion}</div>}
     </div>
   );
 }
