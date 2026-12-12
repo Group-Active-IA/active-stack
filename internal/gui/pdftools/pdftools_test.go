@@ -236,8 +236,20 @@ func TestUnsupportedSystemNeverDownloads(t *testing.T) {
 
 func TestPinnedSourceIsComplete(t *testing.T) {
 	for system, s := range sources {
+		if s.Lock != "" {
+			parsed, err := parseLock(s.Lock)
+			if err != nil || s.Size != parsed.total() || s.Version == "" || len(s.Executables) == 0 || s.BinDir != "bin" {
+				t.Errorf("%s: incomplete conda source (%v)", system, err)
+			}
+			continue
+		}
 		if len(s.SHA256) != 64 || s.Size <= 0 || s.Version == "" || len(s.Executables) == 0 || s.MaxUnpacked <= s.Size || s.URL[:8] != "https://" {
 			t.Errorf("%s: incomplete source %+v", system, s)
+		}
+	}
+	for _, system := range []string{"windows/amd64", "linux/amd64", "linux/arm64", "darwin/amd64", "darwin/arm64"} {
+		if _, ok := sources[system]; !ok {
+			t.Errorf("%s has no source", system)
 		}
 	}
 }

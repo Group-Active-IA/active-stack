@@ -47,7 +47,8 @@ type Status struct {
 	Reason   string `json:"reason,omitempty"`
 }
 
-// Source is one pinned build of Poppler for a system.
+// Source is one pinned build of Poppler for a system: a zip (Windows) or, with
+// Lock, the conda-forge packages of conda.go (macOS and Linux).
 type Source struct {
 	URL     string
 	SHA256  string
@@ -59,12 +60,18 @@ type Source struct {
 	Executables []string
 	// MaxUnpacked bounds the bytes written while extracting.
 	MaxUnpacked int64
+	// Lock is the pinned list of locks/<platform>.txt; Size is then the sum of
+	// its files and URL, SHA256 and MaxUnpacked are not used.
+	Lock string
 }
 
-// sources is the list of supported systems. [revisar] To support macOS or Linux,
-// add an entry with a pinned URL and sha256 and extract it the same way (zip
-// only for now; a tar.gz needs its own extractor with the same protections).
+// sources is the list of supported systems. [revisar] Windows uses a pinned zip;
+// macOS and Linux the pinned conda-forge packages of locks/ (see conda.go).
 var sources = map[string]Source{
+	"linux/amd64":  condaSource("linux-64", condaPoppler),
+	"linux/arm64":  condaSource("linux-aarch64", condaPoppler),
+	"darwin/amd64": condaSource("osx-64", condaPoppler),
+	"darwin/arm64": condaSource("osx-arm64", condaPoppler),
 	"windows/amd64": {
 		URL:         "https://github.com/oschwartz10612/poppler-windows/releases/download/v26.09.0-0/Release-26.09.0-0.zip",
 		SHA256:      "7a6f256a0ddf7536182246a5733331bf4677cbcc34f4663774947ad34556c8d0",
@@ -75,6 +82,9 @@ var sources = map[string]Source{
 		MaxUnpacked: 300 << 20,
 	},
 }
+
+// condaPoppler is the Poppler version of the locks.
+const condaPoppler = "26.12.0"
 
 // Tools downloads and locates Poppler. Its zero value is not usable: use New.
 type Tools struct {
@@ -143,6 +153,12 @@ func (t *Tools) installed() bool {
 	for _, name := range t.source.Executables {
 		info, err := os.Lstat(filepath.Join(t.installDir(), t.source.BinDir, name))
 		if err != nil || !info.Mode().IsRegular() {
+			return false
+		}
+	}
+	if t.source.Lock != "" {
+		// A conda install is used only once it finished (see installConda).
+		if info, err := os.Lstat(filepath.Join(t.installDir(), completeMarker)); err != nil || !info.Mode().IsRegular() {
 			return false
 		}
 	}
@@ -258,6 +274,7 @@ func (t *Tools) setProgress(done int64) {
 }
 
 // install downloads, checks and unpacks into a staging folder, then renames it.
+// A conda install goes its own way (installConda) from the same staging folder.
 func (t *Tools) install(ctx context.Context) error {
 	if err := os.MkdirAll(t.root, 0o700); err != nil {
 		return fail(ReasonInstall, err)
@@ -268,18 +285,6 @@ func (t *Tools) install(ctx context.Context) error {
 			_ = os.RemoveAll(path)
 		}
 	}
-	archive, err := os.CreateTemp(t.root, ".download-*.zip")
-	if err != nil {
-		return fail(ReasonInstall, err)
-	}
-	defer os.Remove(archive.Name())
-	if err := t.download(ctx, archive); err != nil {
-		archive.Close()
-		return err
-	}
-	if err := archive.Close(); err != nil {
-		return fail(ReasonInstall, err)
-	}
 	var random [8]byte
 	if _, err := rand.Read(random[:]); err != nil {
 		return fail(ReasonInstall, err)
@@ -289,11 +294,30 @@ func (t *Tools) install(ctx context.Context) error {
 	if err := os.Mkdir(stage, 0o700); err != nil {
 		return fail(ReasonInstall, err)
 	}
-	if err := extractZip(archive.Name(), stage, t.source.MaxUnpacked); err != nil {
+	if t.source.Lock != "" {
+		return t.installConda(ctx, stage)
+	}
+	archive, err := os.CreateTemp(t.root, ".download-*.zip")
+	if err != nil {
+		return fail(ReasonInstall, err)
+	}
+	defer os.Remove(archive.Name())
+	if err := t.fetch(ctx, t.source.URL, t.source.SHA256, t.source.Size, archive, new(int64)); err != nil {
+		archive.Close()
+		return err
+	}
+	if err := archive.Close(); err != nil {
+		return fail(ReasonInstall, err)
+	}
+	unpacked := filepath.Join(stage, "files")
+	if err := os.Mkdir(unpacked, 0o700); err != nil {
+		return fail(ReasonInstall, err)
+	}
+	if err := extractZip(archive.Name(), unpacked, t.source.MaxUnpacked); err != nil {
 		return fail(ReasonExtract, err)
 	}
 	for _, name := range t.source.Executables {
-		if info, err := os.Lstat(filepath.Join(stage, t.source.BinDir, name)); err != nil || !info.Mode().IsRegular() {
+		if info, err := os.Lstat(filepath.Join(unpacked, t.source.BinDir, name)); err != nil || !info.Mode().IsRegular() {
 			return fail(ReasonExtract, fmt.Errorf("%s missing from the package", name))
 		}
 	}
@@ -301,18 +325,19 @@ func (t *Tools) install(ctx context.Context) error {
 	if err := os.RemoveAll(t.installDir()); err != nil {
 		return fail(ReasonInstall, err)
 	}
-	if err := os.Rename(stage, t.installDir()); err != nil {
+	if err := os.Rename(unpacked, t.installDir()); err != nil {
 		return fail(ReasonInstall, err)
 	}
 	return nil
 }
 
-// download copies the package into file, bounded by its pinned size, and checks
-// the sha256 before anything is unpacked.
-func (t *Tools) download(ctx context.Context, file *os.File) error {
+// fetch copies one pinned file into file, bounded by its size, and checks the
+// sha256 before anything is unpacked. done counts the bytes of the whole
+// install, for the progress.
+func (t *Tools) fetch(ctx context.Context, link, sum string, size int64, file *os.File, done *int64) error {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Minute)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, t.source.URL, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, link, nil)
 	if err != nil {
 		return fail(ReasonDownload, err)
 	}
@@ -321,18 +346,18 @@ func (t *Tools) download(ctx context.Context, file *os.File) error {
 		return fail(ReasonDownload, err)
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK || resp.ContentLength > t.source.Size {
+	if resp.StatusCode != http.StatusOK || resp.ContentLength > size {
 		return fail(ReasonDownload, fmt.Errorf("status %d, length %d", resp.StatusCode, resp.ContentLength))
 	}
 	hash := sha256.New()
-	written, err := io.Copy(io.MultiWriter(file, hash, progressWriter{t, new(int64)}), io.LimitReader(resp.Body, t.source.Size+1))
+	written, err := io.Copy(io.MultiWriter(file, hash, progressWriter{t, done}), io.LimitReader(resp.Body, size+1))
 	if err != nil {
 		return fail(ReasonDownload, err)
 	}
-	if written != t.source.Size {
-		return fail(ReasonChecksum, fmt.Errorf("size %d, expected %d", written, t.source.Size))
+	if written != size {
+		return fail(ReasonChecksum, fmt.Errorf("size %d, expected %d", written, size))
 	}
-	if hex.EncodeToString(hash.Sum(nil)) != t.source.SHA256 {
+	if hex.EncodeToString(hash.Sum(nil)) != sum {
 		return fail(ReasonChecksum, errors.New("sha256 differs"))
 	}
 	return nil
