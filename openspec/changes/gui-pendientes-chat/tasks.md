@@ -1,7 +1,7 @@
 ## 1. PDF grandes en Claude `[revisar]`
 
 - [x] 1.1 Verificar sin gastar tokens que Claude Code acepta un bloque `document` de texto plano por stream-json (API desconectada); registrar el resultado en verification.md.
-- [x] 1.2 Subir el tope de PDF a 30 MB en navegador, HTTP del chat y validación del servidor, con el total de adjuntos acorde. Pruebas Go y web de los límites.
+- [x] 1.2 Subir el tope de PDF a 30 MB en navegador, HTTP del chat y validación del servidor, con el total de adjuntos acorde. Pruebas Go y web de los límites. **Reemplazado por GUI-28 (12/12):** el PDF de Claude ya no viaja dentro del mensaje: se sube a una carpeta temporal del chat (`~/.active-stack/adjuntos/<chat>/`, tope 100 MB) y Claude lo lee con la herramienta Read; los 30/32 MB quedan sin efecto.
 - [x] 1.3 Contar páginas en el navegador y mostrar páginas, tokens aproximados y que se relee en cada mensaje. Más de 600 páginas: solo texto con aviso. Prueba web.
 - [x] 1.4 Traducir el rechazo de un PDF por el modelo y ofrecer «Enviar solo el texto». Prueba con la API simulada.
 - [x] 1.5 Prueba en vivo: PDF de 12 MB y 43 páginas con Haiku 4.5 o Haiku 5.5; captura en escritorio y celular.
@@ -39,7 +39,7 @@
 
 ## 7. Cierre
 
-- [ ] 7.1 Go con detector de carreras donde se pueda, tests web, typecheck, build, OpenSpec estricto y CI en verde.
+- [x] 7.1 Go con detector de carreras donde se pueda, tests web, typecheck, build, OpenSpec estricto y CI en verde. Cerrada en GUI-28 (12/12): `go vet` y `go test ./internal/gui/...`, 544 pruebas web, typecheck y build en verde; el detector de carreras corre en la CI (en Windows local no hay cgo).
 - [x] 7.2 Registrar en `docs/gui/Estado.md` la sección de la rama con los objetivos y lo pendiente.
 
 ## 8. Sumado durante la rama

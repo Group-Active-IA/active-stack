@@ -6,7 +6,7 @@ El documento de pruebas «Active Stack V31» y el informe «Chat de la UI frente
 
 Etapa 1, chat de Claude:
 
-- PDF: tope de 30 MB por archivo. El panel cuenta las páginas y muestra páginas y tokens aproximados antes de enviar. Hasta 600 páginas se envía completo; con más, solo el texto. Si el modelo no lo acepta, el chat lo explica y ofrece enviar solo el texto.
+- PDF: tope de 30 MB por archivo. El panel cuenta las páginas y muestra páginas y tokens aproximados antes de enviar. Hasta 600 páginas se envía completo; con más, solo el texto. Si el modelo no lo acepta, el chat lo explica y ofrece enviar solo el texto. **Reemplazado por GUI-28 (12/12):** el PDF de Claude ya no viaja dentro del mensaje: se sube a una carpeta temporal del chat (`~/.active-stack/adjuntos/<chat>/`, tope 100 MB) y Claude lo lee con la herramienta Read; los 30/32 MB quedan sin efecto.
 - Retomar: el historial conserva los mensajes con adjuntos grandes sin cargarlos en memoria y muestra que había un adjunto. La conversación vuelve con el modelo que se usó. La lista para retomar se ve sin activar «Guardar».
 - Modelo y esfuerzo: «Predeterminado» muestra entre paréntesis el modelo y el esfuerzo que se van a usar. Cada modelo ofrece solo los niveles que Claude declara para él; sin niveles, no hay selector. Se puede volver a «Predeterminado».
 - Un turno fallido muestra el motivo y qué hacer.
