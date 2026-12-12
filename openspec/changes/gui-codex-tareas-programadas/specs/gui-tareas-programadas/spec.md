@@ -33,6 +33,12 @@ El planificador MUST exigir un perfil desatendido previamente aprobado, con raí
 - **WHEN** el perfil es irrestricto, usa bypass o el servicio no puede comprobar su aplicación
 - **THEN** el planificador no inicia el turno y muestra que la tarea requiere revisión
 
+#### Scenario: El transporte prepara un turno
+
+- **WHEN** el ejecutor abre una sesión para una ocurrencia autorizada
+- **THEN** el transporte usa un perfil dedicado sin MCP, hooks ni permisos recordados heredados
+- **AND** solo recibe la consigna después de comprobar el perfil efectivo, las raíces del proyecto y el bloqueo de red para ese turno
+
 ### Requirement: Revalidar la autorización antes de cada ejecución
 
 Antes de reservar cada ejecución, el planificador MUST revalidar el prompt, agente, proyecto, directorio canónico, perfil, hooks, ajustes locales, reglas locales y permisos recordados, incluidos «Permitir siempre». La ejecución desatendida MUST excluir hooks y permisos recordados y MUST suspenderse si esa exclusión no se puede verificar.
