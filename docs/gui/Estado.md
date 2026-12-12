@@ -12,7 +12,7 @@ Rama `ui49-chat-pendientes-UI`, desde `main-UI` (`062b4a5c`), en modo ODD con la
 - **Cuadro del chat:** chips solo con el valor, menús de modelo y esfuerzo que entran en la ventana, archivo rechazado en rojo en la lista, «Compactar» en el anillo de contexto, insignias en el pie.
 - **Vista:** «Mostrar recorrido · N de M» en la cabecera, «Nueva sesión» siempre arriba, Calmo/Detallado solo con chat a la vista, Calendario de Codex solo sin sesión a la vista. Se quitó la regla de `@media (--as-bajo)` que achicaba los títulos.
 
-**Falta o queda a decidir:** Poppler en macOS y Linux; reproducir el scroll de más allá de la pantalla y el ancho de las respuestas (I9, sin capturas); probar en una Mac; aprobación del PR por otra persona.
+**Falta o queda a decidir:** Poppler en macOS y Linux; probar en una Mac; aprobación del PR por otra persona.
 
 ## Pendientes del chat: V31 e informe del 09/12 (2026-12-11)
 

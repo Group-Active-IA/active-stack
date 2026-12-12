@@ -65,7 +65,7 @@ Implementación:
 - [x] I4 Rechazo al adjuntar con el motivo para todo lo que no cumpla un tope.
 - [ ] I5 (Windows hecho y probado el 12/12; falta macOS y Linux) Descarga de Poppler con versión fija y sha256 en Windows, macOS y Linux, PATH solo del Claude lanzado. Si falta (sin conexión, descarga fallida o borrado), al adjuntar un PDF el chat avisa que Claude solo va a leer el texto y que, para ver imágenes, gráficos y PDF escaneados, hace falta instalar el complemento; el aviso trae el botón para instalarlo o reintentar y muestra el progreso y el resultado. El PDF se puede mandar igual como texto. El estado del complemento también se ve, con la misma opción, fuera del chat `(TBD: dónde, por ejemplo «Esta máquina»)`.
 - [x] I8 Fundación: el botón para ocultar el recorrido se ve mal y el chat no se expande al espacio que deja (por reproducir).
-- [ ] I9 Sesión: se puede scrollear por debajo de la pestaña visible y la interfaz se rompe (por reproducir).
+- [x] I9 Sesión: scroll por debajo de la pestaña visible. Descartado por el usuario el 12/12 (no se reproduce).
 - [x] I10 El navegador deja de decidir «solo texto» por más de 600 páginas para Claude; el aviso de páginas y tokens aproximados explica que se lee entero hasta 10 páginas y por partes si tiene más.
 - [x] I11 Al cerrar: `docs/gui/Estado.md` con la sección de GUI-28, memoria y descripción del PR con lo marcado `[revisar]`.
 
@@ -151,7 +151,7 @@ Detalle completo y orden en la memoria `gui-28-pendientes-chat-estado`. Resumen:
 - [x] U2 Chips del compositor del chat: el chevrón de permisos pisa el texto y «modelo · Predeterminado» / «esfuerzo · Predeterminado» estiran y rompen la fila.
 - [x] U3 Selector de modelo del chat: nombre en minúsculas y lista distinta/hardcodeada; usar el catálogo del CLI.
 - [x] U4 Avisos de PDF (más de 20 MB «por partes»; más de 100 páginas sin la cifra de tokens engañosa).
-- [ ] U5 Capturas del usuario: scroll más allá de la pantalla y ancho de las respuestas.
+- [x] U5 Capturas de scroll y ancho de respuestas: descartado por el usuario el 12/12.
 - [x] U6 PDF de 125 páginas; dos PDF seguidos sin ayuda; P4; V3 imágenes (Mac queda pendiente).
 - [x] U7 Cierre: 30/32 MB en `gui-pendientes-chat`, `Estado.md`, PR #191, tarea 7.1, CHANGES.md.
 - [ ] U8 Commit, push y PR a `main-UI` (sin Co-Authored-By), verificar número con `gh pr view`.
