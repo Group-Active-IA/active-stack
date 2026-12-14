@@ -14,6 +14,7 @@
 - [x] Preparar un transporte aislado de una ocurrencia, verificar el perfil efectivo antes de admitir la consigna y mantener desactivado el planificador.
 - [x] Incorporar el inicio de sesión interactivo oficial del perfil descartable y verificar que la cancelación impida el turno.
 - [ ] Completar un turno con una cuenta real en ese perfil dedicado.
+- [ ] Antes de conectar el transporte al producto, eliminar el archivo de autenticación del perfil dedicado tras la salida de App Server, informar fallos de borrado y verificar la recuperación de perfiles huérfanos al arrancar sin afectar sesiones activas.
 - [ ] 2.5 Integrar la ejecución y verificar pérdida de autorización, arranque y cierre inciertos, y reinicio con el perfil aprobado.
 
 ## Workflow follow-up

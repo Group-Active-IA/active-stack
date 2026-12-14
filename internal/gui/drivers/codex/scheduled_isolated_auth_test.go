@@ -5,11 +5,120 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"reflect"
+	"strconv"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
 )
+
+func TestIsolatedScheduledSignInWithFakeAppServer(t *testing.T) {
+	const loginURL = "https://auth.openai.com/oauth/authorize?state=synthetic"
+	for _, tc := range []struct {
+		name         string
+		account      string
+		wantErr      error
+		sourceChecks int
+	}{
+		{name: "ChatGPT account after a premature Start", account: "chatgpt", sourceChecks: 2},
+		{name: "API key account", account: "apiKey", wantErr: drivers.ErrSubscription, sourceChecks: 1},
+		{name: "caller cancels", wantErr: context.Canceled, sourceChecks: 1},
+		{name: "browser login reaches ten-minute limit", wantErr: context.DeadlineExceeded, sourceChecks: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				ctx, cancel := context.WithCancel(t.Context())
+				defer cancel()
+				session := &IsolatedScheduledSession{
+					rpc: &conversation{
+						ctx: t.Context(), done: make(chan struct{}), send: make(chan any, 4),
+						waiting: make(map[int64]pendingRPC),
+					},
+					interrupted: t.Context(),
+					logins:      make(chan isolatedLoginResult, 1),
+				}
+				if err := session.Start(ctx, func() (string, error) {
+					t.Fatal("Start without a dedicated account admitted a prompt")
+					return "", nil
+				}); !errors.Is(err, drivers.ErrSubscription) {
+					t.Fatalf("Start without a dedicated account returned %v", err)
+				}
+
+				var openedURL string
+				sourceChecks := 0
+				result := make(chan error, 1)
+				go func() {
+					result <- session.signIn(ctx, func(_ context.Context, link string) error {
+						openedURL = link
+						return nil
+					}, func(context.Context) error {
+						sourceChecks++
+						return nil
+					})
+				}()
+				synctest.Wait()
+				replyToIsolatedLoginRPC(t, session.rpc, "account/login/start",
+					map[string]string{"type": "chatgpt"},
+					`{"type":"chatgpt","loginId":"fixture-login","authUrl":"`+loginURL+`"}`)
+				synctest.Wait()
+				if openedURL != loginURL || sourceChecks != 1 {
+					t.Fatal("the browser callback did not receive the expected URL after the first policy check")
+				}
+
+				if tc.account != "" {
+					session.isolatedNotification(rpcMessage{
+						Method: "account/login/completed", Params: []byte(`{"loginId":"fixture-login","success":true}`),
+					})
+					synctest.Wait()
+					replyToIsolatedLoginRPC(t, session.rpc, "account/read", map[string]bool{"refreshToken": false},
+						`{"account":{"type":"`+tc.account+`"}}`)
+				} else {
+					if tc.wantErr == context.Canceled {
+						cancel()
+					} else {
+						time.Sleep(10*time.Minute - time.Second)
+						synctest.Wait()
+						if len(session.rpc.send) != 0 || len(result) != 0 {
+							t.Fatal("login ended before the ten-minute limit")
+						}
+						time.Sleep(time.Second)
+					}
+					synctest.Wait()
+					replyToIsolatedLoginRPC(t, session.rpc, "account/login/cancel",
+						map[string]string{"loginId": "fixture-login"}, `{"status":"canceled"}`)
+				}
+				if err := <-result; !errors.Is(err, tc.wantErr) {
+					t.Fatalf("sign-in returned %v, want %v", err, tc.wantErr)
+				}
+				if session.signedIn != (tc.wantErr == nil) || session.signingIn || session.loginID != "" ||
+					sourceChecks != tc.sourceChecks || len(session.rpc.send) != 0 {
+					t.Fatalf("unexpected state after sign-in: signedIn=%t signingIn=%t sourceChecks=%d pendingRPCs=%d",
+						session.signedIn, session.signingIn, sourceChecks, len(session.rpc.send))
+				}
+			})
+		})
+	}
+}
+
+func replyToIsolatedLoginRPC(t *testing.T, rpc *conversation, method string, params any, result string) {
+	t.Helper()
+	select {
+	case message := <-rpc.send:
+		request, ok := message.(map[string]any)
+		if !ok || request["method"] != method || !reflect.DeepEqual(request["params"], params) {
+			t.Fatalf("expected %s with %v, got %v", method, params, message)
+		}
+		id, ok := request["id"].(int64)
+		if !ok {
+			t.Fatalf("%s did not include a request ID", method)
+		}
+		rpc.receive(rpcMessage{ID: []byte(strconv.FormatInt(id, 10)), Result: []byte(result)})
+	default:
+		t.Fatalf("expected an App Server request for %s", method)
+	}
+}
 
 func TestLiveIsolatedScheduledAuthenticatedTurn(t *testing.T) {
 	if os.Getenv("ACTIVE_STACK_TEST_ISOLATED_BROWSER_LOGIN") != "1" {
@@ -29,15 +138,13 @@ func TestLiveIsolatedScheduledAuthenticatedTurn(t *testing.T) {
 			t.Error(err)
 		}
 	}()
-	loginCtx, stopLogin := context.WithTimeout(ctx, 12*time.Minute)
-	err = session.signIn(loginCtx, func(ctx context.Context, link string) error {
+	err = session.SignIn(ctx, func(ctx context.Context, link string) error {
 		if err := exec.CommandContext(ctx, "/usr/bin/open", link).Run(); err != nil {
 			return err
 		}
 		t.Log("Official sign-in opened. Waiting for the browser callback.")
 		return nil
 	})
-	stopLogin()
 	if err != nil {
 		t.Fatalf("dedicated sign-in failed: %v", err)
 	}

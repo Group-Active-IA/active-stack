@@ -55,7 +55,7 @@ type IsolatedScheduledSession struct {
 	stopOnce  sync.Once
 }
 
-// OpenIsolatedScheduled is deliberately separate from ordinary chat. This
+// OpenIsolatedScheduled is deliberately separate from ordinary chat.
 // A caller must explicitly authenticate this one disposable session.
 func (d Driver) OpenIsolatedScheduled(ctx context.Context, directory string) (*IsolatedScheduledSession, error) {
 	return d.openIsolatedScheduled(ctx, directory, nil)
@@ -382,8 +382,11 @@ func (s *IsolatedScheduledSession) Start(ctx context.Context, admit func() (stri
 		s.mu.Unlock()
 		return drivers.ErrClosed
 	}
+	if !s.fixture && !s.signedIn {
+		s.mu.Unlock()
+		return drivers.ErrSubscription
+	}
 	s.attempted = true
-	signedIn := s.signedIn
 	s.mu.Unlock()
 
 	rpcCtx, cancel := context.WithCancel(ctx)
@@ -394,9 +397,6 @@ func (s *IsolatedScheduledSession) Start(ctx context.Context, admit func() (stri
 		return err
 	}
 	if !s.fixture {
-		if !signedIn {
-			return drivers.ErrSubscription
-		}
 		if err := s.rpc.requireChatGPTAccount(rpcCtx); err != nil {
 			return err
 		}

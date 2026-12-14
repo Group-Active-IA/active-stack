@@ -25,12 +25,10 @@ func (r isolatedLoginResult) failure() error {
 // The caller presents the URL to the person and must not retain or log it.
 // Codex handles credentials and the OAuth callback inside its own process.
 func (s *IsolatedScheduledSession) SignIn(ctx context.Context, openBrowser func(context.Context, string) error) error {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
-	defer cancel()
-	return s.signIn(ctx, openBrowser)
+	return s.signIn(ctx, openBrowser, s.verifySources)
 }
 
-func (s *IsolatedScheduledSession) signIn(ctx context.Context, openBrowser func(context.Context, string) error) error {
+func (s *IsolatedScheduledSession) signIn(ctx context.Context, openBrowser func(context.Context, string) error, verifySources func(context.Context) error) error {
 	if openBrowser == nil {
 		return drivers.ErrInvalid
 	}
@@ -52,11 +50,12 @@ func (s *IsolatedScheduledSession) signIn(ctx context.Context, openBrowser func(
 		s.mu.Unlock()
 	}()
 
-	loginCtx, cancel := context.WithCancel(ctx)
+	// Match the App Server's browser login budget.
+	loginCtx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
 	stopIntervention := context.AfterFunc(s.interrupted, cancel)
 	defer stopIntervention()
-	if err := s.verifySources(loginCtx); err != nil {
+	if err := verifySources(loginCtx); err != nil {
 		return err
 	}
 	var login struct{ Type, LoginID, AuthURL string }
@@ -99,7 +98,7 @@ func (s *IsolatedScheduledSession) signIn(ctx context.Context, openBrowser func(
 			if err := s.rpc.requireChatGPTAccount(loginCtx); err != nil {
 				return err
 			}
-			if err := s.verifySources(loginCtx); err != nil {
+			if err := verifySources(loginCtx); err != nil {
 				return err
 			}
 			s.mu.Lock()
