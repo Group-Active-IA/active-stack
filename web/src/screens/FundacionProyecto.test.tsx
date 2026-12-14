@@ -108,3 +108,48 @@ describe("Fundación", () => {
     expect(JSON.parse(pedir.mock.calls[1]?.[1]?.body)).toEqual({ phase:"init",agent:"codex",confirmed:false });
   });
 });
+
+describe("Fundación: abrir el pedido en el chat", () => {
+  const sesiones = () => Response.json({sessions:[], chatDrivers:{claude:{chat:true}}});
+  const inicio = {...plan, agents:[{id:"claude",name:"Claude Code",launchable:true}]};
+  const cuerpos = (fetcher: ReturnType<typeof vi.fn>) => fetcher.mock.calls
+    .filter(([ruta, init]) => String(ruta).includes("/chat") && init?.method === "POST")
+    .map(([, init]) => JSON.parse(String(init?.body)));
+
+  async function abrirPedido(respuestas: (intento: number) => Response) {
+    let intento = 0;
+    const fetcher = vi.fn(async (ruta: RequestInfo | URL, init?: RequestInit) => {
+      if (String(ruta).includes("/chat") && init?.method === "POST") return respuestas(++intento);
+      return sesiones();
+    });
+    vi.stubGlobal("fetch", fetcher);
+    const enviar = vi.fn()
+      .mockResolvedValueOnce(Response.json(inicio))
+      .mockResolvedValueOnce(Response.json({command:"/active-orchestrator init",launchable:true}));
+    render(<ProveedorIdioma inicial="es"><FundacionProyecto proyecto={proyecto} enviar={enviar}/></ProveedorIdioma>);
+    const equipo = await screen.findByRole("region", {name:"Modo de equipo"});
+    fireEvent.click(within(equipo).getByRole("button", {name:"Retomar"}));
+    fireEvent.click(await screen.findByRole("button", {name:"Abrir en chat"}));
+    expect(await screen.findByText(/ejecuta hooks del repo y reglas locales/)).toBeDefined();
+    return fetcher;
+  }
+  const abierto = () => Response.json({id:"chat-id", agent:"claude"});
+  const sinConfirmar = (intento: number) => intento === 1 ? Response.json({code:"confirm_hooks"}, {status:409}) : abierto();
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("pide confirmar los hooks y abre el chat con la confirmación", async () => {
+    const fetcher = await abrirPedido(sinConfirmar);
+    fireEvent.click(screen.getByRole("button", {name:"Confirmar y abrir"}));
+    await vi.waitFor(() => expect(location.hash).toBe("#/proyectos/demo/sesiones?chat=chat-id"));
+    expect(cuerpos(fetcher)[1]).toMatchObject({confirmHooks:true});
+    expect(JSON.parse(sessionStorage.getItem("active-stack.chat-inicial.demo")!)).toEqual({id:"chat-id", texto:"/active-orchestrator init"});
+  });
+
+  it("permite abrir el chat sin hooks", async () => {
+    const fetcher = await abrirPedido(sinConfirmar);
+    fireEvent.click(screen.getByRole("button", {name:"Abrir sin hooks"}));
+    await vi.waitFor(() => expect(location.hash).toBe("#/proyectos/demo/sesiones?chat=chat-id"));
+    expect(cuerpos(fetcher)[1]).toMatchObject({hooks:false});
+  });
+});
