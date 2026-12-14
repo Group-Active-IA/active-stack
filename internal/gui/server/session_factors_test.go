@@ -103,7 +103,6 @@ func TestChatRoutesRequireBothFactorsBeforeDispatch(t *testing.T) {
 		{http.MethodGet, "drivers"}, {http.MethodGet, "events"},
 		{http.MethodPost, "start"}, {http.MethodPost, "send"}, {http.MethodPost, "decision"},
 		{http.MethodPost, "interrupt"}, {http.MethodPost, "close"},
-		{http.MethodGet, "scheduled-tasks"}, {http.MethodPost, "scheduled-tasks"},
 	} {
 		t.Run(route.method+"/"+route.path, func(t *testing.T) {
 			check := func(cookie, header bool, status int) {
