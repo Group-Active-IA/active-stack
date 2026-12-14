@@ -147,6 +147,12 @@ func pathWithin(root, candidate string) bool {
 }
 
 func isolatedProjectConfigAbsent(directory string) bool {
+	return isolatedProjectConfigAbsentWith(directory, os.Lstat)
+}
+
+// The ancestor walk reaches the filesystem root. Tests replace lstat so the
+// machine that runs them cannot change the result.
+func isolatedProjectConfigAbsentWith(directory string, lstat func(string) (os.FileInfo, error)) bool {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return false
@@ -163,12 +169,12 @@ func isolatedProjectConfigAbsent(directory string) bool {
 		}
 		// A project configuration may contain an MCP command or secrets.
 		// Refuse its presence instead of loading or inspecting its contents.
-		if info, err := os.Lstat(filepath.Join(current, ".codex")); (err == nil && !info.IsDir()) ||
+		if info, err := lstat(filepath.Join(current, ".codex")); (err == nil && !info.IsDir()) ||
 			(err != nil && !os.IsNotExist(err)) {
 			return false
 		}
 		for _, name := range []string{".codex/config.toml", ".codex/rules", ".codex/hooks.json", ".codex/skills", ".agents/skills"} {
-			if _, err := os.Lstat(filepath.Join(current, filepath.FromSlash(name))); !os.IsNotExist(err) {
+			if _, err := lstat(filepath.Join(current, filepath.FromSlash(name))); !os.IsNotExist(err) {
 				return false
 			}
 		}

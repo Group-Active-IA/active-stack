@@ -23,10 +23,21 @@ import (
 )
 
 func TestIsolatedScheduledIgnoresPersonalConfigurationOutsideProject(t *testing.T) {
-	home, err := filepath.EvalSymlinks(t.TempDir())
+	sandbox, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The temporary directory can sit below the real HOME, as on Windows.
+	// Hide everything outside the sandbox from the ancestor walk.
+	absent := func(directory string) bool {
+		return isolatedProjectConfigAbsentWith(directory, func(path string) (os.FileInfo, error) {
+			if !pathWithin(sandbox, path) {
+				return nil, os.ErrNotExist
+			}
+			return os.Lstat(path)
+		})
+	}
+	home := filepath.Join(sandbox, "home")
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 	project := filepath.Join(home, "projects", "checkout")
@@ -38,7 +49,7 @@ func TestIsolatedScheduledIgnoresPersonalConfigurationOutsideProject(t *testing.
 	if err := os.WriteFile(filepath.Join(home, ".codex", "config.toml"), nil, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if !isolatedProjectConfigAbsent(project) || isolatedProjectConfigAbsent(home) {
+	if !absent(project) || absent(home) {
 		t.Fatal("expected only the separate checkout below HOME to qualify")
 	}
 	if err := os.Mkdir(filepath.Join(filepath.Dir(project), ".codex"), 0700); err != nil {
@@ -47,8 +58,17 @@ func TestIsolatedScheduledIgnoresPersonalConfigurationOutsideProject(t *testing.
 	if err := os.WriteFile(filepath.Join(filepath.Dir(project), ".codex", "config.toml"), nil, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if isolatedProjectConfigAbsent(project) {
+	if absent(project) {
 		t.Fatal("a project ancestor's configuration was accepted")
+	}
+	if err := os.RemoveAll(filepath.Join(filepath.Dir(project), ".codex")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(sandbox, ".agents", "skills"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if absent(project) {
+		t.Fatal("configuration above HOME was accepted")
 	}
 }
 
