@@ -46,14 +46,14 @@ Para cada lado registrar `caso`, `versión`, `revisión del proyecto`, `perfil`,
 
 ## Regresiones disponibles con perfil descartable
 
-Los fixtures nativos usan el servidor oficial instalado, carpetas temporales y un proveedor local cuando se necesita un turno. En macOS se pueden ejecutar desde la raíz del repo:
+Los fixtures nativos usan el servidor oficial instalado, carpetas temporales y un proveedor local cuando se necesita un turno. El filtro selecciona explícitamente las dos pruebas vivas del driver que prescinden del login oficial. En macOS se pueden ejecutar desde la raíz del repo:
 
 ```sh
 ACTIVE_STACK_PROBE_CODEX="$(command -v codex)" \
   node openspec/changes/gui-codex-comandos-permisos/fixtures/confined-turn.cjs --interrupt-on-question
 ACTIVE_STACK_TEST_ISOLATED_CODEX="$(command -v codex)" ACTIVE_STACK_TEST_CODEX_LIVE=1 \
   go test -race -count=1 ./internal/gui/drivers/codex ./internal/gui/session \
-  -run 'Test(Live)?Isolated(Scheduled|CodexTransport)|TestScheduledExecutor'
+  -run '^Test(Isolated(Scheduled|CodexTransport)|LiveIsolatedScheduled(PublicProfileDoesNotSendPrompt|UsesOnlyLoopbackFixtureAndRejectsPolicyDrift)$|ScheduledExecutor)'
 ```
 
 La prueba de interrupción mide el contrato de App Server. Las pruebas de transporte y ejecutor miden el despacho aislado de tareas y la reacción a fallas de autorización. Se guardan por separado de los resultados de la sesión visual.
