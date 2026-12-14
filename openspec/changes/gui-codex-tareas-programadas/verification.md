@@ -51,6 +51,10 @@ Pasaron las 522 pruebas web, el chequeo de TypeScript, el build web, Go vet para
 
 La aplicación aún no instala un autorizador de reserva ni procesa ocurrencias en segundo plano. Quedan pendientes la autenticación oficial en un perfil aislado y la verificación del confinamiento de producto antes de habilitar corridas.
 
+### Evidencia de autenticación oficial
+
+Codex App Server 0.177.0-alpha.2.1 completó un turno con autenticación oficial de ChatGPT y aislamiento aplicado en macOS. Se probó desde un perfil descartable con los controles de lectura, escritura, enlaces, red de herramientas y configuración heredada descritos en [GUI-36](../gui-codex-comandos-permisos/verification.md#turno-con-autenticación-oficial-y-perfil-aislado). Esta verificación usó App Server directamente. Sigue pendiente verificar el mismo contrato con el ejecutor de GUI-42 y los escenarios de autorización, intervención humana y reinicio. Las corridas desatendidas siguen deshabilitadas.
+
 ## Ciclo del ejecutor interno
 
 Se usaron el almacenamiento persistente de GUI-42, un reloj controlado y un transporte de prueba sobre `main-UI` en `062b4a5`.
