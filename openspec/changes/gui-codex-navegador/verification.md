@@ -62,3 +62,24 @@ La prueba se ejecutó con directorios descartables, sin abrir destinos públicos
 ## Revisión del borrador de anotaciones en la PR #196
 
 Sobre `main-UI` en `7815288`, se retuvo la respuesta del medio mientras el compositor cambiaba. Si se quitó un adjunto y se añadió otro, al terminar se conservaron el nuevo adjunto y la anotación. Si se envió el borrador, la anotación quedó en un borrador nuevo sin recuperar el adjunto enviado. Escape canceló la anotación durante un turno activo y no envió una interrupción. El límite por imagen se anunció en el editor. Pasaron las 514 pruebas web, el chequeo de tipos y OpenSpec estricto.
+
+### Evaluación de renderizadores estáticos en macOS
+
+Base `062b4a5` de `main-UI`. Se probó con App Server 0.177.0-alpha.2.1 en un entorno descartable, un perfil de lectura mínima, lectura del ejecutable y sus bibliotecas, escritura en el directorio de trabajo y red deshabilitada. Ambos ensayos comprobaron que el proceso no podía leer un archivo sintético fuera del directorio autorizado (código 1) ni contactar un listener de loopback (código 7 y cero solicitudes). Se usó HTML sintético.
+
+| Candidato | Resultado |
+|---|---|
+| Chrome Headless Shell 155.0.8059.12, arm64 | El binario independiente conserva el sandbox de Chromium y se descargó a un directorio temporal. Terminó con código 133 al inicializar la apariencia del sistema en AppKit. No generó el PNG. [Chrome Headless Shell](https://developer.chrome.com/docs/automation-and-testing/headless-chrome-shell) |
+| Importador HTML de Apple y Core Text, arm64 | El helper compilado terminó con código 133. El perfil rechazó la conexión al servicio de TextKit (`NSCocoaErrorDomain 4099`). No generó el PNG. El importador preserva un conjunto de estilos de texto y Apple lo describe como una alternativa para contenido parecido a Markdown. [Importación de HTML en Foundation](https://developer.apple.com/documentation/foundation/nsattributedstring/init%28fileurl%3Aoptions%3Adocumentattributes%3A%29) |
+
+El alcance de los perfiles se preservó durante las pruebas. El piloto sigue deshabilitado porque no se acreditaron captura y aislamiento en un mismo runtime.
+
+### Captura sintética en Linux OCI
+
+Base del laboratorio `3f47a49` de `main-UI`. En Ubuntu 22.04 amd64, Podman 3.4.4 confirmó el modo rootless. La imagen Playwright 1.66.0 se fijó por digest `sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe`. Chromium 160.0.8195.19 creó un PNG de 480 × 270 y 7.261 bytes. El proceso corrió como UID 1001 y el informe interno de Chromium confirmó que su sandbox estaba activo. El fixture entró por stdin, el PNG salió por stdout y las pruebas verificaron su tamaño y un píxel esperado. [Ejecución de laboratorio](https://github.com/Group-Active-IA/active-stack/actions/runs/48896416665) · [Configuración del ensayo](https://github.com/Group-Active-IA/active-stack/tree/1e4d874cdd1f71f32ac8dcf47fd853a7e9a4f43b/.github/gui40-oci-lab)
+
+- Red del contenedor con solo loopback. El listener sintético del host registró una única solicitud del control positivo del runner. La solicitud de Chromium a ese mismo destino falló. No se consultaron sitios públicos.
+- Raíz de solo lectura, capacidades efectivas en cero, seccomp activo y prohibición de elevar privilegios. El archivo y la variable sintéticos del host, los sockets examinados del runtime y las variables de proxy quedaron fuera del contenedor. El runtime eliminó el contenedor al terminar.
+- El perfil seccomp conserva las restricciones del contenedor y permite la llamada `chroot` que necesita el sandbox de Chromium. Sin ese ajuste, el proceso de Chromium abortó antes de renderizar. El controlador de cuota agregada de CPU no estaba delegado en el runner. Se usó un límite POSIX de 30 segundos de CPU por proceso y 45 segundos de plazo, además de 1 GiB de memoria y 256 procesos. [Primer ensayo](https://github.com/Group-Active-IA/active-stack/actions/runs/48895755202) · [Ensayo antes del ajuste de seccomp](https://github.com/Group-Active-IA/active-stack/actions/runs/48896180815)
+
+El resultado acredita el renderizado de un documento sintético en el laboratorio. Queda pendiente verificar el flujo de descarga desde el origen HTTPS confirmado, DNS y destino de conexión, rechazo de redirecciones y cierre de la sesión en el producto. El piloto permanece deshabilitado.
