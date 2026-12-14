@@ -205,3 +205,17 @@ func TestFoundationCountsKnowledgeBaseFilesNamedWithAnUnderscore(t *testing.T) {
 		t.Fatalf("kb files named like kb-creator writes them must count: %+v", kb)
 	}
 }
+
+func TestFoundationLocalMemoryPolicyNeedsNoEngramFile(t *testing.T) {
+	for _, tc := range []struct{ variant, display string }{{"local", "present"}, {"cloud-branch", "missing"}} {
+		service, id, _, _ := foundationFixture(t, `{"version":5,"foundation":{"version":1,"order":["memory-policy"],"phases":{`+
+			`"memory-policy":{"status":"done","variant":"`+tc.variant+`","outputs":[]}}}}`)
+		view, err := service.View(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := phaseByID(t, view, "memory-policy"); got.Display != tc.display {
+			t.Errorf("%s display = %q, want %q", tc.variant, got.Display, tc.display)
+		}
+	}
+}

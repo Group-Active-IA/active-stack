@@ -182,6 +182,9 @@ func (f *Foundation) applyFoundationState(root *os.Root, view *FoundationView, i
 		phase.Artifacts = defaultArtifacts(root, phase.ID)
 		if len(record.Outputs) != 0 {
 			phase.Artifacts = recordedArtifacts(root, record.Outputs)
+		} else if phase.ID == "memory-policy" && record.Variant == "local" && (phase.Status == "done" || phase.Status == "reused") {
+			// Local memory writes no file: the recorded decision is the evidence.
+			phase.Artifacts = nil
 		}
 		any, all := false, len(phase.Artifacts) != 0
 		for _, artifact := range phase.Artifacts {
