@@ -91,3 +91,17 @@ Con un proveedor sintético de loopback, la misma implementación completó un t
 Pasaron las pruebas del driver, la sesión y el servidor con el detector de carreras, `go vet`, la compilación de las pruebas de sesión para Windows amd64 y OpenSpec estricto. La compilación en Windows no acredita el confinamiento en esa plataforma.
 
 En la revisión de #202, una prueba nativa abrió un checkout bajo un HOME descartable con un MCP configurado en el perfil personal. El transporte abrió la sesión aislada y el MCP personal no se inició. Un archivo `.codex/config.toml` en un ancestro del proyecto distinto del HOME siguió bloqueando la apertura. El perfil sin cuenta se detuvo antes de crear las marcas de prueba en el checkout.
+
+### Inicio de sesión del perfil dedicado
+
+En macOS, App Server 0.177.0-alpha.2.1 devolvió la URL oficial para el perfil descartable. Se rechazó la apertura del navegador dos veces. El driver canceló cada solicitud y no entregó la consigna, incluso después de recibir las notificaciones de cancelación. La prueba de URL y la de identificadores también rechazan destinos y notificaciones de otra solicitud.
+
+La prueba nativa completa requiere que una persona autorice el perfil descartable. Se puede ejecutar en macOS con `ACTIVE_STACK_TEST_ISOLATED_CODEX` apuntando al binario oficial y `ACTIVE_STACK_TEST_ISOLATED_BROWSER_LOGIN=1 go test -v -timeout 14m ./internal/gui/drivers/codex -run '^TestLiveIsolatedScheduledAuthenticatedTurn$'`. La prueba llama a `SignIn`, cuyo plazo de 10 minutos coincide con el de App Server. En intentos previos, dos corridas agotaron el antiguo plazo de cinco minutos y una tercera terminó a los 600 segundos. Ninguna inició un turno. Safari mostró un error de conexión al puerto local tras autorizar en uno de los intentos vencidos. La prueba usa un perfil nuevo, admite una consigna sintética al confirmarse la cuenta y solicita el cierre del perfil al terminar. La API de tareas mantiene `unattendedEnabled: false`. [Límite de App Server](https://github.com/openai/codex/blob/rust-v0.177.0-alpha.2.1/codex-rs/app-server/src/request_processors/account_processor.rs#L688-L741)
+
+La suite de CI simula App Server para comprobar el login exitoso, el rechazo de una cuenta API, la cancelación y el vencimiento con reloj simulado. Un intento de `Start` sin sesión autenticada devuelve el error de suscripción y permite iniciar sesión después.
+
+### Prueba nativa en Windows
+
+Se ejecutó el App Server oficial 0.177.0-alpha.2.1 y 0.177.1 en Windows Server 2025, build 26100, con una cuenta y archivos descartables del runner, sin credenciales de Codex. Ambas versiones confirmaron el perfil nombrado, una sola raíz de proyecto, aprobación `never`, red deshabilitada en la política declarada y ausencia de MCP.
+
+La primera lectura permitida falló con `native MXC is unavailable on this executor` en modo MXC. En modo elevado, la preparación del sandbox terminó con código 0 y la lectura falló con `elevated Windows sandbox requires effective :root read access`. El modo no elevado rechazó la prueba porque el token restringido no puede imponer las raíces de lectura separadas. Los tres resultados se reprodujeron en ambas versiones, con la política de acceso restringida al checkout. La lectura, escritura y denegación de red efectivas quedaron sin acreditar. No se inició ningún turno. [Ejecución de Windows](https://github.com/Group-Active-IA/active-stack/actions/runs/48849660267)

@@ -395,6 +395,10 @@ func (c *conversation) initialize(ctx context.Context, requireAccount bool) erro
 	if !requireAccount {
 		return nil
 	}
+	return c.requireChatGPTAccount(ctx)
+}
+
+func (c *conversation) requireChatGPTAccount(ctx context.Context) error {
 	var account struct {
 		Account struct{ Type string } `json:"account"`
 	}
