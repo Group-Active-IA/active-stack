@@ -129,16 +129,16 @@ describe("PDF en el chat de Claude", () => {
     expect(MAX_PDF).toBe(100 << 20);
     const tope = new File([new Uint8Array(MAX_PDF)], "tope.pdf", {type: "application/pdf"});
     vi.mocked(leerPdfClaude).mockResolvedValueOnce({paginas: 43});
-    expect(await leerAdjunto(tope, [], admitidos, "claude", false, true)).toMatchObject({nombre: "tope.pdf", bytes: MAX_PDF, paginas: 43});
+    expect(await leerAdjunto(tope, [], admitidos, "claude", false, true, true)).toMatchObject({nombre: "tope.pdf", bytes: MAX_PDF, paginas: 43});
     vi.mocked(leerPdfClaude).mockClear();
     const grande = new File([new Uint8Array(MAX_PDF + 1)], "grande.pdf", {type: "application/pdf"});
-    expect(await leerAdjunto(grande, [], admitidos, "claude", false, true)).toBe("pdfGrande");
+    expect(await leerAdjunto(grande, [], admitidos, "claude", false, true, true)).toBe("pdfGrande");
     expect(leerPdfClaude).not.toHaveBeenCalled();
   });
 
   it("cuenta las páginas, queda para subir y no lleva base64", async () => {
     vi.mocked(leerPdfClaude).mockResolvedValueOnce({paginas: 43});
-    const adjunto = await leerAdjunto(pdf, [], admitidos, "claude", false, true);
+    const adjunto = await leerAdjunto(pdf, [], admitidos, "claude", false, true, true);
     expect(adjunto).toMatchObject({nombre: "informe.pdf", paginas: 43, subida: "subiendo", bytes: 5});
     expect(adjunto).not.toHaveProperty("datos");
     expect(adjunto).not.toHaveProperty("textoExtraido");
@@ -149,13 +149,13 @@ describe("PDF en el chat de Claude", () => {
 
   it("con más de 100 páginas también extrae el texto completo", async () => {
     vi.mocked(leerPdfClaude).mockResolvedValueOnce({paginas: 700, texto: "ñandú"});
-    const adjunto = await leerAdjunto(pdf, [], admitidos, "claude", false, true);
+    const adjunto = await leerAdjunto(pdf, [], admitidos, "claude", false, true, true);
     expect(adjunto).toMatchObject({paginas: 700, textoExtraido: "ñandú", textoBytes: 7, subida: "subiendo"});
   });
 
   it("sin el complemento extrae el texto aunque tenga pocas páginas", async () => {
     vi.mocked(leerPdfClaude).mockResolvedValueOnce({paginas: 3, texto: "hola"});
-    const adjunto = await leerAdjunto(pdf, [], admitidos, "claude", false, false);
+    const adjunto = await leerAdjunto(pdf, [], admitidos, "claude", false, false, true);
     expect(leerPdfClaude).toHaveBeenLastCalledWith(pdf, 0, MAX_TEXTO_PDF);
     expect(adjunto).toMatchObject({paginas: 3, textoExtraido: "hola"});
   });
@@ -163,31 +163,31 @@ describe("PDF en el chat de Claude", () => {
   it("explica un texto demasiado grande o ausente", async () => {
     // Sin complemento el texto es lo único que Claude tendría: se rechaza.
     vi.mocked(leerPdfClaude).mockResolvedValueOnce("grande");
-    expect(await leerAdjunto(pdf, [], admitidos, "claude", false, false)).toBe("pdfTextoGrande");
+    expect(await leerAdjunto(pdf, [], admitidos, "claude", false, false, true)).toBe("pdfTextoGrande");
     // Con complemento se sube sin texto, para que lea por páginas.
     vi.mocked(leerPdfClaude).mockResolvedValueOnce("grande").mockResolvedValueOnce({paginas: 900});
-    const sinTexto = await leerAdjunto(pdf, [], admitidos, "claude", false, true);
+    const sinTexto = await leerAdjunto(pdf, [], admitidos, "claude", false, true, true);
     expect(sinTexto).toMatchObject({paginas: 900, subida: "subiendo"});
     expect(sinTexto).not.toHaveProperty("textoExtraido");
     // Escaneado sin complemento: espera al complemento, sin subirse.
     vi.mocked(leerPdfClaude).mockResolvedValueOnce("pdfSinTexto");
-    expect(await leerAdjunto(pdf, [], admitidos, "claude", false, false)).toMatchObject({subida: "necesitaComplemento", paginas: 0});
+    expect(await leerAdjunto(pdf, [], admitidos, "claude", false, false, true)).toMatchObject({subida: "necesitaComplemento", paginas: 0});
     vi.mocked(leerPdfClaude).mockResolvedValueOnce("ilegible");
-    expect(await leerAdjunto(pdf, [], admitidos, "claude", false, false)).toBe("ilegible");
+    expect(await leerAdjunto(pdf, [], admitidos, "claude", false, false, true)).toBe("ilegible");
   });
 
   it("con el complemento, un escaneo sin texto sube igual y cuenta sus páginas", async () => {
     vi.mocked(leerPdfClaude).mockResolvedValueOnce("pdfSinTexto").mockResolvedValueOnce({paginas: 150});
-    expect(await leerAdjunto(pdf, [], admitidos, "claude", false, true)).toMatchObject({paginas: 150, subida: "subiendo"});
+    expect(await leerAdjunto(pdf, [], admitidos, "claude", false, true, true)).toMatchObject({paginas: 150, subida: "subiendo"});
     vi.mocked(leerPdfClaude).mockResolvedValueOnce("ilegible");
-    const ilegible = await leerAdjunto(pdf, [], admitidos, "claude", false, true);
+    const ilegible = await leerAdjunto(pdf, [], admitidos, "claude", false, true, true);
     expect(ilegible).toMatchObject({paginas: 0, subida: "subiendo"});
   });
 
   it("un PDF subido no cuenta en el total de imágenes", async () => {
     vi.mocked(leerPdfClaude).mockResolvedValueOnce({paginas: 1});
     const previo = [{nombre: "a.pdf", texto: "", tipo: "application/pdf", bytes: 50 << 20, subida: "listo" as const}];
-    expect(typeof await leerAdjunto(pdf, previo, admitidos, "claude", false, true)).toBe("object");
+    expect(typeof await leerAdjunto(pdf, previo, admitidos, "claude", false, true, true)).toBe("object");
   });
 
   it("manda los ids subidos en uploads y bloquea el envío mientras sube o falla", () => {
@@ -203,7 +203,7 @@ describe("PDF en el chat de Claude", () => {
 
   it("las imágenes siguen en base64", async () => {
     const imagen = new File(["abc"], "a.png", {type: "image/png"});
-    const adjunto = await leerAdjunto(imagen, [], ["image/png"], "claude", false, true);
+    const adjunto = await leerAdjunto(imagen, [], ["image/png"], "claude", false, true, true);
     expect(adjunto).toMatchObject({nombre: "a.png", datos: "YWJj"});
     expect(paraEnviar([adjunto as never])).toEqual([{name: "a.png", data: "YWJj"}]);
   });

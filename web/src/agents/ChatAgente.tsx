@@ -60,17 +60,17 @@ const CLAVE_RECHAZO = {
 } as const;
 
 /** Lo que Claude recibe de un PDF: páginas y cómo las lee, con los tokens aproximados. */
-function infoPdfAdjunto(a: Adjunto, t: ReturnType<typeof useIdioma>["t"], numero: Intl.NumberFormat, modelo?: string, pdfListo = true): string {
+function infoPdfAdjunto(agente: string, a: Adjunto, t: ReturnType<typeof useIdioma>["t"], numero: Intl.NumberFormat, modelo?: string, pdfListo = true): string {
   const paginas = a.paginas ?? 0;
   const conTexto = a.textoBytes !== undefined;
   if (paginas <= 0 && !conTexto) return "";
   const enteras = numero.format(paginas);
   // Sin el complemento de lectura de PDF solo recibe el texto, tenga las páginas que tenga.
-  if (conTexto && !pdfListo) return t("adjuntos.infoPdfSoloTexto", paginas, enteras, numero.format(tokensTexto(a.textoBytes ?? 0)));
+  if (conTexto && !pdfListo) return t("adjuntos.infoPdfSoloTexto", agente, paginas, enteras, numero.format(tokensTexto(a.textoBytes ?? 0)));
   // Más de 100 páginas: busca en el texto completo y abre solo las páginas que necesita, así que no se estiman tokens.
-  if (conTexto && paginas > MAX_PAGINAS_IMAGEN) return t("adjuntos.infoPdfMuchas", enteras);
-  if (paginas <= MAX_PAGINAS_ENTERO && (a.bytes ?? 0) <= MAX_PDF_ENTERO) return t("adjuntos.infoPdf", paginas, enteras, numero.format(tokensAdjuntoPdf(a, modelo)));
-  return t("adjuntos.infoPdfPartes", enteras);
+  if (conTexto && paginas > MAX_PAGINAS_IMAGEN) return t("adjuntos.infoPdfMuchas", agente, enteras);
+  if (paginas <= MAX_PAGINAS_ENTERO && (a.bytes ?? 0) <= MAX_PDF_ENTERO) return t("adjuntos.infoPdf", agente, paginas, enteras, numero.format(tokensAdjuntoPdf(a, modelo)));
+  return t("adjuntos.infoPdfPartes", agente, enteras);
 }
 
 function DetalleHerramienta({clase, linea, diferir, children}: {
@@ -207,22 +207,23 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
     return () => stop.abort();
   }, [projectId, id]);
 
-  // Al abrir un chat de Claude se consulta el complemento; mientras se descarga, se sondea hasta que termine.
-  const esClaudeChat = sesion.agent === "claude";
+  // Al abrir un chat con archivos locales se consulta el complemento; mientras se descarga, se sondea hasta que termine.
+  // Lo decide el controlador del agente (perfil.localFiles), no su nombre.
+  const conArchivosLocales = Boolean(perfil?.localFiles);
   const necesitaComplemento = adjuntos.some(a => a.subida === "necesitaComplemento");
   const estadoComplemento = complementoPdf?.state;
   useEffect(() => {
-    if (!esClaudeChat) return;
+    if (!conArchivosLocales) return;
     const stop = new AbortController();
     chatAPI.complementoPdf(stop.signal).then(setComplementoPdf).catch(() => {});
     return () => stop.abort();
-  }, [esClaudeChat, projectId, id]);
+  }, [conArchivosLocales, projectId, id]);
   useEffect(() => {
-    if (!esClaudeChat || estadoComplemento !== "downloading") return;
+    if (!conArchivosLocales || estadoComplemento !== "downloading") return;
     const stop = new AbortController();
     const timer = setTimeout(() => chatAPI.complementoPdf(stop.signal).then(setComplementoPdf).catch(() => {}), 1000);
     return () => { stop.abort(); clearTimeout(timer); };
-  }, [esClaudeChat, estadoComplemento, complementoPdf]);
+  }, [conArchivosLocales, estadoComplemento, complementoPdf]);
 
   // Un PDF sin texto esperaba el complemento: en cuanto está listo se sube solo, como uno normal.
   useEffect(() => {
@@ -413,7 +414,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
       // El complemento de lectura de PDF puede haber desaparecido desde que se abrió el chat (carpeta borrada):
       // se vuelve a consultar antes de leer un PDF, así no se da por listo algo que ya no está.
       let complemento = complementoPdf;
-      if (esClaudeChat && lista.some(a => a.type === "application/pdf" || a.name.toLowerCase().endsWith(".pdf"))) {
+      if (conArchivosLocales && lista.some(a => a.type === "application/pdf" || a.name.toLowerCase().endsWith(".pdf"))) {
         const fresco = await chatAPI.complementoPdf(signal).catch(() => undefined);
         if (signal?.aborted) return false;
         if (fresco) { complemento = fresco; setComplementoPdf(fresco); }
@@ -424,7 +425,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
         // Un envío o una redirección puede confirmar sus adjuntos mientras se lee el archivo.
         do {
           base = adjuntosBorrador.current;
-          resultado = await leerAdjunto(archivo, base, perfil?.attachments, sesion.agent, perfil?.pdfText, complemento?.state === "ready");
+          resultado = await leerAdjunto(archivo, base, perfil?.attachments, sesion.agent, perfil?.pdfText, complemento?.state === "ready", conArchivosLocales);
           if (signal?.aborted) return false;
         } while (base !== adjuntosBorrador.current);
         if (typeof resultado === "string") { setRechazo({nombre: archivo.name, motivo: resultado}); continue; }
@@ -456,7 +457,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   }, [enviarAlAbrir, initialMessage, inicialEnviado, visible, sesion.running, loaded, desconectado, sending]);
 
   // Mientras se instala el complemento de lectura de PDF el PDF espera: se envía cuando Claude ya puede ver sus páginas.
-  const esperandoComplemento = esClaudeChat && complementoPdf?.state === "downloading" && adjuntos.some(a => a.subida);
+  const esperandoComplemento = conArchivosLocales && complementoPdf?.state === "downloading" && adjuntos.some(a => a.subida);
   // Una imagen o un PDF se pueden mandar sin texto.
   const hayQueEnviar = !leyendoArchivos && !subidaPendiente(adjuntos) && !esperandoComplemento &&
     (Boolean(message.trim()) || adjuntos.some(a => a.datos || a.fileId || a.tipo === "application/pdf")) &&
@@ -678,10 +679,10 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
       ? <Aviso tono="info">{t("pregunta.enviada")}</Aviso> : <EstadoDecision resultado={resultado} />)}
   </>;
   // Aviso del complemento de lectura de PDF, arriba del cuadro de mensaje.
-  const textoComplemento = !esClaudeChat || !complementoPdf?.state || complementoPdf.state === "ready" ? undefined
-    : complementoPdf.state === "downloading" ? t("pdf.complemento.instalando", Math.round(complementoPdf.progress ?? 0))
+  const textoComplemento = !conArchivosLocales || !complementoPdf?.state || complementoPdf.state === "ready" ? undefined
+    : complementoPdf.state === "downloading" ? t("pdf.complemento.instalando", sesion.agentName, Math.round(complementoPdf.progress ?? 0))
     : t(`pdf.complemento.${necesitaComplemento && complementoPdf.state === "unsupported" ? "sinTextoUnsupported"
-      : necesitaComplemento ? "sinTexto" : complementoPdf.state}` as ClaveTexto);
+      : necesitaComplemento ? "sinTexto" : complementoPdf.state}` as "pdf.complemento.missing", sesion.agentName);
   const textoRechazo = !rechazo ? undefined
     : rechazo.motivo === "grande" || rechazo.motivo === "total" || rechazo.motivo === "mensaje"
       ? t(CLAVE_RECHAZO[rechazo.motivo], rechazo.nombre, limitesTexto(sesion.agent)[rechazo.motivo === "grande" ? "archivo" : rechazo.motivo] >> 10)
@@ -871,7 +872,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
                 <span className={styles.adjuntoNombre}>{a.nombre}</span>
                 {a.subida && <span className={styles.infoPdf} role="status">{(esperandoComplemento && a.subida !== "error" && a.subida !== "necesitaComplemento"
                   ? [a.paginas ? t("adjuntos.paginas", a.paginas, numero.format(a.paginas)) : "", t("adjuntos.esperandoComplemento")]
-                  : [infoPdfAdjunto(a, t, numero, idModelo, !complementoPdf || complementoPdf.state === "ready"), t(`adjuntos.subida.${a.subida}`)]).filter(Boolean).join(" · ")}</span>}
+                  : [infoPdfAdjunto(sesion.agentName, a, t, numero, idModelo, !complementoPdf || complementoPdf.state === "ready"), t(`adjuntos.subida.${a.subida}`)]).filter(Boolean).join(" · ")}</span>}
                 <Boton variante="fantasma" tamano="sm" icono={<Icono nombre="cerrar" />}
                   aria-label={t("adjuntos.quitar", a.nombre)} title={t("adjuntos.quitar", a.nombre)}
                   disabled={leyendoArchivos}

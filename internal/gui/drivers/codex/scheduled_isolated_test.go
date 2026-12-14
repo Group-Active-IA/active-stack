@@ -38,7 +38,15 @@ func TestIsolatedScheduledIgnoresPersonalConfigurationOutsideProject(t *testing.
 	if err := os.WriteFile(filepath.Join(home, ".codex", "config.toml"), nil, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if !isolatedProjectConfigAbsent(project) || isolatedProjectConfigAbsent(home) {
+	if ancestorsAboveHomeHaveConfig(home) {
+		// The temporary HOME lives below a real profile that has Codex
+		// configuration (TEMP is under the user's profile on Windows).
+		// The check walks above HOME on purpose, so the checkout is
+		// correctly refused; the positive case cannot be exercised here.
+		if isolatedProjectConfigAbsent(project) || isolatedProjectConfigAbsent(home) {
+			t.Fatal("ancestor configuration above HOME was accepted")
+		}
+	} else if !isolatedProjectConfigAbsent(project) || isolatedProjectConfigAbsent(home) {
 		t.Fatal("expected only the separate checkout below HOME to qualify")
 	}
 	if err := os.Mkdir(filepath.Join(filepath.Dir(project), ".codex"), 0700); err != nil {
@@ -49,6 +57,19 @@ func TestIsolatedScheduledIgnoresPersonalConfigurationOutsideProject(t *testing.
 	}
 	if isolatedProjectConfigAbsent(project) {
 		t.Fatal("a project ancestor's configuration was accepted")
+	}
+}
+
+func ancestorsAboveHomeHaveConfig(home string) bool {
+	for current := filepath.Dir(home); ; current = filepath.Dir(current) {
+		for _, name := range []string{".codex", ".agents/skills"} {
+			if _, err := os.Lstat(filepath.Join(current, filepath.FromSlash(name))); err == nil {
+				return true
+			}
+		}
+		if current == filepath.Dir(current) {
+			return false
+		}
 	}
 }
 

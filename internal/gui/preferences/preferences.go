@@ -194,7 +194,10 @@ func (s *Store) Save(values Values) error {
 	stored := values
 	if values.Agent == "claude" {
 		// The model goes to Claude's settings (with a backup); this file keeps only the agent.
-		if values.Model != claudeModel(s.home) {
+		// Coming from another agent the screen never showed Claude's real model,
+		// so an empty value there is not a choice: leave the settings alone.
+		unseen := values.Model == "" && prev.Agent != "claude"
+		if !unseen && values.Model != claudeModel(s.home) {
 			if err := setClaudeModel(s.home, values.Model); err != nil {
 				return err
 			}

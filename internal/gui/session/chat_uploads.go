@@ -74,16 +74,8 @@ func (m *Manager) ConfigureLocalFiles(home string) {
 	m.mu.Unlock()
 }
 
-// StartPDFTools downloads the PDF tools in the background when they are missing.
-// The panel calls it once at start; tests never do, so they never use the network.
-func (m *Manager) StartPDFTools() {
-	m.mu.Lock()
-	tools := m.pdf
-	m.mu.Unlock()
-	if tools.Status().State == pdftools.Missing {
-		tools.Start()
-	}
-}
+// The PDF tools are never downloaded on their own: the chat offers «Instalar»
+// when a PDF is attached and servePDFSupport (POST) starts the download then.
 
 // removeOrphanUploads deletes the chat folders under root. It never follows a
 // link: a symlink is removed as such, not what it points to.

@@ -15,8 +15,8 @@ afterEach(() => {
 
 type Servidor = {complemento: EstadoComplementoPdf; subidas: {kind: string; name: string; cuerpo: unknown}[]; falla?: {status: number; body?: object}; bloquear?: Promise<void>};
 
-function chatClaude({idioma = "es", agente = "claude", detalles, complemento = {state: "ready"}, falla, bloquear}: {
-  idioma?: "es" | "en"; agente?: string; detalles?: {resolvedModel: string}; complemento?: EstadoComplementoPdf;
+function chatClaude({idioma = "es", agente = "claude", nombre = "Claude", localFiles = agente === "claude" || agente === "codex", detalles, complemento = {state: "ready"}, falla, bloquear}: {
+  idioma?: "es" | "en"; agente?: string; nombre?: string; localFiles?: boolean; detalles?: {resolvedModel: string}; complemento?: EstadoComplementoPdf;
   falla?: Servidor["falla"]; bloquear?: Promise<void>;
 } = {}) {
   const servidor: Servidor = {complemento, subidas: [], falla, bloquear};
@@ -39,8 +39,8 @@ function chatClaude({idioma = "es", agente = "claude", detalles, complemento = {
   });
   vi.stubGlobal("fetch", fetcher);
   render(<ProveedorIdioma inicial={idioma}><ChatAgente visible suspendida={false}
-    perfil={{chat: true, approvals: true, diff: true, attachments: ["application/pdf", "text/plain"]}}
-    sesion={{kind: "chat", id: "chat", projectId: "project", agent: agente, agentName: "Claude",
+    perfil={{chat: true, approvals: true, diff: true, attachments: ["application/pdf", "text/plain"], localFiles}}
+    sesion={{kind: "chat", id: "chat", projectId: "project", agent: agente, agentName: nombre,
       directory: "/project", running: true}}
     onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
   return {fetcher, servidor};
@@ -178,8 +178,8 @@ it("con el complemento listo no muestra el aviso", async () => {
   expect(screen.queryByText(/complemento de lectura/)).toBeNull();
 });
 
-it("Codex no consulta el complemento ni sube nada", async () => {
-  const {fetcher} = chatClaude({agente: "codex"});
+it("un chat sin archivos locales no consulta el complemento ni sube nada", async () => {
+  const {fetcher} = chatClaude({agente: "codex", localFiles: false});
   await screen.findByRole("textbox", {name: "Mensaje"});
   expect(fetcher.mock.calls.some(([route]) => route.includes("/pdf-support"))).toBe(false);
 });
@@ -276,4 +276,33 @@ it("lee el PDF aunque el selector de archivos vacíe su lista enseguida", async 
   fireEvent.change(entrada, {target: {files: lista}});
   lista.length = 0;
   expect(await screen.findByText(/3 páginas/)).toBeDefined();
+});
+
+it("un chat de Codex con localFiles avisa del complemento con su nombre, ofrece instalar y sube el PDF", async () => {
+  vi.mocked(leerPdfClaude).mockResolvedValue({paginas: 3, texto: "texto"});
+  const {servidor} = chatClaude({agente: "codex", nombre: "Codex", complemento: {state: "missing"}});
+  await adjuntar();
+  expect(await screen.findByText(/Codex va a leer solo el texto de este PDF.*complemento de lectura de PDF/)).toBeDefined();
+  expect(screen.queryByText(/Claude/)).toBeNull();
+  expect(screen.getByRole("button", {name: "Instalar"})).toBeDefined();
+  await vi.waitFor(() => expect(servidor.subidas.map(x => x.kind)).toEqual(["text", "pdf"]));
+  fireEvent.click(screen.getByRole("button", {name: "Instalar"}));
+  expect(await screen.findByText(/cuando termine, Codex va a poder ver/)).toBeDefined();
+});
+
+it("un chat de Codex con localFiles dice cómo lo lee Codex", async () => {
+  vi.mocked(leerPdfClaude).mockResolvedValueOnce({paginas: 7});
+  chatClaude({agente: "codex", nombre: "Codex"});
+  await adjuntar();
+  expect(await screen.findByText(/^7 páginas · Codex lo lee entero/)).toBeDefined();
+});
+
+it("un chat sin localFiles no muestra el aviso del complemento ni sube el PDF", async () => {
+  const {servidor, fetcher} = chatClaude({agente: "codex", nombre: "Codex", localFiles: false, complemento: {state: "missing"}});
+  await adjuntar();
+  await new Promise(r => setTimeout(r, 50));
+  expect(screen.queryByRole("button", {name: "Instalar"})).toBeNull();
+  expect(screen.queryByText(/complemento de lectura/)).toBeNull();
+  expect(servidor.subidas).toHaveLength(0);
+  expect(fetcher.mock.calls.some(([route]) => route.includes("/pdf-support"))).toBe(false);
 });

@@ -218,7 +218,6 @@ func serveGUI(o guiOptions, env guiEnv, frontend fs.FS) int {
 	terminals.ConfigurePreferences(guiPreferences)
 	defer terminals.Close()
 	terminals.ConfigureLocalFiles(env.home)
-	terminals.StartPDFTools()
 	terminals.ConfigureClaudeChat()
 	terminals.ConfigureCodexChat()
 	terminals.ConfigureOpenCodeChat()

@@ -120,14 +120,14 @@ export function bytesUtf8(texto: string): number { return new TextEncoder().enco
 export function esSensible(nombre: string): boolean { return SENSIBLE.test(nombre); }
 
 /** Lee un archivo como texto, o dice por qué no se puede adjuntar. */
-export async function leerAdjunto(archivo: File, actuales: Adjunto[], admitidos: string[] = [], agente?: string, pdfTexto = false, pdfListo = false): Promise<Adjunto | MotivoRechazo> {
+export async function leerAdjunto(archivo: File, actuales: Adjunto[], admitidos: string[] = [], agente?: string, pdfTexto = false, pdfListo = false, archivosLocales = false): Promise<Adjunto | MotivoRechazo> {
   if (actuales.length >= MAX_ARCHIVOS) return "cantidad";
   if (esSensible(archivo.name)) return "sensible";
   const tipo = tipoBinario(archivo);
   if (!tipo && DOCUMENTOS.has(archivo.name.split(".").pop()?.toLowerCase() ?? "")) return "documento";
   if (tipo) {
     const pdf = tipo === "application/pdf";
-    if (pdf && agente === "claude") return leerPdfParaSubir(archivo, tipo, pdfListo);
+    if (pdf && archivosLocales) return leerPdfParaSubir(archivo, tipo, pdfListo);
     const extraerPDF = pdf && pdfTexto;
     if (!admitidos.includes(tipo) && !extraerPDF) return "noAdmitido";
     if (archivo.size > (pdf ? limitePdf(extraerPDF) : MAX_IMAGEN)) return pdf ? "pdfGrande" : "imagenGrande";

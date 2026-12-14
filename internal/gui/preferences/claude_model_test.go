@@ -107,6 +107,41 @@ func TestClaudeDefaultIsAddedRemovedOrCreated(t *testing.T) {
 	}
 }
 
+func TestSwitchingToClaudeKeepsItsModelUntilThePersonChoosesDefault(t *testing.T) {
+	ReportModels("claude", []string{"opus", "opusplan", "sonnet"}, nil)
+	ReportModels("codex", []string{"gpt-5"}, nil)
+	t.Cleanup(func() { ReportModels("claude", nil, nil); ReportModels("codex", nil, nil) })
+	for _, model := range []string{"opus", "opusplan"} {
+		original := "{\n  \"model\": \"" + model + "\"\n}\n"
+		for _, from := range []Values{{}, {Agent: "codex"}} {
+			home, path := claudeHome(t, original)
+			s := New(home, []string{"claude", "codex"})
+			if from != (Values{}) {
+				if err := s.Save(from); err != nil {
+					t.Fatal(err)
+				}
+			}
+			// The screen shows no model when the agent changes: it sends "".
+			if err := s.Save(Values{Agent: "claude"}); err != nil {
+				t.Fatal(err)
+			}
+			if got := read(t, path); got != original {
+				t.Fatalf("%s from %+v: saving removed the model:\n%s", model, from, got)
+			}
+			// Now the screen does show it, and «Predeterminado» is a real choice.
+			if got, _ := s.Load(); got.Model != model {
+				t.Fatalf("the screen does not show %s: %+v", model, got)
+			}
+			if err := s.Save(Values{Agent: "claude"}); err != nil {
+				t.Fatal(err)
+			}
+			if got := read(t, path); got != "{}\n" && strings.Contains(got, "model") {
+				t.Fatalf("«Predeterminado» did not remove the model:\n%s", got)
+			}
+		}
+	}
+}
+
 func TestBrokenClaudeSettingsAreNotOverwritten(t *testing.T) {
 	broken := "{ \"model\": \"opus\", oops }"
 	home, path := claudeHome(t, broken)
