@@ -2,12 +2,13 @@ import { useEffect, useState } from "react";
 import { useIdioma } from "../i18n/idioma";
 import { Aviso } from "../ui";
 import { chatAPI, ErrorCambioChat, PREDETERMINADO, type DetallesChat, type ModeloInformado } from "./chatApi";
-import { modeloEnUso, nombreModeloEnUso } from "./modeloChat";
+import { modeloEnUso, nombreDeModelo, nombreModeloEnUso } from "./modeloChat";
 import { etiquetaEsfuerzo, useCatalogoCodex } from "./modelosCodex";
 import { SelectorChip } from "./SelectorChip";
 import estilos from "./ChatAgente.module.css";
 
-export interface OpcionesModeloChat {modelos: string[]; esfuerzos: string[]}
+/** `nombres`: el nombre que el agente informó para cada modelo («Opus 5.5»), el mismo que usa el formulario. */
+export interface OpcionesModeloChat {modelos: string[]; esfuerzos: string[]; nombres?: Record<string, string>}
 
 /** Modelo y esfuerzo del chat, junto al cuadro de texto: se elige y vale desde el próximo mensaje, sin botón aparte. */
 export function SelectorModeloChat({projectId, id, agente, detalles, opciones, informados, bloqueado, activo = true}: {
@@ -32,10 +33,11 @@ export function SelectorModeloChat({projectId, id, agente, detalles, opciones, i
   useEffect(() => { if (codex && activo) setConsultar(true); }, [codex, activo]);
   const catalogo = useCatalogoCodex(codex && consultar ? projectId : undefined);
   const modeloCodex = catalogo.resultado?.modelos?.find(item => item.id === detalles?.model);
+  const nombreLegible = (modelo: string) => nombreDeModelo(modelo, opciones?.nombres);
   const actualModelo = detalles?.model ? [{id: detalles.model, nombre: detalles.model}] : [];
   const actualEsfuerzo = detalles?.effort ? [detalles.effort] : [];
-  const modelos = !codex ? (informados?.length ? informados.map(item => ({id: item.id, nombre: item.overflow ? t("chat.modeloAnterior", item.name) : item.name}))
-    : (opciones?.modelos ?? []).map(item => ({id: item, nombre: item})))
+  const modelos = !codex ? (informados?.length ? informados.map(item => ({id: item.id, nombre: item.overflow ? t("chat.modeloAnterior", item.label || item.name) : item.label || item.name}))
+    : (opciones?.modelos ?? []).map(item => ({id: item, nombre: nombreLegible(item)})))
     : catalogo.resultado?.modelos ? catalogo.resultado.modelos.map(item => ({id: item.id, nombre: item.name})) : actualModelo;
   // Claude declara los niveles de cada modelo: se ofrecen solo esos y, si el modelo no admite ninguno, no se muestra el selector.
   const enUso = !codex ? modeloEnUso(informados, detalles) : undefined;
@@ -70,7 +72,10 @@ export function SelectorModeloChat({projectId, id, agente, detalles, opciones, i
   const pedirCatalogo = codex ? () => { if (catalogo.resultado?.modelos === null) catalogo.reintentar(); setConsultar(true); } : undefined;
   // Claude: lo que usa cuando no se elige nada, con el modelo y el esfuerzo reales, y la forma de volver a eso.
   const nombreReal = !codex ? (detalles?.model ? undefined : nombreModeloEnUso(informados, detalles)) : undefined;
-  const predeterminadoModelo = nombreReal ? t("chat.predeterminadoCon", nombreReal) : t("sesiones.predeterminado");
+  // Con otro modelo elegido, el menú igual dice a cuál vuelve «Predeterminado».
+  const nombrePredeterminado = nombreReal ?? (!codex && detalles?.model && detalles.defaultModel
+    ? nombreModeloEnUso(informados, {resolvedModel: detalles.defaultModel}) : undefined);
+  const predeterminadoModelo = nombrePredeterminado ? t("chat.predeterminadoCon", nombrePredeterminado) : t("sesiones.predeterminado");
   const predeterminadoEsfuerzo = detalles?.defaultEffort ? t("chat.predeterminadoCon", etiquetaEsfuerzo(idioma, detalles.defaultEffort)) : t("sesiones.predeterminado");
   const opcionesModelo = modelos.map(item => ({id: item.id, nombre: item.nombre}));
   const opcionesEsfuerzo = esfuerzos.map(item => ({id: item, nombre: etiquetaEsfuerzo(idioma, item)}));
@@ -81,12 +86,11 @@ export function SelectorModeloChat({projectId, id, agente, detalles, opciones, i
   }
   const etiquetaModelo = t("chat.chipModelo");
   const etiquetaNivel = t("chat.chipEsfuerzo");
-  const marca = t("chat.chipPred");
   const nombreDe = (lista: {id: string; nombre: string}[], valor: string) => lista.find(item => item.id === valor)?.nombre;
-  // Claude: sin elección, la etiqueta muestra el modelo o nivel reales (o solo el nombre del selector) con la marca de predeterminado.
+  // Claude: sin elección, la etiqueta muestra el modelo o nivel reales (o solo el nombre del selector); «Predeterminado» va en el título y el menú.
   const modeloElegido = !codex && Boolean(detalles?.model);
   const textoModelo = codex ? (nombreDe(opcionesModelo, modeloActual) ?? modeloActual ?? "")
-    : modeloElegido ? (nombreDe(opcionesModelo, modeloActual) ?? modeloActual) : (nombreReal ?? etiquetaModelo);
+    : modeloElegido ? (nombreDe(opcionesModelo, modeloActual) ?? nombreLegible(modeloActual)) : (nombreReal ?? etiquetaModelo);
   const nivelElegido = !codex && Boolean(detalles?.effort);
   const textoNivel = codex ? (nombreDe(opcionesEsfuerzo, detalles?.effort ?? "") ?? detalles?.effort ?? "")
     : nivelElegido ? (nombreDe(opcionesEsfuerzo, detalles!.effort!) ?? detalles!.effort!)
@@ -96,12 +100,12 @@ export function SelectorModeloChat({projectId, id, agente, detalles, opciones, i
   return <div className={estilos.barra}>
     {modelos.length > 0 && <SelectorChip etiqueta={etiquetaModelo} nombreAccesible={t("chat.selectorModelo")}
       valor={codex ? modeloActual : modeloActual || PREDETERMINADO} vacio={predeterminadoModelo} opciones={opcionesModelo}
-      texto={textoModelo || predeterminadoModelo} predeterminado={!codex && !modeloElegido} marca={marca}
+      texto={textoModelo || predeterminadoModelo}
       descripcion={`${etiquetaModelo}: ${actualModeloTexto}`} nombreBoton={t("chat.elegirModelo", actualModeloTexto)}
       bloqueado={bloquear} alAbrir={pedirCatalogo} alElegir={elegirModelo} />}
     {esfuerzos.length > 0 && <SelectorChip etiqueta={etiquetaNivel} nombreAccesible={t("chat.selectorEsfuerzo")}
       valor={codex ? (detalles?.effort ?? "") : (detalles?.effort || PREDETERMINADO)} vacio={predeterminadoEsfuerzo}
-      opciones={opcionesEsfuerzo} texto={textoNivel || predeterminadoEsfuerzo} predeterminado={!codex && !nivelElegido} marca={marca}
+      opciones={opcionesEsfuerzo} texto={textoNivel || predeterminadoEsfuerzo}
       descripcion={`${etiquetaNivel}: ${actualNivelTexto}`} nombreBoton={t("chat.elegirEsfuerzo", actualNivelTexto)}
       bloqueado={bloquear} alAbrir={pedirCatalogo}
       alElegir={esfuerzo => void aplicar({effort: esfuerzo, model: codex ? modeloActual : undefined})} />}

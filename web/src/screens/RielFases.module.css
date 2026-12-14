@@ -53,11 +53,6 @@
 }
 .contenido .opcional { font-style: italic; }
 
-.cabecera { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--as-space-2); }
-/* Recorrido plegado: queda solo el avance, y el chat usa el ancho. */
-.plegado { flex: none; align-self: flex-start; border: 1px solid var(--as-color-line); border-radius: var(--as-radius-lg); background: var(--as-color-surface); }
-.arriba { transform: rotate(180deg); }
-.plegado .mostrar { inline-size: 100%; justify-content: flex-start; white-space: normal; text-align: start; }
-@media (--as-movil) {
-  .plegado { inline-size: 100%; }
-}
+.cabecera { display: flex; align-items: center; justify-content: space-between; gap: var(--as-space-2); }
+/* Recorrido plegado: un botón con el avance en la cabecera de la pantalla; el contenido usa todo el ancho. */
+.plegado { display: inline-flex; }

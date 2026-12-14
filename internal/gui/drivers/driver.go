@@ -73,6 +73,15 @@ type Capabilities struct {
 	Attachments []string `json:"attachments,omitempty"`
 	// PDFText allows the composer to extract selectable PDF text before sending.
 	PDFText bool `json:"pdfText,omitempty"`
+	// LocalFiles: the agent reads uploaded files from a folder of the chat by
+	// path (Message.Files). A session may still refuse them (LocalFilesSession).
+	LocalFiles bool `json:"localFiles,omitempty"`
+}
+
+// LocalFilesSession is implemented by sessions that can turn local files off
+// even though their driver declares the capability (Claude without Read).
+type LocalFilesSession interface {
+	AcceptsLocalFiles() bool
 }
 
 type SessionSpec struct {
@@ -91,14 +100,24 @@ type SessionSpec struct {
 	// Hooks loads the project's hooks and local settings. Off by default for a
 	// driver started directly; the session manager passes the project's choice.
 	Hooks bool
+	// FilesDir is the folder where the chat's uploaded files live. The agent may
+	// read it, and only it, beyond the project. Empty: the chat has no uploads.
+	FilesDir string
+	// PathPrefix is a folder put in front of the PATH of the agent process only
+	// (the PDF tools). Empty: the PATH is untouched.
+	PathPrefix string
 }
 
 type Message struct {
 	Text string
-	// Attachments travel as bytes, never as paths, so a message cannot be used
-	// to read a file from disk. A driver that does not declare their media type
-	// in its capabilities refuses the whole message.
+	// Attachments travel as bytes, never as paths supplied by the sender. A
+	// driver that does not declare their media type in its capabilities refuses
+	// the whole message.
 	Attachments []Attachment
+	// Files are uploaded files already on disk. The server builds every path from
+	// an id it generated and checked inside the chat's folder; a path never comes
+	// from the browser. A driver without Capabilities.LocalFiles refuses them.
+	Files []LocalFile
 }
 
 type Decision string

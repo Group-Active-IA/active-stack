@@ -9,17 +9,18 @@ import (
 )
 
 // Limits of one message. Images stay under the size the model providers accept.
+// A PDF never travels inside the message: it is uploaded to disk (LocalFile).
 const (
-	MaxAttachments   = 5
-	MaxImageBytes    = 15 << 18 // 3.75 MiB
-	MaxDocumentBytes = 30 << 20
+	MaxAttachments = 5
+	MaxImageBytes  = 15 << 18 // 3.75 MiB
 	// MaxAttachmentBytes bounds the images of one message together. Codex sizes
 	// its echo of a user message on it.
 	MaxAttachmentBytes = 8 << 20
-	// MaxMessageFileBytes bounds every file of one message together.
-	MaxMessageFileBytes = 32 << 20
 	// MaxPDFTextBytes bounds the text the browser extracted from a PDF.
 	MaxPDFTextBytes = 8 << 20
+	// MaxMessageFileBytes bounds every inline file of one message together:
+	// its images plus the extracted PDF text.
+	MaxMessageFileBytes = MaxAttachmentBytes + MaxPDFTextBytes
 )
 
 const (
@@ -80,7 +81,10 @@ func NewFiles(files []File) ([]Attachment, error) {
 				return nil, ErrInvalid
 			}
 		case media == MediaPDF:
-			limit = MaxDocumentBytes
+			// Typed only so the session can refuse it for an agent that does not
+			// declare it: Claude Code drops the oldest media past 24 MiB, so a PDF
+			// goes by upload (LocalFile) and no longer inside the message.
+			limit = MaxImageBytes
 		default:
 			images += len(data)
 		}

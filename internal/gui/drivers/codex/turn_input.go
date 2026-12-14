@@ -18,6 +18,9 @@ var imageTypes = []string{drivers.MediaPNG, drivers.MediaJPEG}
 const maxImagePixels = 16 << 20
 
 func (c *conversation) prepareTurnInput(ctx context.Context, msg drivers.Message) (call, []any, error) {
+	if len(msg.Files) != 0 {
+		return call{}, nil, drivers.ErrUnsupported
+	}
 	text := strings.TrimSpace(msg.Text)
 	if (text == "" && len(msg.Attachments) == 0) || len(text) > 64<<10 {
 		return call{}, nil, drivers.ErrInvalid

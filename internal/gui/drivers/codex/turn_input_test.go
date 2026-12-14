@@ -77,3 +77,24 @@ func TestPrepareTurnInputRefusesCorruptOverLimitAndUnsupportedFiles(t *testing.T
 		}
 	}
 }
+
+// Codex cannot read an uploaded PDF by path: the panel starts it with
+// "--disable shell_tool" and declines every item/commandExecution/requestApproval,
+// so it has no tool that opens a file or runs pdftoppm. Declaring LocalFiles
+// would only let the server accept uploads the agent can never read. This test
+// pins that decision; revisit it together with driver.go startConnection.
+func TestCodexRefusesLocalFilesBecauseItCannotReadByPath(t *testing.T) {
+	if (Driver{}).Capabilities().LocalFiles {
+		t.Fatal("Codex declares LocalFiles but the panel gives it no tool to read files by path")
+	}
+	c := parityFixture()
+	file := drivers.LocalFile{Name: "a.pdf", Path: "/x/a.pdf", Bytes: 10}
+	for name, msg := range map[string]drivers.Message{
+		"files only": {Files: []drivers.LocalFile{file}},
+		"text+files": {Text: "resumí", Files: []drivers.LocalFile{file}},
+	} {
+		if _, input, err := c.prepareTurnInput(t.Context(), msg); !errors.Is(err, drivers.ErrUnsupported) || input != nil {
+			t.Fatalf("%s: err=%v input=%v, want ErrUnsupported", name, err, input)
+		}
+	}
+}

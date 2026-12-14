@@ -74,13 +74,77 @@ it("uses the model selected for an agent only for the new session", async () => 
   vi.stubGlobal("fetch", fetcher);
   render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
   fireEvent.click(await screen.findByRole("button", {name:"Nueva sesión"}));
-  expect(screen.getByRole("option", {name:"Predeterminado · sonnet"})).toBeDefined();
+  expect(screen.getByRole("option", {name:"Predeterminado · Sonnet"})).toBeDefined();
   fireEvent.change(screen.getByLabelText("Modelo"), {target:{value:"opus"}});
   fireEvent.click(screen.getByRole("button", {name:"Abrir terminal"}));
   await waitFor(() => expect(fetcher).toHaveBeenCalledWith("/api/v1/sessions", expect.objectContaining({
     method:"POST", body:JSON.stringify({projectId:"project",agent:"claude",model:"opus",columns:74,rows:29}),
   })));
   expect(await screen.findByText("opus")).toBeDefined();
+});
+
+it("shows what Claude will use in «Predeterminado», from its configuration", async () => {
+  const fetcher = vi.fn(async (route: string) => route.includes("defaults=claude")
+    ? Response.json({model:"Opus 5.5", effort:"medium"})
+    : Response.json({...vista,sessions:[], programs:[{id:"claude",name:"Claude Code"}],
+        models:{claude:["sonnet","opus"]},efforts:{claude:["low","medium","high"]},defaultAgent:"claude"}));
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  fireEvent.click(await screen.findByRole("button", {name:"Nueva sesión"}));
+  expect(await screen.findByRole("option", {name:"Predeterminado (Opus 5.5)"})).toBeDefined();
+  expect(screen.getByRole("option", {name:"Predeterminado (Medio)"})).toBeDefined();
+  expect(fetcher).toHaveBeenCalledWith(expect.stringContaining("/api/v1/chat/drivers?projectId=project&defaults=claude&hooks=true"), expect.anything());
+});
+
+it("shows the effort the configuration gives the model picked, and none for a model without effort", async () => {
+  const fetcher = vi.fn(async (route: string) => route.includes("defaults=claude")
+    ? Response.json({model:"Sonnet 5.5", effort:"medium", models:{
+        sonnet:{default:"medium", levels:["low","medium","high"]},
+        "claude-opus-4-8":{default:"high", levels:["low","medium","high"]},
+        haiku:{levels:[]}}})
+    : Response.json({...vista,sessions:[], programs:[{id:"claude",name:"Claude Code"}],
+        models:{claude:["sonnet","claude-opus-4-8","haiku"]},efforts:{claude:["low","medium","high"]},defaultAgent:"claude"}));
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  fireEvent.click(await screen.findByRole("button", {name:"Nueva sesión"}));
+  expect(await screen.findByRole("option", {name:"Predeterminado (Medio)"})).toBeDefined();
+  const modelo = screen.getByRole("combobox", {name:"Modelo"});
+  fireEvent.change(modelo, {target:{value:"claude-opus-4-8"}});
+  expect(await screen.findByRole("option", {name:"Predeterminado (Alto)"})).toBeDefined();
+  fireEvent.change(modelo, {target:{value:"haiku"}});
+  await waitFor(() => expect(screen.queryByRole("combobox", {name:"Esfuerzo"})).toBeNull());
+});
+
+it("offers no effort when the configured model takes none", async () => {
+  const fetcher = vi.fn(async (route: string) => route.includes("defaults=claude")
+    ? Response.json({model:"Haiku 4.5", effort:"", modelId:"haiku", models:{sonnet:{default:"medium", levels:["low","medium"]}, haiku:{levels:[]}}})
+    : Response.json({...vista,sessions:[], programs:[{id:"claude",name:"Claude Code"}],
+        models:{claude:["sonnet","haiku"]},efforts:{claude:["low","medium","high"]},defaultAgent:"claude"}));
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  fireEvent.click(await screen.findByRole("button", {name:"Nueva sesión"}));
+  expect(await screen.findByRole("option", {name:"Predeterminado (Haiku 4.5)"})).toBeDefined();
+  expect(screen.queryByRole("combobox", {name:"Esfuerzo"})).toBeNull();
+  fireEvent.change(screen.getByRole("combobox", {name:"Modelo"}), {target:{value:"sonnet"}});
+  expect(await screen.findByRole("option", {name:"Predeterminado (Medio)"})).toBeDefined();
+});
+
+it.each([
+  {source: "project", texto: "Este proyecto tiene su propio modelo (Opus 5.5) en su configuración de Claude, y manda sobre el de esta máquina."},
+  {source: "local", texto: "Este proyecto tiene su propio modelo (Opus 5.5) en su configuración de Claude, y manda sobre el de esta máquina."},
+  {source: "env", texto: "La variable ANTHROPIC_MODEL fija el modelo (Opus 5.5) y manda sobre el de esta máquina."},
+  {source: "user", texto: undefined},
+])("says what overrides this machine's model ($source)", async ({source, texto}) => {
+  const fetcher = vi.fn(async (route: string) => route.includes("defaults=claude")
+    ? Response.json({model:"Opus 5.5", effort:"medium", source})
+    : Response.json({...vista,sessions:[], programs:[{id:"claude",name:"Claude Code"}],
+        models:{claude:["sonnet","opus"]},efforts:{claude:["low","medium","high"]},defaultAgent:"claude"}));
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  fireEvent.click(await screen.findByRole("button", {name:"Nueva sesión"}));
+  await screen.findByRole("option", {name:"Predeterminado (Opus 5.5)"});
+  if (texto) expect(screen.getByText(texto)).toBeDefined();
+  else expect(screen.queryByText(/manda sobre el de esta máquina/)).toBeNull();
 });
 
 it.each([false, true])("requires explicit Claude terminal quota consent (%s)", async (allow) => {

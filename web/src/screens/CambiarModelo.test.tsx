@@ -62,10 +62,10 @@ it("puts the model and the effort next to the message box and applies each pick 
   await abrirChat();
   const modelo = screen.getByRole("button", {name: /^Elegir modelo/});
   const esfuerzo = screen.getByRole("button", {name: /^Elegir esfuerzo/});
-  expect(modelo.textContent).toContain("opus");
+  expect(modelo.textContent).toContain("Opus");
   expect(esfuerzo.textContent).toContain("Bajo");
   expect(modelo.closest("form")?.contains(screen.getByRole("textbox", {name:"Mensaje"}))).toBe(true);
-  elegir("Modelo", "sonnet");
+  elegir("Modelo", "Sonnet");
   await waitFor(() => expect(cuerpo(fetcher, "/chat/config")).toEqual({projectId:"project", id:"chat", model:"sonnet"}));
   elegir("Esfuerzo", "Máximo");
   await waitFor(() => expect(fetcher.mock.calls.filter(([route]) => String(route).includes("/chat/config"))).toHaveLength(2));
@@ -95,7 +95,7 @@ it("does not repeat the picker in the context strip for a chat", async () => {
 it("says so when the agent is busy and keeps the shown value", async () => {
   servidor(new Response(null, {status:409}));
   await abrirChat();
-  elegir("Modelo", "sonnet");
+  elegir("Modelo", "Sonnet");
   await screen.findByText("El agente está respondiendo. Probá cuando termine.");
-  expect(screen.getByRole("button", {name: /^Elegir modelo/}).textContent).toContain("opus");
+  expect(screen.getByRole("button", {name: /^Elegir modelo/}).textContent).toContain("Opus");
 });

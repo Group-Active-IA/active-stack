@@ -18,7 +18,7 @@ Base: `main-UI` `8904bc2`, Claude Code 2.1.319, Windows 11. Las pruebas sin toke
 
 ## Después de implementar
 
-- **Topes de PDF (1.2 y 1.3):** pruebas Go (`./internal/gui/...`, 11 paquetes) y web (53 archivos, 415 pruebas) en verde; typecheck sin errores. El tope de imágenes de Codex sigue en 8 MiB y su PDF convertido a texto en 6 MiB.
+- **Topes de PDF (1.2 y 1.3):** pruebas Go (`./internal/gui/...`, 11 paquetes) y web (53 archivos, 415 pruebas) en verde; typecheck sin errores. El tope de imágenes de Codex sigue en 8 MiB y su PDF convertido a texto en 6 MiB. **Reemplazado por GUI-28 (12/12):** el PDF de Claude ya no viaja dentro del mensaje: se sube a una carpeta temporal del chat (`~/.active-stack/adjuntos/<chat>/`, tope 100 MB) y Claude lo lee con la herramienta Read; los 30/32 MB quedan sin efecto.
 - **PDF quitado por Claude Code:** si el modelo rechaza un documento, Claude Code no falla el turno: reintenta sin el documento, emite un `assistant` sintético con `api_error: "media_removed"` y termina con éxito. El PDF llega entero al pedido (6, 12 y 25 MB, SHA-256 igual al original, con un servidor local de prueba).
 - **Esfuerzo por defecto:** con Claude Code 2.1.319, `modelSettings[<modelo>].effortLevel` se aplica (por id o alias; `max` se ignora). El `effortLevel` de primer nivel se aplica a `claude-opus-4-8` y no a los modelos 5.x (Opus, Sonnet y Haiku 5.5 enviaron `medium`); `init` informa `per_turn_effort_active: true` en 5.x. `set_model` con `default` responde con el modelo resuelto.
 - **Retomar:** líneas del historial de 10 y 40 MB se leen sin acumular el contenido del adjunto (pruebas Go).

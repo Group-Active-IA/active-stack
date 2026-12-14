@@ -48,7 +48,7 @@ type permission struct {
 }
 
 func (c *conversation) Send(ctx context.Context, msg drivers.Message) error {
-	if strings.TrimSpace(msg.Text) == "/plan" && len(msg.Attachments) == 0 {
+	if strings.TrimSpace(msg.Text) == "/plan" && len(msg.Attachments) == 0 && len(msg.Files) == 0 {
 		_, err := c.SetPlanningMode(ctx, "plan")
 		return err
 	}

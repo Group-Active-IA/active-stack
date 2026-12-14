@@ -15,8 +15,6 @@ func TestAttachmentTypeComesFromTheContent(t *testing.T) {
 func TestAttachmentsAreRefused(t *testing.T) {
 	png := []byte("\x89PNG\r\n\x1a\n")
 	big := append(bytes.Clone(png), make([]byte, MaxImageBytes)...)
-	pdf := append([]byte("%PDF-"), make([]byte, MaxDocumentBytes-5)...)
-	tooBigPDF := append(bytes.Clone(pdf), 0)
 	image := append(bytes.Clone(png), make([]byte, MaxImageBytes-len(png))...)
 	cases := map[string]struct {
 		names []string
@@ -24,8 +22,6 @@ func TestAttachmentsAreRefused(t *testing.T) {
 	}{
 		"unknown content":  {[]string{"a.png"}, [][]byte{[]byte("MZ\x90")}},
 		"image too large":  {[]string{"a.png"}, [][]byte{big}},
-		"pdf too large":    {[]string{"a.pdf"}, [][]byte{tooBigPDF}},
-		"total too large":  {[]string{"a.pdf", "b.pdf"}, [][]byte{pdf, pdf}},
 		"images too large": {[]string{"a.png", "b.png", "c.png"}, [][]byte{image, image, image}},
 		"text by its name": {[]string{"a.txt"}, [][]byte{[]byte("hola")}},
 		"control in name":  {[]string{"a\n.png"}, [][]byte{png}},
@@ -37,23 +33,6 @@ func TestAttachmentsAreRefused(t *testing.T) {
 		if _, err := NewAttachments(c.names, c.data); err == nil {
 			t.Errorf("%s was accepted", name)
 		}
-	}
-}
-
-func TestPDFLimitsLeaveRoomForAnImage(t *testing.T) {
-	pdf := append([]byte("%PDF-"), make([]byte, MaxDocumentBytes-5)...)
-	png := []byte("\x89PNG\r\n\x1a\n")
-	image := append(bytes.Clone(png), make([]byte, MaxMessageFileBytes-MaxDocumentBytes-len(png))...)
-	if files, err := NewAttachments([]string{"a.pdf", "b.png"}, [][]byte{pdf, image}); err != nil || len(files) != 2 {
-		t.Fatalf("files = %d, %v", len(files), err)
-	}
-	if _, err := NewAttachments([]string{"a.pdf", "b.png"}, [][]byte{pdf, append(image, 0)}); err == nil {
-		t.Fatal("a message over the total was accepted")
-	}
-	// Images keep their own total.
-	image = append(bytes.Clone(png), make([]byte, MaxImageBytes-len(png))...)
-	if _, err := NewAttachments([]string{"a.png", "b.png"}, [][]byte{image, image}); err != nil {
-		t.Fatal(err)
 	}
 }
 
@@ -83,5 +62,22 @@ func TestPDFTextIsAcceptedOnlyWhenFlagged(t *testing.T) {
 	}
 	if _, err := NewFiles([]File{{Name: "a.pdf", Data: bytes.Repeat([]byte("a"), MaxPDFTextBytes), PDFText: true}}); err != nil {
 		t.Fatalf("text at the limit: %v", err)
+	}
+}
+
+func TestImagesAndPDFTextShareTheMessageTotal(t *testing.T) {
+	png := []byte("\x89PNG\r\n\x1a\n")
+	image := append(bytes.Clone(png), make([]byte, MaxImageBytes-len(png))...)
+	text := bytes.Repeat([]byte("a"), MaxPDFTextBytes)
+	if _, err := NewFiles([]File{{Name: "a.png", Data: image}, {Name: "a.pdf", Data: text, PDFText: true}}); err != nil {
+		t.Fatal(err)
+	}
+	// A message cannot carry more than its images plus one PDF text.
+	if _, err := NewFiles([]File{{Name: "a.pdf", Data: text, PDFText: true}, {Name: "b.pdf", Data: append(text, 'a'), PDFText: true}}); err == nil {
+		t.Fatal("text over the limit was accepted")
+	}
+	// A PDF cannot be big inside a message.
+	if _, err := NewFiles([]File{{Name: "a.pdf", Data: append([]byte("%PDF-"), make([]byte, MaxImageBytes)...)}}); err == nil {
+		t.Fatal("a large inline PDF was accepted")
 	}
 }

@@ -19,16 +19,39 @@ const configureTimeout = 10 * time.Second
 func (s *conversation) Details() drivers.SessionDetails {
 	s.configMu.Lock()
 	details := drivers.SessionDetails{Provider: s.provider, Model: s.model, Effort: s.effort, ResolvedModel: s.resolved}
+	undecided := s.resolved == "" && s.model == ""
+	chosen := s.model != ""
+	s.configMu.Unlock()
+	// Nothing chosen and nothing reported yet: show what the configuration makes
+	// Claude Code use, not the account default, so the panel does not change at the
+	// first turn. With a model chosen it still names the configured one, for
+	// "Default (…)" in the menu. Settings are read outside configMu.
+	configured := ""
+	if undecided || chosen {
+		configured = configuredModels.get(s.directory, s.hooks)
+	}
+	s.configMu.Lock()
+	if chosen {
+		details.DefaultModel = s.defaultModel
+		if id := s.configuredID(configured); id != "" {
+			details.DefaultModel = id
+		}
+	}
+	alias := s.model
 	if details.ResolvedModel == "" && s.model == "" {
 		details.ResolvedModel = s.defaultModel
+		if id := s.configuredID(configured); id != "" {
+			details.ResolvedModel, alias = id, configured
+		}
 	}
 	// A chosen alias (such as "haiku") stands for the model initialize named.
 	if details.ResolvedModel == "" && s.aliasOf[s.model] != "" {
 		details.ResolvedModel = s.aliasOf[s.model]
 	}
-	resolved, alias := details.ResolvedModel, s.model
+	resolved := details.ResolvedModel
 	s.configMu.Unlock()
-	if details.Effort == "" && s.reportsEffort(resolved, alias) {
+	// Also with an effort chosen, so the menu can say what "Default" would be.
+	if s.reportsEffort(resolved, alias) {
 		details.DefaultEffort = s.defaults.get(s.directory, resolved, alias)
 	}
 	// A model initialize did not report: say what the official table knows, so the
@@ -43,6 +66,23 @@ func (s *conversation) Details() drivers.SessionDetails {
 		}
 	}
 	return details
+}
+
+// configuredID maps a configured alias or id to the model it stands for, or ""
+// when it is unknown. Callers hold configMu.
+func (s *conversation) configuredID(configured string) string {
+	if configured == "" {
+		return ""
+	}
+	if id := s.aliasOf[configured]; id != "" {
+		return id
+	}
+	if base := strings.TrimSuffix(configured, "[1m]"); s.aliasOf[base] != "" {
+		return s.aliasOf[base]
+	} else if strings.HasPrefix(base, "claude-") {
+		return base
+	}
+	return ""
 }
 
 // reportsEffort says whether the model takes effort, so it has a default level

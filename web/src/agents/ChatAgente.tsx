@@ -9,9 +9,10 @@ import { useIdioma } from "../i18n/idioma";
 import { etiquetaEsfuerzo } from "./modelosCodex";
 import { modeloEnUso, nombreModeloEnUso } from "./modeloChat";
 import { SelectorModeloChat, type OpcionesModeloChat } from "./SelectorModeloChat";
+import { AnilloContexto } from "./AnilloContexto";
 import { comandosFiltrados, insertarComando, MenuComandos } from "./MenuComandos";
 import { insertarArchivo, MenuArchivos, useArchivos } from "./MenuArchivos";
-import { MAX_IMAGEN, bytesUtf8, conAdjuntos, esPdfEntero, leerAdjunto, limitePdf, limitesTexto, paraEnviar, soloTextoDe, tokensAdjuntoPdf, type Adjunto, type MotivoRechazo } from "./adjuntos";
+import { MAX_IMAGEN, MAX_PAGINAS_ENTERO, MAX_PDF_ENTERO, contarPaginas, MAX_PAGINAS_IMAGEN, bytesUtf8, conAdjuntos, leerAdjunto, limitePdf, limitesTexto, paraEnviar, subidaPendiente, tokensAdjuntoPdf, tokensTexto, uploadsPara, type Adjunto, type MotivoRechazo } from "./adjuntos";
 import { Miniatura } from "./Miniatura";
 import { SelectorPermisos } from "./SelectorPermisos";
 import { ProgresoPlanCodex, SelectorPlanCodex } from "./PlanCodex";
@@ -20,7 +21,7 @@ import type { CambioObjetivoCodex, ObjetivoCodexEstado } from "./chatApi";
 import type { ModoColaboracionCodex, PlanCodexEstado } from "./chatApi";
 import { Aviso, Boton, Campo, EstadoCarga, Icono, Insignia, Pestanas } from "../ui";
 import { aplicarEventos, aplicarSalidas } from "./eventosChat";
-import { TurnoCambio, chatAPI, type FalloTurno as Fallo, type MotivoFallo, type DecisionChat, type ComandoChat, type NivelPermiso, type SolicitudPendiente, type DetallesChat, type EventoChat, type ModeloInformado, type PerfilChat, type ReglasChat, type SesionChat, type TareaChat, type TrabajoChat } from "./chatApi";
+import { ErrorSubida, TurnoCambio, chatAPI, type EstadoComplementoPdf, type FalloTurno as Fallo, type MotivoFallo, type DecisionChat, type ComandoChat, type NivelPermiso, type SolicitudPendiente, type DetallesChat, type EventoChat, type ModeloInformado, type PerfilChat, type ReglasChat, type SesionChat, type TareaChat, type TrabajoChat } from "./chatApi";
 import { useModo } from "../shell/modo";
 import type { ClaveTexto } from "../i18n/es";
 import { Transcripciones } from "./Transcripciones";
@@ -51,11 +52,26 @@ function nombreArchivo(ruta?: string) {
 
 const CLAVE_RECHAZO = {
   sensible: "adjuntos.rechazo.sensible", noAdmitido: "adjuntos.rechazo.noAdmitido", imagenGrande: "adjuntos.rechazo.imagenGrande",
-  pdfGrande: "adjuntos.rechazo.pdfGrande", totalBinario: "adjuntos.rechazo.totalBinario", binario: "adjuntos.rechazo.binario", grande: "adjuntos.rechazo.grande",
+  pdfGrande: "adjuntos.rechazo.pdfGrande", binario: "adjuntos.rechazo.binario", grande: "adjuntos.rechazo.grande",
   documento: "adjuntos.rechazo.documento", total: "adjuntos.rechazo.total", cantidad: "adjuntos.rechazo.cantidad", ilegible: "adjuntos.rechazo.ilegible",
   pdfSinTexto: "adjuntos.rechazo.pdfSinTexto", pdfPaginas: "adjuntos.rechazo.pdfPaginas", mensaje: "adjuntos.rechazo.mensaje",
   totalImagenes: "adjuntos.rechazo.totalImagenes", pdfTextoGrande: "adjuntos.rechazo.pdfTextoGrande",
+  subidaGrande: "adjuntos.rechazo.subidaGrande", subidaNoSoportada: "adjuntos.rechazo.subidaNoSoportada", subidaFallo: "adjuntos.rechazo.subidaFallo",
 } as const;
+
+/** Lo que Claude recibe de un PDF: páginas y cómo las lee, con los tokens aproximados. */
+function infoPdfAdjunto(agente: string, a: Adjunto, t: ReturnType<typeof useIdioma>["t"], numero: Intl.NumberFormat, modelo?: string, pdfListo = true): string {
+  const paginas = a.paginas ?? 0;
+  const conTexto = a.textoBytes !== undefined;
+  if (paginas <= 0 && !conTexto) return "";
+  const enteras = numero.format(paginas);
+  // Sin el complemento de lectura de PDF solo recibe el texto, tenga las páginas que tenga.
+  if (conTexto && !pdfListo) return t("adjuntos.infoPdfSoloTexto", agente, paginas, enteras, numero.format(tokensTexto(a.textoBytes ?? 0)));
+  // Más de 100 páginas: busca en el texto completo y abre solo las páginas que necesita, así que no se estiman tokens.
+  if (conTexto && paginas > MAX_PAGINAS_IMAGEN) return t("adjuntos.infoPdfMuchas", agente, enteras);
+  if (paginas <= MAX_PAGINAS_ENTERO && (a.bytes ?? 0) <= MAX_PDF_ENTERO) return t("adjuntos.infoPdf", agente, paginas, enteras, numero.format(tokensAdjuntoPdf(a, modelo)));
+  return t("adjuntos.infoPdfPartes", agente, enteras);
+}
 
 function DetalleHerramienta({clase, linea, diferir, children}: {
   clase: string; linea: ReactNode; diferir: boolean; children: ReactNode;
@@ -118,12 +134,14 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const adjuntosBorrador = useRef(adjuntos);
   const [leyendoArchivos, setLeyendoArchivos] = useState(false);
   const leyendoArchivosRef = useRef(false);
-  const [rechazo, setRechazo] = useState<{nombre: string; motivo: MotivoRechazo}>();
+  const [rechazo, setRechazo] = useState<{nombre: string; motivo: MotivoRechazo; limite?: number}>();
   const entrada = useRef<HTMLInputElement>(null);
   const [cola, setCola] = useState<MensajeEnCola[]>([]);
   const [falloCola, setFalloCola] = useState(false);
   const [instalado, setInstalado] = useState<string>();
-  const [sinPdf, setSinPdf] = useState(false);
+  // Complemento de lectura de PDF del panel (solo Claude): sin él, Claude lee solo el texto de un PDF.
+  const [complementoPdf, setComplementoPdf] = useState<EstadoComplementoPdf>();
+  const [instalandoPdf, setInstalandoPdf] = useState(false);
   const [niveles, setNiveles] = useState<NivelPermiso[]>([]);
   const [modelos, setModelos] = useState<ModeloInformado[]>();
   const [nivelActual, setNivelActual] = useState<NivelPermiso>("ask");
@@ -141,9 +159,6 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   // Por qué falló el último turno (Claude lo explica) y, mientras tanto, en qué reintento va.
   const [fallo, setFallo] = useState<Fallo>();
   const [reintentando, setReintentando] = useState<{intento: number; maximo: number}>();
-  // Lo último que se mandó, con sus archivos, para poder reenviar un PDF como texto si el modelo lo rechaza.
-  const [ultimoEnvio, setUltimoEnvio] = useState<MensajeEnCola>();
-  const [reenviando, setReenviando] = useState(false);
   const [turnoActivo, setTurnoActivo] = useState<string>();
   const [dropped, setDropped] = useState(false);
   const [ilegibles, setIlegibles] = useState(false);
@@ -163,7 +178,6 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   const [compactando, setCompactando] = useState(false);
   // Claude contestó sin un documento que el modelo no pudo procesar (`turn.notice`): no es un fallo, pero hay que decirlo.
   const [medioRemovido, setMedioRemovido] = useState<string>();
-  const medioRemovidoEnTurno = useRef(false);
   const [compactado, setCompactado] = useState<{ok: boolean; texto?: string}>();
   const canEdit = perfil?.approvals && perfil.diff;
   const revisarPermiso = canEdit && !desconectado && approval;
@@ -188,11 +202,48 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
     chatAPI.instalacion(projectId, id, stop.signal)
       .then(datos => {
         setInstalado(datos.installed && datos.tier ? datos.tier : undefined);
-        setSinPdf(datos.pdfReader === false);
       })
       .catch(() => {});
     return () => stop.abort();
   }, [projectId, id]);
+
+  // Al abrir un chat con archivos locales se consulta el complemento; mientras se descarga, se sondea hasta que termine.
+  // Lo decide el controlador del agente (perfil.localFiles), no su nombre.
+  const conArchivosLocales = Boolean(perfil?.localFiles);
+  const necesitaComplemento = adjuntos.some(a => a.subida === "necesitaComplemento");
+  const estadoComplemento = complementoPdf?.state;
+  useEffect(() => {
+    if (!conArchivosLocales) return;
+    const stop = new AbortController();
+    chatAPI.complementoPdf(stop.signal).then(setComplementoPdf).catch(() => {});
+    return () => stop.abort();
+  }, [conArchivosLocales, projectId, id]);
+  useEffect(() => {
+    if (!conArchivosLocales || estadoComplemento !== "downloading") return;
+    const stop = new AbortController();
+    const timer = setTimeout(() => chatAPI.complementoPdf(stop.signal).then(setComplementoPdf).catch(() => {}), 1000);
+    return () => { stop.abort(); clearTimeout(timer); };
+  }, [conArchivosLocales, estadoComplemento, complementoPdf]);
+
+  // Un PDF sin texto esperaba el complemento: en cuanto está listo se sube solo, como uno normal.
+  useEffect(() => {
+    if (estadoComplemento !== "ready") return;
+    for (const a of adjuntos.filter(x => x.subida === "necesitaComplemento")) {
+      actualizarAdjunto(a.uid, {subida: "subiendo"});
+      void contarPaginas(a.archivo!).then(paginas => {
+        actualizarAdjunto(a.uid, {paginas});
+        return subirAdjunto({...a, paginas, subida: "subiendo"});
+      });
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [estadoComplemento, adjuntos]);
+
+  async function instalarComplementoPdf() {
+    setInstalandoPdf(true);
+    try { setComplementoPdf(await chatAPI.instalarComplementoPdf()); }
+    catch { setComplementoPdf(actual => ({state: "failed", reason: actual?.reason})); }
+    finally { setInstalandoPdf(false); }
+  }
 
   useEffect(() => {
     if (!visible || suspendida || completa.current) return;
@@ -210,18 +261,13 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
             setEsperandoInicio(false);
             setError(undefined);
             setFallo(undefined);
-            medioRemovidoEnTurno.current = false;
             setMedioRemovido(undefined);
           }
-          if (event.type === "turn.notice" && event.reason === "mediaRemoved") { medioRemovidoEnTurno.current = true; setMedioRemovido(event.text ?? ""); }
+          if (event.type === "turn.notice" && event.reason === "mediaRemoved") setMedioRemovido(event.text ?? "");
           if (event.type === "turn.retrying" && event.retry) setReintentando({intento: event.retry.attempt, maximo: event.retry.max});
           // Cuando llega contenido o termina el turno, el reintento ya pasó.
           else if (TIPOS_CON_CONTENIDO.includes(event.type)) setReintentando(undefined);
           if (["turn.completed", "turn.failed", "turn.cancelled"].includes(event.type)) { setBusy(false); setInterrumpiendo(false); setResultado(undefined); setReintentando(undefined); }
-          // Con un documento quitado se conserva lo enviado: la persona puede reenviar solo el texto.
-          // Solo se conserva mientras la oferta «Enviar solo el texto» puede verse: tras un rechazo del PDF o de su tamaño.
-          if ((event.type === "turn.completed" && !medioRemovidoEnTurno.current) || event.type === "turn.cancelled"
-            || (event.type === "turn.failed" && event.reason !== "pdfRejected" && event.reason !== "contextExceeded")) setUltimoEnvio(undefined);
           if (event.type === "turn.failed") {
             setError("error");
             if (event.reason && MOTIVOS_FALLO.includes(event.reason)) {
@@ -298,30 +344,25 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   }, [hayFallo, fallo, medioRemovido]);
 
   // Al enviar desde la cola no hay un borrador asociado para limpiar o restaurar.
-  async function enviarTexto(pedido: MensajeEnCola, escrito?: string, reenvio = false) {
+  async function enviarTexto(pedido: MensajeEnCola, escrito?: string) {
     const {texto, archivos} = pedido;
-    const anterior = ultimoEnvio;
-    const falloAnterior = fallo;
     setSending(true);
-    // Solo un PDF entero puede reenviarse como texto: sin él no hace falta guardar los archivos (hasta 32 MB).
-    setUltimoEnvio(archivos.some(esPdfEntero) ? pedido : undefined);
     setFallo(undefined);
     // El HTTP confirma el envío. El sondeo confirma que ese turno ya llegó al gestor.
     setEsperandoInicio(true);
     setError(undefined);
     try {
       const binarios = paraEnviar(archivos);
-      await chatAPI.enviar(projectId, id, texto, binarios.length ? binarios : undefined);
+      const subidos = uploadsPara(archivos);
+      await chatAPI.enviar(projectId, id, texto, binarios.length ? binarios : undefined, subidos.length ? subidos : undefined);
       seguir.current = true;
-      // Un reenvío no tiene borrador ni cola que limpiar.
-      if (!reenvio && escrito === undefined) setCola(actual => actual.filter(entrada => entrada !== pedido));
-      else if (!reenvio) setMessage(current => current === escrito ? "" : current);
+      if (escrito === undefined) setCola(actual => actual.filter(entrada => entrada !== pedido));
+      else setMessage(current => current === escrito ? "" : current);
       if (initialMessage) onSendInitial();
     } catch {
       setEsperandoInicio(false);
       setError("errorEnvio");
-      if (reenvio) { setUltimoEnvio(anterior); setFallo(falloAnterior); }
-      else if (escrito === undefined) setFalloCola(true);
+      if (escrito === undefined) setFalloCola(true);
       else {
         setMessage(current => current || escrito);
         if (archivos.length) cambiarAdjuntos(actual => actual.length ? actual : archivos);
@@ -329,31 +370,10 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
     } finally { setSending(false); }
   }
 
-  // Cerrar el aviso o el fallo suelta lo guardado para reenviar.
   function cerrarFallo() {
     setFallo(undefined);
     setMedioRemovido(undefined);
-    setUltimoEnvio(undefined);
     setError(actual => actual === "error" || actual === "errorEnvio" ? undefined : actual);
-  }
-
-  // El modelo rechazó el PDF entero: se vuelve a leer en el navegador y se manda el mismo mensaje con solo su texto.
-  async function reenviarSoloTexto() {
-    const previo = ultimoEnvio;
-    if (!previo || reenviando || sending || busy) return;
-    setReenviando(true);
-    setRechazo(undefined);
-    try {
-      const archivos: Adjunto[] = [];
-      for (const a of previo.archivos) {
-        if (!esPdfEntero(a)) { archivos.push(a); continue; }
-        const otros = [...archivos, ...previo.archivos.filter(x => x !== a && !archivos.includes(x))];
-        const resultado = await soloTextoDe(a, otros);
-        if (typeof resultado === "string") { setRechazo({nombre: a.nombre, motivo: resultado}); return; }
-        archivos.push(resultado);
-      }
-      await enviarTexto({texto: previo.texto, archivos}, undefined, true);
-    } finally { setReenviando(false); }
   }
 
   function cambiarAdjuntos(actualizar: (actuales: Adjunto[]) => Adjunto[]) {
@@ -362,20 +382,50 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
     setAdjuntos(siguientes);
   }
 
-  async function agregarArchivos(lista: FileList | File[], signal?: AbortSignal) {
+  function actualizarAdjunto(uid: string | undefined, cambios: Partial<Adjunto>) {
+    cambiarAdjuntos(actuales => actuales.map(a => a.uid === uid ? {...a, ...cambios} : a));
+  }
+
+  // El PDF de Claude se sube en cuanto se adjunta: el chat ya existe, así que no hay borrador sin chat.
+  // El texto, si hay, sube primero; al terminar se descarta de la memoria.
+  async function subirAdjunto(a: Adjunto) {
+    try {
+      let textFileId: string | undefined;
+      if (a.textoExtraido) textFileId = (await chatAPI.subir(projectId, id, `${a.nombre}.txt`, "text", new Blob([a.textoExtraido], {type: "text/plain"}))).fileId;
+      const {fileId} = await chatAPI.subir(projectId, id, a.nombre, "pdf", a.archivo!);
+      actualizarAdjunto(a.uid, {fileId, textFileId, subida: "listo", textoExtraido: undefined});
+    } catch (err) {
+      actualizarAdjunto(a.uid, {subida: "error", textoExtraido: undefined});
+      const motivo = err instanceof ErrorSubida ? err.motivo : "other";
+      setRechazo({nombre: a.nombre, motivo: motivo === "tooLarge" ? "subidaGrande" : motivo === "unsupported" ? "subidaNoSoportada" : "subidaFallo",
+        limite: err instanceof ErrorSubida ? err.limite : undefined});
+    }
+  }
+
+  async function agregarArchivos(recibidos: FileList | File[], signal?: AbortSignal) {
+    // Se copian ya: el selector de archivos vacía su lista apenas vuelve, antes de que termine cualquier espera.
+    const lista = Array.from(recibidos);
     if (leyendoArchivosRef.current || signal?.aborted) return false;
     leyendoArchivosRef.current = true;
     setLeyendoArchivos(true);
     setRechazo(undefined);
     let agregado = false;
     try {
-      for (const archivo of Array.from(lista)) {
+      // El complemento de lectura de PDF puede haber desaparecido desde que se abrió el chat (carpeta borrada):
+      // se vuelve a consultar antes de leer un PDF, así no se da por listo algo que ya no está.
+      let complemento = complementoPdf;
+      if (conArchivosLocales && lista.some(a => a.type === "application/pdf" || a.name.toLowerCase().endsWith(".pdf"))) {
+        const fresco = await chatAPI.complementoPdf(signal).catch(() => undefined);
+        if (signal?.aborted) return false;
+        if (fresco) { complemento = fresco; setComplementoPdf(fresco); }
+      }
+      for (const archivo of lista) {
         let base: Adjunto[];
         let resultado: Adjunto | MotivoRechazo;
         // Un envío o una redirección puede confirmar sus adjuntos mientras se lee el archivo.
         do {
           base = adjuntosBorrador.current;
-          resultado = await leerAdjunto(archivo, base, perfil?.attachments, sesion.agent, perfil?.pdfText);
+          resultado = await leerAdjunto(archivo, base, perfil?.attachments, sesion.agent, perfil?.pdfText, complemento?.state === "ready", conArchivosLocales);
           if (signal?.aborted) return false;
         } while (base !== adjuntosBorrador.current);
         if (typeof resultado === "string") { setRechazo({nombre: archivo.name, motivo: resultado}); continue; }
@@ -386,6 +436,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
           continue;
         }
         cambiarAdjuntos(() => combinados);
+        if (resultado.subida === "subiendo") void subirAdjunto(resultado);
         agregado = true;
       }
       return agregado;
@@ -405,11 +456,15 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enviarAlAbrir, initialMessage, inicialEnviado, visible, sesion.running, loaded, desconectado, sending]);
 
+  // Mientras se instala el complemento de lectura de PDF el PDF espera: se envía cuando Claude ya puede ver sus páginas.
+  const esperandoComplemento = conArchivosLocales && complementoPdf?.state === "downloading" && adjuntos.some(a => a.subida);
   // Una imagen o un PDF se pueden mandar sin texto.
-  const hayQueEnviar = !leyendoArchivos &&
-    (Boolean(message.trim()) || adjuntos.some(a => a.datos || a.tipo === "application/pdf")) &&
+  const hayQueEnviar = !leyendoArchivos && !subidaPendiente(adjuntos) && !esperandoComplemento &&
+    (Boolean(message.trim()) || adjuntos.some(a => a.datos || a.fileId || a.tipo === "application/pdf")) &&
     bytesUtf8(conAdjuntos(message, adjuntos)) <= limitesTexto(sesion.agent).mensaje;
 
+  // Redirigir un turno solo existe en Codex (ver los botones del compositor): sus adjuntos son texto o imágenes,
+  // nunca un PDF subido, así que aquí no hay `uploads`.
   async function redirigir() {
     if (dictado.enCurso || !turnoActivo || sending || interrumpiendo || !hayQueEnviar || desconectado) return;
     const escrito = message;
@@ -623,6 +678,17 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
     {resultado && (ultimoPedido.current === "question" && resultado.decision === "allow"
       ? <Aviso tono="info">{t("pregunta.enviada")}</Aviso> : <EstadoDecision resultado={resultado} />)}
   </>;
+  // Aviso del complemento de lectura de PDF, arriba del cuadro de mensaje.
+  const textoComplemento = !conArchivosLocales || !complementoPdf?.state || complementoPdf.state === "ready" ? undefined
+    : complementoPdf.state === "downloading" ? t("pdf.complemento.instalando", sesion.agentName, Math.round(complementoPdf.progress ?? 0))
+    : t(`pdf.complemento.${necesitaComplemento && complementoPdf.state === "unsupported" ? "sinTextoUnsupported"
+      : necesitaComplemento ? "sinTexto" : complementoPdf.state}` as "pdf.complemento.missing", sesion.agentName);
+  const textoRechazo = !rechazo ? undefined
+    : rechazo.motivo === "grande" || rechazo.motivo === "total" || rechazo.motivo === "mensaje"
+      ? t(CLAVE_RECHAZO[rechazo.motivo], rechazo.nombre, limitesTexto(sesion.agent)[rechazo.motivo === "grande" ? "archivo" : rechazo.motivo] >> 10)
+    : rechazo.motivo === "pdfGrande" ? t(CLAVE_RECHAZO.pdfGrande, rechazo.nombre, limitePdf(perfil?.pdfText) >> 20)
+    : rechazo.motivo === "subidaGrande" ? t(CLAVE_RECHAZO.subidaGrande, rechazo.nombre, (rechazo.limite ?? limitePdf()) >> 20)
+    : t(CLAVE_RECHAZO[rechazo.motivo], rechazo.nombre);
   const conversacion = <section className={styles.panel}>
       {!loaded && !desconectado && <EstadoCarga etiqueta={t("chat.carga")} />}
       {desconectado && <div className={styles.actions}>
@@ -720,11 +786,8 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
           {plan && <ProgresoPlanCodex plan={plan} bloqueado={planBloqueado} cambiar={modo => void cambiarPlan(modo)} />}
           {(hayFallo) && <div ref={falloRef}>
           {fallo && (error === "error" || error === "errorEnvio") &&
-            <FalloTurno fallo={fallo} ocupado={reenviando || sending} onSoloTexto={() => void reenviarSoloTexto()} onCerrar={cerrarFallo}
-              puedeSoloTexto={Boolean(perfil?.attachments?.includes("text/plain") && ultimoEnvio?.archivos.some(esPdfEntero))} />}
-          {medioRemovido !== undefined && !busy && <FalloTurno fallo={{motivo: "mediaRemoved", texto: medioRemovido || undefined}} ocupado={reenviando || sending}
-            onSoloTexto={() => void reenviarSoloTexto()} onCerrar={cerrarFallo}
-            puedeSoloTexto={Boolean(perfil?.attachments?.includes("text/plain") && ultimoEnvio?.archivos.some(esPdfEntero))} />}
+            <FalloTurno fallo={fallo} onCerrar={cerrarFallo} />}
+          {medioRemovido !== undefined && !busy && <FalloTurno fallo={{motivo: "mediaRemoved", texto: medioRemovido || undefined}} onCerrar={cerrarFallo} />}
           </div>}
           {pedidos}
         </div></ContextoMedia.Provider>
@@ -736,6 +799,12 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
           ? t(`chat.permisos.${nivelActual}`) : t("chat.proveedorSinInformar")}
         cerrar={() => { setInspeccion(undefined); editorMensaje.current?.focus(); }} />}
       {loaded && !sesion.running && <p className={styles.meta} role="status">{t("chat.terminado")}</p>}
+      {/* El complemento de lectura de PDF es de todo el chat, no de un archivo: su aviso va arriba del cuadro. */}
+      {loaded && sesion.running && textoComplemento && adjuntos.some(a => a.subida) && <div className={styles.avisoSobreEntrada}>
+        <Aviso tono="atencion" accion={(complementoPdf?.state === "missing" || complementoPdf?.state === "failed") &&
+          <Boton tamano="sm" enCurso={instalandoPdf} disabled={instalandoPdf} onClick={() => void instalarComplementoPdf()}>
+            {t(complementoPdf.state === "failed" ? "pdf.complemento.reintentar" : "pdf.complemento.instalar")}</Boton>}>{textoComplemento}</Aviso>
+      </div>}
       {loaded && sesion.running && <form className={styles.composer} onSubmit={event => {event.preventDefault(); send();}}
         onDragOver={event => { if (event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
         onDrop={event => {
@@ -795,45 +864,33 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
               send();
             }
           }} />
-        {adjuntos.length > 0 && <div className={styles.adjuntos}>
+        {(adjuntos.length > 0 || rechazo) && <div className={styles.adjuntos}>
           <ul aria-label={t("adjuntos.titulo")}>
-            {adjuntos.map((a, i) => <li key={`${i}-${a.nombre}`}>
-              {a.archivo && a.tipo?.startsWith("image/") && <Miniatura archivo={a.archivo} />}
-              <span className={styles.adjuntoNombre}>{a.nombre}</span>
-              {a.paginas !== undefined && <span className={styles.infoPdf}>{a.soloTexto
-                ? t("adjuntos.infoPdfTexto", numero.format(a.paginas), numero.format(tokensAdjuntoPdf(a, idModelo)))
-                : t("adjuntos.infoPdf", a.paginas, numero.format(a.paginas), numero.format(tokensAdjuntoPdf(a, idModelo)))}</span>}
+            {adjuntos.map((a, i) => {
+              return <li key={`${i}-${a.nombre}`}>
+                {a.archivo && a.tipo?.startsWith("image/") && <Miniatura archivo={a.archivo} />}
+                <span className={styles.adjuntoNombre}>{a.nombre}</span>
+                {a.subida && <span className={styles.infoPdf} role="status">{(esperandoComplemento && a.subida !== "error" && a.subida !== "necesitaComplemento"
+                  ? [a.paginas ? t("adjuntos.paginas", a.paginas, numero.format(a.paginas)) : "", t("adjuntos.esperandoComplemento")]
+                  : [infoPdfAdjunto(sesion.agentName, a, t, numero, idModelo, !complementoPdf || complementoPdf.state === "ready"), t(`adjuntos.subida.${a.subida}`)]).filter(Boolean).join(" · ")}</span>}
+                <Boton variante="fantasma" tamano="sm" icono={<Icono nombre="cerrar" />}
+                  aria-label={t("adjuntos.quitar", a.nombre)} title={t("adjuntos.quitar", a.nombre)}
+                  disabled={leyendoArchivos}
+                  onClick={() => cambiarAdjuntos(actual => actual.filter(x => x !== a))} />
+              </li>;
+            })}
+            {/* Lo que no se pudo adjuntar queda en la misma lista, en rojo, con el motivo. */}
+            {rechazo && <li className={styles.adjRechazo}>
+              {rechazo.nombre && <span className={styles.adjuntoNombre}>{rechazo.nombre}</span>}
+              <span className={styles.infoPdf} role="alert">{textoRechazo}</span>
               <Boton variante="fantasma" tamano="sm" icono={<Icono nombre="cerrar" />}
-                aria-label={t("adjuntos.quitar", a.nombre)} title={t("adjuntos.quitar", a.nombre)}
-                disabled={leyendoArchivos}
-                onClick={() => cambiarAdjuntos(actual => actual.filter(x => x !== a))} />
-            </li>)}
+                aria-label={t("adjuntos.cerrarAviso")} title={t("adjuntos.cerrarAviso")} onClick={() => setRechazo(undefined)} />
+            </li>}
           </ul>
-          <p role="note">{t("adjuntos.aviso", details?.provider ?? t("chat.proveedorSinInformar"))}</p>
-          {adjuntos.some(a => a.tipo === "application/pdf" && !a.datos) && <p>{t("adjuntos.avisoPdfTexto")}</p>}
-        </div>}
-        {rechazo && <div className={styles.rechazo}>
-          <Aviso tono="atencion">{rechazo.motivo === "grande" || rechazo.motivo === "total" || rechazo.motivo === "mensaje"
-            ? t(CLAVE_RECHAZO[rechazo.motivo], rechazo.nombre,
-              limitesTexto(sesion.agent)[rechazo.motivo === "grande" ? "archivo" : rechazo.motivo] >> 10)
-            : rechazo.motivo === "pdfGrande" ? t(CLAVE_RECHAZO.pdfGrande, rechazo.nombre, limitePdf(perfil?.pdfText) >> 20)
-            : t(CLAVE_RECHAZO[rechazo.motivo], rechazo.nombre)}</Aviso>
-          <Boton variante="fantasma" tamano="sm" icono={<Icono nombre="cerrar" />}
-            aria-label={t("adjuntos.cerrarAviso")} title={t("adjuntos.cerrarAviso")} onClick={() => setRechazo(undefined)} />
+          {adjuntos.some(a => a.tipo === "application/pdf" && !a.datos && !a.subida) && <p>{t("adjuntos.avisoPdfTexto")}</p>}
         </div>}
         <input ref={entrada} type="file" multiple hidden aria-label={t("adjuntos.elegir")}
           onChange={event => { if (event.target.files) void agregarArchivos(event.target.files); event.target.value = ""; }} />
-        {(guardada || conHooks || puedeCompactar) && <div className={styles.insignias}>
-          {guardada && <Insignia tono="info">{t(sesion.agent === "codex" ? "sesiones.chatGuardadoCodex" : "sesiones.chatGuardado")}</Insignia>}
-          {conHooks && <Insignia tono="atencion">{t("sesiones.chatHooks")}</Insignia>}
-          {puedeCompactar && <div className={styles.compactar}>
-            <span role="status" className={styles.meta}>{compactando ? t("chat.compactando") : textoCompactado}</span>
-            <Boton tamano="sm" variante="fantasma" icono={<Icono nombre="capas" />} title={t("chat.compactarAyuda")} enCurso={compactando}
-              disabled={desconectado || busy || sending || esperandoInicio || !sesion.running}
-              onClick={() => void enviarTexto({texto: "/compact", archivos: []})}>{t("chat.compactar")}</Boton>
-          </div>}
-        </div>}
-        {puedeCompactar && pctContexto >= 80 && !compactando && <p role="status" className={styles.meta}>{t("chat.avisoContexto", pctContexto)}</p>}
         <div className={styles.fila}>
           <Boton tamano="sm" className={styles.chipBoton} icono={<Icono nombre="clip" />} disabled={desconectado}
             enCurso={leyendoArchivos} aria-label={t("adjuntos.boton")} title={t("adjuntos.boton")}
@@ -855,6 +912,9 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
             {turnoActivo && <Boton tamano="sm" disabled={dictado.enCurso || desconectado || sending || !hayQueEnviar || interrumpiendo}
               onClick={() => void redirigir()}>{t("chat.redirigir")}</Boton>}
           </>}
+          {puedeCompactar && <AnilloContexto pct={pctContexto} conocido={Boolean(contexto && contexto.window > 0)} compactando={compactando}
+            bloqueado={desconectado || busy || sending || esperandoInicio || !sesion.running}
+            alCompactar={() => void enviarTexto({texto: "/compact", archivos: []})} />}
           {busy ? <Boton className={styles.send} disabled={desconectado || interrumpiendo} title={t("chat.detenerAtajo")}
             onClick={interrumpir}>{interrumpiendo ? t("chat.interrumpiendo") : t("chat.detener")}</Boton>
             : <Boton className={styles.send} type="submit" variante="primario" enCurso={sending}
@@ -867,6 +927,7 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
         <p className={styles.soloLectores} id={ayudaId}>{t("chat.teclado")}</p>
         {busy && !revisarPermiso && <p role="status" className={styles.meta}>
           {reintentando ? t("chat.reintentando", reintentando.intento, reintentando.maximo) : t("chat.esperando")}</p>}
+        <div className={styles.pie}>
         <details className={styles.datos}>
           <summary id={datosTituloId}>{t("chat.datosTitulo")}</summary>
           <dl>
@@ -877,8 +938,13 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
             <div className={styles.carpeta}><dt>{t("panelSesion.carpeta")}</dt><dd>{sesion.directory}</dd></div>
           </dl>
           <p id={datosEnvioId}>{t("chat.datosEnvio")}</p>
+          {adjuntos.length > 0 && <p role="note">{t("adjuntos.aviso", details?.provider ?? t("chat.proveedorSinInformar"))}</p>}
           <p>{t("chat.datosAcceso")}</p>
         </details>
+        {guardada && <Insignia tono="info">{t(sesion.agent === "codex" ? "sesiones.chatGuardadoCodex" : "sesiones.chatGuardado")}</Insignia>}
+        {conHooks && <Insignia tono="atencion">{t("sesiones.chatHooks")}</Insignia>}
+        {puedeCompactar && (compactando || textoCompactado) && <span role="status" className={styles.meta}>{compactando ? t("chat.compactando") : textoCompactado}</span>}
+        </div>
       </form>}
     </section>;
   const detallesSesion = <dl className={styles.detallesSesion}>
@@ -894,7 +960,6 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
     ].map(({etiqueta, valor}) => valor && <div key={etiqueta}><dt>{etiqueta}</dt><dd>{valor}</dd></div>)}
     {perfil?.authProvider && <p>{t("chat.cuenta", perfil.authProvider)}</p>}
     {!canEdit && <p>{t("chat.lectura")}</p>}
-    {sinPdf && sesion.agent === "claude" && <p>{t("chat.sinPdf")}</p>}
   </dl>;
 
   // La conversación nunca se oculta (perdería su estado). El inspector, con sus pestañas, solo en modo Detallado.

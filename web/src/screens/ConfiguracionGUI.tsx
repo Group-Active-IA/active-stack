@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useIdioma } from "../i18n/idioma";
 import { Aviso, Boton, Campo, EstadoCarga } from "../ui";
 import { consultarPreferencias, type PreferenciasGUI, type PreferenciaSesion } from "./preferenciasGUI";
+import { nombreDeModelo } from "../agents/modeloChat";
 import styles from "./IntencionGUI.module.css";
 
 const vacio: PreferenciaSesion = { agent:"", model:"" };
@@ -58,9 +59,10 @@ export function ConfiguracionGUI() {
           setValues({ ...values, model:evento.target.value });
         }}>
           <option value="">{t("preferencias.nativo")}</option>
-          {modelos.map((modelo) => <option key={modelo} value={modelo}>{elegido?.modelNames?.[modelo] ?? modelo}</option>)}
+          {modelos.map((modelo) => <option key={modelo} value={modelo}>{nombreDeModelo(modelo, elegido?.modelNames)}</option>)}
         </Campo>
         {values.agent && !modelos.length && <p>{values.agent === "codex" ? t("preferencias.codex") : t("preferencias.sinModelo")}</p>}
+        {values.agent === "claude" && modelos.length > 0 && <p>{t("preferencias.modeloClaude")}</p>}
         <Boton type="submit" variante="primario" enCurso={ocupado}
           disabled={datos.values.agent === values.agent && datos.values.model === values.model}>{t("preferencias.guardar")}</Boton>
       </form>}

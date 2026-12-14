@@ -2,11 +2,23 @@
 
 Rama de trabajo de G14: `ui33-chat-layout-y-cierre-datos-UI` (y `ui32-ocultar-consola-claude-codex-UI`, `ui31-propuesta-chat-consola-UI`), derivadas de `main-UI` con G13 integrado. La fase 1 se trabajó en `ui-mejoras-UI`. Este archivo es la fuente de verdad para retomar las fases.
 
+## GUI-28 · Pendientes del chat (2026-12-12)
+
+Rama `ui49-chat-pendientes-UI`, desde `main-UI` (`062b4a5c`), en modo ODD con la ficha [GUI-28](../../knowledge-base/entrega/GUI-28.md). Probado con Claude de verdad (Claude Code 2.1.319, Haiku 5.5) además de las pruebas automáticas.
+
+- **PDF por carpeta temporal:** el PDF se sube con `POST /chat/upload` a `~/.active-stack/adjuntos/<chat>/` (tope 100 MB, rechazo al adjuntar con el motivo) y Claude lo lee con Read, con permiso de lectura solo sobre esa carpeta `[revisar]`. Con más de 100 páginas también sube el texto: Claude busca en él y abre solo las páginas que necesita. La carpeta se borra al detener el chat.
+- **Complemento de lectura de PDF (Poppler 26.09.0-0, Windows):** no se descarga solo: al adjuntar un PDF, si falta, un aviso arriba del cuadro propone instalarlo (Instalar/Reintentar; https fijo, sha256, descompresión en Go, sin consola) `[revisar]`; mientras instala, el archivo dice «Esperando el complemento…» y Enviar espera. Cada adjunto le dice a Claude si el complemento está y su ruta, porque un Claude abierto antes de instalarlo no lo encuentra solo y lo corre con Bash `[revisar]`. macOS y Linux: Poppler 26.12.0 de conda-forge con una lista fija de paquetes por plataforma (`internal/gui/pdftools/locks/`, sha256 y tamaño de cada archivo); el panel los baja y verifica y micromamba 2.10.0 los instala sin conexión y sin la configuración de la persona `[revisar]`. Probado en Docker (Debian, usuario común, sin root): Linux x64 en 19 s y Linux ARM emulado, con `pdftoppm` convirtiendo una página. macOS sin probar.
+- **Modelo y esfuerzo:** el «Modelo inicial» de Claude en Esta máquina → Configuración se guarda en `~/.claude/settings.json` (clave `model`, con backup) `[revisar]` y el panel ya no pasa `--model`. Al pasar a Claude desde otro agente, la clave no se borra: solo «Predeterminado» elegido con el valor a la vista la quita (revisión del PR #204). «Nueva sesión» y el chat muestran «Predeterminado (…)» con el modelo y el esfuerzo de la configuración para cada modelo (Opus 4.8 con su `modelSettings`, Haiku 4.5 sin esfuerzo) y avisan si el modelo lo fija el proyecto o `ANTHROPIC_MODEL`.
+- **Cuadro del chat:** chips solo con el valor, menús de modelo y esfuerzo que entran en la ventana, archivo rechazado en rojo en la lista, «Compactar» en el anillo de contexto, insignias en el pie.
+- **Vista:** «Mostrar recorrido · N de M» en la cabecera, «Nueva sesión» siempre arriba, Calmo/Detallado solo con chat a la vista, Calendario de Codex solo sin sesión a la vista. Se quitó la regla de `@media (--as-bajo)` que achicaba los títulos.
+
+**Falta o queda a decidir:** probar el complemento en una Mac; aprobación del PR por otra persona; abiertos de la revisión del PR #204 en [GUI-28](../../knowledge-base/entrega/GUI-28.md).
+
 ## Pendientes del chat: V31 e informe del 09/12 (2026-12-11)
 
 Rama `ui48-pendientes-chat-UI`, desde `main-UI` (`8904bc2`). Change OpenSpec `gui-pendientes-chat` (propuesta, diseño, specs, tareas y verificación con las pruebas en vivo). Probado con Claude de verdad (Claude Code 2.1.319, Haiku 5.5 y Haiku 4.5) además de las pruebas automáticas.
 
-- G1 PDF grandes en Claude: hasta 30 MB (32 MB por mensaje), páginas y tokens aproximados según el modelo, más de 600 páginas como texto, aviso cuando Claude no puede leer el PDF y «Enviar solo el texto», destino «Anthropic» en el aviso de adjuntos.
+- G1 PDF grandes en Claude: hasta 30 MB (32 MB por mensaje; reemplazado en GUI-28 por la carpeta temporal con tope de 100 MB), páginas y tokens aproximados según el modelo, más de 600 páginas como texto, aviso cuando Claude no puede leer el PDF y «Enviar solo el texto», destino «Anthropic» en el aviso de adjuntos.
 - G2 Motivo de un turno fallido (contexto excedido, PDF rechazado, tope del plan con hora, saturación) y reintentos visibles.
 - G3 Retomar sin perder mensajes: historial leído sin cargar adjuntos, marca de adjunto, modelo de la conversación antes del primer mensaje, compactación como separador; lista para retomar sin «Guardar».
 - G4 Modelo y esfuerzo: «Predeterminado» con el modelo real y el esfuerzo de la configuración (usuario, proyecto y local; `medium` medido para 5.x), niveles por modelo, volver a «Predeterminado», contador con caché, «Compactar» y aviso de contexto al 80 %.

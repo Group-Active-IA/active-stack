@@ -6,7 +6,7 @@ import type { SolicitudHerramienta, SolicitudPlan, SolicitudPregunta } from "../
 export type SolicitudPendiente = (SolicitudCambio & {kind?: undefined}) | SolicitudPregunta | SolicitudHerramienta | SolicitudPlan;
 import type { DirectorioSesion, UnidadTrabajo } from "../screens/terminalApi";
 
-export interface PerfilChat {chat: boolean; approvals: boolean; diff: boolean; resume?: boolean; broadPermissions?: boolean; authProvider?: string; attachments?: string[]; subagents?: boolean; pdfText?: boolean}
+export interface PerfilChat {chat: boolean; approvals: boolean; diff: boolean; resume?: boolean; broadPermissions?: boolean; authProvider?: string; attachments?: string[]; subagents?: boolean; pdfText?: boolean; localFiles?: boolean}
 export interface SesionChat {
   kind: "chat";
   id: string;
@@ -60,7 +60,9 @@ export interface DetallesChat {
   provider?: string; model?: string; effort?: string; protocol?: string;
   /** El modelo que el agente usa de verdad, también si la persona no eligió ninguno. */
   resolvedModel?: string;
-  /** El esfuerzo de la configuración de la persona, cuando no eligió uno y la configuración lo dice. */
+  /** El modelo al que volvería con «Predeterminado», mientras hay otro elegido. */
+  defaultModel?: string;
+  /** El esfuerzo de la configuración de la persona (también mientras hay otro elegido), cuando la configuración lo dice. */
   defaultEffort?: string;
   /** Solo para un modelo que el agente no incluyó en su catálogo: si admite esfuerzo y con qué niveles (tabla oficial). */
   supportsEffort?: boolean; efforts?: {id: string}[];
@@ -77,6 +79,13 @@ export interface ModeloCodex {
   isDefault?: boolean;
   efforts: {id: string; description?: string}[];
   defaultEffort?: string;
+}
+/** Lo que Claude usará sin elección. `models`: por cada modelo, sus niveles (vacío si no admite esfuerzo) y el de la configuración. */
+export interface PredeterminadosClaude {
+  model: string; effort: string; source: string;
+  models?: Record<string, {default?: string; levels: string[]}>;
+  /** La clave en `models` del modelo que se usa sin elección. */
+  modelId?: string;
 }
 export interface ReglasChat { file: string; present: boolean; bytes?: number; truncated?: boolean }
 
@@ -211,6 +220,12 @@ export class ErrorInicioChat extends Error {
 }
 
 export class TurnoCambio extends Error {}
+/** Por qué el panel no guardó un archivo subido: 413 (supera el tope, con `limit` en bytes), 409 (el chat no lee archivos) u otro. */
+export class ErrorSubida extends Error {
+  constructor(readonly motivo: "tooLarge" | "unsupported" | "other", readonly limite?: number) { super(motivo); }
+}
+/** Estado del complemento de lectura de PDF del panel; `progress` es el avance de la descarga. */
+export interface EstadoComplementoPdf {state: "ready" | "downloading" | "missing" | "failed" | "unsupported"; progress?: number; reason?: string}
 export class TranscripcionNoDisponible extends Error {}
 export class ErrorCalendarioCodex extends Error {}
 
@@ -270,6 +285,11 @@ async function pedir<T>(route: string, init?: RequestInit): Promise<T> {
       const reason = data?.code === "unavailable" ? data.reason : data?.code;
       const fallback = response.status === 404 ? "not_found" : response.status === 409 ? "conflict" : "agent_start";
       throw new ErrorInicioChat(typeof reason === "string" ? reason : fallback);
+    }
+    if (route.startsWith("/upload?")) {
+      const data: {limit?: unknown} | null = await response.json().catch(() => null);
+      throw new ErrorSubida(response.status === 413 ? "tooLarge" : response.status === 409 ? "unsupported" : "other",
+        typeof data?.limit === "number" ? data.limit : undefined);
     }
     if (route === "/send" && response.status === 409) {
       const result: {code?: unknown} | undefined = await response.json().catch(() => undefined);
@@ -331,6 +351,11 @@ export const chatAPI = {
     if (!Array.isArray(respuesta?.models)) throw new Error("Codex model catalog unavailable");
     return respuesta.models;
   },
+  predeterminadosClaude: async (projectId: string, hooks: boolean, signal: AbortSignal) => {
+    // source: de dónde sale el modelo (env, local, project, user); vacío si usa el de la cuenta.
+    const respuesta = await pedir<{model?: string; effort?: string; source?: string; models?: PredeterminadosClaude["models"]; modelId?: string}>(`/drivers?${new URLSearchParams({projectId, defaults:"claude", hooks: String(hooks)})}`, {signal});
+    return {model: respuesta?.model ?? "", effort: respuesta?.effort ?? "", source: respuesta?.source ?? "", models: respuesta?.models, modelId: respuesta?.modelId};
+  },
   iniciar: (projectId: string, agent: string, directoryChoice: DirectorioSesion, allowShared: boolean, workItem?: UnidadTrabajo, model?: string, effort?: string, opciones?: OpcionesInicioChat) =>
     enviar<Frame>("/start", {projectId, agent, directoryChoice, allowShared, workItem, model, effort, ...opciones}),
   ajustesProyecto: (projectId: string, signal: AbortSignal) =>
@@ -346,9 +371,16 @@ export const chatAPI = {
       method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({projectId, id, challenge}), signal,
     }),
-  enviar: (projectId: string, id: string, text: string, attachments?: {name: string; data: string; pdfText?: true}[]) =>
-    enviar<void>("/send", {projectId, id, text, attachments}),
-  redirigir: (projectId: string, id: string, expectedTurnId: string, text: string, attachments?: {name: string; data: string; pdfText?: true}[]) =>
+  /** Sube un archivo al panel (cuerpo binario, sin base64) y devuelve su id. */
+  subir: (projectId: string, id: string, name: string, kind: "pdf" | "text", cuerpo: Blob) =>
+    pedir<{fileId: string; name: string; bytes: number}>("/upload?" + new URLSearchParams({projectId, id, name, kind}),
+      {method: "POST", headers: {"Content-Type": "application/octet-stream"}, body: cuerpo}),
+  complementoPdf: (signal?: AbortSignal) => pedir<EstadoComplementoPdf>("/pdf-support", {signal}),
+  instalarComplementoPdf: () => pedir<EstadoComplementoPdf>("/pdf-support", {method: "POST"}),
+  enviar: (projectId: string, id: string, text: string, attachments?: {name: string; data: string}[],
+    uploads?: {fileId: string; textFileId?: string; pages: number}[]) =>
+    enviar<void>("/send", {projectId, id, text, attachments, uploads}),
+  redirigir: (projectId: string, id: string, expectedTurnId: string, text: string, attachments?: {name: string; data: string}[]) =>
     enviar<void>("/send", {projectId, id, expectedTurnId, text, attachments}),
   interrumpir: (projectId: string, id: string) => enviar<void>("/interrupt", {projectId, id}),
   objetivo: (projectId: string, id: string, cambio: CambioObjetivoCodex) =>

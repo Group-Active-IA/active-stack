@@ -80,6 +80,8 @@ type chat struct {
 	// agentSessionID is the id the agent gave the conversation, once it reports it.
 	persisted, hooks bool
 	agentSessionID   string
+	// uploads is the folder of the files uploaded to this chat; nil when it takes none.
+	uploads *chatUploads
 }
 
 type chatEvent struct {
@@ -175,6 +177,9 @@ func (m *Manager) ConfigureClaudeChat() {
 		go func() {
 			if models, err := claude.DiscoverModels(context.Background(), program.Bin); err == nil {
 				reportModels("claude", models)
+				m.mu.Lock()
+				m.claudeModels = models
+				m.mu.Unlock()
 			}
 		}()
 	}
@@ -405,6 +410,13 @@ func (m *Manager) startChatWith(request context.Context, project, agent string, 
 		spec.SessionID = opts.resumeID
 		spec.Persist = opts.persist || opts.resumeID != ""
 	}
+	// A chat whose agent reads files by path gets its own upload folder.
+	var uploads *chatUploads
+	if driver.Capabilities().LocalFiles {
+		if uploads = m.newUploads(id); uploads != nil {
+			spec.FilesDir, spec.PathPrefix = uploads.dir, m.pdfBinDir()
+		}
+	}
 	var rules *ChatRules
 	var rulesDir string
 	if agent == "claude" {
@@ -453,6 +465,11 @@ func (m *Manager) startChatWith(request context.Context, project, agent string, 
 			}
 		}
 	}
+	if ls, ok := session.(drivers.LocalFilesSession); ok && uploads != nil && err == nil && !ls.AcceptsLocalFiles() {
+		// The agent started without Read, so the folder would only sit unused.
+		uploads.remove()
+		uploads = nil
+	}
 	m.mu.Lock()
 	if err == nil && request.Err() == nil && !m.closed {
 		name := m.programs[agent].Name
@@ -462,7 +479,7 @@ func (m *Manager) startChatWith(request context.Context, project, agent string, 
 		c := &chat{id: id, project: project, agent: agent, agentName: name, directory: reservation.directory,
 			branch: reservation.branch, workItem: workItem, isolated: choice == DirectoryIsolated || (resumeCodex && !sameDirectory(directory, root.Name())), running: true, session: session, cancel: cancel,
 			capabilities: driver.Capabilities(), approvalTTL: approvalLifetime, approvalsSeen: make(map[string]struct{}), done: make(chan struct{}), rules: rules, rulesDir: rulesDir,
-			persisted: spec.Persist, hooks: spec.Hooks, agentSessionID: agentSessionID}
+			persisted: spec.Persist, hooks: spec.Hooks, agentSessionID: agentSessionID, uploads: uploads}
 		if reporting, ok := session.(drivers.ModeReportingSession); ok {
 			c.permissionMode = reporting.PermissionMode()
 		}
@@ -490,6 +507,7 @@ func (m *Manager) startChatWith(request context.Context, project, agent string, 
 	if session != nil {
 		_ = session.Close()
 	}
+	uploads.remove()
 	if finishHandoff != nil {
 		err = errors.Join(err, finishHandoff(false))
 	}
@@ -568,6 +586,8 @@ func (m *Manager) reserveChat(id, agent string, choice DirectoryChoice, allowSha
 
 func (m *Manager) watchChat(c *chat) {
 	defer close(c.done)
+	// The folder lives as long as the process: closing, stopping or a crash ends it.
+	defer c.uploads.remove()
 	if c.rulesDir != "" {
 		defer os.RemoveAll(c.rulesDir)
 	}

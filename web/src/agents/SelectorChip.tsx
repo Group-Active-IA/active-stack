@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Boton, Icono } from "../ui";
 import estilos from "./ChatAgente.module.css";
 
@@ -10,8 +10,9 @@ export interface OpcionChip {
 /**
  * Etiqueta redonda con un menú propio, igual al de permisos, en lugar del desplegable nativo del navegador.
  * El valor actual se marca; si no coincide con ninguna opción se muestra `vacio` como texto.
+ * La etiqueta muestra solo el valor; si es el predeterminado lo dicen el título, el nombre accesible y el menú.
  */
-export function SelectorChip({etiqueta, nombreAccesible, valor, vacio, texto, predeterminado = false, marca, descripcion, nombreBoton, opciones, bloqueado, alAbrir, alElegir}: {
+export function SelectorChip({etiqueta, nombreAccesible, valor, vacio, texto, descripcion, nombreBoton, opciones, bloqueado, alAbrir, alElegir}: {
   /** Prefijo de la descripción accesible («Modelo»); no se muestra en la etiqueta. */
   etiqueta: string;
   nombreAccesible: string;
@@ -19,9 +20,6 @@ export function SelectorChip({etiqueta, nombreAccesible, valor, vacio, texto, pr
   vacio: string;
   /** Texto corto de la etiqueta: solo el valor. Sin él se usa el nombre de la opción elegida. */
   texto?: string;
-  /** El valor es el predeterminado (no se eligió nada): se atenúa y suma `marca`. */
-  predeterminado?: boolean;
-  marca?: string;
   /** Texto completo para lectores de pantalla y para el título, p. ej. «Modelo: Predeterminado (Sonnet 5.5)». */
   descripcion?: string;
   /** Nombre accesible del botón («Elegir modelo. Actual: …»); sin él se usa `descripcion`. El título sigue siendo `descripcion`. */
@@ -35,6 +33,21 @@ export function SelectorChip({etiqueta, nombreAccesible, valor, vacio, texto, pr
   const [abierto, setAbierto] = useState(false);
   const raiz = useRef<HTMLDivElement>(null);
   const boton = useRef<HTMLButtonElement>(null);
+
+  // La lista de modelos es larga: el menú se abre hacia donde haya más lugar, no pasa del borde de la ventana
+  // (en el celular, hacia arriba se cortaba) y se desplaza por dentro, con la opción elegida a la vista.
+  const lista = useRef<HTMLDivElement>(null);
+  const [lugar, setLugar] = useState<{abajo: boolean; alto: number}>();
+  useLayoutEffect(() => {
+    if (!abierto || !boton.current) { setLugar(undefined); return; }
+    const caja = boton.current.getBoundingClientRect();
+    const margen = 8;
+    const arriba = caja.top - margen, abajo = window.innerHeight - caja.bottom - margen;
+    setLugar({abajo: abajo > arriba, alto: Math.max(120, Math.floor(Math.max(arriba, abajo)))});
+  }, [abierto]);
+  useLayoutEffect(() => {
+    lista.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.scrollIntoView?.({block: "nearest"});
+  }, [lugar]);
 
   useEffect(() => {
     if (!abierto) return;
@@ -52,11 +65,12 @@ export function SelectorChip({etiqueta, nombreAccesible, valor, vacio, texto, pr
     <Boton ref={boton} tamano="sm" className={estilos.chipBoton} aria-label={nombreBoton ?? completa} aria-haspopup="menu"
       aria-expanded={abierto} aria-controls={menu} disabled={bloqueado} title={completa}
       onClick={() => { if (!abierto) alAbrir?.(); setAbierto(v => !v); }}>
-      <span className={`${estilos.chipValor} ${predeterminado ? estilos.chipPred : ""}`}>{visible}</span>
-      {predeterminado && marca && <span className={estilos.chipMarca} aria-hidden="true">{marca}</span>}
+      <span className={estilos.chipValor}>{visible}</span>
       <Icono nombre="chevron" />
     </Boton>
-    {abierto && <div id={menu} role="menu" aria-label={nombreAccesible} className={`${estilos.menuPermisos} ${estilos.menuCorto}`}>
+    {abierto && <div id={menu} ref={lista} role="menu" aria-label={nombreAccesible}
+      className={`${estilos.menuPermisos} ${estilos.menuCorto}${lugar?.abajo ? ` ${estilos.menuAbajo}` : ""}`}
+      style={lugar ? {maxBlockSize: lugar.alto} : undefined}>
       {opciones.map(item => <Boton key={item.id} variante="fantasma" role="menuitemradio" aria-checked={item.id === valor}
         className={estilos.opcionPermiso} onClick={() => {
           setAbierto(false);

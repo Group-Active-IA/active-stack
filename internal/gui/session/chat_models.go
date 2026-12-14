@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
+	"github.com/Group-Active-IA/active-stack/internal/gui/drivers/claude"
 	"github.com/Group-Active-IA/active-stack/internal/gui/preferences"
 	"github.com/Group-Active-IA/active-stack/internal/model"
 )
@@ -111,4 +112,42 @@ func (m *Manager) configureChat(ctx context.Context, c *chat, selection drivers.
 		return err
 	}
 	return live.Configure(ctx, selection)
+}
+
+// claudeDefaultsReply is what a chat not yet open will use for Claude.
+type claudeDefaultsReply struct {
+	Model  string `json:"model"`
+	Effort string `json:"effort"`
+	// Source is where the model comes from (env, local, project, user), or "".
+	Source string `json:"source,omitempty"`
+	// Models gives each discovered model its levels and configured default, so
+	// picking another model in the form shows its own "Default (…)".
+	Models map[string]claude.ModelEffort `json:"models,omitempty"`
+	// ModelID is the key in Models of the model used when none is picked.
+	ModelID string `json:"modelId,omitempty"`
+}
+
+// claudeDefaults reads it from the same settings files the chat reads. Before
+// the models are discovered it answers what it can, never an error.
+func (m *Manager) claudeDefaults(project string, hooks bool) (claudeDefaultsReply, error) {
+	var out claudeDefaultsReply
+	if project == "" {
+		return out, ErrInvalid
+	}
+	root, err := m.resolver.OpenProject(project)
+	if err != nil {
+		return out, ErrUnavailable
+	}
+	directory := root.Name()
+	_ = root.Close()
+	m.mu.Lock()
+	models := slices.Clone(m.claudeModels)
+	m.mu.Unlock()
+	out.Model, out.Effort = claude.ConfiguredDefaults(directory, hooks, models)
+	out.Source = claude.ConfiguredSource(directory, hooks)
+	if len(models) > 0 {
+		out.Models = claude.ConfiguredEfforts(directory, models)
+		out.ModelID = claude.ConfiguredModelID(directory, hooks, models)
+	}
+	return out, nil
 }

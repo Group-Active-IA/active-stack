@@ -103,7 +103,8 @@ func (s *Store) validate(values Values) error {
 	return nil
 }
 
-func (s *Store) Load() (Values, error) {
+// loadStored reads the file as it is, without the model Claude keeps in its settings.
+func (s *Store) loadStored() (Values, error) {
 	if !filepath.IsAbs(s.home) {
 		return Values{}, ErrInvalid
 	}
@@ -151,7 +152,18 @@ func (s *Store) Load() (Values, error) {
 	if len(raw) > maxSize || dec.Decode(&doc) != nil || dec.Decode(new(any)) != io.EOF || doc.Version != 1 {
 		return Values{}, ErrInvalid
 	}
-	values := doc.Values
+	return doc.Values, nil
+}
+
+func (s *Store) Load() (Values, error) {
+	values, err := s.loadStored()
+	if err != nil {
+		return Values{}, err
+	}
+	if values.Agent == "claude" {
+		// Claude's default model is the one in its own settings, not a copy here.
+		values.Model = claudeModel(s.home)
+	}
 	if values.Model != "" && !slices.Contains(Models(values.Agent), values.Model) {
 		if !modelsReported(values.Agent) {
 			// The real list has not arrived (or the CLI failed): keep what was
@@ -179,7 +191,23 @@ func (s *Store) Save(values Values) error {
 	if err != nil || prev == values {
 		return err
 	}
-	payload, err := json.MarshalIndent(document{Version: 1, Values: values}, "", "  ")
+	stored := values
+	if values.Agent == "claude" {
+		// The model goes to Claude's settings (with a backup); this file keeps only the agent.
+		// Coming from another agent the screen never showed Claude's real model,
+		// so an empty value there is not a choice: leave the settings alone.
+		unseen := values.Model == "" && prev.Agent != "claude"
+		if !unseen && values.Model != claudeModel(s.home) {
+			if err := setClaudeModel(s.home, values.Model); err != nil {
+				return err
+			}
+		}
+		stored.Model = ""
+		if prevStored, err := s.loadStored(); err == nil && prevStored == stored {
+			return nil
+		}
+	}
+	payload, err := json.MarshalIndent(document{Version: 1, Values: stored}, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -193,8 +221,9 @@ func (s *Store) Save(values Values) error {
 
 // Model returns the GUI default only for the associated agent. A corrupt or
 // unavailable preference leaves the program's native defaults in effect.
+// Claude reads its default model from its own settings, so nothing is passed.
 func (s *Store) Model(agent string) string {
-	if s == nil {
+	if s == nil || agent == "claude" {
 		return ""
 	}
 	values, err := s.Load()

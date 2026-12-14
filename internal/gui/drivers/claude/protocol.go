@@ -573,7 +573,7 @@ func (p *protocolState) handle(s *conversation, a action) error {
 		return drivers.ErrPending
 	}
 	msg := map[string]any{
-		"type": "user", "message": map[string]any{"role": "user", "content": userContent(a.text, a.files)},
+		"type": "user", "message": map[string]any{"role": "user", "content": userContent(a.text, a.files, a.local)},
 		"parent_tool_use_id": nil, "session_id": "default",
 	}
 	if err := s.enqueue(msg); err != nil {
@@ -584,7 +584,7 @@ func (p *protocolState) handle(s *conversation, a action) error {
 	// compacts by itself in the middle of a long turn that goes on afterwards.
 	fields := strings.Fields(a.text)
 	p.compactAsked = len(fields) > 0 && fields[0] == "/compact"
-	s.emit(drivers.Event{Type: "user.message", Text: shownText(a.text, a.files)})
+	s.emit(drivers.Event{Type: "user.message", Text: shownText(a.text, a.files, a.local)})
 	s.emit(drivers.Event{Type: "turn.started"})
 	return nil
 }
