@@ -1,7 +1,7 @@
 # GUI-28 · Pendientes del chat
 
 - Referencia: pendientes de [#191](https://github.com/Group-Active-IA/active-stack/pull/191) (`gui-pendientes-chat`, mergeado en `main-UI`) · [Estado](../../docs/gui/Estado.md) · [reglas](../../docs/reglas-para-trabajar-en-la-ui.md)
-- Estado: en curso. Ficha creada el 2026-12-11.
+- Estado: en revisión, PR [#204](https://github.com/Group-Active-IA/active-stack/pull/204) a `main-UI`. Ficha creada el 2026-12-11.
 - Modo: ODD con esta ficha, sin change de OpenSpec, como [#174](https://github.com/Group-Active-IA/active-stack/pull/174).
 - Rama: `ui49-chat-pendientes-UI` desde `main-UI` (`062b4a5c`), PR a `main-UI`.
 
@@ -68,10 +68,12 @@ Implementación:
 - [x] I9 Sesión: scroll por debajo de la pestaña visible. Descartado por el usuario el 12/12 (no se reproduce).
 - [x] I10 El navegador deja de decidir «solo texto» por más de 600 páginas para Claude; el aviso de páginas y tokens aproximados explica que se lee entero hasta 10 páginas y por partes si tiene más.
 - [x] I11 Al cerrar: `docs/gui/Estado.md` con la sección de GUI-28, memoria y descripción del PR con lo marcado `[revisar]`.
+- [x] I12 (revisión del PR #204, 14/12) Guardar las preferencias al pasar a Claude desde otro agente no borra el `model` de `~/.claude/settings.json`: solo «Predeterminado» elegido con el valor a la vista (el agente guardado ya era Claude) lo quita. Prueba: `TestSwitchingToClaudeKeepsItsModelUntilThePersonChoosesDefault` con `opus` y `opusplan` (falla sin el arreglo).
+- [x] I13 (revisión del PR #204, 14/12) Poppler no se descarga al arrancar el panel: el chat propone instalarlo en cuanto se adjunta un PDF y la descarga empieza solo con «Instalar» (`POST /chat/pdf-support`). Se quitó `StartPDFTools`.
 
 ## Contrato entre el servidor y la web (11/12)
 
-- `GET /api/v1/chat/pdf-support` → `{state, progress?, reason?}`, con `state` en `ready`, `downloading`, `missing`, `failed` o `unsupported` (sistema sin descarga todavía). `POST` al mismo pedido inicia la descarga o la reintenta y devuelve el estado. El panel la inicia solo al arrancar si falta.
+- `GET /api/v1/chat/pdf-support` → `{state, progress?, reason?}`, con `state` en `ready`, `downloading`, `missing`, `failed` o `unsupported` (sistema sin descarga todavía). `POST` al mismo pedido inicia la descarga o la reintenta y devuelve el estado. El panel no la inicia solo: la inicia el botón «Instalar» del aviso que sale al adjuntar un PDF (decisión del 14/12, tras la revisión del PR #204).
 - `POST /api/v1/chat/upload?projectId=…&id=…&name=…&kind=pdf|text`, cuerpo binario (`application/octet-stream`), autenticado como el resto. `pdf`: empieza con `%PDF-`, hasta 100 MiB. `text`: texto UTF-8 sin NUL extraído por el navegador, hasta 8 MiB. Guarda en `~/.active-stack/adjuntos/<chat>/` con nombre generado por el servidor y devuelve `{fileId, name, bytes}`. Errores: 413 `{code:"too_large", limit}`, 400 inválido, 404 chat inexistente, 409 `{code:"unsupported"}` si el chat no puede leer archivos (no es Claude o no tiene Read).
 - `POST /api/v1/chat/send` suma `uploads: [{fileId, textFileId?, pages}]`. Las imágenes siguen en `attachments` en base64. El servidor resuelve cada id a una ruta dentro de la carpeta del chat; una ruta nunca llega desde el navegador.
 - El driver recibe los archivos locales aparte de los adjuntos y Claude recibe un bloque de texto con el nombre, las páginas y la ruta del PDF, y la del `.txt` si lo hay, con la indicación de leerlos con Read. La conversación muestra `📎 nombre (KB)`.
@@ -121,7 +123,7 @@ Prueba final en el panel con Claude real:
 
 - 11/12, rama sin commits: `go vet` y `go test ./internal/gui/... ./cmd/active-stack/` en verde; web `typecheck`, `vitest` (63 archivos, 530 pruebas) y `build` en verde. `-race` no corre en esta máquina (sin cgo).
 - Panel de prueba (puerto 7421) con Claude Code 2.1.319 y Haiku 5.5, en vivo:
-  - Al arrancar, el panel descargó Poppler solo y quedó en `~/.active-stack/poppler/26.09.0-0/`.
+  - (Hasta el 11/12 el panel lo bajaba al arrancar; desde el 14/12 solo al pulsar «Instalar».) El panel descargó Poppler y quedó en `~/.active-stack/poppler/26.09.0-0/`.
   - V1/P1: PDF de 25 MB en modo Manual, sin pedido de permiso: Read sobre la carpeta del chat, respondió PESO-07 y describió el ruido de la página (la vio como imagen). ~96 mil tokens.
   - P2/V2: PDF A y luego PDF B de 10 MB en mensajes seguidos: respondió BBB-02 y AAA-02 volviendo a abrir el A desde el disco. El pedido incluía «si no lo tenés a la vista, volvé a abrirlo»: repetir sin esa ayuda. Claude agregó una «corrección» innecesaria porque Claude Code le quitó el PDF viejo. ~365 mil tokens acumulados.
   - Rechazo al adjuntar el PDF de 120 MB: «máximo 100 MB por PDF».
@@ -155,3 +157,13 @@ Detalle completo y orden en la memoria `gui-28-pendientes-chat-estado`. Resumen:
 - [x] U6 PDF de 125 páginas; dos PDF seguidos sin ayuda; P4; V3 imágenes (Mac queda pendiente).
 - [x] U7 Cierre: 30/32 MB en `gui-pendientes-chat`, `Estado.md`, PR #191, tarea 7.1, CHANGES.md.
 - [ ] U8 Commit, push y PR a `main-UI` (sin Co-Authored-By), verificar número con `gh pr view`.
+
+## Revisión del PR #204 (Giuliano-Espejo, 14/12, sobre `1399c70`)
+
+- Corregido: punto 1 (I12) y descarga de Poppler al arrancar (I13).
+- Conocido y aceptado, sin cambio: la carpeta de adjuntos se borra al detener el chat, así que al retomar la conversación no se puede volver al PDF (se conserva lo ya leído); un segundo panel lanzado a mano en otro puerto borra los adjuntos del primero (`[revisar]` en el código); con una regla `deny` sobre la carpeta o sin `Read`, ese chat no admite PDF (antes iban dentro del mensaje) y el chat lo avisa.
+- La web decide el flujo de PDF por carpeta con la capacidad `localFiles` del perfil del chat, ya no por el nombre del agente, y los avisos de PDF usan el nombre del agente («Claude Code»). Un Claude lanzado sin edición (`ACTIVE_STACK_CLAUDE_VERIFY_PERMISSIONS=0`) ya no intenta subir el PDF para recibir un 409: va por el texto extraído.
+- Codex no recibe PDF (decisión del 14/12, verificado con el esquema real de `codex app-server` 0.177.0): el panel lo lanza con `--disable shell_tool` y rechaza toda ejecución de comandos, así que no tiene cómo abrir un archivo por su ruta ni correr `pdftoppm`; los ítems de entrada solo admiten texto, imagen, audio, skill y mención. Declarar `LocalFiles` aceptaría subidas que Codex nunca puede leer. Lo fija `TestCodexRefusesLocalFilesBecauseItCannotReadByPath`. Alternativas para un change aparte: habilitar comandos con aprobación en el panel (governance alto `[revisar]`) o que el servidor convierta las páginas en imágenes y las mande como `localImage`.
+- `TestIsolatedScheduledIgnoresPersonalConfigurationOutsideProject` fallaba en máquinas cuyo `TEMP` está dentro del perfil y ese perfil tiene `.codex/` o `.agents/skills/` reales: el test dependía del entorno, el código está bien. Ahora comprueba el rechazo en ese caso y el caso positivo en el resto (CI).
+- Verificado en navegador real (panel en un HOME temporal, Playwright): al arrancar no se descarga Poppler (`pdf-support` = `missing`); el `POST` que usa «Instalar» lo baja (`downloading` → `ready` en ~12 s). El aviso con «Instalar» al adjuntar un PDF queda cubierto por `ChatAgente.pdf.test.tsx`: en el navegador real no se pudo abrir un chat de Claude sin sesión iniciada.
+- Sin revisar por el revisor: interfaz del chat, hashes de macOS y Linux, prueba en vivo. Falla `markdownSeguro.test.tsx`, que ya fallaba antes de este PR en la máquina del revisor.
