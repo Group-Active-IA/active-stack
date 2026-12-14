@@ -3,7 +3,7 @@
 - Referencia: reporte del 2026-12-12 sobre dos fundaciones hechas desde el panel en `main-UI` (`a0a75cbf`).
 - Modo: ODD con esta ficha, confirmado el 2026-12-14.
 - Rama: `ui50-fallos-reporte-UI` desde `main-UI` (`ea280990`).
-- Estado: fallos 1 y 3 corregidos y commiteados en la rama, sin push. Fallo 2 pendiente de reproducir.
+- Estado: fallos 1 y 3 corregidos en el PR [#206](https://github.com/Group-Active-IA/active-stack/pull/206) a `main-UI`. Fallo 2 pendiente de reproducir.
 
 | # | Fallo | Resultado |
 |---|---|---|
