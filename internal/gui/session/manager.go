@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/Group-Active-IA/active-stack/internal/consumption"
@@ -142,6 +143,7 @@ type Manager struct {
 	openCodeRun          func(context.Context, string, ...string) ([]byte, error)
 	openCodeConversation func(context.Context, string) (string, error)
 	openCodeCatalogs     openCodeCache
+	openCodeWarmed       atomic.Bool
 }
 
 func NewManager(resolver projectResolver, programs []Program, store ...*ContentStore) *Manager {

@@ -106,10 +106,16 @@ func (m *Manager) ConfigureOpenCodeTerminals() {
 	m.openCodeRun = runOpenCodeCLI(program.Bin)
 	driver := acp.NewOpenCodeAt(program.Bin)
 	m.openCodeConversation = driver.NewConversation
-	// Preferences offer the models before any project is opened.
-	if home, err := os.UserHomeDir(); err == nil {
-		go m.openCodeCatalogFor(context.Background(), home)
+}
+
+// warmOpenCodeModels reads the catalog in the background the first time the
+// sessions of a project are asked for, so preferences can offer the models.
+// Nothing runs just because the panel started.
+func (m *Manager) warmOpenCodeModels(dir string) {
+	if m.openCodeRun == nil || !m.openCodeWarmed.CompareAndSwap(false, true) {
+		return
 	}
+	go m.openCodeCatalogFor(context.Background(), dir)
 }
 
 // openCodeCatalogFor lists the models and the visible primary agents for dir.

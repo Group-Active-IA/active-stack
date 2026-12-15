@@ -63,6 +63,7 @@ func (m *Manager) ServeTerminals(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		workspace := m.describeWorkspace(root.Name())
+		m.warmOpenCodeModels(root.Name())
 		root.Close()
 		programs := m.Programs()
 		models := make(map[string][]string)
