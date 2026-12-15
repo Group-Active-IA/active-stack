@@ -71,7 +71,7 @@ func TestFoundationPreviewLaunchAndCompatibility(t *testing.T) {
 	}{
 		{"claude", "/active-orchestrator memory", true},
 		{"codex", "$active-orchestrator memory", true},
-		{"opencode", "/active-orchestrator:memory", true},
+		{"opencode", "/active-orchestrator memory", true},
 		{"antigravity", "/active-orchestrator:memory", false},
 	} {
 		got, err := service.Request(id, FoundationRequest{Phase: "memory-policy", Agent: tc.agent})

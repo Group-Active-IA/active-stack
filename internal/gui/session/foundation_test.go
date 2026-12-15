@@ -12,7 +12,7 @@ func TestFoundationPromptArgumentsKeepTheRequestInOneArgument(t *testing.T) {
 	}{
 		{"claude", "/active-orchestrator team", []string{"/active-orchestrator team"}},
 		{"codex", "$active-orchestrator team", []string{"$active-orchestrator team"}},
-		{"opencode", "/active-orchestrator:team", []string{"--prompt", "/active-orchestrator:team"}},
+		{"opencode", "/active-orchestrator team", []string{"--prompt", "/active-orchestrator team"}},
 	} {
 		actual, err := foundationPromptArgs(row.agent, row.prompt)
 		if err != nil || !reflect.DeepEqual(actual, row.argv) {

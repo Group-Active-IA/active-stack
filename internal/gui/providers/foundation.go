@@ -217,11 +217,12 @@ type FoundationLaunch struct {
 
 func foundationPrompt(agent, action string) string {
 	switch model.Agent(agent) {
-	case model.AgentClaude:
+	case model.AgentClaude, model.AgentOpenCode:
+		// OpenCode registers only the active-orchestrator command: the phase goes as its argument.
 		return "/active-orchestrator " + action
 	case model.AgentCodex:
 		return "$active-orchestrator " + action
-	case model.AgentOpenCode, model.AgentAntigravity:
+	case model.AgentAntigravity:
 		return "/active-orchestrator:" + action
 	default:
 		return ""
