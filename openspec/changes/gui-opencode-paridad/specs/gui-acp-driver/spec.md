@@ -16,17 +16,43 @@ The driver SHALL translate reported text, reasoning, tool calls, task list and u
 
 ### Requirement: ACP session configuration follows the agent
 
-The driver SHALL offer only the models, modes and commands the session reports and SHALL reject any other value.
+The driver SHALL offer only the models, modes and commands the session reports, plus compaction, and SHALL reject any other value.
 
 #### Scenario: Change mode
 
 - **WHEN** a person picks a reported mode between turns
 - **THEN** the driver sets it and reports the mode the agent confirms
 
+#### Scenario: Embedded shell
+- **WHEN** a command argument contains an embedded shell expression
+- **THEN** the driver refuses the message without sending it
+
 #### Scenario: Unknown command
 
 - **WHEN** a message starts with a command that was not reported
 - **THEN** the driver refuses it without sending it
+
+### Requirement: Restrictive levels hold regardless of user configuration
+In a restrictive level the driver SHALL run OpenCode so that edits, commands and network access are asked for or denied, keeping every denial the person configured. It SHALL NOT offer the level when it cannot guarantee this.
+
+#### Scenario: Permissive configuration
+- **WHEN** global or project configuration allows every tool
+- **THEN** an edit or command in a restrictive level still asks or is denied
+
+#### Scenario: Person's denial
+- **WHEN** the person denies reading a file
+- **THEN** that file stays denied in the panel
+
+#### Scenario: Unverified version
+- **WHEN** the installed version is not verified or the person's rules cannot be read
+- **THEN** the restrictive level is not offered and the panel says why
+
+### Requirement: A turn never stays blocked on an undelivered permission
+The driver SHALL let the person interrupt a turn that stops producing activity, and restrictive levels SHALL NOT start subagents.
+
+#### Scenario: Silent turn
+- **WHEN** a turn waits without activity or a pending request
+- **THEN** the person can interrupt it and the chat stays usable
 
 ### Requirement: ACP accepts images when advertised
 
@@ -57,6 +83,10 @@ The ACP driver SHALL translate a single scoped file change with a verifiable dif
 - **WHEN** a scoped diff matches the current file and a user answers its approval
 - **THEN** the driver sends either the agent's one-time allowance or rejection for that exact ACP request
 
+#### Scenario: New file
+- **WHEN** the request creates a file that does not exist and sends an empty previous text
+- **THEN** it is shown as a creation and can be approved
+
 #### Scenario: Request is unsupported or its preview has changed
 
 - **WHEN** a file change is missing its preview, affects multiple files, falls outside the project, becomes stale or has ambiguous permission options
@@ -65,7 +95,8 @@ The ACP driver SHALL translate a single scoped file change with a verifiable dif
 #### Scenario: Command request
 
 - **WHEN** the agent asks to run a command whose input can be shown complete
-- **THEN** the person can allow it once, allow it for the session or reject it
+- **THEN** the person can allow it once, allow that exact command for the session or reject it
+- **AND** the driver only ever answers the agent with a one-time allowance
 
 #### Scenario: Input cannot be shown complete
 
