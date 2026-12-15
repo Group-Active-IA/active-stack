@@ -79,6 +79,7 @@ flowchart LR
 
 ## Cambios de OpenSpec abiertos
 
+- [active-delivery en OpenCode](openspec/changes/active-delivery-opencode/proposal.md): distribuye la skill y su guía de entrega también a OpenCode; implementado, en revisión en el PR 210.
 - [Fundación y cierre de cambios](openspec/changes/v0-9-2-delivery/proposal.md) (0.9.2): publicado; falta la evidencia final de tiempo, tokens y costo para archivar.
 - [Línea base OPSX](openspec/changes/opsx-baseline/proposal.md): 10 de 16 tareas.
 - [Pilotos de modelo y caché](openspec/changes/opsx-model-cache-pilots/proposal.md): 8 de 12 tareas.
