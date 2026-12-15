@@ -25,12 +25,12 @@
 
 ## 5. Verificación real y cierre
 
-- [ ] 5.1 Compilar e instalar en la carpeta aislada; `opencode debug skill` muestra la skill desde `.config/opencode/skills`
+- [x] 5.1 Compilar e instalar en la carpeta aislada; `opencode debug skill` muestra la skill desde `.config/opencode/skills`
 - [ ] 5.2 Con `build`: un arreglo acotado recomienda ODD, un cambio de contrato recomienda SDD y ambos esperan confirmación
 - [ ] 5.3 Un subagente con encargo acotado no se frena a pedir el modo
-- [ ] 5.4 Correr el validador de equipo desde la ruta instalada
-- [ ] 5.5 Medir una sesión con subagente y validarla con `usage.py`
-- [ ] 5.6 Reinstalar no duplica y desinstalar deja `opencode.json` y `AGENTS.md` como estaban
-- [ ] 5.7 `go test ./...` y `openspec validate active-delivery-opencode --strict`
-- [ ] 5.8 Actualizar `plan-trabajo-en-equipo.md` (§3.10 y §10), `equipo.md`, `README.md` y `CHANGES.md`
+- [x] 5.4 Correr el validador de equipo desde la ruta instalada
+- [x] 5.5 Medir una sesión con subagente y validarla con `usage.py`
+- [x] 5.6 Reinstalar no duplica y desinstalar deja `opencode.json` y `AGENTS.md` como estaban
+- [x] 5.7 `go test ./...` y `openspec validate active-delivery-opencode --strict`
+- [x] 5.8 Actualizar `plan-trabajo-en-equipo.md` (§3.10 y §10), `equipo.md`, `README.md` y `CHANGES.md`
 - [ ] 5.9 PR a `main` y registro de tiempo y tokens antes de archivar
