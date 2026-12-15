@@ -3,6 +3,7 @@ package session
 
 import (
 	"cmp"
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -60,8 +61,10 @@ type Session struct {
 	Mode      string `json:"mode,omitempty"`
 	Model     string `json:"model,omitempty"`
 	Effort    string `json:"effort,omitempty"`
-	Branch    string `json:"branch,omitempty"`
-	Isolated  bool   `json:"isolated,omitempty"`
+	// Profile is the agent chosen inside the program (OpenCode's --agent).
+	Profile  string `json:"profile,omitempty"`
+	Branch   string `json:"branch,omitempty"`
+	Isolated bool   `json:"isolated,omitempty"`
 	// WorktreeID names the managed worktree this session works in. It stays the
 	// same when the conversation is relaunched under a new session id.
 	WorktreeID string   `json:"worktreeId,omitempty"`
@@ -135,6 +138,10 @@ type Manager struct {
 	// hasConversation says whether Claude saved the conversation of this id, so a
 	// relaunch has something to resume. Tests replace it.
 	hasConversation func(string) bool
+
+	openCodeRun          func(context.Context, string, ...string) ([]byte, error)
+	openCodeConversation func(context.Context, string) (string, error)
+	openCodeCatalogs     openCodeCache
 }
 
 func NewManager(resolver projectResolver, programs []Program, store ...*ContentStore) *Manager {
@@ -308,6 +315,32 @@ func (m *Manager) start(projectID, agent, mode string, args []string, choice Dir
 		return Session{}, ErrUnavailable
 	}
 	defer root.Close()
+	if !m.validOpenCodeProfile(context.Background(), root.Name(), agent, option.profile) {
+		return Session{}, ErrInvalid
+	}
+	// The OpenCode conversation is prepared before taking the lock: both
+	// commands can take seconds.
+	openCodeID, openCodeDirectory := "", ""
+	switch {
+	case option.conversation != "":
+		if agent != openCodeAgentID || choice != DirectoryCurrent || option.resume != nil {
+			return Session{}, ErrInvalid
+		}
+		list, _, err := m.openCodeConversations(context.Background(), root.Name())
+		if err != nil {
+			return Session{}, err
+		}
+		i := slices.IndexFunc(list, func(c OpenCodeConversation) bool { return c.ID == option.conversation })
+		if i < 0 {
+			return Session{}, ErrNotFound
+		}
+		openCodeDirectory = list[i].directory
+	case agent == openCodeAgentID && option.resume == nil && choice == DirectoryCurrent && len(args) == 0 && m.openCodeConversation != nil:
+		// An isolated copy does not exist yet, so it opens without identity.
+		if id, err := m.openCodeConversation(context.Background(), root.Name()); err == nil && openCodeSessionPattern.MatchString(id) {
+			openCodeID = id
+		}
+	}
 	var random [16]byte
 	if _, err := rand.Read(random[:]); err != nil {
 		return Session{}, ErrUnavailable
@@ -323,6 +356,9 @@ func (m *Manager) start(projectID, agent, mode string, args []string, choice Dir
 	resumed := option.resume
 	if resumed != nil {
 		directory = resumed.directory
+	}
+	if openCodeDirectory != "" {
+		directory = openCodeDirectory
 	}
 	if choice == DirectoryCurrent && !allowShared && (resumed == nil || !resumed.record.Isolated) && m.countInDirectory(directory) != 0 {
 		return Session{}, ErrSharedDirectory
@@ -364,8 +400,18 @@ func (m *Manager) start(projectID, agent, mode string, args []string, choice Dir
 		if option.effort != "" {
 			args = append(args, "--effort", option.effort)
 		}
+		if option.profile != "" {
+			args = append(args, "--agent", option.profile)
+		}
+		if opened := cmp.Or(option.conversation, openCodeID); opened != "" {
+			args = append(args, "--session", opened)
+		}
 	}
-	agentSessionID := ""
+	// Only a conversation the panel created is kept as the tab's identity.
+	agentSessionID := openCodeID
+	if agent == openCodeAgentID && resumed != nil {
+		agentSessionID = resumed.record.AgentSessionID
+	}
 	if agent == claudeAgentID && program.Bin != "" {
 		if resumed != nil {
 			agentSessionID = resumed.record.AgentSessionID
@@ -398,7 +444,7 @@ func (m *Manager) start(projectID, agent, mode string, args []string, choice Dir
 	info := Session{
 		StartedAt: time.Now().UnixMilli(), Seq: m.seqs[projectID],
 		ID: id, ProjectID: projectID, Directory: directory, Agent: agent, AgentName: program.Name,
-		Mode: mode, Model: model, Effort: option.effort, Running: true, Branch: branch, Isolated: tree != nil, WorkItem: workItem,
+		Mode: mode, Model: model, Effort: option.effort, Profile: option.profile, Running: true, Branch: branch, Isolated: tree != nil, WorkItem: workItem,
 		AgentSessionID: agentSessionID,
 	}
 	if tree != nil {

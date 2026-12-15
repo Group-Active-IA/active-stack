@@ -79,6 +79,21 @@ type session struct {
 	permission  *permission
 }
 
+// NewConversation saves an empty conversation for directory and returns its id,
+// so a terminal can open it knowing which one it is.
+func (d *Driver) NewConversation(ctx context.Context, directory string) (string, error) {
+	started, err := d.Start(ctx, drivers.SessionSpec{Directory: directory})
+	if err != nil {
+		return "", err
+	}
+	defer started.Close()
+	s, ok := started.(*session)
+	if !ok {
+		return "", drivers.ErrProtocol
+	}
+	return s.id, nil
+}
+
 func (d *Driver) Start(ctx context.Context, spec drivers.SessionSpec) (drivers.Session, error) {
 	if !filepath.IsAbs(spec.Directory) {
 		return nil, drivers.ErrInvalid

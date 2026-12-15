@@ -27,6 +27,8 @@ Verificado en `origin/main-UI` (36579ff9) y con OpenCode 1.18.32:
 ### D3. El panel crea la conversación antes de abrir la terminal
 Con `session/new` por ACP, y abre `opencode --session <id>`. Así la identidad no se deduce. Se descarta comparar la lista antes y después: un chat del panel también crea conversaciones, así que «una sola nueva» no prueba que sea la de esa terminal. Falta probar que la TUI abre una conversación vacía creada así (tarea 1.2). Si no la abre, no hay reanudación automática y queda la lista.
 
+La conversación se crea solo cuando la terminal trabaja en la carpeta del proyecto: un worktree separado todavía no existe en ese momento, y allí se abre sin identidad.
+
 ### D4. Estado de proveedores
 `opencode auth list`, leyendo solo el recuento. La salida no se guarda ni se muestra. Con credenciales: «proveedor configurado». Sin ellas, o ante cualquier duda: «desconocido», porque puede haber claves en `opencode.json` y hay modelos gratuitos.
 

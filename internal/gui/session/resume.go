@@ -15,6 +15,9 @@ type startOption func(*startOptions)
 type startOptions struct {
 	resume *resumeSpec
 	effort string
+	// OpenCode only: the agent to open with and the saved conversation to continue.
+	profile      string
+	conversation string
 }
 
 type resumeSpec struct {
@@ -48,6 +51,18 @@ func (m *Manager) record(projectID, id string) (Session, bool) {
 		}
 	}
 	return Session{}, false
+}
+
+// resumableID says whether the saved id lets the panel reopen that agent's
+// conversation.
+func resumableID(agent, id string) bool {
+	switch agent {
+	case claudeAgentID:
+		return agentSessionPattern.MatchString(id)
+	case openCodeAgentID:
+		return openCodeSessionPattern.MatchString(id)
+	}
+	return false
 }
 
 // resumeDirectory returns the folder a stopped session may be relaunched in: the
@@ -88,8 +103,8 @@ func (m *Manager) resumeDirectory(projectID string, record Session) (string, err
 	return owned, nil
 }
 
-// Resume relaunches a stopped Claude terminal with the same conversation
-// (claude --resume), in the same folder. The old tab is replaced and keeps its
+// Resume relaunches a stopped Claude or OpenCode terminal with the same
+// conversation (claude --resume, opencode --session), in the same folder. The old tab is replaced and keeps its
 // number. It does not keep any process alive across GUI restarts.
 //
 // With a model or effort it changes them on the way: the conversation is the
@@ -105,11 +120,11 @@ func (m *Manager) Resume(projectID, id string, size Size, change drivers.ModelSe
 		}
 		// Check everything before stopping: a refusal must not cost the open tab. A
 		// conversation Claude has not saved yet (nothing written) cannot be resumed.
-		if current.Agent != claudeAgentID || !agentSessionPattern.MatchString(current.AgentSessionID) ||
+		if !resumableID(current.Agent, current.AgentSessionID) ||
 			!validSessionModel(current.Agent, change.Model) || !validSessionEffort(current.Agent, change.Effort) {
 			return Session{}, ErrInvalid
 		}
-		if !m.hasConversation(current.AgentSessionID) {
+		if current.Agent == claudeAgentID && !m.hasConversation(current.AgentSessionID) {
 			return Session{}, ErrBusy
 		}
 		if err := m.Stop(id); err != nil {
@@ -127,7 +142,7 @@ func (m *Manager) Resume(projectID, id string, size Size, change drivers.ModelSe
 			return Session{}, ErrBusy
 		}
 	}
-	if record.Agent != claudeAgentID || !agentSessionPattern.MatchString(record.AgentSessionID) {
+	if !resumableID(record.Agent, record.AgentSessionID) {
 		return Session{}, ErrInvalid
 	}
 	directory, err := m.resumeDirectory(projectID, record)
@@ -144,11 +159,17 @@ func (m *Manager) Resume(projectID, id string, size Size, change drivers.ModelSe
 		return Session{}, ErrInvalid
 	}
 	args := []string{"--resume", record.AgentSessionID}
+	if record.Agent == openCodeAgentID {
+		args[0] = "--session"
+	}
 	if record.Model != "" {
 		args = slices.Concat(args, []string{"--model", record.Model})
 	}
 	if record.Effort != "" {
 		args = slices.Concat(args, []string{"--effort", record.Effort})
+	}
+	if record.Profile != "" {
+		args = slices.Concat(args, []string{"--agent", record.Profile})
 	}
 	item := record.WorkItem
 	var workItem *WorkItem
@@ -159,6 +180,7 @@ func (m *Manager) Resume(projectID, id string, size Size, change drivers.ModelSe
 		func(o *startOptions) {
 			o.resume = &resumeSpec{record: record, directory: directory}
 			o.effort = record.Effort
+			o.profile = record.Profile
 		})
 	if err != nil {
 		return Session{}, err

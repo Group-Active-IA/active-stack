@@ -30,6 +30,7 @@ export interface SesionTerminal {
   workItem?: UnidadTrabajo;
   model?: string;
   effort?: string;
+  profile?: string;
   running: boolean;
   branch?: string;
   isolated?: boolean;
@@ -44,6 +45,8 @@ interface VistaTerminal {
   models?: Record<string, string[]>;
   modelNames?: Record<string, string>;
   efforts?: Record<string, string[]>;
+  /** Programas que informan sus agentes, modelos y conversaciones guardadas. */
+  catalogs?: string[];
   captureEnabled: boolean;
   claudeQuotaCapture?: boolean;
   programs: {id: string; name: string}[];
@@ -54,6 +57,8 @@ interface VistaTerminal {
   /** Nivel de permisos con que se instaló cada agente (recibo de instalación, no sus ajustes propios). */
   permissionTiers?: Record<string, "estricto" | "balanceado" | "bypass">;
 }
+export interface CatalogoTerminal {models: string[]; agents: string[]}
+export interface ConversacionGuardada {id: string; title: string; updated: number}
 interface Salida {data: string; offset: number; running: boolean; dropped: boolean}
 
 async function pedir<T>(ruta: string, init?: RequestInit): Promise<T> {
@@ -80,9 +85,14 @@ export const terminalAPI = {
   listar: (projectId: string, signal: AbortSignal) =>
     pedir<VistaTerminal>(`?${new URLSearchParams({projectId})}`, {signal}),
   abrir: (projectId: string, agent: string, workItem: UnidadTrabajo | undefined, size: TamanoTerminal,
-    {directoryChoice, allowShared, model, effort, shareClaudeQuota}: {
+    {directoryChoice, allowShared, model, effort, shareClaudeQuota, profile, conversation}: {
       directoryChoice?: DirectorioSesion; allowShared?: boolean; model?: string; effort?: string; shareClaudeQuota?: true;
-    }) => enviar<SesionTerminal>("", {projectId, agent, workItem, model, effort, directoryChoice, allowShared, ...size, shareClaudeQuota}),
+      profile?: string; conversation?: string;
+    }) => enviar<SesionTerminal>("", {projectId, agent, workItem, model, effort, directoryChoice, allowShared, ...size, shareClaudeQuota, profile, conversation}),
+  catalogo: (projectId: string, agent: string, signal: AbortSignal) =>
+    pedir<CatalogoTerminal>(`/catalog?${new URLSearchParams({projectId,agent})}`, {signal}),
+  conversaciones: (projectId: string, agent: string, signal: AbortSignal) =>
+    pedir<{conversations: ConversacionGuardada[]; truncated: boolean}>(`/conversations?${new URLSearchParams({projectId,agent})}`, {signal}),
   salida: (projectId: string, id: string, offset: number, signal: AbortSignal) =>
     pedir<Salida>(`/output?${new URLSearchParams({projectId,id,offset:String(offset)})}`, {signal}),
   escribir: (id: string, data: string, signal: AbortSignal) => enviar<void>("/input", {id,data}, signal),

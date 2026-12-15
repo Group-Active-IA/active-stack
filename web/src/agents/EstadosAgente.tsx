@@ -2,7 +2,7 @@ import { useIdioma } from "../i18n/idioma";
 import type { ClaveTexto } from "../i18n/es";
 import { Insignia } from "../ui";
 
-export type Sesion = "started" | "not_started" | "not_applicable" | "unknown";
+export type Sesion = "started" | "not_started" | "not_applicable" | "unknown" | "configured";
 export type Configuracion = "managed" | "unmanaged" | "unknown";
 
 const sesiones = new Map<Sesion, ClaveTexto>([
@@ -10,6 +10,7 @@ const sesiones = new Map<Sesion, ClaveTexto>([
   ["not_started", "agente.sesionNoIniciada"],
   ["not_applicable", "agente.noAplica"],
   ["unknown", "agente.noDisponible"],
+  ["configured", "agente.proveedorConfigurado"],
 ]);
 
 const configuraciones = new Map<Configuracion, ClaveTexto>([
@@ -25,7 +26,7 @@ export function EstadoPrograma({ instalado }: { instalado: boolean }) {
 
 export function EstadoSesion({ estado }: { estado: Sesion }) {
   const { t } = useIdioma();
-  return <Insignia tono={estado === "started" ? "ok" : "neutro"}>{t(sesiones.get(estado) ?? "agente.noDisponible")}</Insignia>;
+  return <Insignia tono={estado === "started" || estado === "configured" ? "ok" : "neutro"}>{t(sesiones.get(estado) ?? "agente.noDisponible")}</Insignia>;
 }
 
 export function EstadoConfiguracion({ estado }: { estado: Configuracion }) {

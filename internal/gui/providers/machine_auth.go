@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"regexp"
 	"time"
 
 	"github.com/Group-Active-IA/active-stack/internal/model"
@@ -20,6 +21,8 @@ const (
 	SessionNotStarted    MachineSession = "not_started"
 	SessionNotApplicable MachineSession = "not_applicable"
 	SessionUnknown       MachineSession = "unknown"
+	// SessionConfigured: a provider has credentials; not the same as signed in.
+	SessionConfigured MachineSession = "configured"
 )
 
 type MachineConfiguration string
@@ -30,7 +33,11 @@ const (
 	ConfigurationUnknown   MachineConfiguration = "unknown"
 )
 
-const statusTimeout = 2 * time.Second
+const (
+	statusTimeout = 2 * time.Second
+	// OpenCode takes noticeably longer than the other two to start.
+	openCodeStatusTimeout = 8 * time.Second
+)
 
 // Probe only official status commands. Launchers for other agents have no
 // supported, read-only session check here.
@@ -50,6 +57,13 @@ func probeSession(home string, id model.Agent) MachineSession {
 		salida := newCodexStatusOutput()
 		code := runMachineStatus(home, &salida, &salida, "codex", "login", "status")
 		return salida.session(code)
+	case model.AgentOpenCode:
+		var salida limitedStatusOutput
+		code := runMachineStatusFor(openCodeStatusTimeout, home, &salida, io.Discard, "opencode", "auth", "list")
+		if salida.truncated {
+			return SessionUnknown
+		}
+		return openCodeProviderStatus(salida.Bytes(), code)
 	default:
 		return SessionUnknown
 	}
@@ -65,7 +79,11 @@ var statusEnvNames = []string{
 }
 
 func runMachineStatus(home string, stdout, stderr io.Writer, program string, args ...string) int {
-	ctx, cancel := context.WithTimeout(context.Background(), statusTimeout)
+	return runMachineStatusFor(statusTimeout, home, stdout, stderr, program, args...)
+}
+
+func runMachineStatusFor(timeout time.Duration, home string, stdout, stderr io.Writer, program string, args ...string) int {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
 	cmd := exec.CommandContext(ctx, program, args...)
@@ -124,6 +142,18 @@ func claudeSessionStatus(output []byte, code int) MachineSession {
 	default:
 		return SessionUnknown
 	}
+}
+
+// Only the count is read: the listing names providers. `auth list` does not see
+// keys written in opencode.json and some models need none, so zero credentials
+// means unknown, never "no provider".
+var openCodeCredentials = regexp.MustCompile(`\b[1-9][0-9]* credentials?\b`)
+
+func openCodeProviderStatus(output []byte, code int) MachineSession {
+	if code == 0 && openCodeCredentials.Match(output) {
+		return SessionConfigured
+	}
+	return SessionUnknown
 }
 
 // Codex can print part of a configured API key. Compare only against known
