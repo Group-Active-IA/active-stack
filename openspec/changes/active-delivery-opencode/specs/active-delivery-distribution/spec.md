@@ -18,28 +18,32 @@ El instalador SHALL instalar `active-delivery` en el directorio de skills de Ope
 - **THEN** la skill no se instala
 
 ### Requirement: OpenCode recibe la guía de entrega
-Al instalar `sdd-orchestrator` en OpenCode, el instalador SHALL dejar en sus instrucciones una sola sección administrada que pida invocar `active-delivery` antes de empezar o retomar una unidad de trabajo. El contenido ajeno del archivo MUST conservarse.
+Al instalar `sdd-orchestrator` en OpenCode, el instalador SHALL hacerle llegar una guía que pida invocar `active-delivery` antes de empezar o retomar una unidad de trabajo. MUST NOT reemplazar ni ocultar las instrucciones que OpenCode ya cargaba.
 
 #### Scenario: Reinstalar
 - **WHEN** se instala dos veces seguidas
-- **THEN** la sección aparece una sola vez y la segunda instalación no modifica el archivo
+- **THEN** la guía queda referenciada una sola vez y la segunda instalación no modifica archivos
 
-#### Scenario: Instrucciones propias del usuario
-- **WHEN** el `AGENTS.md` ya tiene texto del usuario
-- **THEN** ese texto queda intacto y existe una copia previa a la escritura
+#### Scenario: Solo hay CLAUDE.md global
+- **WHEN** la persona tiene `~/.claude/CLAUDE.md` y ningún `AGENTS.md` global de OpenCode
+- **THEN** OpenCode sigue cargando su `CLAUDE.md` además de la guía
+
+#### Scenario: Instrucciones propias ya configuradas
+- **WHEN** `opencode.json` ya tiene entradas en `instructions`
+- **THEN** se conservan en su orden y existe una copia previa a la escritura
 
 ### Requirement: La guía se puede retirar
-Desinstalar `sdd-orchestrator` de OpenCode SHALL quitar la sección de guía y conservar el resto del archivo. Una desinstalación fallida MUST restaurar el contenido anterior.
+Desinstalar `sdd-orchestrator` de OpenCode SHALL quitar solo la entrada y el archivo de guía propios. Una desinstalación fallida MUST restaurar el contenido anterior.
 
 #### Scenario: Desinstalación
-- **WHEN** se desinstala después de instalar sobre un `AGENTS.md` con texto del usuario
-- **THEN** el archivo vuelve a tener solo ese texto
+- **WHEN** se desinstala después de instalar sobre una configuración con entradas propias
+- **THEN** `instructions` vuelve a tener solo esas entradas
 
 ### Requirement: La verificación informa la guía ausente
-`verify` SHALL comprobar que la sección de guía esté una sola vez en OpenCode. Si falta, MUST avisar sin marcar la instalación como fallida.
+`verify` SHALL comprobar que el archivo de guía exista y esté referenciado una sola vez. Si falta, MUST avisar sin marcar la instalación como fallida.
 
 #### Scenario: Instalación anterior a este cambio
-- **WHEN** se verifica una instalación de OpenCode sin la sección
+- **WHEN** se verifica una instalación de OpenCode sin la guía
 - **THEN** se informa un aviso que pide reinstalar
 
 ### Requirement: La skill cubre el cliente OpenCode

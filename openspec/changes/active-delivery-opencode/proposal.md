@@ -8,7 +8,7 @@ OpenCode no recibe `active-delivery` ni la instrucción que manda invocarla, as�
 
 - **Cambia una decisión aprobada**: `docs/plan-trabajo-en-equipo.md` §3.10 limita `active-delivery` a Claude y Codex y §10 deja OpenCode como extensión posterior. Este change es esa extensión, solo para OpenCode.
 - El catálogo distribuye `active-delivery` a OpenCode (Lite, Full y Custom).
-- La instalación de `sdd-orchestrator` en OpenCode agrega a su `AGENTS.md` la guía de entrega. Desinstalar la quita y `verify` la comprueba.
+- La instalación de `sdd-orchestrator` en OpenCode escribe la guía de entrega en un archivo propio y lo suma a `instructions` en `opencode.json`. No toca `AGENTS.md`, para no ocultar `~/.claude/CLAUDE.md`. Desinstalar la quita y `verify` la comprueba.
 - La skill indica cómo preparar OpenSpec en OpenCode y cómo medir tokens con `opencode export`.
 - Se actualizan las pruebas que fijan la exclusión y el golden de instalación, con la razón documentada.
 
