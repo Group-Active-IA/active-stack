@@ -39,6 +39,7 @@ Los selectores y botones aparecen según lo que informa el servidor para cada ag
 
 - Las salidas de `agent list`, `debug agent` y `auth list` no son interfaces estables: ante un formato desconocido se informa «desconocido» o lista vacía.
 - Abrir una terminal y cerrarla sin escribir deja una conversación vacía en OpenCode.
+- Cuando el PR 212 integre el perfil del chat, la conversación que se crea para una terminal no debe quedar con el agente restringido (señalado en la revisión). Hoy, con `--agent plan`, la TUI abrió en `plan`.
 - **Permisos:** la revisión del 208 reporta que OpenCode no consulta con su configuración por defecto. Este change no suma niveles de permiso; lo resuelve el 208.
 - El panel ejecuta más comandos de OpenCode: son de lectura y con límites.
 
