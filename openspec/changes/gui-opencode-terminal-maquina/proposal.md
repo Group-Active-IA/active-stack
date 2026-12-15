@@ -21,8 +21,8 @@ OpenCode aparece en el panel, pero fuera del chat casi todo lo que distingue a u
 ## What Changes
 
 - Selector de modelo y de agente al abrir una terminal de OpenCode, con lo que informa la CLI instalada. El mismo catálogo alimenta las preferencias.
-- Elegir una conversación guardada del proyecto y continuarla en la terminal; reanudar y cambiar el modelo de una terminal terminada cuando se la identifica sin ambigüedad.
-- «Esta máquina» informa si OpenCode tiene algún proveedor configurado, sin leer ni mostrar credenciales.
+- Elegir una conversación guardada del proyecto y continuarla en la terminal; reanudar y cambiar el modelo de una terminal terminada cuando el panel creó su conversación.
+- «Esta máquina» informa «proveedor configurado» cuando la CLI reporta credenciales y «desconocido» en cualquier otro caso, sin leer ni mostrar credenciales.
 - El inspector muestra las tareas que informa el chat de OpenCode.
 
 ## Capabilities
@@ -40,7 +40,7 @@ Ninguna.
 
 ## Impact
 
-`internal/gui/session/`, `internal/gui/providers/`, `internal/gui/preferences/`, `web/src/screens/` y `web/src/agents/`. Sin dependencias nuevas. Rama `ui53-gui-opencode-terminal-UI`, PR a `main-UI`. El bloque de tareas espera al 208.
+`internal/gui/session/`, `internal/gui/providers/`, `internal/gui/preferences/`, `web/src/screens/` y `web/src/agents/`. Sin dependencias nuevas. Rama `ui53-gui-opencode-terminal-UI`, PR a `main-UI`. **Va después del 208**: usa su driver ACP y sus tareas, y su diseño de permisos todavía tiene cambios pedidos.
 
 ## Fuera de alcance
 

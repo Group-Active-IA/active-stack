@@ -4,9 +4,9 @@ Rama `ui53-gui-opencode-terminal-UI`, PR a `main-UI`. TDD: cada tarea empieza po
 
 ## 1. Verificaciones previas
 
-- [ ] 1.1 Qué conversaciones lista `opencode session list` según la carpeta y los worktrees
-- [ ] 1.2 Cuándo aparece en la lista una conversación nueva de una terminal
-- [ ] 1.3 Formato de `agent list` y `auth list` en Windows y Linux
+- [ ] 1.1 Qué conversaciones lista `opencode session list` según la carpeta y los worktrees, y con qué máximo
+- [ ] 1.2 Que la TUI abre con `--session` una conversación vacía creada por `session/new` y que persiste
+- [ ] 1.3 Formato de `agent list`, `debug agent` y `auth list` en Windows y Linux
 
 ## 2. Modelo y agente
 
@@ -17,7 +17,7 @@ Rama `ui53-gui-opencode-terminal-UI`, PR a `main-UI`. TDD: cada tarea empieza po
 ## 3. Conversaciones
 
 - [ ] 3.1 Lista del proyecto y continuar con `--session`, con pruebas de rechazo
-- [ ] 3.2 Atribución única al terminar, reanudar y cambiar de modelo
+- [ ] 3.2 Crear la conversación antes de abrir la terminal; reanudar y cambiar de modelo
 
 ## 4. Máquina e inspector
 
