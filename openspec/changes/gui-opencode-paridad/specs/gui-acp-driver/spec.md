@@ -25,13 +25,27 @@ The driver SHALL offer only the models and commands it can verify and SHALL reje
 
 #### Scenario: Command that leaves the profile
 
-- **WHEN** a command declares its own agent or a subtask, or uses embedded shell
+- **WHEN** a command declares its own agent or a subtask, uses embedded shell or references a file
 - **THEN** it is not offered
 
-#### Scenario: Embedded shell in arguments
+#### Scenario: Definitions unavailable
 
-- **WHEN** a command argument contains an embedded shell expression
+- **WHEN** the command definitions cannot be obtained
+- **THEN** no command is offered, including the built-in ones
+
+#### Scenario: Embedded shell or file reference in arguments
+
+- **WHEN** a command argument contains an embedded shell expression or a file reference
 - **THEN** the driver refuses the message without sending it
+
+### Requirement: Reading command definitions exposes no credentials
+
+The driver SHALL read the definitions from a local server that listens on loopback, requires a random password and is closed as soon as they are read.
+
+#### Scenario: Another local process
+
+- **WHEN** a request reaches that server without the password
+- **THEN** it is refused
 
 ### Requirement: ACP accepts images when advertised
 
@@ -60,12 +74,17 @@ The driver SHALL list and load only conversations whose folder belongs to the re
 
 ### Requirement: OpenCode chat runs under a restrictive profile
 
-The driver SHALL start OpenCode with its own agent that denies every tool except reading and listing project files, keeping a task list, editing with an approval and, in the asking level, running commands, web access and skills with an approval. It MUST NOT write any configuration file of the person or the project.
+The driver SHALL start OpenCode with its own agent that denies every tool except reading and listing project files, keeping a task list, editing with an approval and, in the asking level, running commands, web access and skills with an approval. Commands MUST stay denied on a system where they can write without asking. It MUST NOT write any configuration file of the person or the project.
 
 #### Scenario: Permissive configuration
 
 - **WHEN** the global or project configuration allows commands, subagents or external tools
 - **THEN** subagents and external tools cannot run and nothing else runs without an approval the panel shows
+
+#### Scenario: Windows
+
+- **WHEN** the chat runs on Windows
+- **THEN** commands are denied
 
 #### Scenario: Read only
 

@@ -18,7 +18,7 @@ The chat SHALL show model, effort, command, attachment and saved conversation co
 
 ### Requirement: The OpenCode chat states what it cannot do
 
-The chat SHALL say that it does not run subagents or external tools, and that commands are unavailable in read only. It SHALL NOT offer or announce a permission behaviour the session does not enforce.
+The chat SHALL say that it does not run subagents or external tools, and that commands are unavailable in read only and on systems where an approval cannot cover them. It SHALL NOT offer or announce a permission behaviour the session does not enforce.
 
 #### Scenario: Open chat
 

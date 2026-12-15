@@ -13,11 +13,12 @@ Rama `ui51-gui-opencode-paridad-UI`, PR a `main-UI`. TDD: cada tarea empieza por
 - [ ] 1.2 `bash: ask` frente a redirecciones y comandos compuestos, en Windows y Linux
 - [ ] 1.3 Que una conversación cargada acepta el agente del panel antes del primer mensaje
 - [ ] 1.4 Reproducir el `session/prompt` sin respuesta después de `session/load`, también desde otra carpeta
+- [ ] 1.5 Si la herramienta `skill` ejecuta shell embebido
 
 ## 2. Modelo y comandos
 
 - [ ] 2.1 Catálogo de modelos y esfuerzo, y cambio en el driver
-- [ ] 2.2 Catálogo de comandos verificados, envío de «/» y rechazo de shell embebido
+- [ ] 2.2 Catálogo de comandos verificados (servidor con contraseña), envío de «/» y rechazo de shell embebido y `@`
 - [ ] 2.3 Selectores en la pantalla y sus pruebas
 
 ## 3. Actividad en vivo

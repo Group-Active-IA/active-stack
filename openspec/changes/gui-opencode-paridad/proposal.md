@@ -12,7 +12,7 @@ En el chat del panel, OpenCode solo manda texto, muestra la respuesta al termina
 - Texto y razonamiento en streaming, herramientas con entrada, salida y código de salida, lista de tareas, tokens, contexto y costo.
 - Imágenes adjuntas y texto extraído de PDF.
 - Retomar conversaciones guardadas del proyecto, sin salir del perfil.
-- En «pedir permiso», suma al perfil comandos, accesos web y skills, siempre con aprobación; «en esta sesión» lo recuerda el panel para el comando exacto.
+- En «pedir permiso», suma al perfil comandos (no en Windows), accesos web y skills, siempre con aprobación; «en esta sesión» lo recuerda el panel para el comando exacto.
 
 No hay selector de agente: el chat usa siempre el agente del panel.
 
