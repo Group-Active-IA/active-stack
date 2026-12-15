@@ -27,7 +27,7 @@ Rama `ui53-gui-opencode-terminal-UI`, PR a `main-UI`. TDD: cada tarea empieza po
 ## 5. Cierre
 
 - [x] 5.1 `go test ./...`, `go vet ./...`, pruebas y build web
-- [x] 5.2 Prueba en el panel real con OpenCode, a 390×844 y 1440×900, incluidas las áreas sin cambios
+- [ ] 5.2 Prueba en el panel real con OpenCode, a 390×844 y 1440×900, incluidas las áreas sin cambios
 - [ ] 5.3 Actualizar `docs/gui/`
 
 ## Evidencia (2026-12-15, Windows, OpenCode 1.18.32, perfil aislado)
