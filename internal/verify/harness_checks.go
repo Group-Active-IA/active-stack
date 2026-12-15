@@ -443,6 +443,25 @@ func checkPrimaryAgentConfig(h model.Harness, adapter Adapter, homeDir string) [
 				return nil
 			},
 		},
+		{
+			// Soft: an install made before the guidance existed is still valid.
+			ID:          fmt.Sprintf("config:%s:%s:delivery-guidance", h.ID, agentID),
+			Description: fmt.Sprintf("delivery guidance referenced once in %s instructions", agentID),
+			Soft:        true,
+			Run: func(_ context.Context) error {
+				if _, err := os.Stat(config.GuidancePath(settingsPath)); err != nil {
+					return fmt.Errorf("delivery guidance not found, reinstall to add it: %w", err)
+				}
+				count, err := config.GuidanceRegistrations(settingsPath)
+				if err != nil {
+					return fmt.Errorf("read delivery guidance registration: %w", err)
+				}
+				if count != 1 {
+					return fmt.Errorf("delivery guidance referenced %d times in %q, want once: reinstall", count, settingsPath)
+				}
+				return nil
+			},
+		},
 	}
 }
 

@@ -8,7 +8,8 @@ import (
 )
 
 // [EQ] Fase 7 (R-20) T-F7-1: active-delivery y active-roadmap conservan sus
-// agentes y modos.
+// agentes y modos. El change active-delivery-opencode amplió a OpenCode solo
+// active-delivery; active-roadmap sigue en Codex y Claude.
 func TestActiveDeliveryAndRoadmapKeepAgentsAndModes(t *testing.T) {
 	c, err := Load()
 	if err != nil {
@@ -23,7 +24,11 @@ func TestActiveDeliveryAndRoadmapKeepAgentsAndModes(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s missing", id)
 		}
-		if want := []model.Agent{model.AgentCodex, model.AgentClaude}; !reflect.DeepEqual(h.Agents, want) {
+		want := []model.Agent{model.AgentCodex, model.AgentClaude}
+		if id == "active-delivery" {
+			want = append(want, model.AgentOpenCode)
+		}
+		if !reflect.DeepEqual(h.Agents, want) {
 			t.Errorf("%s agents = %v, want %v", id, h.Agents, want)
 		}
 		if !reflect.DeepEqual(h.InstallModes, modes) {

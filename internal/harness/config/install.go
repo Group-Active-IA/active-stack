@@ -154,6 +154,7 @@ func InstallWith(h model.Harness, adapters []AgentAdapter, homeDir string, opts 
 			if err != nil {
 				return partialResult(), fmt.Errorf("config.Install: primary-agent inject for agent %q: %w", adapter.Agent(), err)
 			}
+			warnings = append(warnings, r.Warnings...)
 			wr, writtenPath = r, settingsPath
 
 		default:

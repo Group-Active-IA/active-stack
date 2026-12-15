@@ -16,7 +16,7 @@ import (
 	"github.com/Group-Active-IA/active-stack/internal/model"
 )
 
-func TestActiveDeliveryPackagesSkillAndHandoffForCodexAndClaude(t *testing.T) {
+func TestActiveDeliveryPackagesSkillAndHandoffPerAgent(t *testing.T) {
 	cat, err := catalog.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -47,7 +47,7 @@ func TestActiveDeliveryPackagesSkillAndHandoffForCodexAndClaude(t *testing.T) {
 						break
 					}
 				}
-				if (host != model.AgentCodex && host != model.AgentClaude) || !mode.wantOnHost {
+				if host == model.AgentAntigravity || !mode.wantOnHost {
 					if delivery != nil {
 						t.Fatal("active-delivery was selected outside the requested mode and host")
 					}

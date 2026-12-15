@@ -310,6 +310,14 @@ func collectWritePaths(adapters []AgentAdapter, effectiveBase string, target mod
 		case model.HarnessConfig:
 			for _, a := range adapters {
 				addFile(resolvedInstructionsPath(a, effectiveBase, target))
+				// A primary-agent delivery writes the settings file and the
+				// guidance file next to it.
+				if h.ID == "sdd-orchestrator" && a.ConfigDelivery() == model.ConfigDeliveryPrimaryAgent {
+					if settings := resolvedSettingsPath(a, effectiveBase, target); settings != "" {
+						addFile(settings)
+						addFile(cfginstaller.GuidancePath(settings))
+					}
+				}
 				if h.ID == "sdd-orchestrator" && a.Agent() == model.AgentClaude && a.ConfigDelivery() == model.ConfigDeliveryManagedSkill {
 					addManagedSkillPaths(filepath.Join(resolvedSkillsDir(a, effectiveBase, target), h.ID), addFile, addDir)
 				}

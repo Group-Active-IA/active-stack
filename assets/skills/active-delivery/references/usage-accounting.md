@@ -32,6 +32,7 @@ por separado los intervalos de actividad y el consumo por modelo.
 | **Codex interactivo** | En clientes que exponen [App Server](https://learn.chatgpt.com/docs/app-server), guardá las lecturas inicial y final de `thread/tokenUsage/updated` del hilo de trabajo y de cada hilo auxiliar que corresponda. En la CLI que guarda historial local, podés seleccionar el JSONL de una sesión conocida y extraer los contadores con el filtro de abajo. Abrí una sesión por modelo si el desglose del historial no identifica cada cambio de modelo. | Los porcentajes de uso y contexto en la interfaz no identifican categorías facturables. El contador acumulado exige modelado de toda la sesión o un delta de un intervalo aislado. Si un agregado del principal puede incluir subagentes, reconciliá con el detalle y usá una sola fuente con cobertura comprobada. [Esquema de historial de Codex](https://github.com/openai/codex/blob/main/codex-rs/app-server/tests/common/rollout.rs) |
 | **Claude Code interactivo** | Antes de abrir la terminal de trabajo, habilitá OpenTelemetry con `CLAUDE_CODE_ENABLE_TELEMETRY=1` y `OTEL_LOGS_EXPORTER` según el colector autorizado. Filtrá `claude_code.api_request` por sesión y ventana del cambio. Exportá solo `request_id`, tiempo, `model`, modalidad y contadores facturables. Duplicados de la misma solicitud conservan el mismo ID. | `/usage` sirve para contrastar el alcance por modelo. La vista puede redondear los valores. Conservá los enteros de los eventos. Si el precio distingue TTL de caché, verificá que los contadores por TTL sumen el total escrito. [Monitoreo de Claude Code](https://code.claude.com/docs/en/monitoring-usage) |
 | **Ejecución no interactiva** | En Codex `exec --json`, tomá `turn.completed.usage` y el modelo confirmado de esa ejecución. En Claude Code `-p --output-format json`, leé `modelUsage` del resultado final. | En Claude, el agregado `modelUsage` incluye subagentes. En Codex, contrastá si el registro del principal los incluye antes de sumar. Si estos formatos omiten una categoría diferenciada en la tarifa o una ejecución facturable, buscá los datos exactos en la fuente del proveedor. [Medición en Active Stack](https://github.com/Group-Active-IA/active-stack/tree/main/eval/baseline) |
+| **OpenCode** | `opencode export <id-de-sesión>` da por cada mensaje del asistente `providerID`, `modelID`, la hora y los contadores. Cada subagente es una sesión hija: listalas con `opencode db` por `parent_id` y exportá cada una. Usá el filtro de abajo. | La exportación trae la conversación completa: compartí solo la salida filtrada. `input` excluye la caché y `reasoning` viene aparte de `output`: la salida facturable es `output + reasoning`. El campo `cost` es una estimación del cliente, no la tarifa. |
 | **API o cliente con exportación propia** | Tomá el modelo de la respuesta y los contadores facturables observados en `usage` o el informe de facturación, filtrado por las solicitudes del cambio. | Si solo hay una cifra total, falta el modelo efectivo o queda uso pendiente de atribuir, dejá el registro incompleto. |
 
 En el JSONL de una sesión local de Codex **ya identificada**, este filtro
@@ -45,6 +46,23 @@ jq -c '
   | {timestamp, totals: (.payload.info.total_token_usage
        | {input_tokens, cached_input_tokens, cache_write_input_tokens, output_tokens})}
 ' "rollout-de-la-sesion.jsonl"
+```
+
+En OpenCode, con la sesión del cambio **ya identificada**, este filtro deja
+solo modelo, hora y contadores (`tokens.cache.read` y `tokens.cache.write` son
+las categorías de caché). La consulta lista las sesiones de sus subagentes.
+
+```sh
+opencode export <id-de-sesión> | jq -c '
+  .messages[].info
+  | select(.role == "assistant")
+  | {sessionID, providerID, modelID, time: .time.completed,
+     input: .tokens.input,
+     output: (.tokens.output + .tokens.reasoning),
+     cache_read: .tokens.cache.read,
+     cache_write: .tokens.cache.write}
+'
+opencode db "select id from session where parent_id = '<id-de-sesión>'" --format json
 ```
 
 En OpenAI, los tokens leídos y escritos a tarifas de caché forman parte de la

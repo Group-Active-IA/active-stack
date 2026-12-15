@@ -217,6 +217,9 @@ func collectUninstallPaths(adapters []AgentAdapter, homeDir string, harnesses []
 					// snapshot it too for a complete rollback point.
 					if a.ConfigDelivery() == model.ConfigDeliveryPrimaryAgent {
 						add(a.SettingsPath(homeDir))
+						if h.ID == "sdd-orchestrator" && a.SettingsPath(homeDir) != "" {
+							add(config.GuidancePath(a.SettingsPath(homeDir)))
+						}
 					}
 				}
 			}

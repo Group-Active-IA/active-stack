@@ -34,7 +34,7 @@ func TestActiveDeliveryCatalogIncludesClaude(t *testing.T) {
 		t.Fatal("active-delivery missing from catalog")
 	}
 	if !harness.SupportsAgent(model.AgentCodex) || !harness.SupportsAgent(model.AgentClaude) ||
-		harness.SupportsAgent(model.AgentOpenCode) || harness.SupportsAgent(model.AgentAntigravity) {
-		t.Fatal("active-delivery must be scoped to Codex and Claude")
+		!harness.SupportsAgent(model.AgentOpenCode) || harness.SupportsAgent(model.AgentAntigravity) {
+		t.Fatal("active-delivery must be scoped to Codex, Claude and OpenCode")
 	}
 }
