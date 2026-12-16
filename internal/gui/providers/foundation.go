@@ -18,7 +18,7 @@ import (
 //go:embed assets/phase-catalog.json
 var phaseCatalogJSON []byte
 
-const foundationCatalogPin = "e8a150f504444a01b8f63c6b9d284c1729e73efc"
+const foundationCatalogPin = "af4a0e645293eed000ddbaef7e1bfbdd3d3bbe13"
 
 type FoundationPhase struct {
 	ID       string   `json:"id"`

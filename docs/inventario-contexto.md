@@ -68,8 +68,8 @@ Las cinco más grandes están en negrita: Skill tup-campus-navigator (60.699 B),
 | 5 | **Skill emil-design-eng** | skill | 27.123 | terceros @e8a175de |
 | 6 | Skill pwa-development | skill | 25.315 | terceros @55aabe24 |
 | 7 | Skill design-taste-frontend-v1 | skill | 21.195 | terceros @b482f7a9 |
-| 8 | Skill typescript-advanced-types | skill | 16.806 | terceros @782565f7 |
-| 9 | Skill active-roadmap | skill | 16.790 | embebida |
+| 8 | Skill active-roadmap | skill | 16.909 | embebida |
+| 9 | Skill typescript-advanced-types | skill | 16.806 | terceros @782565f7 |
 | 10 | Skill postgresql-table-design | skill | 16.082 | terceros @782565f7 |
 | 11 | Skill tailwind-design-system | skill | 15.730 | terceros @782565f7 |
 | 12 | Skill interface-design | skill | 14.925 | terceros @782565f7 |
