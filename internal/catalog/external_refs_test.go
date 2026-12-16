@@ -38,21 +38,21 @@ func TestExternalRefsAreFullSHAs(t *testing.T) {
 
 func TestActiveOrchestratorRefIsChecklistBenefitsMerge(t *testing.T) {
 	repo, ref := refOf(t, "active-orchestrator")
-	if repo != "Group-Active-IA/active-orchestrator" || ref != "e8a150f504444a01b8f63c6b9d284c1729e73efc" {
+	if repo != "Group-Active-IA/active-orchestrator" || ref != "af4a0e645293eed000ddbaef7e1bfbdd3d3bbe13" {
 		t.Fatalf("got %s@%s", repo, ref)
 	}
 }
 
 func TestRoadmapGeneratorRefIsSequentialReviewMerge(t *testing.T) {
 	repo, ref := refOf(t, "roadmap-generator")
-	if repo != "Group-Active-IA/roadmap-generator" || ref != "ac1c0ef79671e990aff0c50d237e10448c95235b" {
+	if repo != "Group-Active-IA/roadmap-generator" || ref != "0c0ce1f42610720a87b0bc4ef6ebcb6264e6436f" {
 		t.Fatalf("got %s@%s", repo, ref)
 	}
 }
 
 func TestAgentInstructionRefIsNoDuplicateMerge(t *testing.T) {
 	repo, ref := refOf(t, "agent-instruction")
-	if repo != "JuanCruzRobledo/agent-instruction" || ref != "1e8ca732918fefbbc7aa58bc5ec6129f33539496" {
+	if repo != "JuanCruzRobledo/agent-instruction" || ref != "f03b4077f8b1a01013456a1addaf9094df9a75c4" {
 		t.Fatalf("got %s@%s", repo, ref)
 	}
 }

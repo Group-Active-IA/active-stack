@@ -20,7 +20,7 @@ func TestActiveOrchestratorFullUsesChecklistBenefitsMerge(t *testing.T) {
 				if h.Source == nil {
 					t.Fatal("active-orchestrator has no source")
 				}
-				if h.Source.Repo != "Group-Active-IA/active-orchestrator" || h.Source.Ref != "e8a150f504444a01b8f63c6b9d284c1729e73efc" {
+				if h.Source.Repo != "Group-Active-IA/active-orchestrator" || h.Source.Ref != "af4a0e645293eed000ddbaef7e1bfbdd3d3bbe13" {
 					t.Fatalf("Full source = %s@%s, want approved upstream merge", h.Source.Repo, h.Source.Ref)
 				}
 				return
