@@ -66,8 +66,8 @@ still need governance approval.
 When the CLI is available, use the existing workspace if present. Otherwise
 follow the existing SDD onboarding procedure and ask for confirmation before
 running `openspec init --tools <client>` from the project root, with
-`openspec init --tools codex` in Codex and `openspec init --tools claude` in
-Claude Code. If declined, leave
+`openspec init --tools codex` in Codex, `openspec init --tools claude` in
+Claude Code and `openspec init --tools opencode` in OpenCode. If declined, leave
 the workspace untouched and continue ODD only within the approved scope. If
 initialization fails, report the error and pause the requested SDD action.
 

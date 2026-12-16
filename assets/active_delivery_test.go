@@ -44,3 +44,23 @@ func TestActiveDeliveryWorkflowContract(t *testing.T) {
 		})
 	}
 }
+
+func TestActiveDeliveryCoversOpenCode(t *testing.T) {
+	cases := map[string][]string{
+		"skills/active-delivery/SKILL.md": {"openspec init --tools opencode"},
+		"skills/active-delivery/references/usage-accounting.md": {
+			"**OpenCode**", "opencode export", "parent_id", "reasoning", "cache.read", "cache.write",
+		},
+	}
+	for path, wants := range cases {
+		raw, err := fs.ReadFile(SkillsFS, path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range wants {
+			if !strings.Contains(string(raw), want) {
+				t.Errorf("%s does not mention %q", path, want)
+			}
+		}
+	}
+}

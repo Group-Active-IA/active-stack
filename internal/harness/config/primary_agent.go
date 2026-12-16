@@ -1,9 +1,11 @@
 package config
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 
 	"github.com/Group-Active-IA/active-stack/internal/filemerge"
 )
@@ -23,8 +25,9 @@ type primaryAgentEntry struct {
 }
 
 // InjectPrimaryAgent registers the composed orchestrator block as a primary
-// agent inside the settings JSON at settingsPath, and purges any stale copy of
-// the same section from the instructions file at instrPath.
+// agent inside the settings JSON at settingsPath, delivers the guidance that
+// every agent must see through `instructions`, and purges any stale copy of the
+// same section from the instructions file at instrPath.
 //
 // Why both files: agents like OpenCode only treat a block as a tab-able primary
 // agent when it lives under agent.<id> in opencode.json. Injecting it into the
@@ -35,90 +38,104 @@ type primaryAgentEntry struct {
 //
 // Flow:
 //  1. Empty settingsPath → skip (no-op, no error).
-//  2. Purge the orchestrator + stale sections from the instructions file
-//     (backup-first; no-op if the file does not exist).
-//  3. Backup the settings file BEFORE any write (if it exists).
-//  4. Deep-merge the primary-agent overlay into the settings JSON, preserving
-//     all existing user config, and write atomically (skips if byte-identical).
+//  2. Compute every new content before touching disk.
+//  3. If something changes, back up all affected files in ONE snapshot (a
+//     second snapshot in the same directory would replace the first).
+//  4. Write atomically only the files whose content differs.
 func InjectPrimaryAgent(agentID, composed, instrPath, settingsPath, snapshotDir string) (InjectResult, error) {
 	if settingsPath == "" {
 		return InjectResult{}, nil
 	}
 
-	// Step 1-2: clean the instructions file so the orchestrator no longer leaks
-	// into every agent. Best-effort against a file that may not exist.
-	if err := purgeInstructionsSection(instrPath, agentID, snapshotDir); err != nil {
+	// Purge the orchestrator + stale sections from the instructions file so it
+	// no longer leaks into every agent.
+	var paths []string
+	instrBefore, instrAfter, err := purgedInstructions(instrPath, agentID)
+	if err != nil {
 		return InjectResult{}, err
 	}
+	instrChanged := instrAfter != instrBefore
+	if instrChanged {
+		paths = append(paths, instrPath)
+	}
 
-	// Step 3: build the overlay { "agent": { "<id>": { … } } }. json.Marshal
-	// handles all escaping of the composed markdown into a JSON string.
-	entry := primaryAgentEntry{
+	// The overlay { "agent": { "<id>": { … } } }. json.Marshal handles all
+	// escaping of the composed markdown into a JSON string.
+	overlayMap := map[string]any{"agent": map[string]any{agentID: primaryAgentEntry{
 		Mode:        "primary",
 		Description: primaryAgentDescription,
 		Prompt:      composed,
 		Tools:       map[string]bool{"read": true, "write": true, "edit": true, "bash": true},
+	}}}
+
+	base := readFileBytesOrNil(settingsPath)
+	var warnings []string
+	if list, ok := instructionsList(base); ok {
+		if entry := guidanceEntry(settingsPath); !slices.Contains(list, any(entry)) {
+			overlayMap["instructions"] = append(list, entry)
+		}
+	} else {
+		warnings = append(warnings, fmt.Sprintf("instructions in %s is not a list: the delivery guidance was not registered", settingsPath))
 	}
-	overlay, err := json.Marshal(map[string]any{
-		"agent": map[string]any{agentID: entry},
-	})
+
+	overlay, err := json.Marshal(overlayMap)
 	if err != nil {
 		return InjectResult{}, fmt.Errorf("marshal primary agent overlay: %w", err)
 	}
-
-	// Step 4a: backup settings before any write.
-	if _, err := os.Stat(settingsPath); err == nil {
-		if err := SnapshotterCreate(snapshotDir, []string{settingsPath}); err != nil {
-			return InjectResult{}, fmt.Errorf("backup %q before injection: %w", settingsPath, err)
-		}
-	}
-
-	// Step 4b: deep-merge into existing settings (preserves user config).
-	base := readFileBytesOrNil(settingsPath)
+	// Deep-merge preserves all existing user config.
 	merged, err := filemerge.MergeJSONObjects(base, overlay)
 	if err != nil {
 		return InjectResult{}, fmt.Errorf("merge primary agent into %q: %w", settingsPath, err)
 	}
 
+	guidancePath, guidance := GuidancePath(settingsPath), []byte(guidanceDocument())
+	settingsChanged := !bytes.Equal(base, merged)
+	guidanceChanged := !bytes.Equal(readFileBytesOrNil(guidancePath), guidance)
+	if !instrChanged && !settingsChanged && !guidanceChanged {
+		return InjectResult{Warnings: warnings}, nil
+	}
+
+	// The guidance path is listed even when it does not exist yet, so a restore
+	// removes it.
+	paths = append(paths, settingsPath, guidancePath)
+	if err := SnapshotterCreate(snapshotDir, paths); err != nil {
+		return InjectResult{}, fmt.Errorf("backup before injection into %q: %w", settingsPath, err)
+	}
+
+	if instrChanged {
+		if _, err := filemerge.WriteFileAtomic(instrPath, []byte(instrAfter), 0o644); err != nil {
+			return InjectResult{}, fmt.Errorf("write %q: %w", instrPath, err)
+		}
+	}
+	if guidanceChanged {
+		if _, err := filemerge.WriteFileAtomic(guidancePath, guidance, 0o644); err != nil {
+			return InjectResult{}, fmt.Errorf("write %q: %w", guidancePath, err)
+		}
+	}
 	wr, err := filemerge.WriteFileAtomic(settingsPath, merged, 0o644)
 	if err != nil {
 		return InjectResult{}, fmt.Errorf("write %q: %w", settingsPath, err)
 	}
 
-	return InjectResult{Changed: wr.Changed, Created: wr.Created}, nil
+	return InjectResult{Changed: wr.Changed || guidanceChanged || instrChanged, Created: wr.Created, Warnings: warnings}, nil
 }
 
-// purgeInstructionsSection removes the named orchestrator section (and any
-// stale active-stack sections from older layouts) from the instructions file, so a
-// primary-agent install leaves no orchestrator content leaking through the
-// shared instructions. It backs up the file first and is a no-op when the file
-// does not exist or already has no active-stack sections.
-func purgeInstructionsSection(instrPath, sectionID, snapshotDir string) error {
+// purgedInstructions returns the instructions file as it is and as it should be
+// without the named orchestrator section and any stale active-stack sections
+// from older layouts. Both are empty when the file does not exist.
+func purgedInstructions(instrPath, sectionID string) (before, after string, err error) {
 	if instrPath == "" {
-		return nil
+		return "", "", nil
 	}
 	existing, err := os.ReadFile(instrPath)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return nil
+			return "", "", nil
 		}
-		return fmt.Errorf("read instructions %q: %w", instrPath, err)
+		return "", "", fmt.Errorf("read instructions %q: %w", instrPath, err)
 	}
-
 	updated := filemerge.InjectMarkdownSection(string(existing), sectionID, "")
-	updated = PurgeStaleSections(updated)
-	if updated == string(existing) {
-		return nil // nothing to clean
-	}
-
-	// Back up before rewriting (the section being removed is captured here).
-	if err := SnapshotterCreate(snapshotDir, []string{instrPath}); err != nil {
-		return fmt.Errorf("backup %q before purge: %w", instrPath, err)
-	}
-	if _, err := filemerge.WriteFileAtomic(instrPath, []byte(updated), 0o644); err != nil {
-		return fmt.Errorf("write %q: %w", instrPath, err)
-	}
-	return nil
+	return string(existing), PurgeStaleSections(updated), nil
 }
 
 // readFileBytesOrNil reads a file's bytes, returning nil if it does not exist.

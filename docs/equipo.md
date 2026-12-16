@@ -16,7 +16,7 @@ En la fundación, `active-orchestrator` ofrece la fase opcional `team-mode`:
 
 Opcionalmente, la fase `memory-policy` (`cloud-branch`, `local` o `deferred`) invoca `active-stack memory init` para el modo de memoria compartida y solo **propone** el commit.
 
-Después, cada persona abre el agente en su clon y se identifica en su primera sesión (queda en `.active-stack/me.local.json`, local). `active-delivery` le muestra qué fichas le tocan y sus dependencias, protege la creación de worktrees y avisa de cruces entre personas; el traspaso de seis campos sirve en ODD y SDD. El seguimiento puede ser local o con ClickUp (`active-roadmap`, cada escritura con aprobación de la selección exacta). El validador `team.py` y el verificador `fichas.py` existen solo para Claude y Codex.
+Después, cada persona abre el agente en su clon y se identifica en su primera sesión (queda en `.active-stack/me.local.json`, local). `active-delivery` le muestra qué fichas le tocan y sus dependencias, protege la creación de worktrees y avisa de cruces entre personas; el traspaso de seis campos sirve en ODD y SDD. El seguimiento puede ser local o con ClickUp (`active-roadmap`, cada escritura con aprobación de la selección exacta). El validador `team.py` y el verificador `fichas.py` se instalan con `active-delivery` en Claude, Codex y OpenCode; `active-roadmap` sigue solo en Claude y Codex.
 
 ## Cómo se actualiza («actualizar equipo»)
 

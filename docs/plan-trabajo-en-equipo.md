@@ -213,14 +213,14 @@ Esta modificación toca piezas que **comparten** otros agentes. Reglas para el i
 
 | Pieza | Quién la recibe | Qué hacer |
 |---|---|---|
-| `active-delivery`, `active-roadmap` | Solo Claude y Codex (H2) | Mantener `agents: [codex, claude]`. Un test fija que **no** se amplía sin cambio deliberado. |
+| `active-delivery`, `active-roadmap` | Solo Claude y Codex (H2) | Mantener `agents: [codex, claude]`. Un test fija que **no** se amplía sin cambio deliberado. El change `active-delivery-opencode` amplió `active-delivery` a OpenCode; `active-roadmap` sigue igual. |
 | `active-orchestrator` | **Los cuatro agentes** (H3) | La fase de equipo no se oculta: en OpenCode/Antigravity registra equipo y convención, pero **avisa** que el flujo guiado de entrega no existe en ese cliente. No debe fallar ni exigir herramientas de Claude/Codex. |
 | `roadmap-generator`, `agent-instruction` | Todos (H4) | Los campos de la ficha son markdown plano; el verificador no depende de ninguna herramienta de agente. Reglas de equipo del proyecto con el **fallback manual** de 3.4 (H6). Las fichas viejas siguen siendo válidas. |
 | `permissions` | Claude, Codex, OpenCode | `deny` de push a `main` en Claude y Codex (primer alcance). OpenCode: mismo `deny` si su overlay lo soporta `(TBD)`; Antigravity `(TBD)` si tiene overlay. |
 | Instalaciones sin modo equipo | Todos | **Byte a byte idénticas** a las actuales, en los cuatro agentes. |
 | `ref` por SHA (H4) | Todos | Ya están fijados. Después de mergear un PR en un repo externo, se actualiza el `ref` (SHA completo) en un commit propio con test de catálogo; hasta entonces nadie recibe el cambio. |
 
-Consecuencia declarada: quien use OpenCode o Antigravity **recibe las reglas y la convención**, pero no el flujo guiado. Su protección real es `deny`/protección de `main`. Extenderles el flujo es un change aparte (Pendientes).
+Consecuencia declarada: quien use OpenCode o Antigravity **recibe las reglas y la convención**, pero no el flujo guiado. Su protección real es `deny`/protección de `main`. Extenderles el flujo es un change aparte (Pendientes); OpenCode ya lo tiene desde `active-delivery-opencode`, Antigravity no.
 
 ### 3.11 Decisiones (aprobadas por el responsable, 2026-11-19)
 
@@ -436,7 +436,7 @@ Quedan registrados para no perderlos; **no** se implementan acá.
 
 **Diferido hasta que el piloto muestre necesidad:** GitHub Action de avisos de base, cola de integración, webhooks de ClickUp, PR apilados nativos de GitHub, registro central de capacidades por integrante, dependencias nativas de ClickUp, guardar el estado de rotación o subgrupos, menú completo de acciones de coordinación, Pact/flags/branch-by-abstraction como guía.
 
-**Extensiones posteriores:** flujo guiado de entrega para OpenCode y Antigravity (hoy no se distribuye `active-delivery` ahí); memoria compartida del equipo (plan aparte, se integrará a este plan después).
+**Extensiones posteriores:** flujo guiado de entrega para Antigravity (hoy no se distribuye `active-delivery` ahí; OpenCode lo recibe desde el change `active-delivery-opencode`); memoria compartida del equipo (plan aparte, se integrará a este plan después).
 
 ---
 

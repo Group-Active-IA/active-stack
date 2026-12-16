@@ -207,7 +207,15 @@ func TestCheckForConfigHarness_PrimaryAgent_Pass(t *testing.T) {
 
 	h := model.Harness{ID: "sdd-orchestrator", Type: model.HarnessConfig}
 
-	settings := `{"agent":{"sdd-orchestrator":{"mode":"primary","prompt":"x"},"build":{"mode":"primary"}}}`
+	guidance := filepath.Join(homeDir, "active-stack", "delivery.md")
+	if err := os.MkdirAll(filepath.Dir(guidance), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(guidance, []byte("g"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	settings := `{"agent":{"sdd-orchestrator":{"mode":"primary","prompt":"x"},"build":{"mode":"primary"}},` +
+		`"instructions":["` + filepath.ToSlash(guidance) + `"]}`
 	if err := os.WriteFile(fa.SettingsPath(homeDir), []byte(settings), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -221,6 +229,37 @@ func TestCheckForConfigHarness_PrimaryAgent_Pass(t *testing.T) {
 		if r.Status != verify.CheckStatusPassed {
 			t.Errorf("check %q: status = %q, error = %q, want passed", r.ID, r.Status, r.Error)
 		}
+	}
+}
+
+// An install made before the delivery guidance existed stays valid: verify
+// warns and asks to reinstall.
+func TestCheckForConfigHarness_PrimaryAgent_MissingGuidanceWarns(t *testing.T) {
+	homeDir := t.TempDir()
+	fa := fakeAdapter{
+		agent:        model.AgentOpenCode,
+		settingsPath: filepath.Join(homeDir, "opencode.json"),
+		delivery:     model.ConfigDeliveryPrimaryAgent,
+	}
+	settings := `{"agent":{"sdd-orchestrator":{"mode":"primary"}}}`
+	if err := os.WriteFile(fa.SettingsPath(homeDir), []byte(settings), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	results := runChecks(t, verify.ChecksForHarness(model.Harness{ID: "sdd-orchestrator", Type: model.HarnessConfig}, []verify.Adapter{fa}, homeDir))
+
+	warned := false
+	for _, r := range results {
+		switch r.Status {
+		case verify.CheckStatusWarning:
+			warned = true
+		case verify.CheckStatusPassed:
+		default:
+			t.Errorf("check %q: status = %q, error = %q", r.ID, r.Status, r.Error)
+		}
+	}
+	if !warned {
+		t.Error("expected a warning for the missing delivery guidance")
 	}
 }
 

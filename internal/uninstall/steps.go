@@ -200,6 +200,11 @@ func (s *markerRemovalStep) Run() error {
 			if err := primaryAgentRemovalFn(a.SettingsPath(s.homeDir), s.h.ID); err != nil {
 				return fmt.Errorf("primary-agent removal for harness %q on agent %q: %w", s.h.ID, a.Agent(), err)
 			}
+			if s.h.ID == "sdd-orchestrator" {
+				if err := config.RemoveDeliveryGuidance(a.SettingsPath(s.homeDir)); err != nil {
+					return fmt.Errorf("delivery guidance removal for agent %q: %w", a.Agent(), err)
+				}
+			}
 		}
 	}
 	return nil

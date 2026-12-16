@@ -21,6 +21,10 @@ import (
 // Para regenerarlo (solo con una razon documentada):
 //
 //	go test ./internal/install -run TestInstallWithoutTeamFunctionsIsByteIdentical -update
+//
+// Regenerado por el change active-delivery-opencode: OpenCode recibe la guía de
+// entrega, asi que solo cambian su opencode.json y active-stack/delivery.md.
+// Los archivos de Claude, Codex y Antigravity quedan igual.
 var updateGolden = flag.Bool("update", false, "update golden files")
 
 const goldenPath = "testdata/no_team_install.golden.json"

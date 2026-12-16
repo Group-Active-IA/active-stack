@@ -223,7 +223,7 @@ Lo que Active Stack puede instalar hoy (fuente de verdad: [`internal/catalog/har
 | **skill-creator** | skill (terceros) | full | Crea nuevas skills siguiendo la spec de Agent Skills |
 | **emil-design-eng** | skill (terceros) | full, Claude/Codex/OpenCode/Antigravity | Principios de ingeniería de diseño de Emil Kowalski (pineada a un commit) |
 | **design-taste-frontend-v1** | skill (terceros) | full, Claude/Codex/OpenCode/Antigravity | Criterio de diseño frontend (taste skill v1, pineada a un commit) |
-| **active-delivery** | skill | full, Claude/Codex | Elige ODD o SDD por unidad de trabajo, retoma ODD desde la evidencia del proyecto y, en modo equipo, identifica a la persona, muestra sus fichas y protege los worktrees |
+| **active-delivery** | skill | full, Claude/Codex/OpenCode | Elige ODD o SDD por unidad de trabajo, retoma ODD desde la evidencia del proyecto y, en modo equipo, identifica a la persona, muestra sus fichas y protege los worktrees |
 | **active-roadmap** | skill | full, Claude/Codex | Previsualiza, publica y reconcilia las tareas de `CHANGES.md` con ClickUp, con aprobación de cada escritura |
 | **engram-cloud** | config | full, Claude/Codex | Memoria compartida en la nube: hooks de lectura, proxy que etiqueta cada guardado con su rama y autor, sincronización automática y la regla de lectura para el agente. Depende de `engram` y `sdd-orchestrator` |
 

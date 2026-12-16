@@ -105,7 +105,7 @@ harnesses:
     type: skill
     source: { method: embed }
     install_modes: [lite, full]
-    agents: [codex, claude]
+    agents: [codex, claude, opencode]
 
   - id: active-roadmap
     name: Active Roadmap

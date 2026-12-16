@@ -32,7 +32,11 @@ func TestVerifyRecognizesRefreshedSkills(t *testing.T) {
 			t.Fatalf("%s missing", id)
 		}
 		var adapters []verify.Adapter
-		for _, agent := range []model.Agent{model.AgentClaude, model.AgentCodex} {
+		hosts := []model.Agent{model.AgentClaude, model.AgentCodex}
+		if id == "active-delivery" {
+			hosts = append(hosts, model.AgentOpenCode)
+		}
+		for _, agent := range hosts {
 			ad, _ := reg.Get(agent)
 			dir := filepath.Join(ad.SkillsDir(home), id)
 			if err := os.MkdirAll(dir, 0o755); err != nil {
