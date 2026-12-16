@@ -383,3 +383,48 @@ it("reanuda aunque no haya terminal que medir (sin formulario abierto) y deja qu
   expect(JSON.parse(String(llamada[1]?.body))).toEqual({projectId:"project", id:"vieja"});
   expect(screen.queryByText("No se pudo completar la operación de terminal.")).toBeNull();
 });
+
+const vistaConCatalogo = {sessions:[], supported:true, programs:[{id:"herramienta",name:"Herramienta"}], catalogs:["herramienta"]};
+
+it("offers the agents, models and saved conversations the program reports", async () => {
+  const fetcher = vi.fn(async (route: string, init?: RequestInit) => {
+    if (route.includes("/catalog?")) return Response.json({models:["a/uno"], agents:["build","plan"]});
+    if (route.includes("/conversations?")) return Response.json({conversations:[{id:"ses_1",title:"Arreglo",updated:1}], truncated:true});
+    if (init?.method === "POST") return Response.json({...sesion, agent:"herramienta", agentName:"Herramienta"});
+    return Response.json(vistaConCatalogo);
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  fireEvent.click(await screen.findByRole("button", {name:"Nueva sesión"}));
+  fireEvent.change(await screen.findByLabelText("Agente dentro del programa"), {target:{value:"plan"}});
+  fireEvent.change(screen.getByLabelText("Modelo"), {target:{value:"a/uno"}});
+  fireEvent.change(await screen.findByLabelText("Continuar una conversación"), {target:{value:"ses_1"}});
+  expect(screen.getByText("Puede haber conversaciones más antiguas que no se muestran.")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", {name:"Abrir terminal"}));
+  await waitFor(() => expect(fetcher).toHaveBeenCalledWith("/api/v1/sessions", expect.objectContaining({
+    method:"POST", body:JSON.stringify({projectId:"project",agent:"herramienta",model:"a/uno",columns:74,rows:29,profile:"plan",conversation:"ses_1"}),
+  })));
+});
+
+it("still opens a terminal when the program does not report its options", async () => {
+  const fetcher = vi.fn(async (route: string, init?: RequestInit) => {
+    if (route.includes("/catalog?") || route.includes("/conversations?")) return new Response(null, {status:503});
+    if (init?.method === "POST") return Response.json({...sesion, agent:"herramienta", agentName:"Herramienta"});
+    return Response.json(vistaConCatalogo);
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  fireEvent.click(await screen.findByRole("button", {name:"Nueva sesión"}));
+  expect(await screen.findByText(/no informó todas sus opciones/)).toBeDefined();
+  fireEvent.click(screen.getByRole("button", {name:"Abrir terminal"}));
+  await waitFor(() => expect(fetcher).toHaveBeenCalledWith("/api/v1/sessions", expect.objectContaining({
+    method:"POST", body:JSON.stringify({projectId:"project",agent:"herramienta",columns:74,rows:29}),
+  })));
+});
+
+it("offers to resume any stopped terminal whose conversation the server can reopen", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({...vistaConCatalogo,
+    sessions:[{...sesion, agent:"herramienta", agentName:"Herramienta", running:false, agentSessionId:"ses_1"}]})));
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  expect(await screen.findByRole("button", {name:"Reanudar la conversación de esta sesión"})).toBeDefined();
+});

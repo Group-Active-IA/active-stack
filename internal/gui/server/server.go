@@ -264,6 +264,8 @@ func (s *Server) routes() []route {
 			route{http.MethodGet, "/api/v1/sessions", false, s.terminals},
 			route{http.MethodPost, "/api/v1/sessions", false, s.terminals},
 			route{http.MethodGet, "/api/v1/sessions/output", false, s.terminals},
+			route{http.MethodGet, "/api/v1/sessions/catalog", false, s.terminals},
+			route{http.MethodGet, "/api/v1/sessions/conversations", false, s.terminals},
 			route{http.MethodPost, "/api/v1/sessions/input", false, s.terminals},
 			route{http.MethodPost, "/api/v1/sessions/size", false, s.terminals},
 			route{http.MethodPost, "/api/v1/sessions/close", false, s.terminals},

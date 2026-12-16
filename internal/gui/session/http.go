@@ -19,6 +19,8 @@ type input struct {
 	WorkItem         *WorkItem       `json:"workItem"`
 	Model            string          `json:"model"`
 	Effort           string          `json:"effort"`
+	Profile          string          `json:"profile"`
+	Conversation     string          `json:"conversation"`
 	DirectoryChoice  DirectoryChoice `json:"directoryChoice"`
 	AllowShared      bool            `json:"allowShared"`
 	ShareClaudeQuota bool            `json:"shareClaudeQuota"`
@@ -61,6 +63,7 @@ func (m *Manager) ServeTerminals(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		workspace := m.describeWorkspace(root.Name())
+		m.warmOpenCodeModels(root.Name())
 		root.Close()
 		programs := m.Programs()
 		models := make(map[string][]string)
@@ -77,6 +80,13 @@ func (m *Manager) ServeTerminals(w http.ResponseWriter, r *http.Request) {
 				efforts[program.ID] = options
 			}
 		}
+		// Programs whose agents, models and conversations come from their CLI.
+		var catalogs []string
+		for _, program := range programs {
+			if program.ID == openCodeAgentID && m.openCodeRun != nil {
+				catalogs = append(catalogs, program.ID)
+			}
+		}
 		defaults := m.launchDefaults()
 		_, claudeQuotaCapture := m.claudeQuotaProgram()
 		writeReply(w, struct {
@@ -84,6 +94,7 @@ func (m *Manager) ServeTerminals(w http.ResponseWriter, r *http.Request) {
 			Models             map[string][]string             `json:"models,omitempty"`
 			ModelNames         map[string]string               `json:"modelNames,omitempty"`
 			Efforts            map[string][]string             `json:"efforts,omitempty"`
+			Catalogs           []string                        `json:"catalogs,omitempty"`
 			DefaultAgent       string                          `json:"defaultAgent,omitempty"`
 			DefaultModel       string                          `json:"defaultModel,omitempty"`
 			Sessions           []Session                       `json:"sessions"`
@@ -95,18 +106,41 @@ func (m *Manager) ServeTerminals(w http.ResponseWriter, r *http.Request) {
 			ChatDrivers        map[string]drivers.Capabilities `json:"chatDrivers"`
 			PermissionTiers    map[string]string               `json:"permissionTiers,omitempty"`
 		}{
-			Programs: programs, ModelNames: modelNames, Models: models, Efforts: efforts, DefaultAgent: defaults.Agent, DefaultModel: defaults.Model,
+			Programs: programs, ModelNames: modelNames, Models: models, Efforts: efforts, Catalogs: catalogs, DefaultAgent: defaults.Agent, DefaultModel: defaults.Model,
 			Sessions: m.List(id), ChatSessions: m.listChats(id), Supported: terminalSupported(),
 			CaptureEnabled: m.store != nil && m.store.Enabled(id), Workspace: workspace, ChatDrivers: m.listChatDrivers(),
 			ClaudeQuotaCapture: claudeQuotaCapture, PermissionTiers: m.installedTiers(),
 		}, nil)
+	case "GET /api/v1/sessions/catalog", "GET /api/v1/sessions/conversations":
+		if r.URL.Query().Get("agent") != openCodeAgentID {
+			writeReply(w, nil, ErrInvalid)
+			return
+		}
+		root, err := m.resolver.OpenProject(r.URL.Query().Get("projectId"))
+		if err != nil {
+			writeReply(w, nil, ErrUnavailable)
+			return
+		}
+		directory := root.Name()
+		root.Close()
+		if r.URL.Path == "/api/v1/sessions/catalog" {
+			writeReply(w, m.openCodeCatalogFor(r.Context(), directory), nil)
+			return
+		}
+		list, truncated, err := m.openCodeConversations(r.Context(), directory)
+		writeReply(w, struct {
+			Conversations []OpenCodeConversation `json:"conversations"`
+			Truncated     bool                   `json:"truncated"`
+		}{list, truncated}, err)
 	case "POST /api/v1/sessions":
 		choice := request.DirectoryChoice
 		if choice == "" {
 			choice = DirectoryCurrent
 		}
 		session, err := m.start(request.ProjectID, request.Agent, request.Mode, nil, choice, request.AllowShared, request.Size, request.WorkItem, request.Model, request.ShareClaudeQuota,
-			func(o *startOptions) { o.effort = request.Effort })
+			func(o *startOptions) {
+				o.effort, o.profile, o.conversation = request.Effort, request.Profile, request.Conversation
+			})
 		writeReply(w, session, err)
 	case "GET /api/v1/sessions/output":
 		offset, err := strconv.ParseUint(r.URL.Query().Get("offset"), 10, 64)

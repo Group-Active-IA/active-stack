@@ -67,8 +67,9 @@ const machineSessionTTL = 15 * time.Second
 // are read afresh so a completed operation is visible on the next request.
 func newMachineJSON(c *catalog.Catalog, homeDir func() string, lookPath func(string) string, probe func(string, model.Agent) MachineSession, now func() time.Time) func() ([]byte, error) {
 	sessions := map[model.Agent]*machineSessionCache{
-		model.AgentClaude: {},
-		model.AgentCodex:  {},
+		model.AgentClaude:   {},
+		model.AgentCodex:    {},
+		model.AgentOpenCode: {},
 	}
 	return func() ([]byte, error) {
 		home := homeDir()

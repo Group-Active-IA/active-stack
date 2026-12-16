@@ -20,7 +20,7 @@ function filas<T>(x: unknown, esFila: (valor: unknown) => valor is T): x is T[] 
   return Array.isArray(x) && x.every(esFila);
 }
 
-const sesiones = new Set<unknown>(["started", "not_started", "not_applicable", "unknown"]);
+const sesiones = new Set<unknown>(["started", "not_started", "not_applicable", "unknown", "configured"]);
 const configuraciones = new Set<unknown>(["managed", "unmanaged", "unknown"]);
 
 function esAgente(x: unknown): x is Agente {

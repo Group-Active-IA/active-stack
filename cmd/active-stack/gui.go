@@ -221,6 +221,7 @@ func serveGUI(o guiOptions, env guiEnv, frontend fs.FS) int {
 	terminals.ConfigureClaudeChat()
 	terminals.ConfigureCodexChat()
 	terminals.ConfigureOpenCodeChat()
+	terminals.ConfigureOpenCodeTerminals()
 	foundation, err := providers.NewFoundation(projects, terminals, c)
 	if err != nil {
 		_ = listener.Close()
