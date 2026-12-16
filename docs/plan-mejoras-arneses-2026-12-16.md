@@ -62,17 +62,9 @@ Las mejoras 1 a 4, 7 a 10 y 14 del informe están **solo en las copias instalada
 | Penpot (Emiliano 4) | Integración externa. Su MCP necesita una ventana abierta (según Emiliano, sin verificar) |
 | Prototipo navegable único y nuevo flujo de mockups (Informe 15) | Cambia `design-system`, el gate y las capturas. El propio informe (17) dice que la causa no está probada |
 
-## Menos de 10 archivos en la KB (informe 4)
+## Archivos de la KB (informe 4): aplicada la opción B
 
-**Corrección:** antes figuraba como cambio grande y no lo es. Ni el código Go ni la interfaz dependen de esos nombres (solo un dato de prueba en `test_team.py`). Dependen los prompts y plantillas de `kb-creator`, `roadmap-generator` y `agent-instruction`, más sus tests.
-
-| Opción | Qué implica |
-|---|---|
-| A. Dejar 10; el que no aplica queda como nota breve | Ya está. Sin trabajo |
-| **B. Núcleo obligatorio chico y el resto solo si aplica, con los mismos nombres** (recomendada) | Prompt en tres skills. Las KB actuales siguen sirviendo |
-| C. Nombres libres guiados por el `README.md` | Cambia plantillas y contratos, y hay que resolver las KB existentes |
-
-Núcleo propuesto para B: `README`, `01`, `02`, `06`, `09` y `10`. Opcionales: `03`, `04`, `05`, `07` y `08`.
+Núcleo obligatorio: `README`, `01`, `02`, `06`, `09` y `10`. `03`, `04`, `05`, `07` y `08` se crean solo si aplican, y se suman temáticos según se necesiten.
 
 ## Decisiones pendientes
 

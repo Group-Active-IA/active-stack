@@ -45,14 +45,14 @@ func TestActiveOrchestratorRefIsChecklistBenefitsMerge(t *testing.T) {
 
 func TestRoadmapGeneratorRefIsSequentialReviewMerge(t *testing.T) {
 	repo, ref := refOf(t, "roadmap-generator")
-	if repo != "Group-Active-IA/roadmap-generator" || ref != "df3f9eb7d648b6a849bf1bd04f2516ab2bff8a53" {
+	if repo != "Group-Active-IA/roadmap-generator" || ref != "0c0ce1f42610720a87b0bc4ef6ebcb6264e6436f" {
 		t.Fatalf("got %s@%s", repo, ref)
 	}
 }
 
 func TestAgentInstructionRefIsNoDuplicateMerge(t *testing.T) {
 	repo, ref := refOf(t, "agent-instruction")
-	if repo != "JuanCruzRobledo/agent-instruction" || ref != "8d8135ead78f09afd46b8a2b6ecc9d76518ceae5" {
+	if repo != "JuanCruzRobledo/agent-instruction" || ref != "f03b4077f8b1a01013456a1addaf9094df9a75c4" {
 		t.Fatalf("got %s@%s", repo, ref)
 	}
 }
