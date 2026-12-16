@@ -94,7 +94,7 @@ mapeo de `roadmap.json` y el flujo de abajo.
 
 ## Vista previa
 
-1. Extraé fichas de `CHANGES.md` fielmente en un archivo JSON temporal fuera del repo. Cada fila usa `id` estable y `title`, más `description`, `responsible` y `dependencies` (lista de IDs) si constan en la ficha. No inventes IDs o responsables para fichas ambiguas.
+1. Extraé fichas de `CHANGES.md` fielmente en un archivo JSON temporal fuera del repo. Cada fila usa `id` estable y `title`, más `description`, `responsible` y `dependencies` (lista de IDs) si constan en la ficha. No inventes IDs o responsables para fichas ambiguas. Omití las fichas bajo `## Archivadas`: son líneas de referencia y publicarlas vaciaría la descripción de la tarea.
 2. Ejecutá `python -B <directorio-de-skill>/roadmap.py --root <proyecto> preview <tareas.json>`. Verificá la Lista configurada con `clickup_get_list` y usá siempre `workspace_id` si está configurado. Verificá las cuentas mapeadas cuando existan. Si una cuenta mapeada es inválida, resolvé o corregí la configuración antes de pedir aprobación. Nunca elijas una cuenta por coincidencia aproximada.
 3. Mostrá el workspace, la Lista, y por fila el ID, título, alcance, dependencias, responsable previsto y acción. Señalá las filas `recover` pendientes de recuperar. En las nuevas sin cuenta, avisá «Se publicará sin asignar» con el nombre previsto. En las vinculadas, indicá que se preserva el responsable efectivo de ClickUp.
 4. Antes de solicitar aprobación, completá las verificaciones de publicación de abajo. Pedí selección y confirmación humana de las escrituras concretas. La vista previa solo usa lecturas. Si cambia el destino, detalle o selección, volvé a mostrar y pedir confirmación.
