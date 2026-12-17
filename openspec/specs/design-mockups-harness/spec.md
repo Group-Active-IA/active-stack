@@ -332,3 +332,32 @@ The Playwright MCP harness and the two pinned optional design skills SHALL be of
 
 - **WHEN** Full is selected for OpenCode
 - **THEN** Playwright MCP and both optional design skills are included in its install plan
+
+### Requirement: Phone use is asked once and governs phone mockups
+
+The design-system skill SHALL ask once whether phone use is `app`, `responsive` or `none`, and SHALL record the answer as `visual_design.mobile` in the state JSON and `Mobile:` in `design-system/README.md`. The installed design section SHALL read that value before any phone screen is designed.
+
+#### Scenario: The question is asked only once
+
+- **WHEN** the policy is `system-and-mockups` or `system-only`, the product will be used on a phone and no value is recorded
+- **THEN** the skill asks once; with a recorded value the design-system skill does not ask again unless the user wants to change it
+
+#### Scenario: No phone use needs no question
+
+- **WHEN** the product has only a desktop or terminal interface, or the policy is `off` or `deferred`
+- **THEN** no phone question is asked, and a desktop or terminal project is recorded as `none`
+
+#### Scenario: Recorded values disagree
+
+- **WHEN** `visual_design.mobile` and `Mobile:` differ
+- **THEN** the agent stops and reconciles with the user instead of choosing one
+
+#### Scenario: Phone mockup gates
+
+- **WHEN** a visual change has phone use `app` or `responsive`
+- **THEN** the phone guide is read, the navigation map is approved before drawing and the guide's self-review passes before presenting; with `app`, captures of both iOS and Android are presented and the desktop design stays as approved
+
+#### Scenario: Recording the answer keeps the approval
+
+- **WHEN** the answer is recorded in a project whose design system is already approved
+- **THEN** the approval is kept, and adding or changing tokens for it bumps `Revision:` and returns the approval to pending

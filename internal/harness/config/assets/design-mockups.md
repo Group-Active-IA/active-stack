@@ -77,6 +77,27 @@ For nonvisual work, record `Decision: no (no UI)` and continue.
    the revision, identify affected mockups, rerender them and ask for renewed
    review wherever their appearance changes.
 
+### Phone screens
+
+When the product is used on a phone, read `visual_design.mobile` in the state
+JSON or `Mobile:` in `design-system/README.md`; if both exist and disagree,
+stop and reconcile with the user. If neither is recorded and the policy is
+`system-and-mockups` or `system-only`, ask once at the first visual change with
+phone use: `app`
+(iOS and Android styles), `responsive` (adapted web) or `none`; the
+design-system skill records it. For `app` or `responsive`, read
+`references/mobile.md` in the installed design-system skill before designing or
+implementing any screen. It outranks `design-taste-frontend-v1` and other taste
+skills in work apps and dashboards. A phone screen is not the desktop one made
+narrower. Desktop stays as approved.
+
+Before drawing phone screens, confirm what each role does on entry and sees
+first (ask only what the KB does not answer), and approve the phone navigation
+map with the user. Before presenting, run the guide's self-review and fix what
+fails. Present a navigable mockup with captures of iOS and Android, and offer a
+way to try it on the user's own phone. In `system-only` mode the guide and the
+self-review still apply to the implementation, without a mockup gate.
+
 ### Mockup gate for each visual change
 
 Run steps 7–12 only in `system-and-mockups` mode. In `system-only` or `off`,

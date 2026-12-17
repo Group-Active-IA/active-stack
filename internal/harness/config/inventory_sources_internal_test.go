@@ -191,13 +191,13 @@ func TestInventory_InjectedInstructionSources(t *testing.T) {
 	checkInventoryGolden(t, "inventory_sources", report.String())
 }
 
-// El fragmento design-mockups mide 8.865 B (valor de partida de la tarea 1.6).
+// El fragmento design-mockups mide 10.083 B (8.865 B en la tarea 1.6, más las compuertas de teléfono).
 func TestInventory_DesignMockupsFragmentSize(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("assets", "design-mockups.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(data) != 8865 {
-		t.Errorf("design-mockups.md mide %d B, el inventario de partida registra 8.865 B: si cambió a propósito, actualizá el valor y el documento", len(data))
+	if len(data) != 10083 {
+		t.Errorf("design-mockups.md mide %d B, el inventario de partida registra 10.083 B: si cambió a propósito, actualizá el valor y el documento", len(data))
 	}
 }

@@ -69,6 +69,12 @@ func TestFullInstallsVisualFoundationSkillForFourAgents(t *testing.T) {
 			if !strings.Contains(string(content), "design-system/README.md") {
 				t.Fatalf("installed skill at %s lacks the foundation workflow", path)
 			}
+			for _, name := range []string{"mobile.md", "mobile-shell.html"} {
+				reference := filepath.Join(adapter.SkillsDir(home), "design-system", "references", name)
+				if _, err := os.Stat(reference); err != nil {
+					t.Fatalf("mobile reference not installed: %v", err)
+				}
+			}
 		})
 	}
 }
