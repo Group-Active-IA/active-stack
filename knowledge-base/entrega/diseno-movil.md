@@ -26,4 +26,5 @@
 - Límite: los subagentes heredan las instrucciones globales del usuario, que incluyen el fragmento anterior.
 - Sin probar: teléfono real, Codex, OpenCode, Antigravity y la viñeta del botón flotante (agregada después de la comparación).
 - Observado en la corrida nueva: el título de iOS no pasa a la barra al desplazar.
-- **Próximo paso:** el usuario juzga las capturas. Commit y PR sólo si los pide. La spec `design-mockups-harness` no se tocó (ODD).
+- **PR:** https://github.com/Group-Active-IA/active-stack/pull/218 (abierto, sin fusionar).
+- **Próximo paso:** revisión y fusión cuando el usuario lo pida. Antes de cerrar, validar tiempo y consumo. La spec `design-mockups-harness` no se tocó (ODD).
