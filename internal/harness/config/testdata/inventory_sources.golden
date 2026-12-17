@@ -1,4 +1,4 @@
 # Fuentes de instrucción inyectadas en el archivo de instrucciones (tarea 1.6)
 # client	orchestrator_section	design_mockups_section	separator	total_injected
-claude	6657	10068	1	16726
-codex	5791	10068	1	15860
+claude	6657	10130	1	16788
+codex	5791	10130	1	15922

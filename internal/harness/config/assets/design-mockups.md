@@ -80,7 +80,8 @@ For nonvisual work, record `Decision: no (no UI)` and continue.
 ### Phone screens
 
 When the product is used on a phone, read `visual_design.mobile` in the state
-JSON or `Mobile:` in `design-system/README.md`. If neither is recorded and the
+JSON or `Mobile:` in `design-system/README.md`; if both exist and disagree,
+stop and reconcile with the user. If neither is recorded and the
 policy is not `off`, ask once at the first visual change with phone use: `app`
 (iOS and Android styles), `responsive` (adapted web) or `none`; the
 design-system skill records it. For `app` or `responsive`, read

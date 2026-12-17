@@ -66,7 +66,8 @@ answer. If it is unclear whether phones matter, the third choice covers it:
 
 Record it as `visual_design.mobile` in the state JSON and `Mobile:` in
 `design-system/README.md`, and do not ask again unless the user wants to change
-it. A project with only a desktop or terminal interface gets `none` without a
+it. If the two disagree, stop and reconcile with the user, as for the policy
+mode; do not pick one. A project with only a desktop or terminal interface gets `none` without a
 question. Skip the question for `off` and `deferred`.
 
 A project whose system is already approved and has no recorded value is asked

@@ -58,9 +58,9 @@ over the current tab; choosing or confirming opens a bottom sheet.
 
 ## Touch, safe areas and keyboard
 
-- Targets at least 44×44 pt on iOS and 48×48 dp on Android (unconfirmed as a
-  general Material rule), with space between them. 24×24 CSS px is the WCAG 2.2
-  AA floor, not a design goal.
+- Targets at least 44×44 pt on iOS and 48×48 dp on Android, separated by 8 dp
+  or more (Material 3 accessibility guidance, which also gives 44×44 pt for
+  iOS). 24×24 CSS px is the WCAG 2.2 AA floor, not a design goal.
 - `viewport-fit=cover` plus `env(safe-area-inset-*)`. Nothing tappable or
   readable sits under the status area, notch, home indicator or bottom bar; the
   scroll area gets bottom padding as tall as the bar.
@@ -93,15 +93,18 @@ permission or role, and success feedback. Make them selectable in the mockup.
 - `app`: use the device font (`system-ui` stack) on phones and put platform
   values in `tokens.css` under `:root[data-platform="ios"]` and
   `[data-platform="android"]`. Brand color stays; brand fonts stay on desktop.
-- Body text: iOS 17 pt by default and never under 11 pt; Android 16 sp
-  (unconfirmed). Secondary text stays readable without zoom.
-- Android navigation indicator: 56×32 dp. Bar heights (unconfirmed): treat the
-  values in the base shell as a starting point, not as a platform rule.
+- Body text: iOS 17 pt by default and never under 11 pt (Apple HIG,
+  Typography); Android 16 sp (unconfirmed). Secondary text stays readable
+  without zoom.
+- Android navigation indicator: 56×32 dp. Navigation bar container: 64 dp, or
+  80 dp for the tall baseline bar (Material 3 component tokens, version 41.1.19).
+  The other bar heights in the base shell are a starting point, not a platform
+  rule.
 
 Sources: Apple Human Interface Guidelines (buttons, tab bars, typography,
-sheets), Material Components for Android (bottom navigation, bottom sheet),
-WCAG 2.2 success criterion 2.5.8. Values marked (unconfirmed) were not found
-there; do not present them as official.
+sheets), Material 3 (accessibility designing, navigation bar and its
+component tokens, bottom sheet), WCAG 2.2 success criterion 2.5.8. Values
+marked (unconfirmed) were not found there; do not present them as official.
 
 ## Self-review before presenting
 
@@ -134,7 +137,10 @@ With a browser tool, measure instead of judging by eye:
 })()
 ```
 
-Also scroll each screen to the end and confirm the last row clears the bar.
+Also scroll each screen to the end and confirm the last row clears the bar. On
+iOS, scroll a long list and confirm the large title collapses into the bar: the
+shell only does it once the content scrolls past 36 px, so a short list shows
+no change.
 
 ## Presentation
 

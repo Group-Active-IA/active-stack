@@ -131,8 +131,8 @@ func TestBuild_SortedBySizeDescending(t *testing.T) {
 	if names["Bloque sdd-orchestrator inyectado — Claude"] != 6657 {
 		t.Errorf("bloque de Claude = %d, want 6657 (bloque universal de la entrega en capas, con marcadores)", names["Bloque sdd-orchestrator inyectado — Claude"])
 	}
-	if names["Sección design-mockups inyectada — Claude"] != 10068 {
-		t.Errorf("sección design-mockups = %d, want 10068", names["Sección design-mockups inyectada — Claude"])
+	if names["Sección design-mockups inyectada — Claude"] != 10130 {
+		t.Errorf("sección design-mockups = %d, want 10130", names["Sección design-mockups inyectada — Claude"])
 	}
 }
 
@@ -210,7 +210,7 @@ func TestDoc_InventoryReproducesGolden(t *testing.T) {
 		"19.977 B · 443 L", "19.006 B · 409 L", // bloque completo
 		"7.028 B · 183 L", "6.539 B · 153 L", // sin toggles
 		"| `delegation` | 1.005 B |", "| `engram` | 6.093 B |", "| `tdd` | 3.797 B |", // fragmentos
-		"9.993 B", // design-mockups
+		"10.055 B", // design-mockups
 	} {
 		if !strings.Contains(doc, want) {
 			t.Errorf("el documento no reproduce la cifra %q", want)
