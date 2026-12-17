@@ -4,7 +4,6 @@ import { claveIdentidadTrabajo, type TrabajoDatos } from "./Trabajo";
 import { ObjetivoSesion } from "./ObjetivoSesion";
 import { borrarObjetivo, leerObjetivo } from "./preferenciasGUI";
 import { etiquetaEsfuerzo, OpcionesChatCodex, useCatalogoCodex } from "../agents/modelosCodex";
-import { CalendarioCodex } from "./CalendarioCodex";
 import { SelectorModo } from "../shell/SelectorModo";
 import { CambiarModelo } from "./CambiarModelo";
 import { ChatAgente } from "../agents/ChatAgente";
@@ -568,9 +567,6 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto, alSesion
     {/* «Calmo / Detallado» solo cambia lo que muestra el chat: aparece con un chat a la vista. */}
     {seleccionada?.kind === "chat" && <span className={estilos.modo}><SelectorModo /></span>}
     </div>
-    {/* El calendario programa tareas de Codex sin una sesión abierta: se ve solo cuando no hay ninguna sesión a la vista. */}
-    {perfiles.codex?.chat && !seleccionada &&
-      <CalendarioCodex key={projectId} projectId={projectId} />}
     {cierre && <ConfirmarCierreSesion
       titulo={t(cierre.accion === "detener" ? "sesiones.detener" : "sesiones.olvidar", cierre.nombre)}
       detalle={t(cierre.accion === "detener" ? "detenerSesion.detalle" : "cerrarSesion.detalle")}

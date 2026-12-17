@@ -118,7 +118,6 @@ type Manager struct {
 	startingChats    map[string]chatReservation
 	drivers          map[string]drivers.AgentDriver
 	store            *ContentStore
-	scheduledTasks   *scheduledTaskStore
 	preferences      *preferences.Store
 	claudeModels     []drivers.ModelOption // discovered by ConfigureClaudeChat; guarded by mu
 	claudeQuotaExe   string

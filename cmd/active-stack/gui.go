@@ -213,7 +213,6 @@ func serveGUI(o guiOptions, env guiEnv, frontend fs.FS) int {
 	guiPreferences, preferenceHandler := providers.GUIPreferences(env.home, programs)
 	terminals := session.NewManager(projects, programs, session.NewContentStore(env.home))
 	terminals.ConfigureClaudeQuota(env.home)
-	terminals.ConfigureScheduledTasks(env.home)
 	projects.UseDashboardSessions(terminals)
 	terminals.ConfigurePreferences(guiPreferences)
 	defer terminals.Close()

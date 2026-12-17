@@ -1,3 +1,7 @@
+## Cancelado
+
+El 14 de diciembre de 2026 se decidió retirar del producto el Calendario de Codex y las tareas programadas de GUI-42. Los datos existentes de tareas permanecen en el perfil local de Active Stack.
+
 ## Why
 
 La interfaz necesita preparar, revisar y supervisar tareas recurrentes de un proyecto. Cada ejecución debe responder a una autorización vigente y quedar asociada a una ocurrencia de calendario.
