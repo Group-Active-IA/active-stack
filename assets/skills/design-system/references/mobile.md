@@ -125,13 +125,15 @@ With a browser tool, measure instead of judging by eye:
 (() => {
   const root = document.querySelector('.app') || document.body;
   const box = e => e.getBoundingClientRect();
+  // 44 pt on iOS, 48 dp on Android; the 0.5 absorbs rounding.
+  const min = document.documentElement.dataset.platform === 'android' ? 47.5 : 43.5;
   return {
     horizontalScroll: [...root.querySelectorAll('*'), document.documentElement]
       .filter(e => e.scrollWidth > e.clientWidth + 1 &&
         ['auto', 'scroll', 'visible'].includes(getComputedStyle(e).overflowX) &&
         e.clientWidth >= box(root).width - 40).map(e => e.className || e.tagName),
     smallTargets: [...root.querySelectorAll('button,a,input,select,[role=button]')]
-      .filter(e => box(e).width && (box(e).width < 43.5 || box(e).height < 43.5))
+      .filter(e => box(e).width && (box(e).width < min || box(e).height < min))
       .map(e => e.textContent.trim() || e.getAttribute('aria-label')),
   };
 })()

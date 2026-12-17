@@ -7,12 +7,12 @@
     ".codex/config.toml": "2b22e2d2c0b4d3f7a193655ec195005c5bcadbaf320653cbc1bda647d0b15727",
     ".config/opencode/AGENTS.md": "3f049325f7b2031a9d08c12bdd154aaeb9ffca16cbfde644b10484a8da8a7b72",
     ".config/opencode/opencode.json": "5e89f11522e36d0af670c2dde140ebbdde03cbe13cb61428c32b81d927bf634d",
-    ".gemini/config/AGENTS.md": "1519408e69e0498e448cc9b4d8c34261b827f0e550727b1daf6bebc6877fe778",
+    ".gemini/config/AGENTS.md": "d6c3de48a37b4e9ae3aa355585a36fa340c84236400c720704933fd890ae8b55",
     ".gemini/config/mcp_config.json": "ce47fff1621e9323ea84133cdbb3df229d026fde54c49a891a447b26b47735a9"
   },
   "custom-sin-cloud/claude": {
     ".claude.json": "3e12ef40ad168df0aea972019694698106dd5e29ad499c522b83e183b8c26be4",
-    ".claude/CLAUDE.md": "0be41015cc67eb95e82fe376c38c10ecb8663b54749de03cf2359e09235f9fb5",
+    ".claude/CLAUDE.md": "3f75c26625f8dce9215356ca23b83a0971be47b23034ee01ba4bb756f92ba554",
     ".claude/settings.json": "431891234246a898a7b2e7761c104c409a42878aaf929f57cc885ca4c1eb14ca",
     ".claude/skills/sdd-orchestrator/SKILL.md": "637400b845cdd76054eb72a94f69291d90f54fdb4e331ac4194491a5594261f9",
     ".claude/skills/sdd-orchestrator/modules/artifacts.md": "a1c70ff90040cad4cd580f6a94281b18de16143ad6a72a0301706674792fb247",
@@ -45,7 +45,7 @@
     ".claude.json": "3e12ef40ad168df0aea972019694698106dd5e29ad499c522b83e183b8c26be4",
     ".claude/CLAUDE.md": "3f049325f7b2031a9d08c12bdd154aaeb9ffca16cbfde644b10484a8da8a7b72",
     ".claude/settings.json": "27dafb2742d0da69a49cc8d206fc9cc429feff09cc3738addcf590d9c4358f97",
-    ".codex/AGENTS.md": "1f2f5612970594e480523e171a5fd6408f1a40c3a4c3341df1f167c7b14ece6a",
+    ".codex/AGENTS.md": "b20794855595bbbe4a848fc1bff7494e83be375dcb4b86e129c18fc723705a69",
     ".codex/config.toml": "0a50facf8f5031b04d9b5cde85af1bb0417a72711ce11677e62829c274b6b576",
     ".config/opencode/AGENTS.md": "3f049325f7b2031a9d08c12bdd154aaeb9ffca16cbfde644b10484a8da8a7b72",
     ".config/opencode/opencode.json": "5e89f11522e36d0af670c2dde140ebbdde03cbe13cb61428c32b81d927bf634d",
@@ -58,7 +58,7 @@
     ".claude/settings.json": "27dafb2742d0da69a49cc8d206fc9cc429feff09cc3738addcf590d9c4358f97",
     ".codex/AGENTS.md": "3f049325f7b2031a9d08c12bdd154aaeb9ffca16cbfde644b10484a8da8a7b72",
     ".codex/config.toml": "2b22e2d2c0b4d3f7a193655ec195005c5bcadbaf320653cbc1bda647d0b15727",
-    ".config/opencode/AGENTS.md": "a5d6a85e442919f4cc38bac1bc55ce196863b9546e31cb3834ad89a19330faf4",
+    ".config/opencode/AGENTS.md": "08943e04b3b68a3b1728c99d6c8b9074bd27d38f417516a06c1cc491ada6d752",
     ".config/opencode/opencode.json": "7f3766eb4b6f274cecfa5329d6d44f58276f445f4fe3d335801c24f4eabae668",
     ".gemini/config/AGENTS.md": "3f049325f7b2031a9d08c12bdd154aaeb9ffca16cbfde644b10484a8da8a7b72",
     ".gemini/config/mcp_config.json": "ce47fff1621e9323ea84133cdbb3df229d026fde54c49a891a447b26b47735a9"

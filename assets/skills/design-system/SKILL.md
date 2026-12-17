@@ -58,7 +58,8 @@ does not ask again at each propose. An explicit later request can change it.
 
 With `system-and-mockups` or `system-only`, ask one more question, only when the
 product will be used on a phone. If the KB already answers it, confirm that
-answer. If it is unclear whether phones matter, the third choice covers it:
+answer. If it is unclear whether phones matter, ask anyway: the third choice,
+`none`, covers a "no":
 
 1. `app`: looks and behaves like an app, with iOS and Android styles.
 2. `responsive`: one adapted web design for phones.

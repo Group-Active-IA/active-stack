@@ -1,6 +1,10 @@
 <!doctype html>
 <!-- Base shell for phone mockups. Replace NAV, SCREENS and the colors through
-     tokens.css; keep the behaviors. See mobile.md. -->
+     tokens.css; keep the behaviors. See mobile.md.
+     With `Mobile: responsive`, remove the iPhone/Android buttons and the
+     platform CSS and keep one look. Tapping a tab replaces the history entry,
+     so the system back from a detail goes to the previous tab (fine for a
+     mockup). -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -25,7 +29,7 @@ button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;touch-
 .bar .title{flex:1;font-weight:600;text-align:center;padding-right:44px}
 [data-platform="android"] .bar{min-height:calc(64px + var(--safe-top))}
 [data-platform="android"] .bar .title{text-align:left;font-size:22px;font-weight:400;padding:0 0 0 8px}
-[data-platform="android"] .back{color:var(--m-ink);justify-content:center}
+[data-platform="android"] .back{min-width:48px;min-height:48px;color:var(--m-ink);justify-content:center}
 .large{margin:4px 0 16px;font-size:32px;letter-spacing:-.02em}
 [data-platform="android"] .large{display:none}
 [data-platform="ios"] .view.root .bar .title{visibility:hidden}

@@ -37,3 +37,10 @@
 - Sin verificar: la viñeta del botón flotante es solo guía; la plantilla no tiene botón flotante, así que no hay nada que medir.
 - Pruebas: `internal/harness/config`, `internal/install`, `internal/catalog`, `assets` y `eval/...` sin fallas, con los golden regenerados (`inventory_sources.golden`, `no_team_install.golden.json`, `docs/inventario-contexto.md`).
 
+## Segunda ronda de revisión (2026-12-17)
+
+- La revisión de `cachi001` sobre `9cf1aef` pidió cambios por un punto: la medición de la autorrevisión no aplicaba el mínimo de 48 dp de Android y `.back` medía 44 px también allí. El script usa ahora 47,5 px en Android y 43,5 en iOS, y la plantilla da 48×48 a `.back` en Android. Medido en el navegador interno sobre la plantilla (raíz, detalle y hoja, en iOS y Android): sin controles chicos ni desborde horizontal; `.back` en Android mide 48×48.
+- Se alineó el fragmento `design-mockups.md` con `SKILL.md` y la spec: la pregunta de teléfono se hace solo con `system-and-mockups` o `system-only`, no con `deferred`. Fragmento: 10.083 B (10.158 B con marcadores).
+- Se aclaró en `SKILL.md` que ante la duda se pregunta igual, y en la plantilla qué se quita con `responsive` y que el cambio de pestaña reemplaza la entrada del historial.
+- El consumo de la sesión principal sigue `(TBD)`: hay que completarlo con los datos de esa sesión antes de archivar. Las capturas de la comparación siguen en un scratchpad temporal.
+
