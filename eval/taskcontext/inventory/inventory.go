@@ -282,7 +282,7 @@ func Build(root string, cat *catalog.Catalog, tp ThirdParty) ([]Source, error) {
 			Source{Name: "Bloque sdd-orchestrator inyectado — " + t, Kind: "instrucción inyectada", Bytes: r.Orchestrator,
 				Note: "bloque universal de la entrega en capas; sección con marcadores"},
 			Source{Name: "Sección design-mockups inyectada — " + t, Kind: "instrucción inyectada", Bytes: r.DesignMock,
-				Note: "fragmento de 8.865 B más marcadores; solo con el harness design-mockups"},
+				Note: "fragmento de 9.993 B más marcadores; solo con el harness design-mockups"},
 		)
 	}
 	skills, err := Skills(root, cat, tp)

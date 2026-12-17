@@ -8,7 +8,7 @@ description: >-
   screen mockup (design-mockups handles those).
 license: Apache-2.0
 metadata:
-  version: "1.0"
+  version: "1.1"
 ---
 
 # Project design system
@@ -54,6 +54,30 @@ Wait for the user's choice. Do not treat silence as approval. `system-only` and
 `off` are valid outcomes. In either case, write the choice so a future agent
 does not ask again at each propose. An explicit later request can change it.
 
+### Phone use
+
+With `system-and-mockups` or `system-only`, ask one more question, only when the
+product will be used on a phone. If the KB already answers it, confirm that
+answer. If it is unclear whether phones matter, the third choice covers it:
+
+1. `app`: looks and behaves like an app, with iOS and Android styles.
+2. `responsive`: one adapted web design for phones.
+3. `none`: no phone use.
+
+Record it as `visual_design.mobile` in the state JSON and `Mobile:` in
+`design-system/README.md`, and do not ask again unless the user wants to change
+it. A project with only a desktop or terminal interface gets `none` without a
+question. Skip the question for `off` and `deferred`.
+
+A project whose system is already approved and has no recorded value is asked
+at its first visual change with phone use. Recording the answer keeps the
+approval; adding or changing tokens for it bumps `Revision:` and returns
+approval to pending.
+
+For `app` or `responsive`, read [references/mobile.md](references/mobile.md)
+before designing anything for a phone, including `components.html`, and start
+screen mockups from [references/mobile-shell.html](references/mobile-shell.html).
+
 ## 2. Preserve foundation state
 
 The project-root `.active-orchestrator-state.json` has an additive section
@@ -65,6 +89,7 @@ owned by this skill:
   "mode": "system-and-mockups|system-only|off|deferred",
   "status": "pending|approved|skipped|deferred",
   "revision": 1,
+  "mobile": "app|responsive|none",
   "path": "design-system/README.md"
 }
 ```
@@ -106,7 +131,8 @@ Create or audit these project-root files:
 - `design-system/brand.js`: one name constant and a binding for
   `[data-brand-name]` in local HTML previews.
 - `design-system/tokens.css`: named color, type, spacing, radii, shadow, focus
-  and motion tokens, including reduced-motion behavior.
+  and motion tokens, including reduced-motion behavior. With `Mobile: app`, add
+  the per-platform values under `data-platform` as the mobile guide describes.
 - `design-system/components.html`: representative components and states that
   import the shared tokens and local assets.
 - `design-system/assets/logo.svg`: a stable logo path. A placeholder must be

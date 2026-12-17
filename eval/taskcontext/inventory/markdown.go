@@ -152,7 +152,7 @@ func Markdown(root string, cat *catalog.Catalog, tp ThirdParty) (string, error) 
 		fmt.Fprintf(&b, "| %s | %s B | %s B | %d B | %s B |\n", clientTitle(r.Client),
 			thousands(r.Orchestrator), thousands(r.DesignMock), r.Separator, thousands(r.Total))
 	}
-	b.WriteString("\nEl fragmento `design-mockups` mide 8.865 B; con los marcadores de sección de la inyección son 8.940 B.\n")
+	b.WriteString("\nEl fragmento `design-mockups` mide 9.993 B; con los marcadores de sección de la inyección son 10.068 B.\n")
 
 	// 5. Tabla única.
 	b.WriteString("\n## 5. Todas las fuentes, por tamaño descendente\n\n")
