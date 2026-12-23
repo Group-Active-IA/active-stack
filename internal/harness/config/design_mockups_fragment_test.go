@@ -54,6 +54,15 @@ func TestDesignMockupsFragment_Content(t *testing.T) {
 		{"suggests playwright harness", "`playwright` harness"},
 		{"soft dependency on playwright", "design-mockups still works"},
 		{"outcome record values", "passed | differences | manual"},
+		// Phone design: the fragment holds the gates, the guide lives in the skill.
+		{"phone decision record", "visual_design.mobile"},
+		{"phone question for approved projects", "ask once at the first visual change"},
+		{"mobile guide", "references/mobile.md"},
+		{"role questions", "what each role does on entry"},
+		{"navigation map approval", "approve the phone navigation map"},
+		{"self review", "self-review"},
+		{"both platforms presented", "iOS and Android"},
+		{"mobile guide outranks taste skill", "outranks `design-taste-frontend-v1`"},
 	}
 	normalized := strings.Join(strings.Fields(got), " ")
 	for _, tc := range cases {

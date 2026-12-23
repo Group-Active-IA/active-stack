@@ -1,0 +1,162 @@
+<!doctype html>
+<!-- Base shell for phone mockups. Replace NAV, SCREENS and the colors through
+     tokens.css; keep the behaviors. See mobile.md.
+     With `Mobile: responsive`, remove the iPhone/Android buttons and the
+     platform CSS and keep one look. Tapping a tab replaces the history entry,
+     so the system back from a detail goes to the previous tab (fine for a
+     mockup). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Phone mockup</title>
+<!-- Point this at the project tokens, then inline it before presenting. -->
+<link rel="stylesheet" href="../../../../design-system/tokens.css">
+<style>
+:root{--m-bg:var(--bg,#f5f6f8);--m-surface:var(--surface,#fff);--m-ink:var(--ink,#16202a);--m-muted:var(--muted,#5b6875);--m-line:var(--line,#dde2e8);--m-accent:var(--accent,#3556c8);--m-soft:var(--accent-soft,#e4e9fb);--m-on:var(--on-accent,#fff)}
+*{box-sizing:border-box}
+html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--m-bg);color:var(--m-ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.tools{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:12px}
+.tools button,.tools select{min-height:44px;padding:0 14px;border:1px solid var(--m-line);border-radius:99px;background:var(--m-surface);color:var(--m-ink)}
+.tools button[aria-pressed="true"]{background:var(--m-accent);color:var(--m-on)}
+.device{position:relative;margin:0 auto 24px;width:410px;height:864px;border:10px solid #111;border-radius:52px;overflow:hidden;background:var(--m-bg);--safe-top:47px;--safe-bottom:22px;--group:var(--m-surface);--r-group:12px;--row:48px;font-size:16px}
+[data-platform="android"] .device{border-radius:36px;--safe-top:32px;--safe-bottom:14px;--r-group:20px;--row:60px}
+.app{position:absolute;inset:0;display:flex;flex-direction:column}
+.bar{display:flex;align-items:center;gap:4px;min-height:calc(52px + var(--safe-top));padding:var(--safe-top) 8px 0}
+.back{display:flex;align-items:center;min-height:44px;min-width:44px;color:var(--m-accent)}
+.bar .title{flex:1;font-weight:600;text-align:center;padding-right:44px}
+[data-platform="android"] .bar{min-height:calc(64px + var(--safe-top))}
+[data-platform="android"] .bar .title{text-align:left;font-size:22px;font-weight:400;padding:0 0 0 8px}
+[data-platform="android"] .back{min-width:48px;min-height:48px;color:var(--m-ink);justify-content:center}
+.large{margin:4px 0 16px;font-size:32px;letter-spacing:-.02em}
+[data-platform="android"] .large{display:none}
+[data-platform="ios"] .view.root .bar .title{visibility:hidden}
+[data-platform="ios"] .view.root.scrolled .bar .title{visibility:visible}
+.view{flex:1;display:flex;flex-direction:column;min-height:0}
+.view.push{animation:push .28s cubic-bezier(.32,.72,0,1)}
+@keyframes push{from{transform:translateX(100%)}}
+[data-platform="android"] .view.push{animation-name:fadein}
+@keyframes fadein{from{transform:translateX(48px);opacity:0}}
+.scroll{flex:1;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:0 16px calc(96px + var(--safe-bottom))}
+.label{margin:24px 12px 8px;font-size:13px;color:var(--m-muted)}
+[data-platform="android"] .label{color:var(--m-accent);font-weight:600}
+.group{background:var(--group);border-radius:var(--r-group);overflow:hidden}
+[data-platform="android"] .group{display:flex;flex-direction:column;gap:2px;background:none}
+[data-platform="android"] .group>.row{background:var(--group);border-radius:4px}
+.row{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:var(--row);padding:8px 16px;text-align:left;overflow:hidden}
+[data-platform="ios"] .row+.row{border-top:.5px solid var(--m-line)}
+[data-platform="ios"] .row:active{background:var(--m-line)}
+.row span{flex:1;min-width:0}
+.row small{display:block;font-size:13px;color:var(--m-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row i{font-style:normal;color:var(--m-muted)}
+[data-platform="android"] .row i{display:none}
+.state{padding:48px 16px;text-align:center;color:var(--m-muted)}
+.cta{position:relative;overflow:hidden;min-height:52px;padding:0 24px;border-radius:14px;background:var(--m-accent);color:var(--m-on);font-weight:600}
+[data-platform="android"] .cta{border-radius:99px}
+.tabs{position:absolute;left:14px;right:14px;bottom:var(--safe-bottom);z-index:2;display:flex;padding:4px;border-radius:99px;border:.5px solid var(--m-line);background:color-mix(in srgb,var(--m-surface) 72%,transparent);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px)}
+.tabs button{position:relative;flex:1;min-width:0;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;border-radius:99px}
+.tabs em{display:grid;place-items:center;width:56px;height:28px;font-style:normal;font-size:18px;border-radius:99px;overflow:hidden}
+.tabs button[aria-current]{color:var(--m-accent);font-weight:700}
+[data-platform="android"] .tabs{left:0;right:0;bottom:0;border-radius:0;border:0;padding:8px 4px calc(8px + var(--safe-bottom));background:color-mix(in srgb,var(--m-accent) 7%,var(--m-surface));backdrop-filter:none}
+[data-platform="android"] .tabs em{height:32px}
+[data-platform="android"] .tabs button[aria-current]{color:var(--m-ink)}
+[data-platform="android"] .tabs button[aria-current] em{background:var(--m-soft);color:var(--m-accent)}
+.scrim{position:absolute;inset:0;z-index:3;width:100%;background:rgb(0 0 0/.4)}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:4;padding:8px 16px calc(16px + var(--safe-bottom));background:var(--m-bg);border-radius:22px 22px 0 0;animation:up .28s cubic-bezier(.32,.72,0,1)}
+@keyframes up{from{transform:translateY(100%)}}
+.grab{width:36px;height:5px;margin:0 auto 12px;border-radius:4px;background:var(--m-muted);opacity:.45}
+.ripple{position:absolute;width:200px;height:200px;margin:-100px;border-radius:50%;background:currentColor;opacity:.14;animation:ripple .45s forwards;pointer-events:none}
+@keyframes ripple{from{transform:scale(0)}to{transform:scale(1.6);opacity:0}}
+/* Desktop: replace with the approved desktop layout. */
+:root:not([data-platform]) .device{width:min(1100px,96%);height:720px;border:1px solid var(--m-line);border-radius:10px;--safe-top:0px;--safe-bottom:0px;font-size:14px}
+:root:not([data-platform]) .app{display:grid;grid-template-columns:220px minmax(0,1fr)}
+:root:not([data-platform]) .tabs{position:static;order:-1;flex-direction:column;border-radius:0;padding:8px}
+:root:not([data-platform]) .tabs button{flex:none;flex-direction:row;justify-content:flex-start;border-radius:8px}
+/* The desktop layout shows the large title only. */
+:root:not([data-platform]) .view.root .bar .title{visibility:hidden}
+/* On a real phone the mockup takes the whole screen. */
+@media (max-width:500px){
+  .tools{display:none}
+  :root[data-platform] .device{width:100%;height:100dvh;margin:0;border:0;border-radius:0;--safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px)}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="tools">
+  <button data-pick="ios">iPhone</button><button data-pick="android">Android</button><button data-pick="">Desktop</button>
+  <select id="state" aria-label="Screen state"><option value="ok">With data</option><option value="loading">Loading</option><option value="empty">Empty</option><option value="error">Error</option><option value="offline">Offline</option></select>
+</div>
+<div class="device"><div class="app" id="app"></div></div>
+<script>
+// Replace with the approved navigation map. Above five entries, the last tab becomes More.
+const NAV = [["home", "Today", "●"], ["people", "People", "◎"], ["tasks", "Tasks", "✓"]];
+// Each screen: groups of [title, detail line]. Use realistic data.
+const SCREENS = {
+  home: [["Waiting for you", [["Quarterly report", "Review due today"], ["Two unanswered messages", "Oldest from Monday"]]]],
+  people: [["Your team", [["Marta Suárez", "On leave until the 24th"], ["Diego Ferreyra", "3 open tasks"]]]],
+  tasks: [["This week", [["Publish the schedule", "Friday"], ["Confirm the room booking", "Today"]]]],
+};
+const STATES = { loading: "Loading…", empty: "Nothing here yet. New items will show up on this screen.", error: "We could not load this. Check your connection and try again.", offline: "You are offline. Changes are not saved." };
+const root = document.documentElement, app = document.getElementById("app"), stateSelect = document.getElementById("state");
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+const row = (title, sub, attr) => `<button class="row" ${attr}><span>${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ""}</span><i>›</i></button>`;
+const overflow = NAV.length > 5;
+const tabs = overflow ? [...NAV.slice(0, 4), ["more", "More", "⋯"]] : NAV;
+// view = {tab, push: {title, kind} | null, sheet: title | null}; history drives system back.
+let view = { tab: tabs[0][0], push: null, sheet: null };
+function go(next) { view = next; history.pushState(view, ""); render(true); }
+function body(id) {
+  if (id === "more") return `<div class="group">${NAV.slice(4).map((n) => row(n[1], "", `data-section="${n[0]}"`)).join("")}</div>`;
+  if (stateSelect.value !== "ok") return `<div class="state"><p>${STATES[stateSelect.value]}</p>${stateSelect.value === "loading" || stateSelect.value === "empty" ? "" : `<button class="cta" data-retry>Try again</button>`}</div>`;
+  return (SCREENS[id] || []).map(([label, rows]) => `<p class="label">${esc(label)}</p><div class="group">${rows.map(([t, s]) => row(t, s, `data-detail="${esc(t)}"`)).join("")}</div>`).join("") || `<div class="state">${STATES.empty}</div>`;
+}
+function render(animate) {
+  const nameOf = (id) => (tabs.find((t) => t[0] === id) || NAV.find((n) => n[0] === id))[1];
+  const p = view.push, title = p ? p.title : nameOf(view.tab);
+  const back = p ? `<button class="back" data-back aria-label="Back">${root.dataset.platform === "android" ? "←" : "‹ " + esc(nameOf(view.tab))}</button>` : "";
+  const content = !p ? body(view.tab) : p.section ? body(p.section) : `<div class="group">${row("Change status", "Opens a sheet", "data-sheet=\"Change status\"")}</div>`;
+  const sheet = view.sheet ? `<button class="scrim" data-back aria-label="Close"></button><div class="sheet" role="dialog" aria-label="${esc(view.sheet)}"><div class="grab"></div><p><b>${esc(view.sheet)}</b></p><div class="group">${row("Done", "", "data-back")}${row("Pending", "", "data-back")}</div></div>` : "";
+  app.innerHTML = `<div class="view ${p ? "" : "root"} ${animate && p && !view.sheet ? "push" : ""}"><header class="bar">${back}<span class="title">${esc(title)}</span></header><main class="scroll">${p ? "" : `<h1 class="large">${esc(title)}</h1>`}${content}</main></div>
+  <nav class="tabs" aria-label="Sections">${tabs.map(([id, label, icon]) => `<button data-tab="${id}" ${id === view.tab ? 'aria-current="page"' : ""}><em>${icon}</em>${esc(label)}</button>`).join("")}</nav>${sheet}`;
+  const scroll = app.querySelector(".scroll");
+  scroll.addEventListener("scroll", () => app.firstElementChild.classList.toggle("scrolled", scroll.scrollTop > 36));
+}
+function platform(value) {
+  if (value) root.dataset.platform = value; else delete root.dataset.platform;
+  document.querySelectorAll("[data-pick]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.pick === value));
+  render();
+}
+document.addEventListener("click", (event) => {
+  const el = event.target.closest("button");
+  if (!el) return;
+  const d = el.dataset;
+  if ("pick" in d) platform(d.pick);
+  else if ("back" in d) history.back();
+  else if (d.tab) { view = { tab: d.tab, push: null, sheet: null }; history.replaceState(view, ""); render(); }
+  else if (d.section) go({ ...view, push: { title: NAV.find((n) => n[0] === d.section)[1], section: d.section } });
+  else if (d.detail) go({ ...view, push: { title: d.detail } });
+  else if (d.sheet) go({ ...view, sheet: d.sheet });
+  else if ("retry" in d) { stateSelect.value = "ok"; render(); }
+});
+document.addEventListener("pointerdown", (event) => {
+  if (root.dataset.platform !== "android") return;
+  const target = event.target.closest(".row,.cta,.tabs button");
+  if (!target) return;
+  const host = target.querySelector("em") || target, box = host.getBoundingClientRect();
+  const wave = document.createElement("span");
+  wave.className = "ripple";
+  wave.style.left = `${event.clientX - box.left}px`;
+  wave.style.top = `${event.clientY - box.top}px`;
+  host.append(wave);
+  setTimeout(() => wave.remove(), 500);
+});
+addEventListener("popstate", (event) => { view = event.state || { tab: view.tab, push: null, sheet: null }; render(); });
+stateSelect.addEventListener("change", () => render());
+history.replaceState(view, "");
+platform(/Android/.test(navigator.userAgent) ? "android" : "ios");
+</script>
+</body>
+</html>
