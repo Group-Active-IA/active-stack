@@ -13,7 +13,13 @@ type WriteResult struct {
 	Created bool
 }
 
+// WriteFileAtomic creates or replaces a file. perm applies to a new file only: an
+// existing one keeps its permissions, and so does the parent directory, except
+// that the owner gets write access to it when it is missing.
 func WriteFileAtomic(path string, content []byte, perm fs.FileMode) (WriteResult, error) {
+	if info, err := os.Stat(path); err == nil {
+		perm = info.Mode().Perm()
+	}
 	return writeFileAtomic(path, content, perm, true)
 }
 
@@ -48,12 +54,18 @@ func writeFileAtomic(path string, content []byte, perm fs.FileMode, repairParent
 	if err := os.MkdirAll(dir, parentPerm); err != nil {
 		return WriteResult{}, fmt.Errorf("create parent directories for %q: %w", path, err)
 	}
-	// Ensure the directory is writable — it may have been created with
-	// restricted permissions by a previous installer version.
-	// MkdirAll succeeds on existing dirs but does not fix their permissions.
+	// Ensure the owner can write in the directory — it may have been created with
+	// restricted permissions by a previous installer version. Nobody else gains
+	// access: the user may have made the directory private.
 	if repairParent {
-		if err := os.Chmod(dir, 0o755); err != nil {
-			return WriteResult{}, fmt.Errorf("set write permission on directory for %q: %w", path, err)
+		info, err := os.Stat(dir)
+		if err != nil {
+			return WriteResult{}, fmt.Errorf("read permissions of directory for %q: %w", path, err)
+		}
+		if mode := info.Mode(); mode.Perm()&0o300 != 0o300 {
+			if err := os.Chmod(dir, mode|0o300); err != nil {
+				return WriteResult{}, fmt.Errorf("set write permission on directory for %q: %w", path, err)
+			}
 		}
 	}
 

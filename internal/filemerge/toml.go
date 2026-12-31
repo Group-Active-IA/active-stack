@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	toml "github.com/pelletier/go-toml/v2"
+	"github.com/pelletier/go-toml/v2/unstable"
 )
 
 // ValidateTOML rejects malformed input before any caller writes it.
@@ -19,6 +20,41 @@ func ValidateTOML(content string) error {
 	}
 	return nil
 }
+
+// tableHeaders maps the line number of every table header in valid TOML to the
+// table's name. It relies on the parser, so a trailing comment, extra spaces or
+// quotes in a header are understood, and a line that only looks like one (inside
+// a multi-line array or string) is not taken for a header.
+func tableHeaders(content string) map[int]string {
+	headers := map[int]string{}
+	var parser unstable.Parser
+	parser.Reset([]byte(content))
+	for parser.NextExpression() {
+		expression := parser.Expression()
+		if expression.Kind != unstable.Table && expression.Kind != unstable.ArrayTable {
+			continue
+		}
+		var parts []string
+		line := 0
+		for key := expression.Key(); key.Next(); {
+			if len(parts) == 0 {
+				line = strings.Count(content[:key.Node().Raw.Offset], "\n")
+			}
+			parts = append(parts, string(key.Node().Data))
+		}
+		headers[line] = strings.Join(parts, "\x00")
+	}
+	return headers
+}
+
+// TOMLTableName returns the name written in a table header line, without quotes.
+func TOMLTableName(line string) (string, bool) {
+	name, ok := tableHeaders(line)[0]
+	return strings.ReplaceAll(name, "\x00", "."), ok
+}
+
+// tableKey is the form of a table name used by tableHeaders.
+func tableKey(table string) string { return tableHeaders("[" + table + "]")[0] }
 
 // UpsertTOMLTopLevel replaces selected top-level keys without touching
 // same-named keys inside tables. Values are valid TOML expressions.
@@ -34,13 +70,15 @@ func UpsertTOMLTopLevel(content string, values map[string]string) (string, error
 	}
 	sort.Strings(keys)
 
+	headers := tableHeaders(content)
 	var kept []string
-	inTable := false
-	for _, line := range lines {
+	insertAt := -1
+	for i, line := range lines {
 		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "[") {
-			inTable = true
+		if _, isHeader := headers[i]; isHeader && insertAt < 0 {
+			insertAt = len(kept)
 		}
+		inTable := insertAt >= 0
 		remove := false
 		if !inTable {
 			for _, key := range keys {
@@ -55,12 +93,8 @@ func UpsertTOMLTopLevel(content string, values map[string]string) (string, error
 		}
 	}
 
-	insertAt := len(kept)
-	for i, line := range kept {
-		if strings.HasPrefix(strings.TrimSpace(line), "[") {
-			insertAt = i
-			break
-		}
+	if insertAt < 0 {
+		insertAt = len(kept)
 	}
 	added := make([]string, 0, len(keys))
 	for _, key := range keys {
@@ -102,6 +136,7 @@ func RemoveTOMLSection(content, table string) (string, error) {
 	}
 	content = strings.ReplaceAll(content, "\r\n", "\n")
 	lines := strings.Split(content, "\n")
+	headers, target := tableHeaders(content), tableKey(table)
 	var kept []string
 	skipping := false
 	// Blank and comment lines that follow the removed table's last key are
@@ -109,12 +144,11 @@ func RemoveTOMLSection(content, table string) (string, error) {
 	// belong to that next block (for example a managed-block marker) and are
 	// kept; otherwise they are dropped with the table.
 	var held []string
-	for _, line := range lines {
+	for i, line := range lines {
 		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "[") && strings.HasSuffix(trimmed, "]") {
-			name := strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(trimmed, "["), "]"))
+		if name, isHeader := headers[i]; isHeader {
 			wasSkipping := skipping
-			skipping = name == table || strings.HasPrefix(name, table+".")
+			skipping = name == target || strings.HasPrefix(name, target+"\x00")
 			if wasSkipping && !skipping {
 				kept = append(kept, held...)
 			}
@@ -151,6 +185,7 @@ func UpsertTOMLTableValues(content, table string, values map[string]string) (str
 	}
 	sort.Strings(keys)
 
+	headers, target := tableHeaders(content), tableKey(table)
 	var out []string
 	inTarget := false
 	found := false
@@ -159,14 +194,13 @@ func UpsertTOMLTableValues(content, table string, values map[string]string) (str
 			out = append(out, key+" = "+values[key])
 		}
 	}
-	for _, line := range lines {
+	for i, line := range lines {
 		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "[") && strings.HasSuffix(trimmed, "]") {
-			name := strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(trimmed, "["), "]"))
+		if name, isHeader := headers[i]; isHeader {
 			if inTarget {
 				flush()
 			}
-			inTarget = name == table
+			inTarget = name == target
 			if inTarget {
 				found = true
 			}

@@ -7,14 +7,13 @@ import (
 )
 
 func MergeJSONObjects(baseJSON []byte, overlayJSON []byte) ([]byte, error) {
-	base, err := unmarshalJSONObject(baseJSON)
+	base, err := ParseJSONObject(baseJSON)
 	if err != nil {
-		// Malformed base is treated as {} — overlay prevalence is safe and
-		// preferable to aborting the install.
-		base = map[string]any{}
+		// Treating it as {} would replace everything the user has in the file.
+		return nil, fmt.Errorf("the existing file is not a valid JSON object, so it was left as it is; fix it and try again: %w", err)
 	}
 
-	overlay, err := unmarshalJSONObject(overlayJSON)
+	overlay, err := ParseJSONObject(overlayJSON)
 	if err != nil {
 		return nil, fmt.Errorf("unmarshal overlay json: %w", err)
 	}
@@ -28,7 +27,10 @@ func MergeJSONObjects(baseJSON []byte, overlayJSON []byte) ([]byte, error) {
 	return append(encoded, '\n'), nil
 }
 
-func unmarshalJSONObject(raw []byte) (map[string]any, error) {
+// ParseJSONObject reads a JSON object the way editors write it: a UTF-8 byte
+// order mark, comments and trailing commas are accepted. Empty input is {}.
+func ParseJSONObject(raw []byte) (map[string]any, error) {
+	raw = bytes.TrimPrefix(raw, []byte("\xef\xbb\xbf"))
 	object := map[string]any{}
 	if len(bytes.TrimSpace(raw)) == 0 {
 		return object, nil

@@ -12,6 +12,7 @@ import (
 
 	"github.com/Group-Active-IA/active-stack/internal/backup"
 	"github.com/Group-Active-IA/active-stack/internal/filemerge"
+	"github.com/Group-Active-IA/active-stack/internal/harness/proxyreg"
 	"github.com/Group-Active-IA/active-stack/internal/model"
 )
 
@@ -76,14 +77,17 @@ func installMCP(
 			return Result{}, fmt.Errorf("marshal mcp overlay for %s: %w", adapter.Agent(), err)
 		}
 
-		baseJSON := readExistingJSON(configPath)
+		baseJSON, err := readExisting(configPath)
+		if err != nil {
+			return Result{}, err
+		}
 
 		merged, err := filemerge.MergeJSONObjects(baseJSON, overlayJSON)
 		if err != nil {
-			return Result{}, fmt.Errorf("merge mcp config for %s: %w", adapter.Agent(), err)
+			return Result{}, fmt.Errorf("merge mcp config %q for %s: %w", configPath, adapter.Agent(), err)
 		}
 
-		wr, err := filemerge.WriteFileAtomic(configPath, merged, 0o644)
+		wr, err := filemerge.WriteFileAtomic(configPath, merged, configPerm)
 		if err != nil {
 			return Result{}, fmt.Errorf("write mcp config %q: %w", configPath, err)
 		}
@@ -133,12 +137,17 @@ func writeCodexMCP(mcp model.MCP, configPath string) (bool, error) {
 }
 
 func writeCodexMCPBody(name, body, configPath string) (bool, error) {
-	raw := readExistingJSON(configPath)
-	merged, err := filemerge.UpsertTOMLSection(string(raw), "mcp_servers."+name, body)
+	raw, err := readExisting(configPath)
 	if err != nil {
 		return false, err
 	}
-	wr, err := filemerge.WriteFileAtomic(configPath, []byte(merged), 0o644)
+	merged, err := proxyreg.EditCodex(string(raw), name, func(content string) (string, error) {
+		return filemerge.UpsertTOMLSection(content, "mcp_servers."+name, body)
+	})
+	if err != nil {
+		return false, fmt.Errorf("%q: %w", configPath, err)
+	}
+	wr, err := filemerge.WriteFileAtomic(configPath, []byte(merged), configPerm)
 	return wr.Changed, err
 }
 
@@ -376,14 +385,17 @@ func registerStdioMCP(
 			return Result{}, fmt.Errorf("marshal stdio mcp overlay for %s: %w", adapter.Agent(), err)
 		}
 
-		baseJSON := readExistingJSON(configPath)
+		baseJSON, err := readExisting(configPath)
+		if err != nil {
+			return Result{}, err
+		}
 
 		merged, err := filemerge.MergeJSONObjects(baseJSON, overlayJSON)
 		if err != nil {
 			return Result{}, fmt.Errorf("merge stdio mcp config for %s: %w", adapter.Agent(), err)
 		}
 
-		wr, err := filemerge.WriteFileAtomic(configPath, merged, 0o644)
+		wr, err := filemerge.WriteFileAtomic(configPath, merged, configPerm)
 		if err != nil {
 			return Result{}, fmt.Errorf("write stdio mcp config %q: %w", configPath, err)
 		}
@@ -432,24 +444,31 @@ func WriteMCPProjectEntry(
 		return false, fmt.Errorf("marshal mcp overlay for %q: %w", mcp.Name, err)
 	}
 
-	base := readExistingJSON(configPath)
+	base, err := readExisting(configPath)
+	if err != nil {
+		return false, err
+	}
 	merged, err := filemerge.MergeJSONObjects(base, overlayJSON)
 	if err != nil {
-		return false, fmt.Errorf("merge mcp config for %q: %w", mcp.Name, err)
+		return false, fmt.Errorf("merge mcp config %q for %q: %w", configPath, mcp.Name, err)
 	}
 
-	wr, err := filemerge.WriteFileAtomic(configPath, merged, 0o644)
+	wr, err := filemerge.WriteFileAtomic(configPath, merged, configPerm)
 	if err != nil {
 		return false, fmt.Errorf("write mcp config %q: %w", configPath, err)
 	}
 	return wr.Changed, nil
 }
 
-// readExistingJSON reads a JSON file, returning nil if it doesn't exist.
-func readExistingJSON(path string) []byte {
+// configPerm is used for new files only. MCP entries can hold credentials, so
+// other users of the machine must not read them.
+const configPerm = 0o600
+
+// readExisting reads a file, returning nil if it doesn't exist.
+func readExisting(path string) ([]byte, error) {
 	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil
+	if err != nil && !os.IsNotExist(err) {
+		return nil, fmt.Errorf("read mcp config: %w", err)
 	}
-	return data
+	return data, nil
 }

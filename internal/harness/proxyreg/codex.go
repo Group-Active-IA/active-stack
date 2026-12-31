@@ -303,3 +303,55 @@ func UnregisterCodex(content, server string) (string, bool, error) {
 	}
 	return out, true, nil
 }
+
+// EditCodex applies edit to the original [mcp_servers.<server>] entry, taking the
+// proxy out of the way first and putting it back afterwards. Editing the file
+// directly would replace the proxied table and leave its markers without one.
+// When the server is not proxied, it only applies edit.
+func EditCodex(content, server string, edit func(string) (string, error)) (string, error) {
+	lines := splitLines(content)
+	begin, end, proxied := serverBlock(lines, server)
+	if !proxied {
+		return edit(content)
+	}
+	if end < len(lines) && isServerHeader(lines[end].text, server) {
+		original, _, err := UnregisterCodex(content, server)
+		if err != nil {
+			return "", err
+		}
+		content = original
+	} else {
+		// An earlier version left the markers behind and wrote the entry elsewhere.
+		kept := append([]tomlLine{}, lines[:begin]...)
+		for _, l := range lines[end:] {
+			if strings.TrimSpace(l.text) != MarkerEnd {
+				kept = append(kept, l)
+			}
+		}
+		content = joinLines(kept)
+	}
+	edited, err := edit(content)
+	if err != nil {
+		return "", err
+	}
+	registered, _, err := RegisterCodex(edited, server)
+	return registered, err
+}
+
+// serverBlock finds the begin marker of a server's proxy block. end is the line
+// after the commented original, where the proxied table starts.
+func serverBlock(lines []tomlLine, server string) (begin, end int, found bool) {
+	for i, l := range lines {
+		if strings.TrimSpace(l.text) != MarkerBegin {
+			continue
+		}
+		end = i + 1
+		for end < len(lines) && (lines[end].text == managedLine || strings.HasPrefix(lines[end].text, "#orig")) {
+			original := strings.TrimPrefix(strings.TrimPrefix(lines[end].text, origPrefix), origNoEOLPrefix)
+			found = found || isServerHeader(original, server)
+			end++
+		}
+		return i, end, found
+	}
+	return 0, 0, false
+}

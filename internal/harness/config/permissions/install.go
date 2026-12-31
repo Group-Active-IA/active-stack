@@ -148,7 +148,7 @@ func mergeCodexTOMLFile(path string, tier model.PermissionTier, result *Result) 
 		}
 	}
 	content := []byte(merged)
-	write, err := filemerge.WriteFileAtomic(path, content, 0o644)
+	write, err := filemerge.WriteFileAtomic(path, content, 0o600)
 	if err == nil && write.Changed && tier == model.TierEstricto {
 		if result.CodexStrictWrites == nil {
 			result.CodexStrictWrites = make(map[string][sha256.Size]byte)
@@ -187,8 +187,8 @@ func mergeJSONFile(path string, overlay []byte) (filemerge.WriteResult, error) {
 
 	merged, err := filemerge.MergeJSONObjects(baseJSON, overlay)
 	if err != nil {
-		return filemerge.WriteResult{}, fmt.Errorf("merge json objects: %w", err)
+		return filemerge.WriteResult{}, fmt.Errorf("merge %q: %w", path, err)
 	}
 
-	return filemerge.WriteFileAtomic(path, merged, 0o644)
+	return filemerge.WriteFileAtomic(path, merged, 0o600)
 }
