@@ -34,11 +34,11 @@ func (s Snapshotter) Create(snapshotDir string, paths []string) (Manifest, error
 // CreateWithDirHints is like Create but accepts a set of paths known to be
 // directories (even if they do not exist on disk yet). This allows the snapshot
 // to record IsDir=true for directories that will be created by the install,
-// so the restore can use RemoveAll instead of Remove when rolling back.
+// so the restore can tell them from files when rolling back.
 //
-// dirHints is a set of absolute paths (keys are the path strings, value is
-// unused). Paths listed in dirHints that do not exist on disk are recorded as
-// Existed=false, IsDir=true in the manifest.
+// dirHints maps absolute paths to whether the directory belongs entirely to the
+// installer (see ManifestEntry.Owned). Paths listed in dirHints that do not
+// exist on disk are recorded as Existed=false, IsDir=true in the manifest.
 func (s Snapshotter) CreateWithDirHints(snapshotDir string, paths []string, dirHints map[string]bool) (Manifest, error) {
 	if err := os.MkdirAll(snapshotDir, 0o755); err != nil {
 		return Manifest{}, fmt.Errorf("create snapshot directory %q: %w", snapshotDir, err)
@@ -57,11 +57,12 @@ func (s Snapshotter) CreateWithDirHints(snapshotDir string, paths []string, dirH
 	var existingPaths []string
 
 	for _, path := range paths {
-		isDirHint := dirHints[filepath.Clean(path)]
+		owned, isDirHint := dirHints[filepath.Clean(path)]
 		entry, archiveEntry, err := s.buildEntry(path, isDirHint)
 		if err != nil {
 			return Manifest{}, err
 		}
+		entry.Owned = owned && entry.IsDir
 		manifest.Entries = append(manifest.Entries, entry)
 		if entry.Existed && !entry.IsDir {
 			manifest.FileCount++
@@ -122,7 +123,7 @@ func (s Snapshotter) buildEntry(sourcePath string, isDirHint bool) (ManifestEntr
 	if err != nil {
 		if os.IsNotExist(err) {
 			// Path does not exist yet. Record IsDir from the hint so the restore
-			// can choose RemoveAll (dir) vs Remove (file) when rolling back.
+			// can tell a directory from a file when rolling back.
 			entry.IsDir = isDirHint
 			return entry, ArchiveEntry{}, nil
 		}

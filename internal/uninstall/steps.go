@@ -270,7 +270,7 @@ var skillRemovalFn = func(path string) error {
 type skillRemovalStep struct {
 	h        model.Harness
 	adapters []AgentAdapter
-	homeDir  string
+	opts     Options
 	manifest *backup.Manifest
 }
 
@@ -279,7 +279,18 @@ func (s *skillRemovalStep) setManifest(m *backup.Manifest) { s.manifest = m }
 
 func (s *skillRemovalStep) Run() error {
 	for _, a := range s.adapters {
-		skillPath := filepath.Join(a.SkillsDir(s.homeDir), s.h.ID)
+		skillPath := filepath.Join(a.SkillsDir(s.opts.HomeDir), s.h.ID)
+		if !s.opts.managesSkill(a.Agent(), skillPath) {
+			if _, err := os.Lstat(skillPath); err == nil && s.opts.OnProgress != nil {
+				s.opts.OnProgress(pipeline.ProgressEvent{
+					StepID: s.ID(),
+					Stage:  pipeline.StageApply,
+					Status: pipeline.StepStatusDegraded,
+					Err:    fmt.Errorf("kept %s: it is not recorded as installed by Active Stack", skillPath),
+				})
+			}
+			continue
+		}
 		if err := skillRemovalFn(skillPath); err != nil {
 			return fmt.Errorf("skill removal for harness %q on agent %q: %w", s.h.ID, a.Agent(), err)
 		}
@@ -429,7 +440,39 @@ func (s *restoreStep) Run() error {
 		}
 		m.Entries = kept
 	}
+	if err := s.saveCurrent(m); err != nil {
+		return err
+	}
 	return restoreFn(m)
+}
+
+// saveCurrent copies what the restore is about to replace or delete: the backup
+// can be old, and the user may have worked on those files since.
+func (s *restoreStep) saveCurrent(m backup.Manifest) error {
+	dir := filepath.Join(s.home, ".active-stack", "backups", backup.BeforeRestoreSlot)
+	if samePath(dir, m.RootDir) {
+		return nil // undoing a restore: do not overwrite the copy being read
+	}
+	paths := make([]string, 0, len(m.Entries))
+	for _, entry := range m.Entries {
+		paths = append(paths, entry.OriginalPath)
+		if !entry.Owned || entry.Existed {
+			continue
+		}
+		err := filepath.WalkDir(entry.OriginalPath, func(path string, file os.DirEntry, err error) error {
+			if err == nil && file.Type().IsRegular() {
+				paths = append(paths, path)
+			}
+			return err
+		})
+		if err != nil && !os.IsNotExist(err) {
+			return fmt.Errorf("not restoring: list %q: %w", entry.OriginalPath, err)
+		}
+	}
+	if _, err := backup.NewSnapshotter().Create(dir, paths); err != nil {
+		return fmt.Errorf("not restoring: save the current files: %w", err)
+	}
+	return nil
 }
 
 // registeredMigration reports whether m is the manifest registered in

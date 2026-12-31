@@ -13,6 +13,7 @@ import (
 	"github.com/Group-Active-IA/active-stack/internal/catalog"
 	"github.com/Group-Active-IA/active-stack/internal/install"
 	"github.com/Group-Active-IA/active-stack/internal/model"
+	"github.com/Group-Active-IA/active-stack/internal/planner"
 )
 
 // AgentSelection stores the choices needed to reapply an install for one agent.
@@ -86,6 +87,15 @@ func SaveIntent(home string, intent install.Intent) error {
 	} else {
 		selected = cat.ForMode(intent.Mode)
 	}
+	// Dependencies are installed too, so their skills are recorded as well.
+	all := make(map[string]model.Harness)
+	for _, h := range cat.AllHarnesses() {
+		all[h.ID] = h
+	}
+	resolved, err := planner.NewResolver().Resolve(selected, all)
+	if err != nil {
+		return err
+	}
 	for _, agent := range intent.Agents {
 		selection, exists := state.Agents[agent]
 		if !exists || intent.Mode == model.ModeFull || (intent.Mode == model.ModeLite && selection.Mode != model.ModeFull) {
@@ -111,7 +121,8 @@ func SaveIntent(home string, intent install.Intent) error {
 		if !ok {
 			continue
 		}
-		for _, h := range selected {
+		for _, id := range resolved.OrderedIDs {
+			h := all[id]
 			if h.Type != model.HarnessSkill || !h.SupportsAgent(agent) {
 				continue
 			}
@@ -138,7 +149,19 @@ func DropAgents(home string, agents []model.Agent) error {
 	} else {
 		for _, agent := range agents {
 			delete(state.Agents, agent)
-			delete(state.ManagedSkills, agent)
+			// A partial uninstall leaves skills behind. They stay recorded: only
+			// recorded skills are removed by a later uninstall.
+			var left []string
+			for _, path := range state.ManagedSkills[agent] {
+				if _, err := os.Lstat(path); err == nil {
+					left = append(left, path)
+				}
+			}
+			if len(left) == 0 {
+				delete(state.ManagedSkills, agent)
+			} else {
+				state.ManagedSkills[agent] = left
+			}
 		}
 	}
 	return saveState(home, state)

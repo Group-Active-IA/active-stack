@@ -2,12 +2,14 @@ package install
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/Group-Active-IA/active-stack/internal/backup"
+	"github.com/Group-Active-IA/active-stack/internal/harness/command"
 	cfginstaller "github.com/Group-Active-IA/active-stack/internal/harness/config"
 	"github.com/Group-Active-IA/active-stack/internal/harness/external"
 	"github.com/Group-Active-IA/active-stack/internal/model"
@@ -145,6 +147,7 @@ func BuildPlan(cat Catalog, intent Intent, opts Options) (Plan, error) {
 	writePaths := collectWritePaths(adapters, effectiveBase, opts.Target, resolved.OrderedIDs, cat)
 	// Also include MCP write paths from the starter (C-28 D5).
 	collectStarterMCPPaths(opts.Starter, adapters, effectiveBase, opts.Target, &writePaths)
+	configPaths := append([]string(nil), writePaths.Paths...)
 	// Include the self-install target binary path so it is snapshotted before
 	// the step writes it (governance ALTO — binary in user bin dir).
 	if !opts.NoSelfInstall {
@@ -157,7 +160,10 @@ func BuildPlan(cat Catalog, intent Intent, opts Options) (Plan, error) {
 			paths:   writePaths.Paths,
 			snapDir: snapshotDir,
 			snapCreate: func(dir string, paths []string) (backup.Manifest, error) {
-				return snapshotCreateWithHints(dir, paths, dirHints)
+				if opts.Target != model.Machine {
+					return snapshotCreateWithHints(dir, paths, dirHints)
+				}
+				return snapshotKeepingOriginal(dir, paths, dirHints, configPaths)
 			},
 		},
 	}
@@ -262,9 +268,9 @@ type writePathsResult struct {
 	// Paths is the ordered, deduplicated list of filesystem paths the Apply
 	// steps will write (both files and directories).
 	Paths []string
-	// DirHints is the set of paths known to be directories (even if they may
-	// not exist on disk yet). Used by the snapshotter to record IsDir=true so
-	// the restore can call RemoveAll instead of Remove on rollback.
+	// DirHints holds the paths known to be directories (even if they may not
+	// exist on disk yet). The value says whether the installer owns the whole
+	// tree; see backup.ManifestEntry.Owned.
 	DirHints map[string]bool
 }
 
@@ -301,6 +307,18 @@ func collectWritePaths(adapters []AgentAdapter, effectiveBase string, target mod
 		result.DirHints[filepath.Clean(p)] = true
 	}
 
+	// addSharedDir records a directory where the user can also keep files, such
+	// as skills/. Undoing the install removes it only when it ends up empty.
+	addSharedDir := func(p string) {
+		if p == "" {
+			return
+		}
+		addFile(p)
+		if clean := filepath.Clean(p); !result.DirHints[clean] {
+			result.DirHints[clean] = false
+		}
+	}
+
 	for _, id := range orderedIDs {
 		h, ok := cat.ByID(id)
 		if !ok {
@@ -331,8 +349,21 @@ func collectWritePaths(adapters []AgentAdapter, effectiveBase string, target mod
 			}
 		case model.HarnessSkill:
 			for _, a := range adapters {
-				// SkillsDir is a directory path — must be tracked as a dir hint.
-				addDir(resolvedSkillsDir(a, effectiveBase, target))
+				skillsDir := resolvedSkillsDir(a, effectiveBase, target)
+				if skillsDir != "" && h.SupportsAgent(a.Agent()) {
+					dir := filepath.Join(skillsDir, h.ID)
+					addDir(dir)
+					// The install replaces the whole directory: keep every file of a
+					// skill that is already there. What cannot be read is left out here
+					// and reported by the snapshot or by the skill step.
+					_ = filepath.WalkDir(dir, func(path string, entry os.DirEntry, err error) error {
+						if err == nil && entry.Type().IsRegular() {
+							addFile(path)
+						}
+						return nil
+					})
+				}
+				addSharedDir(skillsDir)
 			}
 		case model.HarnessExternal:
 			for _, a := range adapters {
@@ -342,8 +373,15 @@ func collectWritePaths(adapters []AgentAdapter, effectiveBase string, target mod
 			}
 		case model.HarnessCommand:
 			for _, a := range adapters {
-				// CommandsDir is a directory — track as dir hint so rollback can RemoveAll.
-				addDir(resolvedCommandsDir(a, effectiveBase, target))
+				commandsDir := resolvedCommandsDir(a, effectiveBase, target)
+				if relPath := command.RelPathForVariant(a.VariantKey()); commandsDir != "" && relPath != "" {
+					path := filepath.Join(commandsDir, relPath)
+					addFile(path)
+					if dir := filepath.Dir(path); dir != filepath.Clean(commandsDir) {
+						addSharedDir(dir)
+					}
+				}
+				addSharedDir(commandsDir)
 			}
 		}
 		cloudWritePaths(h, adapters, effectiveBase, target, addFile)
@@ -462,9 +500,54 @@ var snapshotCreate = func(snapshotDir string, paths []string) (backup.Manifest, 
 	return backup.NewSnapshotter().Create(snapshotDir, paths)
 }
 
+// snapshotKeepingOriginal snapshots a machine install and keeps a separate copy
+// of the configuration as it was before the first one, because the "install"
+// slot is overwritten every time. Any failure aborts the install before it
+// writes. configPaths leaves out the binary: restoring the user's configuration
+// must not remove the program that is doing it.
+func snapshotKeepingOriginal(dir string, paths []string, dirHints map[string]bool, configPaths []string) (backup.Manifest, error) {
+	original := filepath.Join(filepath.Dir(dir), backup.OriginalSlot)
+	if err := backup.RecoverOriginal(original); err != nil {
+		return backup.Manifest{}, err
+	}
+	if _, err := os.Stat(filepath.Join(original, backup.ManifestFilename)); errors.Is(err, os.ErrNotExist) {
+		// A version without this copy may have installed before: its last backup
+		// is the oldest one left.
+		previous, err := backup.ReadManifest(filepath.Join(dir, backup.ManifestFilename))
+		if err == nil {
+			err = backup.KeepOriginal(onlyPaths(previous, configPaths), original)
+		}
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return backup.Manifest{}, err
+		}
+	}
+	manifest, err := snapshotCreateWithHints(dir, paths, dirHints)
+	if err != nil {
+		return backup.Manifest{}, err
+	}
+	return manifest, backup.KeepOriginal(onlyPaths(manifest, configPaths), original)
+}
+
+// onlyPaths returns the manifest without the entries outside paths. The backup
+// slot is shared with project installs, whose files are not machine config.
+func onlyPaths(manifest backup.Manifest, paths []string) backup.Manifest {
+	wanted := make(map[string]bool, len(paths))
+	for _, path := range paths {
+		wanted[filepath.Clean(path)] = true
+	}
+	var entries []backup.ManifestEntry
+	for _, entry := range manifest.Entries {
+		if wanted[filepath.Clean(entry.OriginalPath)] {
+			entries = append(entries, entry)
+		}
+	}
+	manifest.Entries = entries
+	return manifest
+}
+
 // snapshotCreateWithHints is the full-featured backing function used by BuildPlan.
 // It passes directory hints to the snapshotter so it can record IsDir=true for
-// skill-dir entries, enabling safe RemoveAll rollback for dirs created by the install.
+// skill-dir entries, enabling safe rollback for dirs created by the install.
 // Tests that inject snapshotCreate via SetSnapshotCreate automatically override this too.
 var snapshotCreateWithHints = func(snapshotDir string, paths []string, dirHints map[string]bool) (backup.Manifest, error) {
 	return backup.NewSnapshotter().CreateWithDirHints(snapshotDir, paths, dirHints)

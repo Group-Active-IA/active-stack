@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/Group-Active-IA/active-stack/internal/filemerge"
@@ -113,6 +114,7 @@ func (s RestoreService) restoreCompressed(manifest Manifest) error {
 		return fmt.Errorf("extract archive %q: %w", archivePath, err)
 	}
 
+	var shared []string
 	for _, entry := range manifest.Entries {
 		switch {
 		case entry.Existed && entry.IsDir:
@@ -139,8 +141,11 @@ func (s RestoreService) restoreCompressed(manifest Manifest) error {
 			}
 
 		case !entry.Existed && entry.IsDir:
-			// Directory created by the install → remove the whole tree.
-			// os.RemoveAll handles non-empty directories and ignores IsNotExist.
+			// Directory created by the install.
+			if !entry.Owned {
+				shared = append(shared, entry.OriginalPath)
+				continue
+			}
 			if err := os.RemoveAll(entry.OriginalPath); err != nil {
 				return fmt.Errorf("remove-all path %q: %w", entry.OriginalPath, err)
 			}
@@ -153,12 +158,13 @@ func (s RestoreService) restoreCompressed(manifest Manifest) error {
 		}
 	}
 
-	return nil
+	return removeEmptyDirs(shared)
 }
 
 // restorePlain handles old-style backups where Compressed==false.
 // SnapshotPath is an absolute path to a plain file on disk.
 func (s RestoreService) restorePlain(manifest Manifest) error {
+	var shared []string
 	for _, entry := range manifest.Entries {
 		switch {
 		case entry.Existed && entry.IsDir:
@@ -171,7 +177,11 @@ func (s RestoreService) restorePlain(manifest Manifest) error {
 			}
 
 		case !entry.Existed && entry.IsDir:
-			// Directory created by the install → remove the whole tree.
+			// Directory created by the install.
+			if !entry.Owned {
+				shared = append(shared, entry.OriginalPath)
+				continue
+			}
 			if err := os.RemoveAll(entry.OriginalPath); err != nil {
 				return fmt.Errorf("remove-all path %q: %w", entry.OriginalPath, err)
 			}
@@ -184,6 +194,25 @@ func (s RestoreService) restorePlain(manifest Manifest) error {
 		}
 	}
 
+	return removeEmptyDirs(shared)
+}
+
+// removeEmptyDirs removes the shared directories that the restore left empty,
+// deepest first. One that still has files keeps them: they are the user's.
+func removeEmptyDirs(dirs []string) error {
+	sort.Slice(dirs, func(i, j int) bool { return len(dirs[i]) > len(dirs[j]) })
+	for _, dir := range dirs {
+		content, err := os.ReadDir(dir)
+		if os.IsNotExist(err) || len(content) > 0 {
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("read directory %q: %w", dir, err)
+		}
+		if err := os.Remove(dir); err != nil && !os.IsNotExist(err) {
+			return fmt.Errorf("remove empty directory %q: %w", dir, err)
+		}
+	}
 	return nil
 }
 
@@ -199,6 +228,13 @@ func restoreEntry(entry ManifestEntry, preserveParent bool) error {
 	}
 	if _, err := writer(entry.OriginalPath, content, os.FileMode(entry.Mode)); err != nil {
 		return fmt.Errorf("restore path %q: %w", entry.OriginalPath, err)
+	}
+	// The writer keeps the permissions of an existing file; a restore brings back
+	// the recorded ones.
+	if mode := os.FileMode(entry.Mode).Perm(); mode != 0 {
+		if err := os.Chmod(entry.OriginalPath, mode); err != nil {
+			return fmt.Errorf("restore permissions of %q: %w", entry.OriginalPath, err)
+		}
 	}
 
 	return nil

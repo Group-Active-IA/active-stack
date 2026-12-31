@@ -33,7 +33,8 @@ func BuildPlan(cat Catalog, intent Intent, opts Options) (Plan, error) {
 		return empty, err
 	}
 
-	if len(selected) == 0 {
+	// A restore replays a whole backup, whatever the mode selects.
+	if len(selected) == 0 && intent.Strategy != StrategyRestore {
 		return Plan{OnProgress: opts.OnProgress}, nil
 	}
 
@@ -89,7 +90,7 @@ func BuildPlan(cat Catalog, intent Intent, opts Options) (Plan, error) {
 	}
 
 	// 5. Collect all paths that Apply steps will touch; build the snapshot step.
-	snapshotPaths, err := collectUninstallPaths(adapters, opts.HomeDir, selected)
+	snapshotPaths, err := collectUninstallPaths(adapters, opts, selected)
 	if err != nil {
 		return empty, fmt.Errorf("uninstall: collect snapshot paths: %w", err)
 	}
@@ -165,7 +166,8 @@ func filterByAgents(harnesses []model.Harness, agents []model.Agent) []model.Har
 
 // collectUninstallPaths enumerates the filesystem paths that the Apply steps
 // will touch, so the snapshot in Prepare captures exactly those paths.
-func collectUninstallPaths(adapters []AgentAdapter, homeDir string, harnesses []model.Harness) ([]string, error) {
+func collectUninstallPaths(adapters []AgentAdapter, opts Options, harnesses []model.Harness) ([]string, error) {
+	homeDir := opts.HomeDir
 	seen := make(map[string]struct{})
 	var paths []string
 
@@ -222,7 +224,21 @@ func collectUninstallPaths(adapters []AgentAdapter, homeDir string, harnesses []
 			}
 		case model.HarnessSkill:
 			for _, a := range adapters {
-				add(filepath.Join(a.SkillsDir(homeDir), h.ID))
+				dir := filepath.Join(a.SkillsDir(homeDir), h.ID)
+				if !opts.managesSkill(a.Agent(), dir) {
+					continue
+				}
+				add(dir)
+				// Every file, not only the directory: the skill may have been edited.
+				err := filepath.WalkDir(dir, func(path string, entry os.DirEntry, err error) error {
+					if err == nil && entry.Type().IsRegular() {
+						add(path)
+					}
+					return err
+				})
+				if err != nil && !os.IsNotExist(err) {
+					return nil, fmt.Errorf("list skill %q: %w", dir, err)
+				}
 			}
 		case model.HarnessExternal:
 			if h.External != nil && (h.External.MCP != nil || h.External.Method == "mcp") {
@@ -269,7 +285,7 @@ func buildUninstallStep(h model.Harness, adapters []AgentAdapter, opts Options) 
 		return &skillRemovalStep{
 			h:        h,
 			adapters: adapters,
-			homeDir:  opts.HomeDir,
+			opts:     opts,
 		}, nil
 
 	case model.HarnessConfig:

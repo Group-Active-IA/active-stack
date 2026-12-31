@@ -7,7 +7,37 @@ import (
 	"github.com/Group-Active-IA/active-stack/internal/backup"
 	"github.com/Group-Active-IA/active-stack/internal/pipeline"
 	"github.com/Group-Active-IA/active-stack/internal/uninstall"
+	"github.com/Group-Active-IA/active-stack/internal/update"
 )
+
+// uninstallOptions builds the engine options shared by the CLI, the TUI and the
+// Windows installer: the skills recorded as installed and, for a restore, the
+// backup to replay.
+func uninstallOptions(params ParsedUninstallFlags, reg uninstall.Registry, onProgress pipeline.ProgressFunc) (uninstall.Options, error) {
+	opts := uninstall.Options{
+		HomeDir:         params.HomeDir,
+		Registry:        reg,
+		OnProgress:      onProgress,
+		OverwriteEdited: params.OverwriteEdited,
+	}
+	if params.Intent.Strategy == uninstall.StrategyRestore {
+		// BuildPlan reports the missing manifest when no path was given.
+		if params.RestoreManifestPath != "" {
+			manifest, err := backup.ReadManifest(params.RestoreManifestPath)
+			if err != nil {
+				return opts, err
+			}
+			opts.RestoreManifest = &manifest
+		}
+		return opts, nil
+	}
+	state, err := update.LoadState(params.HomeDir)
+	if err != nil {
+		return opts, err
+	}
+	opts.ManagedSkills = state.ManagedSkills
+	return opts, nil
+}
 
 // RunHeadlessUninstall executes the headless uninstall flow and returns the
 // process exit code:
@@ -43,26 +73,10 @@ func RunHeadlessUninstall(params ParsedUninstallFlags, cat uninstall.Catalog, re
 	}
 
 	// ── Build uninstall options ──────────────────────────────────────────────
-	opts := uninstall.Options{
-		HomeDir:         params.HomeDir,
-		Registry:        reg,
-		OnProgress:      progressFn,
-		OverwriteEdited: params.OverwriteEdited,
-	}
-
-	// Wire RestoreManifest when strategy is restore (D6).
-	// The executor reads the manifest from RestoreManifestPath so that
-	// RunHeadlessUninstall is self-contained and reusable by the TUI hub.
-	// The dispatch layer validates that the path is non-empty before calling us
-	// (task 3.2), but we defensively skip the read when the path is empty
-	// (BuildPlan will error on nil RestoreManifest, which is the correct behavior).
-	if params.Intent.Strategy == uninstall.StrategyRestore && params.RestoreManifestPath != "" {
-		m, err := backup.ReadManifest(params.RestoreManifestPath)
-		if err != nil {
-			fmt.Fprintf(w, "error: read manifest: %v\n", err)
-			return 1
-		}
-		opts.RestoreManifest = &m
+	opts, err := uninstallOptions(params, reg, progressFn)
+	if err != nil {
+		fmt.Fprintf(w, "error: %v\n", err)
+		return 1
 	}
 
 	// ── Build the plan ───────────────────────────────────────────────────────

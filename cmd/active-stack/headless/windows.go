@@ -348,13 +348,11 @@ func RunWindowsUninstall(params ParsedUninstallFlags, cat uninstall.Catalog, reg
 	}
 
 	// Mirror RunHeadlessUninstall, but with JSON-stream output instead of text.
-	opts := uninstall.Options{
-		HomeDir:    params2.HomeDir,
-		Registry:   reg,
-		OnProgress: progressFn,
+	var plan uninstall.Plan
+	opts, err := uninstallOptions(params2, reg, progressFn)
+	if err == nil {
+		plan, err = uninstall.BuildPlan(cat, params2.Intent, opts)
 	}
-
-	plan, err := uninstall.BuildPlan(cat, params2.Intent, opts)
 	if err != nil {
 		emit(windowsInstallEvent{
 			Type:    "step_failed",
