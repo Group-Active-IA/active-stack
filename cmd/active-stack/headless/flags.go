@@ -128,7 +128,8 @@ func langFromArgs(args []string) i18n.Lang {
 //
 // Rules (from design D4):
 //   - No flags → TUI mode (ParsedFlags.TUI == true).
-//   - --headless, --mode, or --agent → headless mode.
+//   - Any flag that the TUI does not honor (--mode, --agent, --dry-run, ...) →
+//     headless mode. RequireInstallTarget reports what is missing to run it.
 //   - --mode must be "lite", "full", or "custom".
 //   - --custom requires --mode custom.
 //   - --home defaults to os.UserHomeDir().
@@ -200,7 +201,10 @@ func ParseInstallFlags(args []string) (ParsedFlags, error) {
 	// --custom alone (without --mode) should also trigger headless so we can
 	// validate and reject it rather than silently falling back to TUI.
 	// --tier alone triggers headless the same way --custom does (D1, design.md).
-	isHeadless := headless || mode != "" || agent != "" || custom != "" || tier != ""
+	// --dry-run, --yes, --home and --no-self-install only make sense headless: the
+	// TUI ignores them, so opening it would run a real install in the real home.
+	isHeadless := headless || mode != "" || agent != "" || custom != "" || tier != "" ||
+		dryRun || yes || home != "" || noSelfInstall
 
 	// No intent expressed → TUI.
 	if !isHeadless {

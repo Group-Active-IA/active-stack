@@ -4,8 +4,8 @@
 // Usage:
 //
 //	active-stack install              Launch the interactive TUI install flow.
-//	active-stack install --headless   Non-interactive install (also implied by --mode/--agent).
-//	active-stack install --dry-run    Print the install plan; do not execute.
+//	active-stack install --agent claude --mode full
+//	                                  Non-interactive install. Add --dry-run to print the plan only.
 //	active-stack install --help       Show all available flags.
 //	active-stack memory branch        Show the memory mode and tag of the current Git branch.
 //	active-stack memory hook <name>   Agent hook (session-start, pre-read): event JSON on stdin.
@@ -216,6 +216,9 @@ func runInstall(args []string) error {
 
 	// ── Headless mode ──────────────────────────────────────────────────────
 	if !parsed.TUI {
+		if err := headless.RequireInstallTarget(parsed.Intent); err != nil {
+			return err
+		}
 		// Use the home dir from the parsed flags (may have been --home overridden).
 		parsed.HomeDir = resolveHomeDir(parsed.HomeDir, reg)
 		parsed.OnSuccess = func(intent install.Intent) error { return update.SaveIntent(parsed.HomeDir, intent) }

@@ -362,6 +362,9 @@ func installArgs(agent model.Agent, selection update.AgentSelection, home string
 }
 
 func installRuns(agent model.Agent, selection update.AgentSelection, home string) [][]string {
+	if selection.Mode == model.ModeCustom && len(selection.Custom) == 0 {
+		return nil // nothing was selected, so there is nothing to reapply
+	}
 	runs := [][]string{installArgs(agent, selection, home)}
 	if selection.Mode != model.ModeCustom && len(selection.Custom) > 0 {
 		runs = append(runs, installArgs(agent, update.AgentSelection{Mode: model.ModeCustom, Custom: selection.Custom, Tier: selection.Tier}, home))
