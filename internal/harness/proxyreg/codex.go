@@ -309,33 +309,47 @@ func UnregisterCodex(content, server string) (string, bool, error) {
 // directly would replace the proxied table and leave its markers without one.
 // When the server is not proxied, it only applies edit.
 func EditCodex(content, server string, edit func(string) (string, error)) (string, error) {
-	lines := splitLines(content)
-	begin, end, proxied := serverBlock(lines, server)
-	if !proxied {
-		return edit(content)
-	}
-	if end < len(lines) && isServerHeader(lines[end].text, server) {
-		original, _, err := UnregisterCodex(content, server)
-		if err != nil {
-			return "", err
-		}
-		content = original
-	} else {
-		// An earlier version left the markers behind and wrote the entry elsewhere.
-		kept := append([]tomlLine{}, lines[:begin]...)
-		for _, l := range lines[end:] {
-			if strings.TrimSpace(l.text) != MarkerEnd {
-				kept = append(kept, l)
-			}
-		}
-		content = joinLines(kept)
-	}
-	edited, err := edit(content)
+	original, proxied, err := withoutProxy(content, server)
 	if err != nil {
 		return "", err
 	}
+	edited, err := edit(original)
+	if err != nil || !proxied {
+		return edited, err
+	}
 	registered, _, err := RegisterCodex(edited, server)
 	return registered, err
+}
+
+// RemoveCodex takes out the server entry together with its proxy block.
+func RemoveCodex(content, server string) (string, error) {
+	original, _, err := withoutProxy(content, server)
+	if err != nil {
+		return "", err
+	}
+	return filemerge.RemoveTOMLSection(original, "mcp_servers."+server)
+}
+
+// withoutProxy returns the content with the original entry of the server and no
+// proxy block, also when an earlier version left the block broken.
+func withoutProxy(content, server string) (string, bool, error) {
+	lines := splitLines(content)
+	begin, end, proxied := serverBlock(lines, server)
+	if !proxied {
+		return content, false, nil
+	}
+	if end < len(lines) && isServerHeader(lines[end].text, server) {
+		original, _, err := UnregisterCodex(content, server)
+		return original, true, err
+	}
+	// An earlier version left the markers behind and wrote the entry elsewhere.
+	kept := append([]tomlLine{}, lines[:begin]...)
+	for _, l := range lines[end:] {
+		if strings.TrimSpace(l.text) != MarkerEnd {
+			kept = append(kept, l)
+		}
+	}
+	return joinLines(kept), true, nil
 }
 
 // serverBlock finds the begin marker of a server's proxy block. end is the line

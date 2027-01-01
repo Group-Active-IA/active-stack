@@ -37,6 +37,68 @@ func (m *Manifest) GuardRollbackAbsent(path string) {
 	m.rollbackGuards[filepath.Clean(path)] = &rollbackGuard{absent: true}
 }
 
+// AlreadyRestored reports whether an earlier rollback step that shares this
+// snapshot put the guarded file back.
+func (m *Manifest) AlreadyRestored(path string) bool {
+	guard := m.rollbackGuards[filepath.Clean(path)]
+	return guard != nil && guard.restored
+}
+
+// TrackInstallerWrites lets a later step of the same install write a guarded
+// file. Call the returned function when the step ends: the files that were as
+// the installer had left them take their new content as the expected one. A file
+// that the user changed before the step stays protected.
+func (m *Manifest) TrackInstallerWrites() func() {
+	var untouched []string
+	for path, guard := range m.rollbackGuards {
+		if guard.matches(path) {
+			untouched = append(untouched, path)
+		}
+	}
+	return func() {
+		for _, path := range untouched {
+			raw, err := os.ReadFile(path)
+			switch {
+			case err == nil:
+				m.GuardRollback(path, sha256.Sum256(raw))
+			case os.IsNotExist(err):
+				m.GuardRollbackAbsent(path)
+			}
+		}
+	}
+}
+
+func (g *rollbackGuard) matches(path string) bool {
+	raw, err := os.ReadFile(path)
+	if g.absent {
+		return os.IsNotExist(err)
+	}
+	return err == nil && sha256.Sum256(raw) == g.expected
+}
+
+// Step is a rollback step of the pipeline.
+type Step interface {
+	ID() string
+	Run() error
+	Rollback() error
+}
+
+// Track returns the step, telling the shared snapshot that what it writes comes
+// from the installer. Several steps write the same file (AGENTS.md,
+// config.toml), and without this the rollback takes the second write for an edit
+// of the user.
+func (m *Manifest) Track(step Step) Step { return &trackedStep{step, m} }
+
+type trackedStep struct {
+	Step
+	manifest *Manifest
+}
+
+func (s *trackedStep) Run() error {
+	defer s.manifest.TrackInstallerWrites()()
+	return s.Step.Run()
+}
+
 // GuardPersistentRestore protects a file using the expected post-install bytes.
 // Persist the manifest after every successfully recorded installation operation.
 func (m *Manifest) GuardPersistentRestore(path string, expected [sha256.Size]byte) {
@@ -57,12 +119,7 @@ func (s RestoreService) Restore(manifest Manifest) error {
 		entries = make([]ManifestEntry, 0, len(manifest.Entries))
 		excluded := make(map[string]bool)
 		for path, guard := range manifest.rollbackGuards {
-			raw, err := os.ReadFile(path)
-			matches := err == nil && sha256.Sum256(raw) == guard.expected
-			if guard.absent {
-				matches = os.IsNotExist(err)
-			}
-			if !guard.restored && !matches {
+			if !guard.restored && !guard.matches(path) {
 				conflicts = errors.Join(conflicts, fmt.Errorf("preserved %q because it changed after installation; backup at %q", path, manifest.RootDir))
 				excluded[path] = true
 			} else if guard.restored {
@@ -89,13 +146,6 @@ func (s RestoreService) Restore(manifest Manifest) error {
 	} else {
 		err = s.restorePlain(manifest)
 	}
-	if err == nil {
-		for _, entry := range entries {
-			if guard := manifest.rollbackGuards[filepath.Clean(entry.OriginalPath)]; guard != nil {
-				guard.restored = true
-			}
-		}
-	}
 	return errors.Join(conflicts, err)
 }
 
@@ -114,87 +164,67 @@ func (s RestoreService) restoreCompressed(manifest Manifest) error {
 		return fmt.Errorf("extract archive %q: %w", archivePath, err)
 	}
 
+	return s.restoreEntries(manifest, func(entry ManifestEntry) (string, error) {
+		// SnapshotPath must be relative inside the archive (e.g. "files/.config/foo.json").
+		// An absolute path would cause filepath.Join to ignore tempDir, reading from
+		// the live filesystem instead of the extraction directory.
+		if filepath.IsAbs(entry.SnapshotPath) {
+			return "", fmt.Errorf("manifest entry %q has absolute SnapshotPath %q, expected relative", entry.OriginalPath, entry.SnapshotPath)
+		}
+		return filepath.Join(tempDir, filepath.FromSlash(entry.SnapshotPath)), nil
+	})
+}
+
+// restorePlain handles old-style backups where Compressed==false.
+// SnapshotPath is an absolute path to a plain file on disk.
+func (s RestoreService) restorePlain(manifest Manifest) error {
+	return s.restoreEntries(manifest, func(entry ManifestEntry) (string, error) { return entry.SnapshotPath, nil })
+}
+
+// restoreEntries restores every entry it can. One that fails does not stop the
+// others, and the error names all of them.
+func (s RestoreService) restoreEntries(manifest Manifest, snapshotOf func(ManifestEntry) (string, error)) error {
 	var shared []string
+	var failed error
 	for _, entry := range manifest.Entries {
+		guard := manifest.rollbackGuards[filepath.Clean(entry.OriginalPath)]
+		var err error
 		switch {
 		case entry.Existed && entry.IsDir:
 			// Preexisting directory → NO-OP.
 			// SAFETY: never remove a directory that existed before the install.
 			// Its individual files are restored by their own ManifestEntry records.
 
-		case entry.Existed && !entry.IsDir:
-			// Preexisting file → restore content from archive.
-			// SnapshotPath must be relative inside the archive (e.g. "files/.config/foo.json").
-			// An absolute path would cause filepath.Join to ignore tempDir, reading from
-			// the live filesystem instead of the extraction directory.
-			if filepath.IsAbs(entry.SnapshotPath) {
-				return fmt.Errorf("manifest entry %q has absolute SnapshotPath %q, expected relative", entry.OriginalPath, entry.SnapshotPath)
-			}
-			resolvedEntry := ManifestEntry{
-				OriginalPath: entry.OriginalPath,
-				SnapshotPath: filepath.Join(tempDir, filepath.FromSlash(entry.SnapshotPath)),
-				Existed:      true,
-				Mode:         entry.Mode,
-			}
-			if err := restoreEntry(resolvedEntry, manifest.rollbackGuards[filepath.Clean(entry.OriginalPath)] != nil); err != nil {
-				return err
-			}
-
-		case !entry.Existed && entry.IsDir:
-			// Directory created by the install.
-			if !entry.Owned {
-				shared = append(shared, entry.OriginalPath)
-				continue
-			}
-			if err := os.RemoveAll(entry.OriginalPath); err != nil {
-				return fmt.Errorf("remove-all path %q: %w", entry.OriginalPath, err)
-			}
-
-		default:
-			// !entry.Existed && !entry.IsDir: file created by the install → remove it.
-			if err := os.Remove(entry.OriginalPath); err != nil && !os.IsNotExist(err) {
-				return fmt.Errorf("remove path %q: %w", entry.OriginalPath, err)
-			}
-		}
-	}
-
-	return removeEmptyDirs(shared)
-}
-
-// restorePlain handles old-style backups where Compressed==false.
-// SnapshotPath is an absolute path to a plain file on disk.
-func (s RestoreService) restorePlain(manifest Manifest) error {
-	var shared []string
-	for _, entry := range manifest.Entries {
-		switch {
-		case entry.Existed && entry.IsDir:
-			// Preexisting directory → NO-OP (SAFETY: preserve user config).
-
-		case entry.Existed && !entry.IsDir:
+		case entry.Existed:
 			// Preexisting file → restore content.
-			if err := restoreEntry(entry, manifest.rollbackGuards[filepath.Clean(entry.OriginalPath)] != nil); err != nil {
-				return err
+			if entry.SnapshotPath, err = snapshotOf(entry); err == nil {
+				err = restoreEntry(entry, guard != nil)
 			}
 
-		case !entry.Existed && entry.IsDir:
+		case entry.IsDir && !entry.Owned:
 			// Directory created by the install.
-			if !entry.Owned {
-				shared = append(shared, entry.OriginalPath)
-				continue
-			}
-			if err := os.RemoveAll(entry.OriginalPath); err != nil {
-				return fmt.Errorf("remove-all path %q: %w", entry.OriginalPath, err)
+			shared = append(shared, entry.OriginalPath)
+
+		case entry.IsDir:
+			if err = os.RemoveAll(entry.OriginalPath); err != nil {
+				err = fmt.Errorf("remove-all path %q: %w", entry.OriginalPath, err)
 			}
 
 		default:
-			// !entry.Existed && !entry.IsDir: file created by the install → remove it.
-			if err := os.Remove(entry.OriginalPath); err != nil && !os.IsNotExist(err) {
-				return fmt.Errorf("remove path %q: %w", entry.OriginalPath, err)
+			// File created by the install → remove it.
+			if err = os.Remove(entry.OriginalPath); os.IsNotExist(err) {
+				err = nil
+			} else if err != nil {
+				err = fmt.Errorf("remove path %q: %w", entry.OriginalPath, err)
 			}
 		}
+		if err != nil {
+			failed = errors.Join(failed, err)
+		} else if guard != nil {
+			guard.restored = true
+		}
 	}
-
-	return removeEmptyDirs(shared)
+	return errors.Join(failed, removeEmptyDirs(shared))
 }
 
 // removeEmptyDirs removes the shared directories that the restore left empty,

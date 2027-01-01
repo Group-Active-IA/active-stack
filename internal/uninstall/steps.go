@@ -13,6 +13,7 @@ import (
 	"github.com/Group-Active-IA/active-stack/internal/filemerge"
 	"github.com/Group-Active-IA/active-stack/internal/harness/command"
 	"github.com/Group-Active-IA/active-stack/internal/harness/config"
+	"github.com/Group-Active-IA/active-stack/internal/harness/proxyreg"
 	"github.com/Group-Active-IA/active-stack/internal/model"
 	"github.com/Group-Active-IA/active-stack/internal/pipeline"
 )
@@ -559,7 +560,7 @@ func (s *codexMCPRemovalStep) Run() error {
 			}
 			return fmt.Errorf("read Codex MCP config %q: %w", path, err)
 		}
-		merged, err := filemerge.RemoveTOMLSection(string(raw), "mcp_servers."+name)
+		merged, err := proxyreg.RemoveCodex(string(raw), name)
 		if err != nil {
 			return fmt.Errorf("remove Codex MCP %q: %w", name, err)
 		}

@@ -1,5 +1,7 @@
 package pipeline
 
+import "errors"
+
 // OrchestratorOption configures the Orchestrator.
 type OrchestratorOption func(*Orchestrator)
 
@@ -18,7 +20,7 @@ func WithProgressFunc(fn ProgressFunc) OrchestratorOption {
 }
 
 // Orchestrator runs a StagePlan in two phases (Prepare then Apply) and
-// rolls back succeeded Apply steps on failure according to the RollbackPolicy.
+// rolls back the Apply steps that ran on failure according to the RollbackPolicy.
 type Orchestrator struct {
 	runner   Runner
 	policy   RollbackPolicy
@@ -40,8 +42,8 @@ func NewOrchestrator(policy RollbackPolicy, opts ...OrchestratorOption) *Orchest
 
 // Execute runs the plan: Prepare stage first, then Apply.
 // If Prepare fails, Apply is not started and the Prepare error is returned.
-// If Apply fails and the policy enables rollback, succeeded Apply steps are
-// rolled back in reverse order.
+// If Apply fails and the policy enables rollback, the Apply steps that ran,
+// including the one that failed, are rolled back in reverse order.
 func (o *Orchestrator) Execute(plan StagePlan) ExecutionResult {
 	o.indexSteps(plan.Prepare)
 	o.indexSteps(plan.Apply)
@@ -61,7 +63,8 @@ func (o *Orchestrator) Execute(plan StagePlan) ExecutionResult {
 	if o.policy.ShouldRollback(StageApply, applyResult.Err) {
 		result.Rollback = ExecuteRollback(applyResult.Steps, o.stepByID)
 		if !result.Rollback.Success {
-			result.Err = result.Rollback.Err
+			// Keep the cause: without it only the rollback problem is reported.
+			result.Err = errors.Join(applyResult.Err, result.Rollback.Err)
 		}
 	}
 

@@ -179,6 +179,11 @@ func BuildPlan(cat Catalog, intent Intent, opts Options) (Plan, error) {
 			rs.setManifest(manifestPtr)
 		}
 	}
+	for i, s := range applySteps {
+		if step, ok := s.(pipeline.RollbackStep); ok {
+			applySteps[i] = manifestPtr.Track(step)
+		}
+	}
 
 	// 8. Wrap the verify hook as the final Apply step if provided.
 	if opts.VerifyHook != nil {

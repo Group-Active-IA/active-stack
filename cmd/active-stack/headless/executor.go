@@ -144,7 +144,7 @@ func RunHeadless(params ParsedFlags, cat install.Catalog, reg install.Registry, 
 			if result.Rollback.Success {
 				fmt.Fprintln(w, "Rollback: succeeded")
 			} else {
-				fmt.Fprintf(w, "Rollback: failed (%v)\n", result.Rollback.Err)
+				fmt.Fprintln(w, "Rollback: incomplete, the message above says what was not restored")
 			}
 		}
 		return 1

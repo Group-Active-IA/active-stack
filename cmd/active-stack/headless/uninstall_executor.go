@@ -111,7 +111,7 @@ func RunHeadlessUninstall(params ParsedUninstallFlags, cat uninstall.Catalog, re
 			if result.Rollback.Success {
 				fmt.Fprintln(w, "Rollback: succeeded")
 			} else {
-				fmt.Fprintf(w, "Rollback: failed (%v)\n", result.Rollback.Err)
+				fmt.Fprintln(w, "Rollback: incomplete, the message above says what was not restored")
 			}
 		}
 		return 1

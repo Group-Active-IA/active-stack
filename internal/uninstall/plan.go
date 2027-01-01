@@ -110,11 +110,7 @@ func BuildPlan(cat Catalog, intent Intent, opts Options) (Plan, error) {
 	if ss, ok := prepareSteps[0].(*snapshotStep); ok {
 		ss.manifestOut = manifestPtr
 	}
-	for _, s := range applySteps {
-		if rs, ok := s.(manifestReceiver); ok {
-			rs.setManifest(manifestPtr)
-		}
-	}
+	applySteps = shareManifest(applySteps, manifestPtr)
 
 	return Plan{
 		StagePlan: pipeline.StagePlan{
@@ -123,6 +119,19 @@ func BuildPlan(cat Catalog, intent Intent, opts Options) (Plan, error) {
 		},
 		OnProgress: opts.OnProgress,
 	}, nil
+}
+
+// shareManifest gives the steps the snapshot, which exists once Prepare ran.
+func shareManifest(steps []pipeline.Step, manifest *backup.Manifest) []pipeline.Step {
+	for i, s := range steps {
+		if rs, ok := s.(manifestReceiver); ok {
+			rs.setManifest(manifest)
+		}
+		if step, ok := s.(pipeline.RollbackStep); ok {
+			steps[i] = manifest.Track(step)
+		}
+	}
+	return steps
 }
 
 // selectHarnesses returns the harness set to uninstall for the given intent.
