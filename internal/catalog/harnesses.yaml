@@ -437,7 +437,7 @@ harnesses:
     scope: starter-only
     third_party: true
     best_effort: true
-    source: { repo: wshobson/agents, ref: latest, method: clone, path: skills/code-review-excellence }
+    source: { repo: wshobson/agents, ref: 6bd882757248cbe78282d8625b61fec169bf3045, method: clone, path: plugins/developer-essentials/skills/code-review-excellence }
     install_modes: [full]
 
   - id: agile-product-owner
@@ -447,7 +447,7 @@ harnesses:
     scope: starter-only
     third_party: true
     best_effort: true
-    source: { repo: alirezarezvani/claude-skills, ref: latest, method: clone, path: skills/agile-product-owner }
+    source: { repo: alirezarezvani/claude-skills, ref: 7c0ac67af0f9f4043685519f9913c84b31fc658e, method: clone, path: product-team/agile-product-owner/skills/agile-product-owner }
     install_modes: [full]
 
   # ── Terceros — capa backend (6) ───────────────────────────────────────────
@@ -458,7 +458,7 @@ harnesses:
     scope: starter-only
     third_party: true
     best_effort: true
-    source: { repo: wshobson/agents, ref: latest, method: clone, path: skills/fastapi-templates }
+    source: { repo: wshobson/agents, ref: 6bd882757248cbe78282d8625b61fec169bf3045, method: clone, path: plugins/api-scaffolding/skills/fastapi-templates }
     install_modes: [full]
 
   - id: python-testing-patterns
@@ -468,7 +468,7 @@ harnesses:
     scope: starter-only
     third_party: true
     best_effort: true
-    source: { repo: wshobson/agents, ref: latest, method: clone, path: skills/python-testing-patterns }
+    source: { repo: wshobson/agents, ref: 6bd882757248cbe78282d8625b61fec169bf3045, method: clone, path: plugins/python-development/skills/python-testing-patterns }
     install_modes: [full]
 
   - id: postgresql-optimization
@@ -518,7 +518,7 @@ harnesses:
     scope: starter-only
     third_party: true
     best_effort: true
-    source: { repo: Jeffallan/claude-skills, ref: latest, method: clone, path: skills/websocket-engineer }
+    source: { repo: Jeffallan/claude-skills, ref: 2a775921812cc1621a104c29adc2a72d0d243b9d, method: clone, path: plugin/skills/websocket-engineer }
     install_modes: [full]
 
   # ── Terceros — capa frontend/ux-ui (3) ────────────────────────────────────
@@ -529,17 +529,17 @@ harnesses:
     scope: starter-only
     third_party: true
     best_effort: true
-    source: { repo: vercel-labs/agent-skills, ref: latest, method: clone, path: skills/vercel-react-best-practices }
+    source: { repo: vercel-labs/agent-skills, ref: 18e8440f8e9eebe072fe1617bf19af957e942a97, method: clone, path: skills/react-best-practices }
     install_modes: [full]
 
   - id: playwright-best-practices
     name: Playwright Best Practices
-    description: { es: "Mejores prácticas de testing E2E con Playwright (currents-dev/playwright-skills).", en: "E2E testing best practices with Playwright (currents-dev/playwright-skills)." }
+    description: { es: "Mejores prácticas de testing E2E con Playwright (currents-dev/playwright-best-practices-skill).", en: "E2E testing best practices with Playwright (currents-dev/playwright-best-practices-skill)." }
     type: skill
     scope: starter-only
     third_party: true
     best_effort: true
-    source: { repo: currents-dev/playwright-skills, ref: latest, method: clone, path: skills/playwright-best-practices }
+    source: { repo: currents-dev/playwright-best-practices-skill, ref: 0b75b5835a87de1fdd202ba965f3bc5a27738fdf, method: clone, path: playwright-best-practices }
     install_modes: [full]
 
   - id: pwa-development

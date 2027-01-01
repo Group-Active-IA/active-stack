@@ -56,3 +56,34 @@ func TestAgentInstructionRefIsNoDuplicateMerge(t *testing.T) {
 		t.Fatalf("got %s@%s", repo, ref)
 	}
 }
+
+// Estas skills de terceros cambiaron de carpeta y dejaron de instalarse porque
+// seguían la última versión. Quedan fijas a un commit revisado.
+func TestMovedThirdPartySkillsArePinned(t *testing.T) {
+	c, err := Load()
+	if err != nil {
+		t.Fatalf("Load(): %v", err)
+	}
+	for id, want := range map[string]string{
+		"code-review-excellence":      "wshobson/agents plugins/developer-essentials/skills/code-review-excellence",
+		"fastapi-templates":           "wshobson/agents plugins/api-scaffolding/skills/fastapi-templates",
+		"python-testing-patterns":     "wshobson/agents plugins/python-development/skills/python-testing-patterns",
+		"agile-product-owner":         "alirezarezvani/claude-skills product-team/agile-product-owner/skills/agile-product-owner",
+		"websocket-engineer":          "Jeffallan/claude-skills plugin/skills/websocket-engineer",
+		"vercel-react-best-practices": "vercel-labs/agent-skills skills/react-best-practices",
+		"playwright-best-practices":   "currents-dev/playwright-best-practices-skill playwright-best-practices",
+	} {
+		t.Run(id, func(t *testing.T) {
+			h, ok := c.ByID(id)
+			if !ok || h.Source == nil {
+				t.Fatalf("harness %q missing or without source", id)
+			}
+			if got := h.Source.Repo + " " + h.Source.Path; got != want {
+				t.Errorf("source = %q, want %q", got, want)
+			}
+			if !fullSHA.MatchString(h.Source.Ref) {
+				t.Errorf("ref %q is not a full 40-char lowercase SHA", h.Source.Ref)
+			}
+		})
+	}
+}
