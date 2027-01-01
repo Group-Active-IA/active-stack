@@ -30,7 +30,7 @@ import (
 type PrepareFunc func(dir, tool string, input map[string]any) (map[string]any, bool, error)
 
 // DefaultBudget is how long tagging may take before the save goes untagged.
-const DefaultBudget = 3 * time.Second
+const DefaultBudget = 8 * time.Second
 
 // Options configures Run.
 type Options struct {

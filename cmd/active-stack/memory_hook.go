@@ -27,7 +27,8 @@ var memoryHooks = map[string]struct {
 var (
 	memoryStdin  io.Reader = os.Stdin
 	memoryDetect           = memory.Detect
-	hookBudget             = 3 * time.Second
+	// Under the 10 s after which the agents stop the hook without a word.
+	hookBudget = 8 * time.Second
 )
 
 var errHookTimeout = errors.New("timed out")
@@ -40,7 +41,8 @@ type hookOutput struct {
 }
 
 // runMemoryHook never blocks the agent (Q15): whatever happens it exits 0;
-// problems go to stderr and nothing is printed on stdout.
+// problems go to stderr. In a team project the agent also
+// gets a line when the branch could not be read.
 func runMemoryHook(args []string, lang i18n.Lang, stdout, stderr io.Writer) int {
 	if len(args) != 1 {
 		fmt.Fprintln(stderr, i18n.T(lang, "memory.usage"))
@@ -75,6 +77,10 @@ func runMemoryHook(args []string, lang i18n.Lang, stdout, stderr io.Writer) int 
 	res, err := detectWithin(dir, hookBudget)
 	if err != nil {
 		fmt.Fprintln(stderr, i18n.Tf(lang, "memory.hook.skipped", args[0], err))
+		// The agents do not show stderr to the model when the exit code is 0.
+		if memory.TeamProject(dir) {
+			writeHookContext(args[0], hook.event, memory.FailureContext, lang, stdout, stderr)
+		}
 		return memoryExitOK
 	}
 	for _, w := range res.Warnings {
@@ -86,16 +92,19 @@ func runMemoryHook(args []string, lang i18n.Lang, stdout, stderr io.Writer) int 
 		}
 	}
 	line := hook.context(res)
-	if line == "" {
-		return memoryExitOK
-	}
-	var out hookOutput
-	out.HookSpecificOutput.HookEventName = hook.event
-	out.HookSpecificOutput.AdditionalContext = line
-	if err := json.NewEncoder(stdout).Encode(out); err != nil {
-		fmt.Fprintln(stderr, i18n.Tf(lang, "memory.hook.skipped", args[0], err))
+	if line != "" {
+		writeHookContext(args[0], hook.event, line, lang, stdout, stderr)
 	}
 	return memoryExitOK
+}
+
+func writeHookContext(name, event, line string, lang i18n.Lang, stdout, stderr io.Writer) {
+	var out hookOutput
+	out.HookSpecificOutput.HookEventName = event
+	out.HookSpecificOutput.AdditionalContext = line
+	if err := json.NewEncoder(stdout).Encode(out); err != nil {
+		fmt.Fprintln(stderr, i18n.Tf(lang, "memory.hook.skipped", name, err))
+	}
 }
 
 // detectWithin runs Detect but gives up after budget, so a slow Git never
