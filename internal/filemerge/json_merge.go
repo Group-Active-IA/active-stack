@@ -19,12 +19,11 @@ func MergeJSONObjects(baseJSON []byte, overlayJSON []byte) ([]byte, error) {
 	}
 
 	merged := mergeObjects(base, overlay)
-	encoded, err := json.MarshalIndent(merged, "", "  ")
+	encoded, err := MarshalLike(merged, baseJSON, overlayJSON)
 	if err != nil {
 		return nil, fmt.Errorf("marshal merged json: %w", err)
 	}
-
-	return append(encoded, '\n'), nil
+	return encoded, nil
 }
 
 // ParseJSONObject reads a JSON object the way editors write it: a UTF-8 byte

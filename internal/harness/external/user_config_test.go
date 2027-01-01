@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -141,5 +142,123 @@ func TestReinstallKeepsTheClaudeMemoryProxy(t *testing.T) {
 				t.Errorf("second install = %+v, %v", again, err)
 			}
 		})
+	}
+}
+
+// A reinstall keeps how the user starts the server, and repairs an entry that
+// does not start it.
+func TestReinstallKeepsTheUserServerEntry(t *testing.T) {
+	server := model.MCP{Name: "engram", Command: "engram", Args: []string{"mcp"}}
+	const program = `"C:/tools/engram.exe"`
+	mcpServers := func(entry string) string { return `{"mcpServers":{"engram":` + entry + `}}` }
+	for name, tt := range map[string]struct {
+		adapter AgentAdapter
+		content string
+		want    []string
+		not     []string
+	}{
+		"claude": {&claudeFixAdapter{}, mcpServers(`{"command":` + program + `,"args":["mcp","--tools=agent"],"env":{"ENGRAM_DATA_DIR":"D:/mem"},"timeout":9}`),
+			[]string{program, "--tools=agent", "D:/mem", `"timeout": 9`, `"stdio"`}, nil},
+		"claude with a launcher": {&claudeFixAdapter{}, mcpServers(`{"command":"run","args":["--","engram","mcp"]}`), []string{`"run"`, `"--"`}, nil},
+		"claude broken entry":    {&claudeFixAdapter{}, mcpServers(`{"command":"old","args":["x"],"env":{"A":"1"}}`), []string{`"command": "engram"`, `"A": "1"`}, []string{`"old"`}},
+		"claude remote entry":    {&claudeFixAdapter{}, mcpServers(`{"type":"http","url":"https://x"}`), []string{`"command": "engram"`}, []string{"https://x"}},
+		"opencode": {&fakeAdapter{agent: model.AgentOpenCode, strategy: StrategyMergeIntoSettings}, `{"mcp":{"engram":{"type":"local","command":[` + program + `,"mcp"],"enabled":false,"environment":{"A":"1"}}}}`,
+			[]string{program, `"enabled": false`, `"A": "1"`}, nil},
+		"codex": {&fakeAdapter{agent: model.AgentCodex, strategy: StrategyMergeIntoTOML}, "[mcp_servers.engram]\ncommand = 'C:/tools/engram.exe'\nargs = ['mcp', '--tools=agent']\nstartup_timeout_sec = 30\n\n[mcp_servers.engram.env]\nA = '1'\n",
+			[]string{"C:/tools/engram.exe", "--tools=agent", "startup_timeout_sec = 30", "[mcp_servers.engram.env]", "A = '1'"}, nil},
+		"codex broken entry": {&fakeAdapter{agent: model.AgentCodex, strategy: StrategyMergeIntoTOML}, "[mcp_servers.engram]\ncommand = 'old'\n\n[mcp_servers.engram.env]\nA = '1'\n",
+			[]string{`engram`, `A = `}, []string{"'old'"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			path := tt.adapter.MCPConfigPath(home, "engram")
+			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte(tt.content), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := registerStdioMCP(server, []AgentAdapter{tt.adapter}, home, "engram"); err != nil {
+				t.Fatal(err)
+			}
+			raw, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, want := range tt.want {
+				if !strings.Contains(string(raw), want) {
+					t.Errorf("missing %s:\n%s", want, raw)
+				}
+			}
+			for _, not := range tt.not {
+				if strings.Contains(string(raw), not) {
+					t.Errorf("unexpected %s:\n%s", not, raw)
+				}
+			}
+			if again, err := registerStdioMCP(server, []AgentAdapter{tt.adapter}, home, "engram"); err != nil || !again.AlreadyInstalled {
+				t.Errorf("second install = %+v, %v", again, err)
+			}
+		})
+	}
+}
+
+// The package version is pinned by the catalog and changes with each release.
+func TestReinstallKeepsTheOptionsAcrossPackageVersions(t *testing.T) {
+	server := model.MCP{Name: "playwright", Command: "npx", Args: []string{"-y", "@playwright/mcp@0.0.83"}}
+	claude, codex := &claudeFixAdapter{}, &fakeAdapter{agent: model.AgentCodex, strategy: StrategyMergeIntoTOML}
+	for name, tt := range map[string]struct {
+		adapter   AgentAdapter
+		content   string
+		want, not []string
+	}{
+		"older version": {codex, "[mcp_servers.playwright]\ncommand = 'npx'\nargs = ['-y', '@playwright/mcp@0.0.82', '--headless']\nstartup_timeout_sec = 90\n",
+			[]string{"@playwright/mcp@0.0.83", "--headless", "startup_timeout_sec = 90"}, []string{"0.0.82"}},
+		"chosen tag": {claude, `{"mcpServers":{"playwright":{"command":"C:\\n\\npx.cmd","args":["-y","@playwright/mcp@latest","--browser=firefox"],"enabled":false}}}`,
+			[]string{"npx.cmd", "@latest", "--browser=firefox", `"enabled": false`}, []string{"0.0.83"}},
+		"without -y": {codex, "[mcp_servers.playwright]\ncommand = 'npx'\nargs = ['@playwright/mcp', '--browser=firefox']\n",
+			[]string{"'@playwright/mcp'", "--browser=firefox"}, []string{"0.0.83"}},
+		"another program": {codex, "[mcp_servers.playwright]\ncommand = 'old'\nenabled = false\n",
+			[]string{"npx", "@playwright/mcp@0.0.83", "enabled = false"}, []string{"'old'"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			path := tt.adapter.MCPConfigPath(home, "playwright")
+			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte(tt.content), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := registerStdioMCP(server, []AgentAdapter{tt.adapter}, home, "playwright"); err != nil {
+				t.Fatal(err)
+			}
+			raw, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, want := range tt.want {
+				if !strings.Contains(string(raw), want) {
+					t.Errorf("missing %s:\n%s", want, raw)
+				}
+			}
+			for _, not := range tt.not {
+				if strings.Contains(string(raw), not) {
+					t.Errorf("unexpected %s:\n%s", not, raw)
+				}
+			}
+		})
+	}
+}
+
+// The catalog runs Context7 with --package=, and users write it in other ways.
+func TestReinstallKeepsTheContext7Key(t *testing.T) {
+	server := model.MCP{Name: "context7", Command: "npx", Args: []string{"-y", "--package=@upstash/context7-mcp@2.2.5", "--", "context7-mcp"}}
+	for _, pkg := range []string{"@upstash/context7-mcp@2.1.0", "--package=@upstash/context7-mcp@2.1.0"} {
+		existing := map[string]any{"command": "npx", "args": []any{"-y", pkg, "--api-key", "K"}}
+		got := keepUserEntry(existing, map[string]any{"command": "npx", "args": server.Args}, server)
+		want := []any{"-y", strings.Replace(pkg, "2.1.0", "2.2.5", 1), "--api-key", "K"}
+		if !reflect.DeepEqual(got["args"], want) {
+			t.Errorf("args = %v, want %v", got["args"], want)
+		}
 	}
 }

@@ -63,23 +63,25 @@ func installMCP(
 			continue
 		}
 
+		baseJSON, err := readExisting(configPath)
+		if err != nil {
+			return Result{}, err
+		}
 		var overlay map[string]any
 		if h.External.MCP != nil && (adapter.Agent() != model.AgentOpenCode || h.External.URL == "") {
 			// A local-only MCP (such as Playwright) must use stdio on every
 			// agent. For MCPs with both a URL and local command, OpenCode keeps
 			// its existing remote route while Claude uses stdio.
 			overlay = buildStdioOverlay(*h.External.MCP, adapter)
+			if base, err := filemerge.ParseJSONObject(baseJSON); err == nil {
+				keepUserJSON(base, overlay, adapter, *h.External.MCP)
+			}
 		} else {
 			overlay = buildOverlay(h, adapter)
 		}
 		overlayJSON, err := json.Marshal(overlay)
 		if err != nil {
 			return Result{}, fmt.Errorf("marshal mcp overlay for %s: %w", adapter.Agent(), err)
-		}
-
-		baseJSON, err := readExisting(configPath)
-		if err != nil {
-			return Result{}, err
 		}
 
 		merged, err := filemerge.MergeJSONObjects(baseJSON, overlayJSON)
@@ -133,15 +135,27 @@ func writeCodexMCP(mcp model.MCP, configPath string) (bool, error) {
 			body += "\n" + key + " = " + strconv.Quote(mcp.Env[key])
 		}
 	}
-	return writeCodexMCPBody(mcp.Name, body, configPath)
+	return writeCodexMCPTable(mcp.Name, configPath, func(content string) (string, bool, error) {
+		return keepUserTOML(content, body, mcp)
+	})
 }
 
 func writeCodexMCPBody(name, body, configPath string) (bool, error) {
+	return writeCodexMCPTable(name, configPath, func(string) (string, bool, error) { return body, false, nil })
+}
+
+// writeCodexMCPTable writes one server table. bodyFor gets the file without the
+// memory proxy and returns the body of the table, or keep to leave it as it is.
+func writeCodexMCPTable(name, configPath string, bodyFor func(content string) (body string, keep bool, err error)) (bool, error) {
 	raw, err := readExisting(configPath)
 	if err != nil {
 		return false, err
 	}
 	merged, err := proxyreg.EditCodex(string(raw), name, func(content string) (string, error) {
+		body, keep, err := bodyFor(content)
+		if err != nil || keep {
+			return content, err
+		}
 		return filemerge.UpsertTOMLSection(content, "mcp_servers."+name, body)
 	})
 	if err != nil {
@@ -379,22 +393,28 @@ func registerStdioMCP(
 			continue
 		}
 
-		overlay := buildStdioOverlay(mcp, adapter)
-		overlayJSON, err := json.Marshal(overlay)
-		if err != nil {
-			return Result{}, fmt.Errorf("marshal stdio mcp overlay for %s: %w", adapter.Agent(), err)
-		}
-
 		baseJSON, err := readExisting(configPath)
 		if err != nil {
 			return Result{}, err
+		}
+		proxied := false
+		overlay := buildStdioOverlay(mcp, adapter)
+		if base, err := filemerge.ParseJSONObject(baseJSON); err == nil { // the merge reports an error
+			if adapter.Agent() == model.AgentClaude {
+				base, proxied = withoutClaudeProxy(base, mcp.Name)
+			}
+			keepUserJSON(base, overlay, adapter, mcp)
+		}
+		overlayJSON, err := json.Marshal(overlay)
+		if err != nil {
+			return Result{}, fmt.Errorf("marshal stdio mcp overlay for %s: %w", adapter.Agent(), err)
 		}
 
 		merged, err := filemerge.MergeJSONObjects(baseJSON, overlayJSON)
 		if err != nil {
 			return Result{}, fmt.Errorf("merge stdio mcp config for %s: %w", adapter.Agent(), err)
 		}
-		if adapter.Agent() == model.AgentClaude && claudeProxied(baseJSON, mcp.Name) {
+		if proxied {
 			if merged, _, err = proxyreg.RegisterClaude(merged, mcp.Name); err != nil {
 				return Result{}, fmt.Errorf("keep the memory proxy of %s: %w", adapter.Agent(), err)
 			}
@@ -417,20 +437,24 @@ func registerStdioMCP(
 	}, nil
 }
 
-// claudeProxied reports whether the server already runs through the memory proxy.
-// The overlay replaces the whole entry, so without this a reinstall in a mode
-// that does not include the proxy would drop it.
-func claudeProxied(raw []byte, server string) bool {
-	object, err := filemerge.ParseJSONObject(raw) // accepts a BOM and comments
+// withoutClaudeProxy returns the configuration with the original entry of the
+// server, and whether it runs through the memory proxy. The overlay replaces the
+// whole entry, so the proxy has to be put back afterwards: a reinstall in a mode
+// that does not include it must not drop it.
+func withoutClaudeProxy(base map[string]any, server string) (map[string]any, bool) {
+	raw, err := json.Marshal(base)
 	if err != nil {
-		return false // the merge reports it
+		return base, false
 	}
-	normalized, err := json.Marshal(object)
+	original, proxied, err := proxyreg.UnregisterClaude(raw, server)
+	if err != nil || !proxied {
+		return base, false
+	}
+	object, err := filemerge.ParseJSONObject(original)
 	if err != nil {
-		return false
+		return base, false
 	}
-	_, proxied, err := proxyreg.UnregisterClaude(normalized, server)
-	return err == nil && proxied
+	return object, true
 }
 
 // WriteMCPProjectEntry writes a local (stdio) MCP server entry into the given
@@ -459,15 +483,17 @@ func WriteMCPProjectEntry(
 		}
 	}
 
-	overlay := buildMCPOverlay(mcp)
-	overlayJSON, err := json.Marshal(overlay)
-	if err != nil {
-		return false, fmt.Errorf("marshal mcp overlay for %q: %w", mcp.Name, err)
-	}
-
 	base, err := readExisting(configPath)
 	if err != nil {
 		return false, err
+	}
+	overlay := buildMCPOverlay(mcp)
+	if object, err := filemerge.ParseJSONObject(base); err == nil { // the merge reports an error
+		keepUserServer(object, overlay, "mcpServers", mcp)
+	}
+	overlayJSON, err := json.Marshal(overlay)
+	if err != nil {
+		return false, fmt.Errorf("marshal mcp overlay for %q: %w", mcp.Name, err)
 	}
 	merged, err := filemerge.MergeJSONObjects(base, overlayJSON)
 	if err != nil {

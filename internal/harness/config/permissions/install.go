@@ -112,6 +112,12 @@ func installOne(homeDir string, adapter PermissionsAdapter, tier model.Permissio
 		}
 	}
 
+	if adapter.Agent() == model.AgentOpenCode {
+		if base, readErr := osReadFile(settingsPath); readErr == nil && base != nil {
+			overlay = opencodeOverlayFor(base, tier)
+		}
+	}
+
 	writeResult, err := mergeJSONFile(settingsPath, overlay)
 	if err != nil {
 		return false, "", fmt.Errorf("permissions: merge settings for agent %q: %w", adapter.Agent(), err)

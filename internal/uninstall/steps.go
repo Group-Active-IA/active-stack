@@ -1,7 +1,6 @@
 package uninstall
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -111,7 +110,8 @@ var primaryAgentRemovalFn = func(settingsPath, agentID string) error {
 	}
 
 	var root map[string]any
-	if err := json.Unmarshal(raw, &root); err != nil {
+	root, err = filemerge.ParseJSONObject(raw)
+	if err != nil {
 		// Malformed settings — leave it untouched rather than risk clobbering
 		// the user's file. Restore-from-snapshot remains the safety net.
 		return nil
@@ -130,11 +130,10 @@ var primaryAgentRemovalFn = func(settingsPath, agentID string) error {
 		delete(root, "agent")
 	}
 
-	encoded, err := json.MarshalIndent(root, "", "  ")
+	encoded, err := filemerge.MarshalLike(root, raw)
 	if err != nil {
 		return fmt.Errorf("marshal settings %q: %w", settingsPath, err)
 	}
-	encoded = append(encoded, '\n')
 	if _, err := filemerge.WriteFileAtomic(settingsPath, encoded, 0o644); err != nil {
 		return fmt.Errorf("write settings %q: %w", settingsPath, err)
 	}
