@@ -26,28 +26,31 @@ type fileChange struct {
 	}
 }
 
+// relativeChangePath returns the path of a change inside directory, with slashes.
+func relativeChangePath(directory, path string) (string, bool) {
+	if filepath.IsAbs(path) {
+		relative, err := filepath.Rel(directory, path)
+		if err != nil {
+			return "", false
+		}
+		path = relative
+	}
+	return filepath.ToSlash(path), filepath.IsLocal(path)
+}
+
 func reviewableChange(directory string, change fileChange, id string) (drivers.Approval, bool) {
 	var out drivers.Approval
 	if !validText(change.Diff) || len(change.Diff) > maxPreview || change.Kind.Move != nil {
 		return out, false
 	}
-	path := change.Path
-	if filepath.IsAbs(path) {
-		relative, err := filepath.Rel(directory, path)
-		if err != nil {
-			return out, false
-		}
-		path = relative
-	}
-	wirePath := filepath.ToSlash(path)
-	if !filepath.IsLocal(path) || !fs.ValidPath(wirePath) || wirePath == "." || len(wirePath) > 1024 || strings.ContainsAny(wirePath, "\\:") {
+	wirePath, ok := relativeChangePath(directory, change.Path)
+	if !ok || !fs.ValidPath(wirePath) || wirePath == "." || len(wirePath) > 1024 || strings.ContainsAny(wirePath, "\\:") {
 		return out, false
 	}
-	local, err := filepath.Localize(wirePath)
+	path, err := filepath.Localize(wirePath)
 	if err != nil {
 		return out, false
 	}
-	path = local
 	for _, segment := range strings.Split(strings.ToLower(wirePath), "/") {
 		switch segment {
 		case ".git", ".ssh", ".gnupg", ".codex", ".claude", ".opencode", ".env", ".netrc", ".npmrc", ".pypirc":
@@ -93,13 +96,25 @@ func reviewableChange(directory string, change fileChange, id string) (drivers.A
 		}
 		out.Operation = drivers.EditFile
 		out.Before, out.After = oneHunk(change.Diff, content)
+		out.LineEndings = mixesLineEndings(out.Before, out.After)
 		return out, out.Before != ""
 	}
 	return drivers.Approval{}, false
 }
 
+// validText accepts Windows line endings. A carriage return anywhere else is
+// refused: it can hide text from the person who reviews the change.
 func validText(value string) bool {
-	return utf8.ValidString(value) && !strings.ContainsAny(value, "\x00\r")
+	return utf8.ValidString(value) && !strings.Contains(value, "\x00") &&
+		strings.Count(value, "\r") == strings.Count(value, "\r\n")
+}
+
+// mixesLineEndings reports whether the reviewed text, before or after the change,
+// has both kinds of line ending. The preview cannot tell them apart, so the person
+// is warned even when the change keeps them.
+func mixesLineEndings(before, after string) bool {
+	windows := strings.Count(before, "\r\n") + strings.Count(after, "\r\n")
+	return windows > 0 && windows < strings.Count(before, "\n")+strings.Count(after, "\n")
 }
 
 var header = regexp.MustCompile(`^@@ -([0-9]+)(?:,([0-9]+))? \+([0-9]+)(?:,([0-9]+))? @@$`)

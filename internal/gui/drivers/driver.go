@@ -300,6 +300,10 @@ const (
 	EditFile   FileOperation = "edit"
 )
 
+// EditDeclined reports a file edit refused without showing it to the person.
+// Detail is its path inside the folder, only when it is safe to show.
+const EditDeclined = "edit.declined"
+
 // Approval kinds. An empty kind is a file change (Before/After diff).
 const (
 	KindFile     = ""
@@ -354,6 +358,8 @@ type Approval struct {
 	// Overwrite marks an EditFile that comes from a Write replacing the whole file:
 	// the file must still equal Before, byte for byte, when the person approves.
 	Overwrite bool `json:"overwrite,omitempty"`
+	// LineEndings says the change mixes line endings, which a preview cannot show.
+	LineEndings bool `json:"lineEndings,omitempty"`
 	// Rule is the exact permission rule "Allow always" would save for a tool call
 	// (empty when it cannot be remembered); AlwaysPersists says that the chat
 	// loads that saved rule again, so "always" really outlasts the session.

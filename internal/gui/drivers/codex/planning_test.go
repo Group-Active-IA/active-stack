@@ -89,6 +89,7 @@ func TestPlanRefusesUnexpectedWriteApprovalWhileKeepingQuestions(t *testing.T) {
 	if refused := nextWireMessage(t, c); string(refused.Result) != `{"decision":"decline"}` {
 		t.Fatalf("unexpected file approval result: %s", refused.Result)
 	}
+	expectNotice(t, c)
 	ask(c, `{"questions":[{"id":"detail","question":"Which deliverable?"}]}`)
 	if event := <-c.events; event.Type != "approval.requested" || event.Approval == nil {
 		t.Fatalf("question did not reach the operator: %+v", event)

@@ -397,6 +397,16 @@ func (c *conversation) handleNotification(method string, n notification) {
 	}
 }
 
+// declineUnseen refuses an edit the person never saw and leaves a notice in the chat.
+func (c *conversation) declineUnseen(id json.RawMessage, change fileChange) {
+	_ = c.respond(id, "decline")
+	path, ok := relativeChangePath(c.dir, change.Path)
+	if !ok {
+		path = ""
+	}
+	c.emit(drivers.Event{Type: drivers.EditDeclined, Detail: drivers.ShownPath(path)})
+}
+
 func (c *conversation) handleRequest(msg rpcMessage, n notification) {
 	switch msg.Method {
 	case "item/fileChange/requestApproval":
@@ -412,7 +422,12 @@ func (c *conversation) handleRequest(msg rpcMessage, n notification) {
 		change, ok := c.changes[key]
 		if n.GrantRoot != nil || c.pending != nil || c.turn == nil || c.turn.planning || c.turn.interrupting || n.ThreadID != c.thread ||
 			n.TurnID != c.turn.id || c.turn.id == "" || !ok || c.seen[key] || len(c.seen) >= 64 {
-			_ = c.respond(msg.ID, "decline")
+			if ok && c.seen[key] {
+				// A repeat: the person already saw this edit or its notice.
+				_ = c.respond(msg.ID, "decline")
+				return
+			}
+			c.declineUnseen(msg.ID, change)
 			return
 		}
 		c.seen[key] = true
@@ -420,7 +435,7 @@ func (c *conversation) handleRequest(msg rpcMessage, n notification) {
 		id := "codex-" + strconv.FormatInt(c.rpcID, 10)
 		preview, ok := reviewableChange(c.dir, change, id)
 		if !ok {
-			_ = c.respond(msg.ID, "decline")
+			c.declineUnseen(msg.ID, change)
 			return
 		}
 		p := &permission{id: id, rpcID: msg.ID, key: key, change: change, preview: preview}
