@@ -12,8 +12,8 @@
 
 ## 2. Comprobación en fundaciones de ensayo
 
-- [ ] 2.1 Recorrer en Claude Code, en carpetas temporales: «Ninguno», proveedor escrito a mano sin plantilla, y combinación habitual. Guardar el estado resultante de cada una como evidencia.
-- [ ] 2.2 Recorrer una fundación terminada y una a medias. Comprobar que no se repite ninguna fase completa.
+- [x] 2.1 Recorrer en Claude Code, en carpetas temporales: «Ninguno», proveedor escrito a mano sin plantilla, y combinación habitual. Guardar el estado resultante de cada una como evidencia.
+- [x] 2.2 Recorrer una fundación terminada y una a medias. Comprobar que no se repite ninguna fase completa.
 - [ ] 2.3 Repetir «Ninguno» y un proveedor con plantilla en Codex, con la lista numerada si no hay selector. Registrar lo observado o la razón por la que no se pudo.
 - [x] 2.4 Comprobar con una plantilla de ejemplo que el roadmap incluye su incorporación y no vuelve a construir lo que resuelve.
 
