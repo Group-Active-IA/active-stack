@@ -2,9 +2,11 @@ package session
 
 import (
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"github.com/Group-Active-IA/active-stack/internal/gui/drivers"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -15,6 +17,9 @@ type startOption func(*startOptions)
 type startOptions struct {
 	resume *resumeSpec
 	effort string
+	// replaces is the tab this start takes the place of. That tab was just
+	// stopped for it, so it uses neither a session slot nor the folder.
+	replaces string
 }
 
 type resumeSpec struct {
@@ -93,39 +98,27 @@ func (m *Manager) resumeDirectory(projectID string, record Session) (string, err
 // number. It does not keep any process alive across GUI restarts.
 //
 // With a model or effort it changes them on the way: the conversation is the
-// same, the process is new. A tab still running is stopped first for that.
+// same, the process is new. A tab still running is stopped first for that, once
+// everything that can be checked says the new process will open.
 func (m *Manager) Resume(projectID, id string, size Size, change drivers.ModelSelection) (Session, error) {
 	if !historyID(projectID) || !historyID(id) || !change.Valid() {
 		return Session{}, ErrInvalid
-	}
-	if live := m.get(id); live != nil && change != (drivers.ModelSelection{}) {
-		current, found := m.record(projectID, id)
-		if !found {
-			return Session{}, ErrNotFound
-		}
-		// Check everything before stopping: a refusal must not cost the open tab. A
-		// conversation Claude has not saved yet (nothing written) cannot be resumed.
-		if current.Agent != claudeAgentID || !agentSessionPattern.MatchString(current.AgentSessionID) ||
-			!validSessionModel(current.Agent, change.Model) || !validSessionEffort(current.Agent, change.Effort) {
-			return Session{}, ErrInvalid
-		}
-		if !m.hasConversation(current.AgentSessionID) {
-			return Session{}, ErrBusy
-		}
-		if err := m.Stop(id); err != nil {
-			return Session{}, err
-		}
 	}
 	record, found := m.record(projectID, id)
 	if !found {
 		return Session{}, ErrNotFound
 	}
-	if live := m.get(id); live != nil {
+	changing := change != (drivers.ModelSelection{})
+	live, open := m.get(id), false
+	if live != nil {
 		select {
 		case <-live.done:
 		default:
-			return Session{}, ErrBusy
+			open = true
 		}
+	}
+	if open && !changing {
+		return Session{}, ErrBusy
 	}
 	if record.Agent != claudeAgentID || !agentSessionPattern.MatchString(record.AgentSessionID) {
 		return Session{}, ErrInvalid
@@ -143,6 +136,21 @@ func (m *Manager) Resume(projectID, id string, size Size, change drivers.ModelSe
 	if !validSessionModel(record.Agent, record.Model) || !validSessionEffort(record.Agent, record.Effort) {
 		return Session{}, ErrInvalid
 	}
+	// A conversation Claude has not saved yet (nothing written) cannot be resumed.
+	if live != nil && changing && !m.hasConversation(record.AgentSessionID) {
+		return Session{}, ErrBusy
+	}
+	replaces := ""
+	if open {
+		if _, err := exec.LookPath(m.programs[record.Agent].Bin); err != nil {
+			return Session{}, ErrUnavailable
+		}
+		// From here on a failure costs the open tab, and has to say so.
+		if err := m.Stop(id); err != nil {
+			return Session{}, err
+		}
+		replaces = id
+	}
 	args := []string{"--resume", record.AgentSessionID}
 	if record.Model != "" {
 		args = slices.Concat(args, []string{"--model", record.Model})
@@ -158,8 +166,11 @@ func (m *Manager) Resume(projectID, id string, size Size, change drivers.ModelSe
 	started, err := m.start(projectID, record.Agent, record.Mode, args, DirectoryCurrent, false, size, workItem, record.Model, false,
 		func(o *startOptions) {
 			o.resume = &resumeSpec{record: record, directory: directory}
-			o.effort = record.Effort
+			o.effort, o.replaces = record.Effort, replaces
 		})
+	if open && err != nil && !errors.Is(err, ErrNotFound) {
+		return Session{}, ErrTerminalClosed
+	}
 	if err != nil {
 		return Session{}, err
 	}

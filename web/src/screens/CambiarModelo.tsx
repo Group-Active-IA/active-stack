@@ -3,6 +3,7 @@ import { ErrorCambioChat } from "../agents/chatApi";
 import { etiquetaEsfuerzo, OpcionesChatCodex, useCatalogoCodex } from "../agents/modelosCodex";
 import { useIdioma } from "../i18n/idioma";
 import { Aviso, Boton, Campo } from "../ui";
+import { ErrorPantallaOcupada } from "./terminalApi";
 import estilos from "./SesionesTerminal.module.css";
 
 export interface CambioModelo {model?: string; effort?: string}
@@ -21,7 +22,7 @@ export function CambiarModelo({proyecto, agente, terminal, modelos, nombres = {}
   const [abierto, setAbierto] = useState(false);
   const [modelo, setModelo] = useState("");
   const [esfuerzo, setEsfuerzo] = useState("");
-  const [estado, setEstado] = useState<"reposo" | "aplicando" | "hecho" | "error" | "ocupado">("reposo");
+  const [estado, setEstado] = useState<"reposo" | "aplicando" | "hecho" | "error" | "ocupado" | "enCurso">("reposo");
   const codex = agente === "codex";
   const catalogo = useCatalogoCodex(abierto && codex ? proyecto : undefined);
   const modeloCodex = catalogo.resultado?.modelos?.find(item => item.id === modelo);
@@ -41,7 +42,8 @@ export function CambiarModelo({proyecto, agente, terminal, modelos, nombres = {}
       setEsfuerzo("");
       setEstado("hecho");
     } catch (error) {
-      setEstado(error instanceof ErrorCambioChat && error.ocupado ? "ocupado" : "error");
+      setEstado(error instanceof ErrorPantallaOcupada ? "enCurso"
+        : error instanceof ErrorCambioChat && error.ocupado ? "ocupado" : "error");
     }
   }
 
@@ -63,6 +65,7 @@ export function CambiarModelo({proyecto, agente, terminal, modelos, nombres = {}
         </>}
       {estado === "error" && <Aviso tono="error">{t("sesiones.cambio.error")}</Aviso>}
       {estado === "ocupado" && <Aviso tono="atencion">{t("sesiones.cambio.ocupado")}</Aviso>}
+      {estado === "enCurso" && <Aviso tono="atencion">{t("sesiones.cambio.enCurso")}</Aviso>}
       {estado === "hecho" && <p role="status">{t("sesiones.cambio.hecho")}</p>}
       <Boton variante="primario" tamano="sm" enCurso={estado === "aplicando"} disabled={!hayCambio} onClick={() => void enviar()}>
         {t("sesiones.cambio.aplicar")}

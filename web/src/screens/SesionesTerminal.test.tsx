@@ -383,3 +383,40 @@ it("reanuda aunque no haya terminal que medir (sin formulario abierto) y deja qu
   expect(JSON.parse(String(llamada[1]?.body))).toEqual({projectId:"project", id:"vieja"});
   expect(screen.queryByText("No se pudo completar la operación de terminal.")).toBeNull();
 });
+
+const claudeAbierta = {...sesion, id:"abierta", agent:"claude", agentName:"Claude Code", running:true, agentSessionId:"11111111-2222-4333-8444-555555555555", seq:1};
+const vistaConModelos = {...vista, models:{claude:["opus","sonnet"]}};
+
+async function cambiarASonnet() {
+  fireEvent.click(await screen.findByText("Cambiar modelo o esfuerzo"));
+  fireEvent.change(screen.getByLabelText("Modelo"), {target:{value:"sonnet"}});
+  fireEvent.click(screen.getByRole("button", {name:"Aplicar"}));
+}
+
+it("avisa que la terminal se cerró si el cambio de modelo no pudo reabrirla, y ofrece reanudar", async () => {
+  vi.stubGlobal("fetch", vi.fn(async (route: string) => route.endsWith("/resume")
+    ? Response.json({code:"terminal_closed"}, {status:503}) : Response.json({...vistaConModelos, sessions:[claudeAbierta]})));
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  await cambiarASonnet();
+  expect(await screen.findByText("No se pudo cambiar y la terminal se cerró. La conversación sigue guardada: podés reanudarla.")).toBeDefined();
+  expect(screen.getByRole("button", {name:"Reanudar la conversación de esta sesión"})).toBeDefined();
+  expect(screen.queryByText("No se pudo cambiar. La sesión sigue con lo anterior.")).toBeNull();
+});
+
+it("no dice que el cambio se aplicó si hay otra acción en curso", async () => {
+  const otra = {...claudeAbierta, id:"otra", agentSessionId:"21111111-2222-4333-8444-555555555555", seq:2};
+  let consultas = 0;
+  const fetcher = vi.fn(async (route: string) => {
+    if (route.startsWith("/api/v1/sessions?") && ++consultas > 1) return new Promise<Response>(() => {});
+    return Response.json({...vistaConModelos, sessions:[claudeAbierta, otra]});
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<ProveedorIdioma inicial="es"><SesionesTerminal projectId="project" /></ProveedorIdioma>);
+  fireEvent.click(await screen.findByRole("button", {name:"Claude Code · 1"}));
+  // Cerrar otra pestaña consulta primero su estado: mientras tanto la pantalla está ocupada.
+  fireEvent.click(screen.getByRole("button", {name:/^Detener.*Claude Code · 2/}));
+  await cambiarASonnet();
+  expect(await screen.findByText("Hay otra acción en curso. Probá de nuevo cuando termine.")).toBeDefined();
+  expect(screen.queryByText("Cambio aplicado.")).toBeNull();
+  expect(fetcher.mock.calls.filter(([ruta]) => String(ruta).endsWith("/resume"))).toHaveLength(0);
+});

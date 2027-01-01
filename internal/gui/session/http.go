@@ -154,6 +154,11 @@ func writeReply(w http.ResponseWriter, payload any, err error) {
 			w.WriteHeader(http.StatusConflict)
 			_ = json.NewEncoder(w).Encode(map[string]string{"code": "shared_directory"})
 			return
+		case errors.Is(err, ErrTerminalClosed):
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(status)
+			_ = json.NewEncoder(w).Encode(map[string]string{"code": "terminal_closed"})
+			return
 		case errors.Is(err, ErrBusy):
 			status = http.StatusConflict
 		}

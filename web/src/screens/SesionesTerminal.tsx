@@ -20,7 +20,7 @@ import type { ClaveTexto } from "../i18n/es";
 import { Aviso, Boton, Campo, EstadoCarga, Insignia } from "../ui";
 import { Icono } from "../ui/Icono";
 import { ConfirmarCierreSesion } from "./ConfirmarCierreSesion";
-import { ErrorCarpetaCompartida, terminalAPI, type CarpetaTrabajo, type DirectorioSesion, type EntregaSesion, type TamanoTerminal, type UnidadTrabajo, type SesionTerminal } from "./terminalApi";
+import { ErrorCarpetaCompartida, ErrorPantallaOcupada, ErrorTerminalCerrada, terminalAPI, type CarpetaTrabajo, type DirectorioSesion, type EntregaSesion, type TamanoTerminal, type UnidadTrabajo, type SesionTerminal } from "./terminalApi";
 import { SeleccionCarpeta } from "./SeleccionCarpeta";
 import { medirTerminal, TerminalMedicion, TerminalViewport } from "./TerminalViewport";
 import estilos from "./SesionesTerminal.module.css";
@@ -105,6 +105,8 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto, alSesion
   const [mostrando, setMostrando] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState(false);
+  // Terminal que un cambio de modelo cerró sin poder reabrir: el control que lo pidió ya no está a la vista.
+  const [cerradaPorCambio, setCerradaPorCambio] = useState("");
   const [workspace, setWorkspace] = useState<CarpetaTrabajo>();
   const [recuperacionTraslado, setRecuperacionTraslado] = useState<{id:string; path:string}>();
   const [carpeta, setCarpeta] = useState<DirectorioSesion>("current");
@@ -410,8 +412,11 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto, alSesion
 
   // Relanza la misma conversación de Claude en su carpeta; la pestaña vieja se reemplaza.
   async function reanudar(s: SesionTerminal, cambio?: {model?: string; effort?: string}) {
-    if (ocupado) return;
-    setOcupado(true); setError(false);
+    if (ocupado) {
+      if (cambio) throw new ErrorPantallaOcupada();
+      return;
+    }
+    setOcupado(true); setError(false); setCerradaPorCambio("");
     try {
       // Sin formulario abierto no hay nodo para medir: se usa el tamaño por defecto y la
       // terminal se ajusta sola al mostrarse.
@@ -421,6 +426,10 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto, alSesion
       setVisitadas(anteriores => new Set([...anteriores].filter(id => id !== s.id)));
       incorporar(nueva);
     } catch (e) {
+      if (e instanceof ErrorTerminalCerrada) {
+        setLista(actuales => (actuales ?? []).map(x => x.id === s.id ? {...x, running: false} : x));
+        setCerradaPorCambio(s.id);
+      }
       // Un cambio de modelo avisa en su propio control; sin cambio, el error es de la pantalla.
       if (cambio) throw e;
       setError(true);
@@ -621,6 +630,7 @@ export function SesionesTerminal({projectId, chatId, fichaId, contexto, alSesion
         setMostrando(true);
       } : undefined} quitar={quitarObjetivoVisible} />}
     {error && <Aviso tono="error">{t("sesiones.error")}</Aviso>}
+    {cerradaPorCambio && cerradaPorCambio === sesionTerminal?.id && <Aviso tono="error">{t("sesiones.cambio.cerrada")}</Aviso>}
     {!error && (!soportado ? <Aviso tono="atencion">{t("sesiones.noSoportado")}</Aviso>
       : programas.length === 0 ? <Aviso tono="info">{t("sesiones.noInstalado")}</Aviso> : null)}
     {mostrando && <form className={estilos.panel} onSubmit={e => {e.preventDefault(); if (!decidirAMano) void abrir();}}>

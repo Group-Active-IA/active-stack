@@ -1222,6 +1222,8 @@ export const es = {
   "sesiones.cambio.chat": "Se aplica desde el próximo mensaje y la conversación sigue.",
   "sesiones.cambio.terminal": "Se reinicia el proceso de Claude con la misma conversación. Lo que estés escribiendo en la terminal se corta. Hace falta que ya hayas escrito algo en la conversación.",
   "sesiones.cambio.error": "No se pudo cambiar. La sesión sigue con lo anterior.",
+  "sesiones.cambio.cerrada": "No se pudo cambiar y la terminal se cerró. La conversación sigue guardada: podés reanudarla.",
+  "sesiones.cambio.enCurso": "Hay otra acción en curso. Probá de nuevo cuando termine.",
   "sesiones.cambio.ocupado": "El agente está respondiendo. Probá cuando termine.",
   "sesiones.cambio.alIniciar": "Modelo al iniciar",
   "sesiones.cambio.hecho": "Cambio aplicado.",
