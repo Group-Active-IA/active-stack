@@ -15,6 +15,7 @@ import (
 	"github.com/Group-Active-IA/active-stack/internal/model"
 	"github.com/Group-Active-IA/active-stack/internal/pipeline"
 	"github.com/Group-Active-IA/active-stack/internal/planner"
+	"github.com/Group-Active-IA/active-stack/internal/verify"
 )
 
 // snapshotHomeDirFn resolves the real home directory. Overridable in tests
@@ -187,7 +188,7 @@ func BuildPlan(cat Catalog, intent Intent, opts Options) (Plan, error) {
 
 	// 8. Wrap the verify hook as the final Apply step if provided.
 	if opts.VerifyHook != nil {
-		applySteps = append(applySteps, &verifyStep{fn: opts.VerifyHook})
+		applySteps = append(applySteps, &verifyStep{fn: opts.VerifyHook, onProgress: opts.OnProgress})
 	}
 
 	return Plan{
@@ -715,12 +716,30 @@ type manifestReceiver interface {
 }
 
 // verifyStep wraps the optional verify hook as the final Apply step.
+// VerifyStepID is the id of the last step, which checks the install.
+const VerifyStepID = "verify-hook"
+
 type verifyStep struct {
-	fn func() error
+	fn         func() error
+	onProgress pipeline.ProgressFunc
 }
 
-func (s *verifyStep) ID() string { return "verify-hook" }
-func (s *verifyStep) Run() error { return s.fn() }
+func (s *verifyStep) ID() string { return VerifyStepID }
+
+// Run shows the warnings as a degraded step, like the best-effort skills.
+func (s *verifyStep) Run() error {
+	err := s.fn()
+	var warnings *verify.Warnings
+	if !errors.As(err, &warnings) {
+		return err
+	}
+	if s.onProgress != nil {
+		s.onProgress(pipeline.ProgressEvent{StepID: s.ID(), Stage: pipeline.StageApply, Status: pipeline.StepStatusDegraded, Err: err})
+	} else {
+		fmt.Fprintln(os.Stderr, err)
+	}
+	return nil
+}
 
 // skillRunner is the interface required by skill.NewInstaller.
 type skillRunner interface {

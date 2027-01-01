@@ -123,6 +123,7 @@ var tableEN = map[string]string{
 	"selfupdate.current":                "active-stack %s is up to date.",
 	"selfupdate.confirm":                "Replace active-stack %s with %s? The SHA256 is verified and the current binary is backed up. [y/N] ",
 	"selfupdate.cancelled":              "Nothing was changed.",
+	"selfupdate.check_failed":           "Could not check whether there is a new version: %v",
 	"selfupdate.failed":                 "Could not update: %v",
 	"selfupdate.done":                   "Updated to %s. Open a new terminal to use it.",
 	"memory.init.project":               "Project: %s",

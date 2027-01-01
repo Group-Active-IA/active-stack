@@ -119,6 +119,13 @@ type Model struct {
 	uninstallExitCode int
 	uninstallBridge   *uninstallProgressBridge
 
+	// Work started from the hub or the starters screen: a second Enter must not
+	// start it again.
+	updating       bool
+	starterRunning bool
+	starterFailed  bool
+	starterNotice  string
+
 	// Injected dependencies.
 	deps ModelDeps
 }
@@ -181,7 +188,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 
 	switch msg := msg.(type) {
+	case starterRunMsg:
+		m.starterRunning = false
+		m.starterFailed = msg.exitCode != 0
+		m.starterNotice = starterResult(msg)
+		return m, nil
+
 	case updateDoneMsg:
+		m.updating = false
 		if errors.Is(msg.Err, update.ErrHandoff) {
 			return m, tea.Quit
 		}
@@ -489,6 +503,9 @@ func (m Model) startInstall() (tea.Model, tea.Cmd) {
 func (m *Model) applyProgressEvent(ev pipeline.ProgressEvent) {
 	for i := range m.stepRows {
 		if m.stepRows[i].stepID == ev.StepID {
+			if ev.Status == pipeline.StepStatusSucceeded && m.stepRows[i].status == pipeline.StepStatusDegraded {
+				return // the pipeline ends every step that returned no error this way
+			}
 			m.stepRows[i].status = ev.Status
 			m.stepRows[i].err = ev.Err
 			return
@@ -543,6 +560,15 @@ var (
 
 // handleWelcomeKey handles keyboard input on the ScreenWelcome hub.
 func (m Model) handleWelcomeKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
+	if m.updating && (key.Type != tea.KeyEnter || m.Cursor != hubQuit) {
+		if key.Type == tea.KeyUp && m.Cursor > 0 {
+			m.Cursor--
+		}
+		if key.Type == tea.KeyDown && m.Cursor < len(hubItems)-1 {
+			m.Cursor++
+		}
+		return m, nil
+	}
 	switch key.Type {
 	case tea.KeyUp:
 		if m.Cursor > 0 {
@@ -576,6 +602,7 @@ func (m Model) handleWelcomeKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 				m.hubNotice = "Update unavailable"
 				return m, nil
 			}
+			m.updating = true
 			m.hubNotice = "Updating stack..."
 			return m, func() tea.Msg {
 				summary, err := m.deps.RunUpdate()

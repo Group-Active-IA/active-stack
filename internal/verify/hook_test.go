@@ -1,8 +1,10 @@
 package verify_test
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Group-Active-IA/active-stack/internal/model"
@@ -64,9 +66,10 @@ func TestBuildHookReturnsErrorWhenHardCheckFails(t *testing.T) {
 	}
 }
 
-// TestBuildHookReturnsNilWhenOnlySoftWarnings exercises the path where all
-// hard checks pass but a soft check warns. Hook must return nil.
-func TestBuildHookReturnsNilWhenOnlySoftWarnings(t *testing.T) {
+// TestBuildHookReportsSoftWarnings exercises the path where all hard checks pass
+// but a soft check warns. The hook says which one, as a *Warnings.
+func TestBuildHookReportsSoftWarnings(t *testing.T) {
+	t.Setenv("PATH", t.TempDir()) // this computer may have engram
 	homeDir := t.TempDir()
 
 	// External homebrew harness → its checks are all Soft.
@@ -77,13 +80,17 @@ func TestBuildHookReturnsNilWhenOnlySoftWarnings(t *testing.T) {
 	}
 
 	fa := fakeAdapter{
-		agent:        model.AgentClaude,
+		agent:         model.AgentClaude,
 		mcpConfigPath: filepath.Join(homeDir, "mcp", "engram.json"),
 	}
 
 	hook := verify.BuildHook([]model.Harness{h}, []verify.Adapter{fa}, homeDir)
-	if err := hook(); err != nil {
-		t.Errorf("hook() = %v, want nil when only Soft checks fail (warnings allowed)", err)
+	var warnings *verify.Warnings
+	if err := hook(); !errors.As(err, &warnings) {
+		t.Fatalf("hook() = %v, want *verify.Warnings", err)
+	}
+	if text := warnings.Error(); !strings.Contains(text, "engram") || strings.Contains(text, "[ok]") {
+		t.Errorf("warnings = %q", text)
 	}
 }
 

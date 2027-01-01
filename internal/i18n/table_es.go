@@ -122,6 +122,7 @@ var tableES = map[string]string{
 	"selfupdate.current":                "active-stack %s está al día.",
 	"selfupdate.confirm":                "¿Reemplazar active-stack %s por %s? Se verifica el SHA256 y se respalda el binario actual. [s/N] ",
 	"selfupdate.cancelled":              "No se cambió nada.",
+	"selfupdate.check_failed":           "No se pudo consultar si hay una versión nueva: %v",
 	"selfupdate.failed":                 "No se pudo actualizar: %v",
 	"selfupdate.done":                   "Actualizado a %s. Abrí una terminal nueva para usarlo.",
 	"memory.init.project":               "Proyecto: %s",
