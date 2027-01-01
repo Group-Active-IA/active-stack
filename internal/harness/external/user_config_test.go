@@ -97,3 +97,49 @@ func TestNewMCPConfigIsPrivate(t *testing.T) {
 		t.Errorf("mode = %o, want 600", got)
 	}
 }
+
+func TestReinstallKeepsTheClaudeMemoryProxy(t *testing.T) {
+	const direct = `{"theme":"dark","mcpServers":{"engram":{"command":"old","args":["mcp"]},"mine":{"command":"mine"}}}`
+	proxied, _, err := proxyreg.RegisterClaude([]byte(direct), "engram")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, tt := range map[string]struct {
+		content string
+		want    bool
+	}{
+		"proxied":          {string(proxied), true},
+		"proxied with BOM": {"\xef\xbb\xbf" + string(proxied), true},
+		"direct":           {direct, false},
+		"new":              {"", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			adapter := &claudeFixAdapter{}
+			path := adapter.MCPConfigPath(home, "engram")
+			if err := os.WriteFile(path, []byte(tt.content), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := registerStdioMCP(engramServer, []AgentAdapter{adapter}, home, "engram"); err != nil {
+				t.Fatal(err)
+			}
+			raw, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			original, wasProxied, err := proxyreg.UnregisterClaude(raw, "engram")
+			if err != nil || wasProxied != tt.want {
+				t.Fatalf("proxied = %v, %v; want %v:\n%s", wasProxied, err, tt.want, raw)
+			}
+			if !strings.Contains(string(original), `"command": "engram"`) || !strings.Contains(string(original), "--tools=agent") {
+				t.Errorf("the entry was not updated:\n%s", original)
+			}
+			if strings.Contains(tt.content, "mine") && !strings.Contains(string(raw), `"mine"`) {
+				t.Errorf("another server changed:\n%s", raw)
+			}
+			if again, err := registerStdioMCP(engramServer, []AgentAdapter{adapter}, home, "engram"); err != nil || !again.AlreadyInstalled {
+				t.Errorf("second install = %+v, %v", again, err)
+			}
+		})
+	}
+}

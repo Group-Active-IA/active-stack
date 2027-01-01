@@ -12,9 +12,6 @@ import (
 // configuration as it was before the first installation.
 const OriginalSlot = "install-original"
 
-// BeforeRestoreSlot keeps the files that the last restore replaced or deleted.
-const BeforeRestoreSlot = "before-restore"
-
 // RecoverOriginal puts the copy back in its place when KeepOriginal was
 // interrupted between moving the old one away and the new one in.
 func RecoverOriginal(dir string) error {

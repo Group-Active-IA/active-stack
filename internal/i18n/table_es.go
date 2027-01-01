@@ -92,9 +92,10 @@ var tableES = map[string]string{
 	"strategy.restore.long":  "Restaurar devuelve la máquina al estado exacto capturado en un manifiesto de backup previo a la instalación. En vez de deshacer harness por harness, reinstala la foto completa que se tomó antes de tocar tu config. Requiere que ese manifiesto esté disponible. Elegila cuando necesitás una reversión total en lugar de una eliminación puntual; si no tenés backup, usá Dirigida.",
 
 	// backup.source.* — localized backup source labels.
-	"backup.source.install": "instalación",
-	"backup.source.sync":    "sincronización",
-	"backup.source.upgrade": "actualización",
+	"backup.source.before restore": "antes de restaurar",
+	"backup.source.install":        "instalación",
+	"backup.source.sync":           "sincronización",
+	"backup.source.upgrade":        "actualización",
 
 	// memory.* — "active-stack memory branch" ([EN] Fase 4).
 	"memory.usage":                      "Uso: active-stack memory branch [--project <ruta>] [--json] [--lang en|es]\n     active-stack memory hook session-start|pre-read  (hook del agente: evento JSON por stdin)\n     active-stack memory init [--project <ruta>] [--name <nombre>] [--yes] [--json] [--lang en|es]\n     active-stack memory proxy [--project <ruta>] -- <comando de engram> [args...]  (proxy MCP que etiqueta los guardados)",

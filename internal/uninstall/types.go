@@ -4,10 +4,6 @@
 package uninstall
 
 import (
-	"path/filepath"
-	"runtime"
-	"strings"
-
 	"github.com/Group-Active-IA/active-stack/internal/backup"
 	"github.com/Group-Active-IA/active-stack/internal/model"
 	"github.com/Group-Active-IA/active-stack/internal/pipeline"
@@ -94,26 +90,11 @@ type Options struct {
 
 func (o Options) managesSkill(agent model.Agent, path string) bool {
 	for _, managed := range o.ManagedSkills[agent] {
-		if samePath(managed, path) {
+		if backup.SamePath(managed, path) {
 			return true
 		}
 	}
 	return false
-}
-
-// samePath compares two paths that can be written differently: the record holds
-// absolute ones, --home can be relative, and Windows ignores letter case.
-func samePath(a, b string) bool {
-	if absolute, err := filepath.Abs(a); err == nil {
-		a = absolute
-	}
-	if absolute, err := filepath.Abs(b); err == nil {
-		b = absolute
-	}
-	if runtime.GOOS == "windows" {
-		return strings.EqualFold(a, b)
-	}
-	return a == b
 }
 
 // Plan is the output of BuildPlan. It combines the pipeline.StagePlan with

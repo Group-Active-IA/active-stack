@@ -440,39 +440,10 @@ func (s *restoreStep) Run() error {
 		}
 		m.Entries = kept
 	}
-	if err := s.saveCurrent(m); err != nil {
+	if err := backup.SaveCurrent(m, filepath.Join(s.home, ".active-stack", "backups")); err != nil {
 		return err
 	}
 	return restoreFn(m)
-}
-
-// saveCurrent copies what the restore is about to replace or delete: the backup
-// can be old, and the user may have worked on those files since.
-func (s *restoreStep) saveCurrent(m backup.Manifest) error {
-	dir := filepath.Join(s.home, ".active-stack", "backups", backup.BeforeRestoreSlot)
-	if samePath(dir, m.RootDir) {
-		return nil // undoing a restore: do not overwrite the copy being read
-	}
-	paths := make([]string, 0, len(m.Entries))
-	for _, entry := range m.Entries {
-		paths = append(paths, entry.OriginalPath)
-		if !entry.Owned || entry.Existed {
-			continue
-		}
-		err := filepath.WalkDir(entry.OriginalPath, func(path string, file os.DirEntry, err error) error {
-			if err == nil && file.Type().IsRegular() {
-				paths = append(paths, path)
-			}
-			return err
-		})
-		if err != nil && !os.IsNotExist(err) {
-			return fmt.Errorf("not restoring: list %q: %w", entry.OriginalPath, err)
-		}
-	}
-	if _, err := backup.NewSnapshotter().Create(dir, paths); err != nil {
-		return fmt.Errorf("not restoring: save the current files: %w", err)
-	}
-	return nil
 }
 
 // registeredMigration reports whether m is the manifest registered in

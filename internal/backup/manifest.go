@@ -19,6 +19,8 @@ const (
 	BackupSourceSync BackupSource = "sync"
 	// BackupSourceUpgrade indicates the backup was created before an upgrade run.
 	BackupSourceUpgrade BackupSource = "upgrade"
+	// BackupSourceRestore indicates the backup was created before a restore.
+	BackupSourceRestore BackupSource = "restore"
 )
 
 // Label returns a human-readable string for the BackupSource.
@@ -31,6 +33,8 @@ func (s BackupSource) Label() string {
 		return "sync"
 	case BackupSourceUpgrade:
 		return "upgrade"
+	case BackupSourceRestore:
+		return "before restore"
 	default:
 		return "unknown source"
 	}

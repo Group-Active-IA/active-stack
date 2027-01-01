@@ -394,6 +394,11 @@ func registerStdioMCP(
 		if err != nil {
 			return Result{}, fmt.Errorf("merge stdio mcp config for %s: %w", adapter.Agent(), err)
 		}
+		if adapter.Agent() == model.AgentClaude && claudeProxied(baseJSON, mcp.Name) {
+			if merged, _, err = proxyreg.RegisterClaude(merged, mcp.Name); err != nil {
+				return Result{}, fmt.Errorf("keep the memory proxy of %s: %w", adapter.Agent(), err)
+			}
+		}
 
 		wr, err := filemerge.WriteFileAtomic(configPath, merged, configPerm)
 		if err != nil {
@@ -410,6 +415,22 @@ func registerStdioMCP(
 		ConfigFiles:      configFiles,
 		AlreadyInstalled: allAlready && len(configFiles) == 0,
 	}, nil
+}
+
+// claudeProxied reports whether the server already runs through the memory proxy.
+// The overlay replaces the whole entry, so without this a reinstall in a mode
+// that does not include the proxy would drop it.
+func claudeProxied(raw []byte, server string) bool {
+	object, err := filemerge.ParseJSONObject(raw) // accepts a BOM and comments
+	if err != nil {
+		return false // the merge reports it
+	}
+	normalized, err := json.Marshal(object)
+	if err != nil {
+		return false
+	}
+	_, proxied, err := proxyreg.UnregisterClaude(normalized, server)
+	return err == nil && proxied
 }
 
 // WriteMCPProjectEntry writes a local (stdio) MCP server entry into the given
