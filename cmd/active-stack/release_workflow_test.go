@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -21,6 +22,9 @@ type releaseWorkflow struct {
 
 type releaseJob struct {
 	If          string        `yaml:"if"`
+	Uses        string        `yaml:"uses"`
+	Needs       any           `yaml:"needs"`
+	Optional    any           `yaml:"continue-on-error"`
 	Permissions any           `yaml:"permissions"`
 	Steps       []releaseStep `yaml:"steps"`
 }
@@ -31,11 +35,16 @@ type releaseStep struct {
 	Uses string            `yaml:"uses"`
 	Run  string            `yaml:"run"`
 	Env  map[string]string `yaml:"env"`
+
+	Dir      string `yaml:"working-directory"`
+	Optional any    `yaml:"continue-on-error"`
 }
 
-func loadReleaseWorkflow(t *testing.T) releaseWorkflow {
+func loadReleaseWorkflow(t *testing.T) releaseWorkflow { return loadWorkflow(t, "release.yml") }
+
+func loadWorkflow(t *testing.T, file string) releaseWorkflow {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join("..", "..", ".github", "workflows", "release.yml"))
+	data, err := os.ReadFile(filepath.Join("..", "..", ".github", "workflows", file))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +53,7 @@ func loadReleaseWorkflow(t *testing.T) releaseWorkflow {
 		t.Fatal(err)
 	}
 	if len(w.Jobs) == 0 {
-		t.Fatal("release.yml no tiene jobs")
+		t.Fatalf("%s no tiene jobs", file)
 	}
 	return w
 }
@@ -177,5 +186,93 @@ func TestReleaseWorkflow_Version(t *testing.T) {
 				t.Errorf("salida = %q, quiero %q", text, want)
 			}
 		})
+	}
+}
+
+const sharedTests = "./.github/workflows/tests.yml"
+
+// requireTests comprueba que el job no termina bien si las pruebas fallan.
+func requireTests(t *testing.T, file, job string) {
+	t.Helper()
+	w := loadWorkflow(t, file)
+	tests := ""
+	for name, j := range w.Jobs {
+		if j.Uses == sharedTests {
+			tests = name
+			if j.If != "" || j.Optional != nil {
+				t.Errorf("%s: el job %q no puede ser condicional ni opcional", file, name)
+			}
+		}
+	}
+	if tests == "" {
+		t.Fatalf("%s no usa %s", file, sharedTests)
+	}
+	needs, _ := w.Jobs[job].Needs.([]any)
+	if !slices.Contains(needs, any(tests)) {
+		t.Errorf("%s: el job %q no espera a %q (needs: %v)", file, job, tests, needs)
+	}
+}
+
+// publish no usa always(): si un job de needs falla, no corre.
+func TestReleaseWorkflow_PublishWaitsForTheTests(t *testing.T) {
+	requireTests(t, "release.yml", "publish")
+	needs, _ := loadReleaseWorkflow(t).Jobs["publish"].Needs.([]any)
+	if !slices.Contains(needs, any("build")) {
+		t.Errorf("publish no espera a build (needs: %v)", needs)
+	}
+}
+
+// required corre siempre, así que tiene que mirar el resultado de las pruebas.
+func TestPullRequestWorkflow_RequiresTheTests(t *testing.T) {
+	requireTests(t, "ci-pr.yml", "required")
+	for _, step := range loadWorkflow(t, "ci-pr.yml").Jobs["required"].Steps {
+		if step.Env["TESTS_RESULT"] == "${{ needs.tests.result }}" &&
+			strings.Contains(step.Run, `test "$TESTS_RESULT" = success`) {
+			return
+		}
+	}
+	t.Error("required no comprueba el resultado de las pruebas")
+}
+
+func TestSharedTests_RunEverySuite(t *testing.T) {
+	var ran strings.Builder
+	for name, job := range loadWorkflow(t, "tests.yml").Jobs {
+		if job.If != "" || job.Optional != nil {
+			t.Errorf("el job %q no puede ser condicional ni opcional", name)
+		}
+		for _, step := range job.Steps {
+			if step.Optional != nil {
+				t.Errorf("job %q, paso %q: no puede ser opcional", name, step.Name)
+			}
+			if step.Run != "" {
+				ran.WriteString(step.Dir + ": " + step.Run + "\n")
+			}
+		}
+	}
+
+	root := filepath.Join("..", "..")
+	want := []string{"go test ./...", "go vet ./...", "bash e2e/e2e_test.sh"}
+	skills, err := filepath.Glob(filepath.Join(root, "assets", "skills", "*", "test_*.py"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	projects, err := filepath.Glob(filepath.Join(root, "installer", "windows", "ui", "*.Tests", "*.csproj"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(skills) == 0 || len(projects) == 0 {
+		t.Fatalf("no encontré las pruebas: %d de Python, %d proyectos de C#", len(skills), len(projects))
+	}
+	for _, file := range skills {
+		want = append(want, "assets/skills/"+filepath.Base(filepath.Dir(file))+": python -B -m unittest discover")
+	}
+	for _, file := range projects {
+		want = append(want, "dotnet test installer/windows/ui/"+filepath.Base(filepath.Dir(file)))
+	}
+	slices.Sort(want)
+	for _, suite := range slices.Compact(want) {
+		if !strings.Contains(ran.String(), suite) {
+			t.Errorf("tests.yml no corre %q", suite)
+		}
 	}
 }

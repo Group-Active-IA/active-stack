@@ -7,7 +7,8 @@ name: release
 #                                        aunque se elija un tag.
 #
 # `build` compila con permiso de solo lectura. `publish` es el único job que puede
-# escribir y solo corre con el push de un tag. Si una publicación falla, usá «Re-run»
+# escribir: corre solo con el push de un tag y si pasaron las pruebas de tests.yml,
+# que también corren en la corrida manual. Si una publicación falla, usá «Re-run»
 # sobre esa misma corrida: sigue contando como push del tag.
 #
 # cmd/active-stack/release_workflow_test.go comprueba estas reglas.
@@ -112,8 +113,11 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
+  tests:
+    uses: ./.github/workflows/tests.yml
+
   publish:
-    needs: build
+    needs: [build, tests]
     # Una corrida manual también puede elegir un tag: no alcanza con mirar github.ref.
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
