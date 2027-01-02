@@ -66,51 +66,27 @@ func TestMergeJSONObjectsSupportsJSONCBase(t *testing.T) {
 	}
 }
 
-func TestMergeJSONObjectsMalformedBaseReturnsOverlayOnly(t *testing.T) {
-	// Real user machines (e.g. Windows) may have a malformed ~/.cursor/mcp.json.
-	// The installer should recover by treating the broken base as {} and continuing.
-	tests := []struct {
-		name    string
-		base    []byte
-		overlay []byte
-		wantKey string
-	}{
-		{
-			name:    "base starting with letter",
-			base:    []byte(`allow: all`),
-			overlay: []byte(`{"mcpServers": {"context7": {"type": "remote"}}}`),
-			wantKey: "mcpServers",
-		},
-		{
-			name:    "unclosed json object",
-			base:    []byte(`{"ok": true`),
-			overlay: []byte(`{"chat.tools.autoApprove": true}`),
-			wantKey: "chat.tools.autoApprove",
-		},
-		{
-			name:    "arbitrary text",
-			base:    []byte(`a`),
-			overlay: []byte(`{"servers": {"engram": {"command": "engram"}}}`),
-			wantKey: "servers",
-		},
+// Treating a broken base as {} replaced everything the user had in the file.
+func TestMergeJSONObjectsRejectsAMalformedBase(t *testing.T) {
+	for _, base := range []string{"allow: all", `{"ok": true`, "a", `["list"]`} {
+		if merged, err := MergeJSONObjects([]byte(base), []byte(`{"mcpServers": {}}`)); err == nil {
+			t.Errorf("base %q was replaced by %s", base, merged)
+		}
 	}
+}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			merged, err := MergeJSONObjects(tt.base, tt.overlay)
-			if err != nil {
-				t.Fatalf("MergeJSONObjects() error = %v; want nil (malformed base should be treated as {})", err)
-			}
-
-			var got map[string]any
-			if err := json.Unmarshal(merged, &got); err != nil {
-				t.Fatalf("merged result is not valid JSON: %v", err)
-			}
-
-			if _, ok := got[tt.wantKey]; !ok {
-				t.Fatalf("merged result missing key %q from overlay; got keys: %v", tt.wantKey, got)
-			}
-		})
+// Notepad and PowerShell 5.1 save UTF-8 with a byte order mark.
+func TestMergeJSONObjectsKeepsABaseWithByteOrderMark(t *testing.T) {
+	merged, err := MergeJSONObjects([]byte("\xef\xbb\xbf{\"projects\": {\"mine\": 1}}"), []byte(`{"mcpServers": {}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]any
+	if err := json.Unmarshal(merged, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got["projects"] == nil || got["mcpServers"] == nil {
+		t.Errorf("merged = %s", merged)
 	}
 }
 

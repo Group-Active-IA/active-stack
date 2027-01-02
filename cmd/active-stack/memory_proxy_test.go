@@ -9,7 +9,9 @@ import (
 )
 
 // TestMain lets this test binary act as a fake Engram MCP server that echoes
-// its input, so the proxy command is tested over real pipes.
+// its input, so the proxy command is tested over real pipes. Every other run
+// gets a temporary home: a test that forgets --home must not reach the
+// installation state of the machine.
 func TestMain(m *testing.M) {
 	if os.Getenv("ACTIVE_STACK_FAKE_MCP") == "echo" {
 		buf := make([]byte, 4096)
@@ -21,7 +23,15 @@ func TestMain(m *testing.M) {
 			}
 		}
 	}
-	os.Exit(m.Run())
+	home, err := os.MkdirTemp("", "active-stack-test-home-")
+	if err != nil {
+		panic(err)
+	}
+	os.Setenv("HOME", home)
+	os.Setenv("USERPROFILE", home)
+	code := m.Run()
+	os.RemoveAll(home) // best effort: os.Exit skips deferred calls
+	os.Exit(code)
 }
 
 func runProxy(t *testing.T, input string, args ...string) (int, string, string) {

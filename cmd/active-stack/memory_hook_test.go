@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"go/parser"
 	"go/token"
 	"os"
@@ -158,6 +159,36 @@ func TestHookTimeoutNeverBlocks(t *testing.T) {
 	code, out, errOut := runHook(t, "pre-read", readEvent(t, t.TempDir()))
 	if code != 0 || out != "" || errOut == "" || time.Since(start) > time.Second {
 		t.Fatalf("exit %d stdout %q stderr %q after %v", code, out, errOut, time.Since(start))
+	}
+}
+
+// A failure of Git must reach the agent in a team project: without the line it
+// would take every branch memory as verified.
+func TestHooksTellTheAgentWhenGitFails(t *testing.T) {
+	oldDetect, oldBudget := memoryDetect, hookBudget
+	defer func() { memoryDetect, hookBudget = oldDetect, oldBudget }()
+	dir := memoryRepo(t, `{"memory_policy":"cloud-branch"}`)
+	hookBudget = 200 * time.Millisecond
+	for name, detect := range map[string]func(string) (memory.Result, error){
+		"error": func(string) (memory.Result, error) { return memory.Result{}, errors.New("bad config line 1") },
+		"slow": func(string) (memory.Result, error) {
+			time.Sleep(time.Second)
+			return memory.Result{}, nil
+		},
+	} {
+		memoryDetect = detect
+		for hook, c := range map[string]struct{ input, event string }{
+			"session-start": {sessionEvent(t, dir), "SessionStart"}, "pre-read": {readEvent(t, dir), "PreToolUse"},
+		} {
+			code, out, errOut := runHook(t, hook, c.input)
+			if code != 0 || errOut == "" {
+				t.Errorf("%s/%s: exit %d stderr %q", name, hook, code, errOut)
+			}
+			got := additionalContext(t, out, c.event)
+			if !strings.Contains(got, "could not be read") || !strings.Contains(got, "unverified") {
+				t.Errorf("%s/%s: additionalContext = %q", name, hook, got)
+			}
+		}
 	}
 }
 

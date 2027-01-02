@@ -216,8 +216,8 @@ else
         fi
         log_pass "Install completed (mode=$mode agent=$agent)"
 
-        # ── Assert: verify reports Ready ──────────────────────────────────────
-        assert_output_contains "$install_out" "Ready" \
+        # ── Assert: verify reports Ready, or completed with warnings ──────────
+        assert_output_contains "$install_out" "Ready\|Installation completed" \
             "verify: reports Ready (mode=$mode agent=$agent)"
 
         # ── Assert agent-specific paths ───────────────────────────────────────

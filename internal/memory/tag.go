@@ -156,10 +156,17 @@ func SanitizeAuthor(name string) string {
 // ResolveAuthor returns the author for saves made in dir: git user.name, or
 // the system user when it is missing or unusable, or "unknown".
 func ResolveAuthor(dir string) string {
-	if name, err := (gitRunner{dir: dir}).run("config", "user.name"); err == nil {
-		if clean := SanitizeAuthor(name); clean != "" {
-			return clean
-		}
+	name, err := (gitRunner{dir: dir}).run("config", "user.name")
+	if err != nil {
+		name = ""
+	}
+	return authorFrom(name)
+}
+
+// authorFrom is ResolveAuthor for a git user.name already read.
+func authorFrom(name string) string {
+	if clean := SanitizeAuthor(name); clean != "" {
+		return clean
 	}
 	if current, err := user.Current(); err == nil {
 		if clean := SanitizeAuthor(current.Username); clean != "" {
@@ -173,14 +180,14 @@ func ResolveAuthor(dir string) string {
 // the shared core of the save hook and of the MCP proxy. On error the input
 // is returned unchanged.
 func PrepareSave(dir, tool string, input map[string]any) (map[string]any, bool, error) {
-	res, err := Detect(dir)
+	res, set, err := detectWith(dir)
 	if err != nil {
 		return input, false, err
 	}
 	if res.Mode != ModeCloudBranch {
 		return input, false, nil
 	}
-	out, changed := TagInput(tool, input, SaveContext{Result: res, Author: ResolveAuthor(dir)})
+	out, changed := TagInput(tool, input, SaveContext{Result: res, Author: authorFrom(set["user.name"])})
 	return out, changed, nil
 }
 
@@ -192,6 +199,11 @@ func SessionContext(r Result) string {
 	}
 	return "Team memory: cloud-branch. Current branch: " + branchText(r)
 }
+
+// FailureContext is the line both hooks add in a team project when the branch
+// could not be detected.
+const FailureContext = "Team memory: cloud-branch. The current branch could not be read from Git, so a save may go untagged. " +
+	"Treat every branch/ memory as unverified, and tell the user if this happens again."
 
 // ReadContext is the line the pre-read hook adds before a search ([EN] §3.6):
 // only with the marker and on a tagged branch, otherwise "".

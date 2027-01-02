@@ -384,7 +384,10 @@ func TestBuildMCPOverlay_IdempotentMerge(t *testing.T) {
 		if err != nil {
 			t.Fatalf("json.Marshal: %v", err)
 		}
-		base := readExistingJSON(configPath)
+		base, err := readExisting(configPath)
+		if err != nil {
+			t.Fatal(err)
+		}
 		merged, err := filemerge.MergeJSONObjects(base, overlayJSON)
 		if err != nil {
 			t.Fatalf("MergeJSONObjects: %v", err)

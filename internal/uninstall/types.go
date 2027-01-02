@@ -82,6 +82,19 @@ type Options struct {
 	// OverwriteEdited confirms restoring managed files (CLAUDE.md, skill files)
 	// edited after the migration; --yes does not imply it (claude-native-opsx 7.2).
 	OverwriteEdited bool
+	// ManagedSkills lists, per agent, the skill directories recorded as installed
+	// by the stack. A skill directory missing from it is never removed: it can be
+	// the user's own skill with the same name.
+	ManagedSkills map[model.Agent][]string
+}
+
+func (o Options) managesSkill(agent model.Agent, path string) bool {
+	for _, managed := range o.ManagedSkills[agent] {
+		if backup.SamePath(managed, path) {
+			return true
+		}
+	}
+	return false
 }
 
 // Plan is the output of BuildPlan. It combines the pipeline.StagePlan with

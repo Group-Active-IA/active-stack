@@ -107,6 +107,10 @@ func runWindowsDispatch(args []string, cat install.Catalog, reg install.Registry
 			fmt.Fprintln(w, "error: windows install requires headless intent such as --mode or --agent")
 			return 1
 		}
+		if err := headless.RequireInstallTarget(parsed.Intent); err != nil {
+			fmt.Fprintf(w, "error: %v\n", err)
+			return 1
+		}
 
 		parsed.HomeDir = resolveHomeDir(parsed.HomeDir, nil)
 		parsed.OnSuccess = func(intent install.Intent) error { return update.SaveIntent(parsed.HomeDir, intent) }
@@ -138,7 +142,10 @@ func runWindowsDispatch(args []string, cat install.Catalog, reg install.Registry
 			fmt.Fprintf(w, "error: %v\n", err)
 			return 1
 		}
-		parsed.OnSuccess = func(intent uninstall.Intent) error { return update.DropAgents(parsed.HomeDir, intent.Agents) }
+		if err := headless.RequireUninstallTarget(parsed.Intent); err != nil {
+			fmt.Fprintf(w, "error: %v\n", err)
+			return 1
+		}
 
 		var uninstallReg uninstall.Registry
 		switch typed := any(reg).(type) {
@@ -151,6 +158,7 @@ func runWindowsDispatch(args []string, cat install.Catalog, reg install.Registry
 			return 1
 		}
 
+		parsed.OnSuccess = forgetUninstalled(&parsed, uninstallReg)
 		return headless.RunWindowsUninstall(parsed, cat, uninstallReg, w)
 
 	case "starters":

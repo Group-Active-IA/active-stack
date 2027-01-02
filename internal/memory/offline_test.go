@@ -18,7 +18,7 @@ func TestPackageIsOfflineAndIgnoresEnvironment(t *testing.T) {
 		t.Fatal(err)
 	}
 	forbiddenCalls := []string{"os.Getenv", "os.LookupEnv", "os.Environ", `"ENGRAM_`}
-	allowedGit := map[string]bool{"rev-parse": true, "branch": true, "remote": true, "symbolic-ref": true, "config": true, "show-ref": true}
+	allowedGit := map[string]bool{"rev-parse": true, "branch": true, "remote": true, "symbolic-ref": true, "config": true, "for-each-ref": true}
 	for _, file := range files {
 		if strings.HasSuffix(file, "_test.go") {
 			continue

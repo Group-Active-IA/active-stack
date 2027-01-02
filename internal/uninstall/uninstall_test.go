@@ -149,3 +149,9 @@ func buildUninstallOptions(homeDir string, reg uninstall.Registry) uninstall.Opt
 		Registry: reg,
 	}
 }
+
+// withManagedSkill records a skill directory as installed for Claude.
+func withManagedSkill(opts uninstall.Options, dir string) uninstall.Options {
+	opts.ManagedSkills = map[model.Agent][]string{model.AgentClaude: {dir}}
+	return opts
+}

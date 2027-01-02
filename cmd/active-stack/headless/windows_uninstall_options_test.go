@@ -122,6 +122,11 @@ func TestRunWindowsUninstallOptions_CarriesDetectedAgentsModesAndStrategies(t *t
 	if len(resp.Modes) == 0 {
 		t.Fatal("modes must be non-empty")
 	}
+	for _, mode := range resp.Modes {
+		if mode.ID == string(model.ModeCustom) {
+			t.Error("custom needs a component list that the uninstall screens do not have")
+		}
+	}
 
 	var targeted, restore *struct {
 		ID               string `json:"id"`

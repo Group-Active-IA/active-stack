@@ -285,21 +285,115 @@ func UnregisterCodex(content, server string) (string, bool, error) {
 	if err != nil || !found {
 		return content, false, err
 	}
-	var restored []tomlLine
+	// Earlier versions could write settings of the user between the commented
+	// original and the proxied table: they go back above the restored entry.
+	var restored, settings []tomlLine
+	inTable := false
 	for _, l := range lines[begin+1 : end] {
 		switch {
 		case strings.HasPrefix(l.text, origNoEOLPrefix):
 			restored = append(restored, tomlLine{strings.TrimPrefix(l.text, origNoEOLPrefix), ""})
 		case strings.HasPrefix(l.text, origPrefix):
 			restored = append(restored, tomlLine{strings.TrimPrefix(l.text, origPrefix), l.eol})
+		case isHeader(l.text):
+			inTable = true
+		case !inTable && l.text != managedLine:
+			settings = append(settings, l)
 		}
 	}
 	if len(restored) == 0 {
 		return "", false, fmt.Errorf("the proxy block has no original entry to restore; remove it by hand")
 	}
-	out := joinLines(lines[:begin]) + joinLines(restored) + joinLines(lines[end+1:])
+	out := joinLines(lines[:begin]) + joinLines(settings) + joinLines(restored) + joinLines(lines[end+1:])
 	if err := filemerge.ValidateTOML(out); err != nil {
 		return "", false, fmt.Errorf("the restored entry would not be valid TOML: %w", err)
 	}
 	return out, true, nil
+}
+
+// EditCodex applies edit to the original [mcp_servers.<server>] entry, taking the
+// proxy out of the way first and putting it back afterwards. Editing the file
+// directly would replace the proxied table and leave its markers without one.
+// When the server is not proxied, it only applies edit.
+func EditCodex(content, server string, edit func(string) (string, error)) (string, error) {
+	original, proxied, err := withoutProxy(content, server)
+	if err != nil {
+		return "", err
+	}
+	edited, err := edit(original)
+	if err != nil || !proxied {
+		return edited, err
+	}
+	registered, _, err := RegisterCodex(edited, server)
+	return registered, err
+}
+
+// RemoveCodex takes out the server entry together with its proxy block.
+func RemoveCodex(content, server string) (string, error) {
+	original, _, err := withoutProxy(content, server)
+	if err != nil {
+		return "", err
+	}
+	return filemerge.RemoveTOMLSection(original, "mcp_servers."+server)
+}
+
+// withoutProxy returns the content with the original entry of the server and no
+// proxy block, also when an earlier version left the block broken.
+func withoutProxy(content, server string) (string, bool, error) {
+	lines := splitLines(content)
+	begin, end, proxied := serverBlock(lines, server)
+	if !proxied {
+		return content, false, nil
+	}
+	if proxiedTableFollows(lines, end, server) {
+		original, _, err := UnregisterCodex(content, server)
+		return original, true, err
+	}
+	// An earlier version left the markers behind and wrote the entry elsewhere.
+	kept := append([]tomlLine{}, lines[:begin]...)
+	for _, l := range lines[end:] {
+		if strings.TrimSpace(l.text) != MarkerEnd {
+			kept = append(kept, l)
+		}
+	}
+	return joinLines(kept), true, nil
+}
+
+// proxiedTableFollows reports whether the block that starts before from still has
+// its table, even with settings written in between, and its end marker.
+func proxiedTableFollows(lines []tomlLine, from int, server string) bool {
+	table := from
+	for table < len(lines) && !isHeader(lines[table].text) && strings.TrimSpace(lines[table].text) != MarkerEnd {
+		table++
+	}
+	if table == len(lines) || !isServerHeader(lines[table].text, server) {
+		return false
+	}
+	if table == from {
+		return true
+	}
+	for _, l := range lines[table:] {
+		if strings.TrimSpace(l.text) == MarkerEnd {
+			return true
+		}
+	}
+	return false
+}
+
+// serverBlock finds the begin marker of a server's proxy block. end is the line
+// after the commented original, where the proxied table starts.
+func serverBlock(lines []tomlLine, server string) (begin, end int, found bool) {
+	for i, l := range lines {
+		if strings.TrimSpace(l.text) != MarkerBegin {
+			continue
+		}
+		end = i + 1
+		for end < len(lines) && (lines[end].text == managedLine || strings.HasPrefix(lines[end].text, "#orig")) {
+			original := strings.TrimPrefix(strings.TrimPrefix(lines[end].text, origPrefix), origNoEOLPrefix)
+			found = found || isServerHeader(original, server)
+			end++
+		}
+		return i, end, found
+	}
+	return 0, 0, false
 }

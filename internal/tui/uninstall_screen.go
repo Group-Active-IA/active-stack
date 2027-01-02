@@ -3,10 +3,12 @@ package tui
 import (
 	"fmt"
 	"io"
+	"path/filepath"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/Group-Active-IA/active-stack/cmd/active-stack/headless"
+	"github.com/Group-Active-IA/active-stack/internal/backup"
 	"github.com/Group-Active-IA/active-stack/internal/model"
 	"github.com/Group-Active-IA/active-stack/internal/uninstall"
 )
@@ -26,6 +28,14 @@ type uninstallSelections struct {
 	agents   []model.Agent
 	mode     model.InstallMode
 	strategy uninstall.Strategy
+	// original is the copy that a restore replays; originalErr says why there is none.
+	original    backup.Manifest
+	originalErr error
+}
+
+// originalManifestPath is the copy of the configuration taken before the first install.
+func (m Model) originalManifestPath() string {
+	return filepath.Join(m.deps.BackupDir, backup.OriginalSlot, backup.ManifestFilename)
 }
 
 // uninstallProgressBridge is a buffered channel that bridges io.Writer to tea.Msg.
@@ -68,8 +78,9 @@ var uninstallStrategyOrder = []uninstall.Strategy{
 	uninstall.StrategyRestore,
 }
 
-// uninstallModeOrder defines the display order for uninstall mode options.
-var uninstallModeOrder = []model.InstallMode{model.ModeLite, model.ModeFull, model.ModeCustom}
+// uninstallModeOrder defines the display order for uninstall mode options. It
+// leaves out custom because this flow has no screen to choose the harnesses.
+var uninstallModeOrder = []model.InstallMode{model.ModeLite, model.ModeFull}
 
 // viewUninstallFlow renders one of the sequential uninstall screens.
 func (m Model) viewUninstallFlow() string {
@@ -101,6 +112,9 @@ func (m Model) viewUninstallAgents() string {
 	}
 	if len(m.AvailableAgents) == 0 {
 		sb.WriteString(dimStyle.Render("No agents detected.\n"))
+	}
+	if len(m.uninstallSel.agents) == 0 {
+		sb.WriteString(dimStyle.Render("\nSelect at least one agent to continue.") + "\n")
 	}
 	sb.WriteString("\nSpace = toggle  Enter = continue  Esc = back\n")
 	return sb.String()
@@ -141,18 +155,26 @@ func (m Model) viewUninstallConfirm() string {
 	var sb strings.Builder
 	sb.WriteString(titleStyle.Render("Uninstall — confirm") + "\n\n")
 	sb.WriteString("Agents: ")
-	if len(m.uninstallSel.agents) == 0 {
-		sb.WriteString(dimStyle.Render("(all)"))
-	} else {
-		parts := make([]string, len(m.uninstallSel.agents))
-		for i, a := range m.uninstallSel.agents {
-			parts[i] = string(a)
-		}
-		sb.WriteString(strings.Join(parts, ", "))
+	parts := make([]string, len(m.uninstallSel.agents))
+	for i, a := range m.uninstallSel.agents {
+		parts[i] = string(a)
 	}
-	sb.WriteString("\n")
+	sb.WriteString(strings.Join(parts, ", ") + "\n")
 	sb.WriteString(fmt.Sprintf("Mode:   %s\n", m.uninstallSel.mode))
 	sb.WriteString(fmt.Sprintf("Strategy: %s\n", m.uninstallSel.strategy))
+	if m.uninstallSel.strategy == uninstall.StrategyRestore {
+		if m.uninstallSel.originalErr != nil {
+			sb.WriteString("\n" + errorStyle.Render("The original configuration cannot be restored:") + "\n")
+			sb.WriteString(m.uninstallSel.originalErr.Error() + "\n")
+			sb.WriteString("Use Backups in the main menu to restore another copy.\n\nEsc = back\n")
+			return sb.String()
+		}
+		sb.WriteString(fmt.Sprintf("Copy:   %s\n", m.uninstallSel.original.CreatedAt.Local().Format("2006-01-02 15:04")))
+		sb.WriteString(fmt.Sprintf("Path:   %s\n", m.uninstallSel.original.RootDir))
+		sb.WriteString("\nEvery file in that copy goes back to how it was on that date, for all agents.\n")
+		sb.WriteString("Files created by the install are deleted, with anything you added to them.\n")
+		sb.WriteString("The current ones are saved first in backups/" + backup.BeforeRestoreSlot + ".\n")
+	}
 	sb.WriteString("\n")
 	sb.WriteString(errorStyle.Render("WARNING: This will modify your agent configuration.") + "\n\n")
 	sb.WriteString("Enter = confirm uninstall  Esc = back\n")
@@ -208,6 +230,9 @@ func (m Model) handleUninstallAgentsKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.uninstallSel.agents = toggleAgent(m.uninstallSel.agents, a)
 		}
 	case tea.KeyEnter:
+		if len(m.uninstallSel.agents) == 0 {
+			return m, nil
+		}
 		m.Screen = ScreenUninstallMode
 		m.Cursor = 0
 	case tea.KeyEsc:
@@ -256,6 +281,9 @@ func (m Model) handleUninstallStrategyKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if m.Cursor < len(uninstallStrategyOrder) {
 			m.uninstallSel.strategy = uninstallStrategyOrder[m.Cursor]
 		}
+		if m.uninstallSel.strategy == uninstall.StrategyRestore {
+			m.uninstallSel.original, m.uninstallSel.originalErr = backup.ReadManifest(m.originalManifestPath())
+		}
 		m.Screen = ScreenUninstallConfirm
 		m.Cursor = 0
 	case tea.KeyEsc:
@@ -269,15 +297,23 @@ func (m Model) handleUninstallStrategyKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 func (m Model) handleUninstallConfirmKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch key.Type {
 	case tea.KeyEnter:
+		restoring := m.uninstallSel.strategy == uninstall.StrategyRestore
+		if restoring && m.uninstallSel.originalErr != nil {
+			return m, nil
+		}
 		// Build ParsedUninstallFlags from selections and launch goroutine.
 		flags := headless.ParsedUninstallFlags{
-			DryRun: false,
-			Yes:    true,
+			DryRun:  false,
+			Yes:     true,
+			HomeDir: m.deps.HomeDir,
 			Intent: uninstall.Intent{
 				Mode:     m.uninstallSel.mode,
 				Agents:   m.uninstallSel.agents,
 				Strategy: m.uninstallSel.strategy,
 			},
+		}
+		if restoring {
+			flags.RestoreManifestPath = m.originalManifestPath()
 		}
 		m.Screen = ScreenUninstalling
 		m.uninstallLines = nil

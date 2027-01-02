@@ -47,7 +47,7 @@ func TestOrchestratorRollsBackApplyStepsOnFailure(t *testing.T) {
 		t.Fatalf("Execute() expected apply error")
 	}
 
-	wantOrder := []string{"run:apply-1", "run:apply-2", "rollback:apply-1"}
+	wantOrder := []string{"run:apply-1", "run:apply-2", "rollback:apply-2", "rollback:apply-1"}
 	if !reflect.DeepEqual(order, wantOrder) {
 		t.Fatalf("execution order = %v, want %v", order, wantOrder)
 	}

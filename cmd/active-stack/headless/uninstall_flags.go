@@ -87,7 +87,7 @@ func ParseUninstallFlags(args []string) (ParsedUninstallFlags, error) {
 	fs.StringVar(&lang, "lang", "", "output language: en|es (default: en)")
 	fs.BoolVar(&overwriteEdited, "overwrite-edited", false, i18n.T(langFromArgs(args), "uninstall.flag.overwrite_edited"))
 
-	if err := fs.Parse(args); err != nil {
+	if err := parseAll(fs, args); err != nil {
 		return ParsedUninstallFlags{}, err
 	}
 

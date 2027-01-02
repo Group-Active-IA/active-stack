@@ -15,7 +15,7 @@
 Active Stack incluye el `SKILL.md` en su binario. El modo Full lo instala para Claude, Codex, OpenCode y Antigravity; en Custom se instala al seleccionar `design-mockups`.
 
 ```bash
-active-stack install --mode full
+active-stack install --agent claude --mode full
 ```
 
 No requiere cuentas externas. Playwright MCP permite capturas automáticas, pero el HTML local puede revisarse manualmente.
