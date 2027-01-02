@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"io"
+	"path/filepath"
 
 	"github.com/Group-Active-IA/active-stack/cmd/active-stack/headless"
 	"github.com/Group-Active-IA/active-stack/internal/backup"
@@ -49,10 +50,12 @@ func runUninstallDispatch(args []string, cat uninstall.Catalog, reg uninstall.Re
 // forgetUninstalled returns the hook that updates the record after an uninstall.
 // A restore puts back the files of every agent in the backup, not only of the
 // ones asked for, so all of them stop being recorded: otherwise the next update
-// would install them again.
+// would install them again. The skills that the user had before the install are
+// theirs again, so they stop being recorded too.
 func forgetUninstalled(flags *headless.ParsedUninstallFlags, reg uninstall.Registry) func(uninstall.Intent) error {
 	return func(intent uninstall.Intent) error {
 		agents := append([]model.Agent(nil), intent.Agents...)
+		var usersSkills []string
 		if intent.Strategy == uninstall.StrategyRestore {
 			state, err := update.LoadState(flags.HomeDir)
 			if err != nil {
@@ -62,6 +65,7 @@ func forgetUninstalled(flags *headless.ParsedUninstallFlags, reg uninstall.Regis
 			if err != nil {
 				return err
 			}
+			usersSkills = skillsOfTheUser(manifest, flags.HomeDir)
 			for agent := range state.Agents {
 				adapter, ok := reg.Get(agent)
 				if ok && restoresFile(manifest, adapter.InstructionsPath(flags.HomeDir), adapter.SettingsPath(flags.HomeDir)) {
@@ -69,7 +73,7 @@ func forgetUninstalled(flags *headless.ParsedUninstallFlags, reg uninstall.Regis
 				}
 			}
 		}
-		return update.DropAgents(flags.HomeDir, agents)
+		return update.DropAgents(flags.HomeDir, agents, usersSkills...)
 	}
 }
 
@@ -95,3 +99,25 @@ Flags:
   --dry-run                    print plan steps; do not execute
   --yes / -y                   confirm without prompt
   --home <path>                override home directory`
+
+// skillsOfTheUser lists the skill folders that the restored backup holds, except
+// the ones that the original copy says were not there before the first install.
+func skillsOfTheUser(restored backup.Manifest, home string) []string {
+	installed := map[string]bool{}
+	original, err := backup.ReadManifest(filepath.Join(home, ".active-stack", "backups", backup.OriginalSlot, backup.ManifestFilename))
+	if err == nil { // without it, take them as the user's: leaving a skill behind is the lesser harm
+		for _, entry := range original.Entries {
+			if !entry.Existed {
+				installed[filepath.Clean(entry.OriginalPath)] = true
+			}
+		}
+	}
+	var skills []string
+	for _, entry := range restored.Entries {
+		dir := filepath.Dir(filepath.Clean(entry.OriginalPath))
+		if entry.Existed && filepath.Base(entry.OriginalPath) == "SKILL.md" && !installed[dir] {
+			skills = append(skills, dir)
+		}
+	}
+	return skills
+}

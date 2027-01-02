@@ -90,6 +90,11 @@ func ParseUninstallFlags(args []string) (ParsedUninstallFlags, error) {
 	if err := fs.Parse(args); err != nil {
 		return ParsedUninstallFlags{}, err
 	}
+	// Parsing stops at the first loose argument: the flags after it, such as
+	// --dry-run, would be ignored without a word.
+	if fs.NArg() > 0 {
+		return ParsedUninstallFlags{}, fmt.Errorf("unexpected argument %q: lists are separated by commas without spaces", fs.Arg(0))
+	}
 
 	// ── Validate --lang ─────────────────────────────────────────────────────
 	// An omitted --lang leaves Lang at its zero value; every localized helper

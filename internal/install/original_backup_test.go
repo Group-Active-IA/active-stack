@@ -129,3 +129,40 @@ func TestAUserSkillReplacedByTheInstallComesBack(t *testing.T) {
 		t.Errorf("installed skill left behind: %v", err)
 	}
 }
+
+// An update installs one agent at a time. The backup of a version without the
+// original copy has to survive until the last agent has taken its files.
+func TestUpgradingKeepsTheOriginalOfEveryAgent(t *testing.T) {
+	home := t.TempDir()
+	stubNetwork(t)
+	stubSkillInstall(t)
+	originals := map[string]string{
+		filepath.Join(home, ".claude", "settings.json"): `{"theme":"dark"}`,
+		filepath.Join(home, ".codex", "AGENTS.md"):      "my codex rules\n",
+	}
+	var paths []string
+	for path, content := range originals {
+		mustWrite(t, path, content)
+		paths = append(paths, path)
+	}
+	if _, err := backup.NewSnapshotter().Create(filepath.Join(home, ".active-stack", "backups", "install"), paths); err != nil {
+		t.Fatal(err)
+	}
+	for path, content := range map[string]string{
+		filepath.Join(home, ".claude", "settings.json"): `{"theme":"written by the old version"}`,
+		filepath.Join(home, ".codex", "AGENTS.md"):      "written by the old version\n",
+	} {
+		mustWrite(t, path, content)
+	}
+	for _, agent := range []model.Agent{model.AgentClaude, model.AgentCodex} {
+		if r := runRealInstall(t, home, install.Intent{Agents: []model.Agent{agent}, Mode: model.ModeFull}); r.Err != nil {
+			t.Fatal(r.Err)
+		}
+	}
+	restoreSlot(t, home, backup.OriginalSlot)
+	for path, want := range originals {
+		if got := mustRead(t, path); got != want {
+			t.Errorf("%s = %q, want %q", path, got, want)
+		}
+	}
+}

@@ -137,11 +137,17 @@ func SaveIntent(home string, intent install.Intent) error {
 
 // DropAgents invalidates selections affected by an uninstall. For partial
 // uninstalls we deliberately forget the whole agent selection: reapplying it
-// would reinstall harnesses the user intentionally removed.
-func DropAgents(home string, agents []model.Agent) error {
+// would reinstall harnesses the user intentionally removed. usersSkills are skill
+// folders that a restore gave back to the user: they stop being recorded, so that
+// no update or uninstall touches them.
+func DropAgents(home string, agents []model.Agent, usersSkills ...string) error {
 	state, err := LoadState(home)
 	if err != nil {
 		return err
+	}
+	theirs := make(map[string]bool, len(usersSkills))
+	for _, path := range usersSkills {
+		theirs[filepath.Clean(path)] = true
 	}
 	if len(agents) == 0 {
 		clear(state.Agents)
@@ -153,7 +159,7 @@ func DropAgents(home string, agents []model.Agent) error {
 			// recorded skills are removed by a later uninstall.
 			var left []string
 			for _, path := range state.ManagedSkills[agent] {
-				if _, err := os.Lstat(path); err == nil {
+				if _, err := os.Lstat(path); err == nil && !theirs[filepath.Clean(path)] {
 					left = append(left, path)
 				}
 			}

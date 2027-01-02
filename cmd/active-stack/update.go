@@ -363,7 +363,8 @@ func installArgs(agent model.Agent, selection update.AgentSelection, home string
 
 func installRuns(agent model.Agent, selection update.AgentSelection, home string) [][]string {
 	if selection.Mode == model.ModeCustom && len(selection.Custom) == 0 {
-		return nil // nothing was selected, so there is nothing to reapply
+		// Only the permissions that every custom install includes were installed.
+		selection.Custom = []string{install.SecurityFirstHarnessID}
 	}
 	runs := [][]string{installArgs(agent, selection, home)}
 	if selection.Mode != model.ModeCustom && len(selection.Custom) > 0 {

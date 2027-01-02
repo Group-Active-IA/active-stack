@@ -56,6 +56,17 @@ func TOMLTableName(line string) (string, bool) {
 // tableKey is the form of a table name used by tableHeaders.
 func tableKey(table string) string { return tableHeaders("[" + table + "]")[0] }
 
+// aboveComments returns where to insert after lines so that the comments right
+// above the next header stay with it. They can be the start of a managed block,
+// and a key written after them would end up inside it.
+func aboveComments(lines []string) int {
+	at := len(lines)
+	for at > 0 && strings.HasPrefix(strings.TrimSpace(lines[at-1]), "#") {
+		at--
+	}
+	return at
+}
+
 // UpsertTOMLTopLevel replaces selected top-level keys without touching
 // same-named keys inside tables. Values are valid TOML expressions.
 func UpsertTOMLTopLevel(content string, values map[string]string) (string, error) {
@@ -76,7 +87,7 @@ func UpsertTOMLTopLevel(content string, values map[string]string) (string, error
 	for i, line := range lines {
 		trimmed := strings.TrimSpace(line)
 		if _, isHeader := headers[i]; isHeader && insertAt < 0 {
-			insertAt = len(kept)
+			insertAt = aboveComments(kept)
 		}
 		inTable := insertAt >= 0
 		remove := false
@@ -198,7 +209,11 @@ func UpsertTOMLTableValues(content, table string, values map[string]string) (str
 		trimmed := strings.TrimSpace(line)
 		if name, isHeader := headers[i]; isHeader {
 			if inTarget {
+				at := aboveComments(out)
+				comments := append([]string{}, out[at:]...)
+				out = out[:at]
 				flush()
+				out = append(out, comments...)
 			}
 			inTarget = name == target
 			if inTarget {

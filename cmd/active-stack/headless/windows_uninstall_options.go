@@ -37,7 +37,7 @@ type windowsUninstallOptionsResponse struct {
 func RunWindowsUninstallOptions(homeDir string, reg install.Registry, lang i18n.Lang, w io.Writer) error {
 	resp := windowsUninstallOptionsResponse{
 		DetectedAgents: detectSupportedAgents(homeDir, reg),
-		Modes:          windowsModeOptions(lang),
+		Modes:          windowsUninstallModeOptions(lang),
 		Strategies: []windowsUninstallStrategy{
 			{
 				ID:               "targeted",
@@ -58,6 +58,18 @@ func RunWindowsUninstallOptions(homeDir string, reg install.Registry, lang i18n.
 		},
 	}
 	return json.NewEncoder(w).Encode(resp)
+}
+
+// windowsUninstallModeOptions leaves custom out: the uninstall screens have no
+// component list, and a custom uninstall without one is rejected.
+func windowsUninstallModeOptions(lang i18n.Lang) []windowsModeOption {
+	var modes []windowsModeOption
+	for _, mode := range windowsModeOptions(lang) {
+		if mode.ID != string(model.ModeCustom) {
+			modes = append(modes, mode)
+		}
+	}
+	return modes
 }
 
 // windowsModeOptions returns the three install-mode options in display order

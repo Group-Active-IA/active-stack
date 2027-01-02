@@ -285,19 +285,26 @@ func UnregisterCodex(content, server string) (string, bool, error) {
 	if err != nil || !found {
 		return content, false, err
 	}
-	var restored []tomlLine
+	// Earlier versions could write settings of the user between the commented
+	// original and the proxied table: they go back above the restored entry.
+	var restored, settings []tomlLine
+	inTable := false
 	for _, l := range lines[begin+1 : end] {
 		switch {
 		case strings.HasPrefix(l.text, origNoEOLPrefix):
 			restored = append(restored, tomlLine{strings.TrimPrefix(l.text, origNoEOLPrefix), ""})
 		case strings.HasPrefix(l.text, origPrefix):
 			restored = append(restored, tomlLine{strings.TrimPrefix(l.text, origPrefix), l.eol})
+		case isHeader(l.text):
+			inTable = true
+		case !inTable && l.text != managedLine:
+			settings = append(settings, l)
 		}
 	}
 	if len(restored) == 0 {
 		return "", false, fmt.Errorf("the proxy block has no original entry to restore; remove it by hand")
 	}
-	out := joinLines(lines[:begin]) + joinLines(restored) + joinLines(lines[end+1:])
+	out := joinLines(lines[:begin]) + joinLines(settings) + joinLines(restored) + joinLines(lines[end+1:])
 	if err := filemerge.ValidateTOML(out); err != nil {
 		return "", false, fmt.Errorf("the restored entry would not be valid TOML: %w", err)
 	}
@@ -338,7 +345,7 @@ func withoutProxy(content, server string) (string, bool, error) {
 	if !proxied {
 		return content, false, nil
 	}
-	if end < len(lines) && isServerHeader(lines[end].text, server) {
+	if proxiedTableFollows(lines, end, server) {
 		original, _, err := UnregisterCodex(content, server)
 		return original, true, err
 	}
@@ -350,6 +357,27 @@ func withoutProxy(content, server string) (string, bool, error) {
 		}
 	}
 	return joinLines(kept), true, nil
+}
+
+// proxiedTableFollows reports whether the block that starts before from still has
+// its table, even with settings written in between, and its end marker.
+func proxiedTableFollows(lines []tomlLine, from int, server string) bool {
+	table := from
+	for table < len(lines) && !isHeader(lines[table].text) && strings.TrimSpace(lines[table].text) != MarkerEnd {
+		table++
+	}
+	if table == len(lines) || !isServerHeader(lines[table].text, server) {
+		return false
+	}
+	if table == from {
+		return true
+	}
+	for _, l := range lines[table:] {
+		if strings.TrimSpace(l.text) == MarkerEnd {
+			return true
+		}
+	}
+	return false
 }
 
 // serverBlock finds the begin marker of a server's proxy block. end is the line

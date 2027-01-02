@@ -320,3 +320,22 @@ func TestParseInstallFlags_Lang(t *testing.T) {
 		}
 	})
 }
+
+// Parsing stops at a loose argument, so a --dry-run after it would be ignored.
+func TestALooseArgumentIsAnError(t *testing.T) {
+	args := []string{"--mode", "full", "--agent", "claude,", "codex", "--dry-run"}
+	if _, err := headless.ParseInstallFlags(args); err == nil || !strings.Contains(err.Error(), `"codex"`) {
+		t.Errorf("install: err = %v", err)
+	}
+	if _, err := headless.ParseUninstallFlags(args); err == nil || !strings.Contains(err.Error(), `"codex"`) {
+		t.Errorf("uninstall: err = %v", err)
+	}
+}
+
+func TestAnEmptyValueDoesNotOpenTheTUI(t *testing.T) {
+	for _, name := range []string{"--mode", "--agent", "--custom", "--tier", "--home"} {
+		if parsed, err := headless.ParseInstallFlags([]string{name, ""}); err == nil && parsed.TUI {
+			t.Errorf("%s with an empty value opened the TUI", name)
+		}
+	}
+}

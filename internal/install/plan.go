@@ -161,6 +161,9 @@ func BuildPlan(cat Catalog, intent Intent, opts Options) (Plan, error) {
 			paths:   writePaths.Paths,
 			snapDir: snapshotDir,
 			snapCreate: func(dir string, paths []string) (backup.Manifest, error) {
+				if err := backup.KeepLegacy(dir); err != nil {
+					return backup.Manifest{}, err
+				}
 				if opts.Target != model.Machine {
 					return snapshotCreateWithHints(dir, paths, dirHints)
 				}
@@ -516,16 +519,15 @@ func snapshotKeepingOriginal(dir string, paths []string, dirHints map[string]boo
 	if err := backup.RecoverOriginal(original); err != nil {
 		return backup.Manifest{}, err
 	}
-	if _, err := os.Stat(filepath.Join(original, backup.ManifestFilename)); errors.Is(err, os.ErrNotExist) {
-		// A version without this copy may have installed before: its last backup
-		// is the oldest one left.
-		previous, err := backup.ReadManifest(filepath.Join(dir, backup.ManifestFilename))
-		if err == nil {
-			err = backup.KeepOriginal(onlyPaths(previous, configPaths), original)
-		}
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return backup.Manifest{}, err
-		}
+	// A version without this copy may have installed before: its last backup is
+	// the oldest one left. An update installs one agent at a time, so each install
+	// adds the files of its own.
+	legacy, err := backup.ReadManifest(filepath.Join(filepath.Dir(dir), backup.LegacySlot, backup.ManifestFilename))
+	if err == nil {
+		err = backup.KeepOriginal(onlyPaths(legacy, configPaths), original)
+	}
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return backup.Manifest{}, err
 	}
 	manifest, err := snapshotCreateWithHints(dir, paths, dirHints)
 	if err != nil {

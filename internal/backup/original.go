@@ -12,6 +12,54 @@ import (
 // configuration as it was before the first installation.
 const OriginalSlot = "install-original"
 
+// LegacySlot keeps the last backup of a version that had no OriginalSlot. Each
+// install takes from it only the files of its own agents, and overwrites the
+// "install" one, so the rest would be lost.
+const LegacySlot = "install-legacy"
+
+// KeepLegacy copies the backup at dir to LegacySlot, next to it. It does nothing
+// when there is no backup, or when a copy or an original is already there.
+func KeepLegacy(dir string) error {
+	backups := filepath.Dir(dir)
+	legacy := filepath.Join(backups, LegacySlot)
+	for _, slot := range []string{OriginalSlot, LegacySlot} {
+		if _, err := os.Stat(filepath.Join(backups, slot, ManifestFilename)); !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	manifest, err := ReadManifest(filepath.Join(dir, ManifestFilename))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("read the previous backup: %w", err)
+	}
+	next := legacy + ".new"
+	if err := os.RemoveAll(next); err != nil {
+		return fmt.Errorf("clean %q: %w", next, err)
+	}
+	if err := os.MkdirAll(next, 0o755); err != nil {
+		return fmt.Errorf("create %q: %w", next, err)
+	}
+	if manifest.Compressed {
+		archive, err := os.ReadFile(filepath.Join(dir, ArchiveFilename))
+		if err != nil {
+			return fmt.Errorf("read the previous backup: %w", err)
+		}
+		if err := os.WriteFile(filepath.Join(next, ArchiveFilename), archive, 0o600); err != nil {
+			return fmt.Errorf("keep the previous backup: %w", err)
+		}
+	}
+	manifest.ID, manifest.RootDir, manifest.Pinned = LegacySlot, legacy, true
+	if err := WriteManifest(filepath.Join(next, ManifestFilename), manifest); err != nil {
+		return err
+	}
+	if err := os.Rename(next, legacy); err != nil {
+		return fmt.Errorf("keep the previous backup: %w", err)
+	}
+	return nil
+}
+
 // RecoverOriginal puts the copy back in its place when KeepOriginal was
 // interrupted between moving the old one away and the new one in.
 func RecoverOriginal(dir string) error {

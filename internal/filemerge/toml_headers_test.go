@@ -79,3 +79,14 @@ func TestUpsertTOMLTopLevelIgnoresBracketsInsideAnArray(t *testing.T) {
 		t.Errorf("got:\n%s", got)
 	}
 }
+
+func TestUpsertTOMLKeepsTheCommentsAboveTheNextTableWithIt(t *testing.T) {
+	top, err := UpsertTOMLTopLevel("model = \"m\"\n\n# about t\n[t]\nx = 1\n", map[string]string{"mode": `"a"`})
+	if want := "model = \"m\"\n\nmode = \"a\"\n# about t\n[t]\nx = 1\n"; err != nil || top != want {
+		t.Errorf("top level: %v\n%s", err, top)
+	}
+	table, err := UpsertTOMLTableValues("[t]\nx = 1\n# about u\n[u]\ny = 2\n", "t", map[string]string{"z": "3"})
+	if want := "[t]\nx = 1\nz = 3\n# about u\n[u]\ny = 2\n"; err != nil || table != want {
+		t.Errorf("table: %v\n%s", err, table)
+	}
+}

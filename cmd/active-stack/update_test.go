@@ -91,6 +91,14 @@ func TestInstallRunsReapplyPresetAndExtraCustomHarnesses(t *testing.T) {
 	}
 }
 
+// A custom install without components still wrote the permissions.
+func TestInstallRunsReapplyACustomInstallWithoutComponents(t *testing.T) {
+	runs := installRuns(model.AgentCodex, update.AgentSelection{Mode: model.ModeCustom}, "C:/home")
+	if len(runs) != 1 || runs[0][len(runs[0])-1] != install.SecurityFirstHarnessID {
+		t.Fatalf("runs=%v", runs)
+	}
+}
+
 func TestUpdateHelpExplainsSafeModes(t *testing.T) {
 	var out bytes.Buffer
 	if err := runUpdate(context.Background(), []string{"--help"}, &out); err != nil {

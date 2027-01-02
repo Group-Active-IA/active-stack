@@ -212,3 +212,46 @@ func TestRestoreWithoutModeSavesTheCurrentFilesAndForgetsEveryAgentRestored(t *t
 		t.Error("the files from before the restore were not saved")
 	}
 }
+
+// A skill that the user had before the install is theirs again after a restore.
+// One that an earlier install wrote is still ours, also when it is in the backup.
+func TestRestoreGivesTheUsersSkillsBack(t *testing.T) {
+	cat, reg := realCatalogAndRegistry(t)
+	home, instructions := installedHome(t)
+	adapter, _ := reg.Get(model.AgentClaude)
+	mine := filepath.Join(adapter.SkillsDir(home), "skill-creator")
+	ours := filepath.Join(adapter.SkillsDir(home), "kb-creator")
+	backups := filepath.Join(home, ".active-stack", "backups")
+	writeTarget(t, filepath.Join(mine, "SKILL.md"), "mine")
+	if _, err := backup.NewSnapshotter().Create(filepath.Join(backups, backup.OriginalSlot), []string{mine, filepath.Join(mine, "SKILL.md"), ours}); err != nil {
+		t.Fatal(err)
+	}
+	writeTarget(t, filepath.Join(ours, "SKILL.md"), "installed")
+	chosen := filepath.Join(backups, "chosen")
+	if _, err := backup.NewSnapshotter().Create(chosen, []string{instructions, filepath.Join(mine, "SKILL.md"), filepath.Join(ours, "SKILL.md")}); err != nil {
+		t.Fatal(err)
+	}
+	writeTarget(t, filepath.Join(mine, "SKILL.md"), "installed")
+	if err := update.SaveIntent(home, install.Intent{Mode: model.ModeFull, Agents: []model.Agent{model.AgentClaude}}); err != nil {
+		t.Fatal(err)
+	}
+	if state, err := update.LoadState(home); err != nil || len(state.ManagedSkills[model.AgentClaude]) != 2 {
+		t.Fatalf("recorded skills = %v, %v", state.ManagedSkills, err)
+	}
+
+	var out bytes.Buffer
+	args := []string{"--agent", "claude", "--strategy", "restore", "--restore-manifest", filepath.Join(chosen, backup.ManifestFilename)}
+	if code := runUninstallDispatch(args, cat, uninstallRegistryAdapter{reg}, &out); code != 0 {
+		t.Fatalf("exit %d: %s", code, out.String())
+	}
+	if got := readTarget(t, filepath.Join(mine, "SKILL.md")); got != "mine" {
+		t.Errorf("skill = %q", got)
+	}
+	state, err := update.LoadState(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := state.ManagedSkills[model.AgentClaude]; len(got) != 1 || got[0] != ours {
+		t.Errorf("recorded skills = %v, want only %s", got, ours)
+	}
+}

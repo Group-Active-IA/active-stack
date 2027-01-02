@@ -179,6 +179,11 @@ func ParseInstallFlags(args []string) (ParsedFlags, error) {
 	if err := fs.Parse(args); err != nil {
 		return ParsedFlags{}, err
 	}
+	// Parsing stops at the first loose argument: the flags after it, such as
+	// --dry-run, would be ignored without a word.
+	if fs.NArg() > 0 {
+		return ParsedFlags{}, fmt.Errorf("unexpected argument %q: lists are separated by commas without spaces", fs.Arg(0))
+	}
 
 	// ── Validate --lang ─────────────────────────────────────────────────────
 	// An omitted --lang leaves Lang at its zero value; every localized helper
@@ -205,6 +210,13 @@ func ParseInstallFlags(args []string) (ParsedFlags, error) {
 	// TUI ignores them, so opening it would run a real install in the real home.
 	isHeadless := headless || mode != "" || agent != "" || custom != "" || tier != "" ||
 		dryRun || yes || home != "" || noSelfInstall
+	// An empty value (--home "$UNSET") is a mistake, not a request for the TUI.
+	fs.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "mode", "agent", "custom", "tier", "home":
+			isHeadless = true
+		}
+	})
 
 	// No intent expressed → TUI.
 	if !isHeadless {
