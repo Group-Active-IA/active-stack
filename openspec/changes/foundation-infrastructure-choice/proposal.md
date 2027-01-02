@@ -6,7 +6,7 @@ La fundación no pregunta dónde se va a desplegar el proyecto ni si reutiliza u
 
 ## What Changes
 
-- La fundación suma la fase obligatoria `infrastructure`. Lo obligatorio es **responder**, no usar infraestructura: «Ninguno, seguir como hasta ahora» es una respuesta válida.
+- La fundación suma la fase obligatoria `infrastructure`. Lo obligatorio es **responder**, no usar infraestructura: «Ninguno por ahora» es una respuesta válida, también para quien todavía no lo decidió.
 - Si se elige un proveedor, también se pregunta la plataforma de despliegue y la plantilla. «Sin plantilla» es válido.
 - El proveedor es texto libre. Las plantillas propias se leen de un archivo local de cada persona, fuera del repositorio público.
 - La decisión se guarda en el estado de la fundación y llega a la base de conocimiento y al roadmap.

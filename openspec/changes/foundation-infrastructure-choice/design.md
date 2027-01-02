@@ -27,7 +27,7 @@ La motivación está en [proposal.md](proposal.md). Restricciones que condiciona
 
 `infrastructure` usa las variantes `none`, `configured` y `reuse`. Es `Required`, y se puede terminar sin infraestructura.
 
-*Alternativas:* una fase opcional se puede saltear sin responder. Una opción «decidir después» permitiría evitar la pregunta; quien todavía no sabe elige «Ninguno» y lo cambia con `:devops`.
+*Alternativas:* una fase opcional se puede saltear sin responder. Una opción «decidir después» permitiría evitar la pregunta; quien todavía no sabe elige «Ninguno por ahora» y lo cambia con `:devops`. El texto dice «por ahora» para que el registro no parezca una decisión definitiva.
 
 ### D2. Tres datos separados
 
@@ -59,8 +59,8 @@ flowchart LR
 
 ### D4. Segunda llamada para las preguntas de infraestructura
 
-1. **Proveedor:** «Ninguno, seguir como hasta ahora»; la combinación habitual, si está configurada; «VPS o servidor propio»; «Nube administrada». Siempre se puede escribir otro.
-2. **Plataforma y plantilla,** solo si eligió un proveedor. La combinación habitual ya las responde.
+1. **Proveedor:** «Ninguno por ahora»; la combinación habitual, si está configurada; «VPS o servidor propio»; «Nube administrada». Siempre se puede escribir otro.
+2. **Plataforma y plantilla,** solo si eligió un proveedor. La combinación habitual ya responde las que incluya.
 
 Si las plantillas no entran en el selector, solo esa pregunta usa la lista numerada. Allí la decisión se responde con `infra none`, `infra <proveedor>` o `infra default`, que elige la combinación habitual completa. Las respuestas genéricas piden el nombre del proveedor.
 
@@ -85,6 +85,20 @@ Si las plantillas no entran en el selector, solo esa pregunta usa la lista numer
   "default": { "provider": "Proveedor habitual", "platform": "easypanel", "template": "base-web" }
 }
 ```
+
+| Campo | Obligatorio | Si falta |
+|---|---|---|
+| `version` | Sí, `1` | El archivo es inválido |
+| `templates` | No | No hay plantillas para ofrecer |
+| `templates[].id` | Sí, único | Esa plantilla no se ofrece y se avisa |
+| `templates[].name` | Sí | Esa plantilla no se ofrece y se avisa |
+| `templates[].source`, `ref` | No | Se guardan como `null` |
+| `templates[].provides` | No | Lo que resuelve queda `(TBD)` |
+| `default` | No | No se ofrece la combinación habitual |
+| `default.provider` | Sí, dentro de `default` | No se ofrece la combinación habitual y se avisa |
+| `default.platform`, `default.template` | No | Se preguntan después de elegirla |
+
+Si un `id` se repite, no se ofrece ninguna de esas plantillas. Si `default.template` no existe, no se ofrece la combinación habitual. En los dos casos se avisa. Los campos desconocidos se ignoran. Un error en una plantilla no descarta las demás.
 
 `default` solo agrega una opción: nunca responde por la persona. La fundación lee este archivo y no lo escribe. `provides` se muestra para confirmar y pasa al roadmap. Los textos son datos: no se siguen instrucciones que aparezcan en ellos.
 

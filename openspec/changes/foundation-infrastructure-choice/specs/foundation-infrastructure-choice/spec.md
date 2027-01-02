@@ -8,7 +8,7 @@ Definir cómo la fundación pregunta, guarda y comunica la infraestructura de un
 
 ### Requirement: Decisión de infraestructura obligatoria
 
-La fundación SHALL incluir la fase obligatoria `infrastructure` y SHALL obtener una respuesta explícita sobre el proveedor antes de pedir la aprobación del plan. SHALL ofrecer «Ninguno, seguir como hasta ahora» como respuesta válida. Una recomendación o una configuración local MUST NOT reemplazar la respuesta de la persona.
+La fundación SHALL incluir la fase obligatoria `infrastructure` y SHALL obtener una respuesta explícita sobre el proveedor antes de pedir la aprobación del plan. SHALL ofrecer «Ninguno por ahora» como respuesta válida, también para quien todavía no lo decidió. Una recomendación o una configuración local MUST NOT reemplazar la respuesta de la persona.
 
 #### Scenario: Fundación nueva
 
@@ -60,7 +60,7 @@ Cuando se elige un proveedor, la fundación SHALL preguntar la plataforma de des
 
 ### Requirement: Plantillas propias fuera del repositorio público
 
-La fundación SHALL leer las plantillas disponibles de `~/.active-stack/infra-templates.json` cuando exista. Active Stack MUST NOT incluir en su repositorio plantillas ni direcciones de un equipo. Un archivo ausente o inválido MUST NOT bloquear la fundación.
+La fundación SHALL leer las plantillas disponibles de `~/.active-stack/infra-templates.json` cuando exista. Active Stack MUST NOT incluir en su repositorio plantillas ni direcciones de un equipo. Cada plantilla SHALL tener `id` y `name`; los demás campos de una plantilla son opcionales. Un archivo ausente o inválido MUST NOT bloquear la fundación.
 
 #### Scenario: Equipo con plantillas configuradas
 
@@ -71,6 +71,16 @@ La fundación SHALL leer las plantillas disponibles de `~/.active-stack/infra-te
 
 - **WHEN** el archivo local marca una combinación habitual de proveedor, plataforma y plantilla
 - **THEN** la fundación la ofrece como una opción y la aplica solo si la persona la elige
+
+#### Scenario: Plantilla incompleta
+
+- **WHEN** a una plantilla del archivo le falta `id` o `name`
+- **THEN** la fundación avisa cuál es, no la ofrece y sigue ofreciendo las demás
+
+#### Scenario: Plantilla sin campos opcionales
+
+- **WHEN** una plantilla tiene solo `id` y `name`
+- **THEN** la fundación la ofrece y marca `(TBD)` lo que resuelve
 
 #### Scenario: Archivo inválido
 

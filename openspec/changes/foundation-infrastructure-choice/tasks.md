@@ -9,6 +9,8 @@
 - [x] 1.5 Actualizar los ejemplos de estado y las reglas para retomar fundaciones terminadas y a medias. Verificar con una prueba por cada caso.
 - [x] 1.6 Conectar `:devops` con la fase y con el flujo de evolución. Verificar con `test_standalone_actions_are_documented`.
 - [x] 1.7 Actualizar el `README.md` de la skill, con un ejemplo del archivo local. Verificar que el JSON del ejemplo es válido.
+- [ ] 1.8 Usar el texto «Ninguno por ahora» en el selector, la lista numerada y el `README.md` (D1). Verificar con las pruebas de contrato.
+- [ ] 1.9 Documentar los campos obligatorios y opcionales del archivo de plantillas (D5). Verificar con pruebas de una plantilla incompleta, una con solo `id` y `name`, y un `id` repetido.
 
 ## 2. Comprobación en fundaciones de ensayo
 
