@@ -90,3 +90,18 @@ func TestUpsertTOMLKeepsTheCommentsAboveTheNextTableWithIt(t *testing.T) {
 		t.Errorf("table: %v\n%s", err, table)
 	}
 }
+
+func TestUpsertTOMLAgainDoesNotAddBlankLines(t *testing.T) {
+	for name, upsert := range map[string]func(string) (string, error){
+		"top level": func(c string) (string, error) { return UpsertTOMLTopLevel(c, map[string]string{"mode": `"a"`}) },
+		"table":     func(c string) (string, error) { return UpsertTOMLTableValues(c, "t", map[string]string{"z": "3"}) },
+	} {
+		first, err := upsert("model = \"m\"\n")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if second, err := upsert(first); err != nil || second != first {
+			t.Errorf("%s: %v\n%q\nwas:\n%q", name, err, second, first)
+		}
+	}
+}

@@ -87,13 +87,8 @@ func ParseUninstallFlags(args []string) (ParsedUninstallFlags, error) {
 	fs.StringVar(&lang, "lang", "", "output language: en|es (default: en)")
 	fs.BoolVar(&overwriteEdited, "overwrite-edited", false, i18n.T(langFromArgs(args), "uninstall.flag.overwrite_edited"))
 
-	if err := fs.Parse(args); err != nil {
+	if err := parseAll(fs, args); err != nil {
 		return ParsedUninstallFlags{}, err
-	}
-	// Parsing stops at the first loose argument: the flags after it, such as
-	// --dry-run, would be ignored without a word.
-	if fs.NArg() > 0 {
-		return ParsedUninstallFlags{}, fmt.Errorf("unexpected argument %q: lists are separated by commas without spaces", fs.Arg(0))
 	}
 
 	// ── Validate --lang ─────────────────────────────────────────────────────

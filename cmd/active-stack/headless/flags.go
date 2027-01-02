@@ -176,13 +176,8 @@ func ParseInstallFlags(args []string) (ParsedFlags, error) {
 	fs.StringVar(&windowsEventsFile, "windows-events-file", "", "internal: write windows install JSON events to this file")
 	fs.StringVar(&lang, "lang", "", "output language: en|es (default: en)")
 
-	if err := fs.Parse(args); err != nil {
+	if err := parseAll(fs, args); err != nil {
 		return ParsedFlags{}, err
-	}
-	// Parsing stops at the first loose argument: the flags after it, such as
-	// --dry-run, would be ignored without a word.
-	if fs.NArg() > 0 {
-		return ParsedFlags{}, fmt.Errorf("unexpected argument %q: lists are separated by commas without spaces", fs.Arg(0))
 	}
 
 	// ── Validate --lang ─────────────────────────────────────────────────────
@@ -208,15 +203,8 @@ func ParseInstallFlags(args []string) (ParsedFlags, error) {
 	// --tier alone triggers headless the same way --custom does (D1, design.md).
 	// --dry-run, --yes, --home and --no-self-install only make sense headless: the
 	// TUI ignores them, so opening it would run a real install in the real home.
-	isHeadless := headless || mode != "" || agent != "" || custom != "" || tier != "" ||
-		dryRun || yes || home != "" || noSelfInstall
-	// An empty value (--home "$UNSET") is a mistake, not a request for the TUI.
-	fs.Visit(func(f *flag.Flag) {
-		switch f.Name {
-		case "mode", "agent", "custom", "tier", "home":
-			isHeadless = true
-		}
-	})
+	isHeadless := headless || dryRun || yes || noSelfInstall ||
+		given(fs, "mode", "agent", "custom", "tier", "home")
 
 	// No intent expressed → TUI.
 	if !isHeadless {

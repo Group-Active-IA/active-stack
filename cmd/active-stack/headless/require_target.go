@@ -1,7 +1,9 @@
 package headless
 
 import (
+	"flag"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Group-Active-IA/active-stack/internal/install"
@@ -40,4 +42,24 @@ func requireTarget(command string, hasAgent bool, mode model.InstallMode, hasCus
 		return nil
 	}
 	return fmt.Errorf("%s needs %s; nothing was changed", command, strings.Join(missing, " and "))
+}
+
+// parseAll parses args and rejects loose arguments. Parsing stops at the first
+// one, so the flags after it, such as --dry-run, would be ignored without a word.
+func parseAll(fs *flag.FlagSet, args []string) error {
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() > 0 {
+		return fmt.Errorf("unexpected argument %q: lists are separated by commas without spaces", fs.Arg(0))
+	}
+	return nil
+}
+
+// given reports whether any of the flags was written, even with an empty value:
+// --home "$UNSET" is a mistake, not a request for the TUI.
+func given(fs *flag.FlagSet, names ...string) bool {
+	found := false
+	fs.Visit(func(f *flag.Flag) { found = found || slices.Contains(names, f.Name) })
+	return found
 }

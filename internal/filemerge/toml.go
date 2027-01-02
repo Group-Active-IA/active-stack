@@ -67,6 +67,16 @@ func aboveComments(lines []string) int {
 	return at
 }
 
+// trimBlankEnd leaves at most keep blank lines at the end. Without it, every
+// install would add one before the keys it writes at the end of the file.
+func trimBlankEnd(lines []string, keep int) []string {
+	end := len(lines)
+	for end > 0 && strings.TrimSpace(lines[end-1]) == "" {
+		end--
+	}
+	return lines[:min(len(lines), end+keep)]
+}
+
 // UpsertTOMLTopLevel replaces selected top-level keys without touching
 // same-named keys inside tables. Values are valid TOML expressions.
 func UpsertTOMLTopLevel(content string, values map[string]string) (string, error) {
@@ -105,6 +115,7 @@ func UpsertTOMLTopLevel(content string, values map[string]string) (string, error
 	}
 
 	if insertAt < 0 {
+		kept = trimBlankEnd(kept, 1)
 		insertAt = len(kept)
 	}
 	added := make([]string, 0, len(keys))
@@ -237,6 +248,7 @@ func UpsertTOMLTableValues(content, table string, values map[string]string) (str
 		out = append(out, line)
 	}
 	if inTarget {
+		out = trimBlankEnd(out, 0)
 		flush()
 	}
 	if !found {
