@@ -29,10 +29,11 @@ const (
 )
 
 var (
-	ErrInvalid     = errors.New("invalid terminal request")
-	ErrUnavailable = errors.New("terminal unavailable")
-	ErrNotFound    = errors.New("terminal not found")
-	ErrBusy        = errors.New("terminal busy")
+	ErrInvalid        = errors.New("invalid terminal request")
+	ErrUnavailable    = errors.New("terminal unavailable")
+	ErrNotFound       = errors.New("terminal not found")
+	ErrBusy           = errors.New("terminal busy")
+	ErrTerminalClosed = errors.New("terminal closed and not relaunched")
 )
 
 type Program struct {
@@ -316,7 +317,14 @@ func (m *Manager) start(projectID, agent, mode string, args []string, choice Dir
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.closed || len(m.sessions)+len(m.chats)+len(m.startingChats) >= maxSessions {
+	taken := len(m.sessions) + len(m.chats) + len(m.startingChats)
+	if option.replaces != "" {
+		if m.sessions[option.replaces] == nil {
+			return Session{}, ErrNotFound // another change already took its place
+		}
+		taken--
+	}
+	if m.closed || taken >= maxSessions {
 		return Session{}, ErrBusy
 	}
 	directory := root.Name()
@@ -324,7 +332,7 @@ func (m *Manager) start(projectID, agent, mode string, args []string, choice Dir
 	if resumed != nil {
 		directory = resumed.directory
 	}
-	if choice == DirectoryCurrent && !allowShared && (resumed == nil || !resumed.record.Isolated) && m.countInDirectory(directory) != 0 {
+	if choice == DirectoryCurrent && !allowShared && option.replaces == "" && (resumed == nil || !resumed.record.Isolated) && m.countInDirectory(directory) != 0 {
 		return Session{}, ErrSharedDirectory
 	}
 	var quotaSettings string
@@ -417,6 +425,7 @@ func (m *Manager) start(projectID, agent, mode string, args []string, choice Dir
 	}
 	s := &active{store: m.store, info: info, proc: terminal, input: make(chan []byte, 32), done: make(chan struct{}), releaseQuota: releaseQuota}
 	m.sessions[id] = s
+	delete(m.sessions, option.replaces)
 	go s.run()
 	return info, nil
 }

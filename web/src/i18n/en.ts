@@ -1224,6 +1224,8 @@ export const en: Diccionario = {
   "sesiones.cambio.chat": "Applies from the next message and the conversation continues.",
   "sesiones.cambio.terminal": "The Claude process restarts with the same conversation. Whatever you are typing in the terminal is cut off. The conversation needs at least one message already.",
   "sesiones.cambio.error": "Could not change it. The session keeps what it had.",
+  "sesiones.cambio.cerrada": "Could not change it and the terminal closed. The conversation is still saved: you can resume it.",
+  "sesiones.cambio.enCurso": "Another action is in progress. Try again when it finishes.",
   "sesiones.cambio.ocupado": "The agent is answering. Try again when it finishes.",
   "sesiones.cambio.alIniciar": "Model at start",
   "sesiones.cambio.hecho": "Change applied.",

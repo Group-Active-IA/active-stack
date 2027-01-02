@@ -16,6 +16,10 @@ export interface CarpetaTrabajo {
   createAllowed: boolean;
 }
 export class ErrorCarpetaCompartida extends Error {}
+/** El cambio de modelo cerró la terminal y no pudo volver a abrirla. */
+export class ErrorTerminalCerrada extends Error {}
+/** La pantalla tiene otra acción en curso: el pedido no se envió. */
+export class ErrorPantallaOcupada extends Error {}
 class ErrorSesionAusente extends Error {}
 /** Modo ODD/SDD observado del trabajo: lo decide active-delivery, la interfaz solo lo lee. */
 export interface EntregaSesion { mode?: "ODD" | "SDD"; source?: "handoff" | "ficha" | "sesion"; handoffPath?: string }
@@ -60,9 +64,10 @@ async function pedir<T>(ruta: string, init?: RequestInit): Promise<T> {
   const respuesta = await fetchAPI(`/api/v1/sessions${ruta}`, init);
   if (!respuesta.ok) {
     if (respuesta.status === 404) throw new ErrorSesionAusente();
-    if (respuesta.status === 409 && respuesta.headers.get("Content-Type")?.includes("application/json")) {
+    if ((respuesta.status === 409 || respuesta.status === 503) && respuesta.headers.get("Content-Type")?.includes("application/json")) {
       const dato = await respuesta.json();
       if (dato.code === "shared_directory") throw new ErrorCarpetaCompartida();
+      if (dato.code === "terminal_closed") throw new ErrorTerminalCerrada();
     }
     throw Error("Terminal no disponible");
   }
