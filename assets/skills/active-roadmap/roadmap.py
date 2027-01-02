@@ -51,6 +51,46 @@ PREVIOUS_STAGES = {
 }
 
 
+def clickup_accounts(assignees):
+    """Check the individual-mode map of exact roadmap names to ClickUp account IDs."""
+    if not isinstance(assignees, dict):
+        raise RoadmapError("Responsables inválidos: assignees debe relacionar nombres con cuentas de ClickUp")
+    accounts = {}
+    for name, account in assignees.items():
+        text = str(account) if type(account) is int else account
+        if not isinstance(text, str) or not re.fullmatch(r"[1-9][0-9]*", text):
+            raise RoadmapError(
+                f"La cuenta de ClickUp del responsable {name} debe ser su ID numérico. "
+                "Corregila con configure --assignee"
+            )
+        accounts[name] = text
+    return accounts
+
+
+def change_accounts(current, assign, remove):
+    """Apply `NAME=ID` pairs and removals, keeping the other accounts."""
+    if not isinstance(current, dict):
+        clickup_accounts(current)
+    accounts, changed = dict(current), set()
+    for pair in assign:
+        name, _, account = pair.rpartition("=")
+        name, account = name.strip(), account.strip()
+        if not name:
+            raise RoadmapError(f"Indicá el responsable como NOMBRE=ID: {pair}")
+        if name in changed:
+            raise RoadmapError(f"Responsable repetido: {name}")
+        changed.add(name)
+        accounts[name] = account
+    for name in (name.strip() for name in remove):
+        if name in changed:
+            raise RoadmapError(f"Responsable repetido: {name}")
+        if name not in accounts:
+            raise RoadmapError(f"No hay una cuenta guardada para el responsable {name}")
+        changed.add(name)
+        del accounts[name]
+    return clickup_accounts(accounts)
+
+
 def delivery_statuses(names):
     if not isinstance(names, list) or any(not isinstance(name, str) for name in names):
         raise RoadmapError("Ingresá los nombres de estado verificados de la lista")
@@ -267,8 +307,8 @@ class Roadmap:
             shared["tasks"].setdefault(task_id, {}).update(entry)
         return shared
 
-    def configure(self, list_id, workspace_id=None):
-        """Save the approved ClickUp destination, keeping a stable project_id and known assignees."""
+    def configure(self, list_id, workspace_id=None, assign=(), remove=()):
+        """Save the approved ClickUp destination and assignees, keeping a stable project_id."""
         if not isinstance(list_id, str) or not list_id.strip():
             raise RoadmapError("Falta configurar list_id")
         current = load(self.config_path) if self.config_path.exists() else {}
@@ -280,8 +320,13 @@ class Roadmap:
         workspace = workspace_id or current.get("workspace_id")
         if workspace:
             settings["workspace_id"] = workspace
-        if current.get("assignees"):
-            settings["assignees"] = current["assignees"]
+        assignees = current.get("assignees") or {}
+        if assign or remove:
+            if self.team():
+                raise RoadmapError("En un equipo, las cuentas de ClickUp se guardan en team.json con «Actualizar equipo»")
+            assignees = change_accounts(assignees, assign, remove)
+        if assignees:
+            settings["assignees"] = assignees
         self.config_path.parent.mkdir(parents=True, exist_ok=True)
         if self.config_path.exists():
             backup = self.config_path.with_suffix(".json.bak")
@@ -377,6 +422,7 @@ class Roadmap:
         destination = {field: settings.get(field) for field in ("project_id", "workspace_id", "list_id")}
         if mode == "clickup" and state.get("destination", destination) != destination:
             raise RoadmapError("El destino cambió. Reconciliá los vínculos existentes antes de publicar.")
+        accounts = team["members"] if team else clickup_accounts(settings.get("assignees") or {})
         rows = []
         seen = set()
         for task in tasks:
@@ -393,7 +439,6 @@ class Roadmap:
             marker = "active-stack-" + digest([destination["project_id"], task_id])
             dependencies = ", ".join(task.get("dependencies", [])) or "Ninguna"
             responsible = task.get("responsible")
-            accounts = team["members"] if team else settings.get("assignees", {})
             assignee = accounts.get(responsible) if mode == "clickup" or not team else None
             remote_id = current.get("remote_id")
             assignment_pending = bool(responsible and not assignee)
@@ -643,6 +688,9 @@ def main():
     configure = commands.add_parser("configure")
     configure.add_argument("--list-id", required=True)
     configure.add_argument("--workspace-id")
+    configure.add_argument("--assignee", action="append", default=[], metavar="NAME=ID",
+                           help="Confirmed ClickUp account of an exact roadmap name. Repeatable. Individual mode only")
+    configure.add_argument("--remove-assignee", action="append", default=[], metavar="NAME")
     preview = commands.add_parser("preview")
     preview.add_argument("tasks", type=Path)
     preview.add_argument("--select", nargs="+")
@@ -682,7 +730,9 @@ def main():
                     "list_id": settings["list_id"],
                 }
         elif arguments.command == "configure":
-            output = journal.configure(arguments.list_id, arguments.workspace_id)
+            output = journal.configure(
+                arguments.list_id, arguments.workspace_id, arguments.assignee, arguments.remove_assignee,
+            )
         elif arguments.command == "preview":
             output = journal.preview(
                 load(arguments.tasks), selected=arguments.select, access=arguments.access,

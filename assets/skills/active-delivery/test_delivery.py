@@ -121,10 +121,10 @@ class DeliveryTest(unittest.TestCase):
         self.assertEqual(self.workspace()[1]["action"], "attach")
         self.assertEqual(self.workspace("--apply", "--expected-base", head, "--expected-tip", head)[1]["action"], "ready")
         self.assertEqual(self.workspace("--apply", "--expected-base", head)[1]["action"], "occupied")
-        listing = self.git("worktree", "list", "--porcelain", "-z")
+        listing = self.git("worktree", "list", "--porcelain")
         paths = [
             pathlib.Path(field[len("worktree "):]).resolve()
-            for field in listing.split("\0")
+            for field in listing.splitlines()
             if field.startswith("worktree ")
         ]
         self.assertEqual(paths.count(self.worktree.resolve()), 1)
@@ -405,6 +405,81 @@ class DeliveryTest(unittest.TestCase):
         self.assertEqual(self.run_team("identity")[1]["members"], [{"id": "m1", "name": None}])
         self.assertEqual(self.run_team("identity", "--select", "m1")[1]["me"], "m1")
         self.assertEqual(self.git("status", "--porcelain"), "")
+
+    def old_git(self, version="2.34.1", listing=None):
+        """Git before 2.36: `worktree list` has no -z. listing replaces its output."""
+        real = team._git
+
+        def run(root, *args):
+            if args == ("version",):
+                return 0, "git version " + version
+            if args[:2] == ("worktree", "list"):
+                if "-z" in args:
+                    return 129, ""
+                if listing is not None:
+                    return 0, listing
+            return real(root, *args)
+        return mock.patch.object(team, "_git", side_effect=run)
+
+    def test_old_git_reads_the_same_worktrees(self):
+        self.git("worktree", "add", "-q", "-b", "R-11-delivery", str(self.worktree))
+        self.git("worktree", "add", "-q", "--detach", str(self.worktree.with_name("libre")))
+        self.git("worktree", "lock", "--reason", "en uso", str(self.worktree))
+        expected = delivery._worktrees(self.root)
+        self.assertEqual(len(expected), 3)
+        with self.old_git():
+            self.assertEqual(delivery._worktrees(self.root), expected)
+
+    def test_old_git_creates_a_workspace_and_sees_it_occupied(self):
+        self.configure_team()
+        self.run_team("identity", "--select", "m1")
+        command = ("workspace", "--id", "R-11", "--branch", "R-11-delivery", "--base", "main")
+        with self.old_git():
+            _, preview = self.run_team(*command)
+            self.assertEqual(preview["action"], "create")
+            _, result = self.run_team(*command, "--apply", "--expected-base", preview["base_sha"])
+            self.assertEqual(result["action"], "ready")
+            self.assertEqual(self.run_team(*command)[1]["action"], "occupied")
+
+    def test_old_git_listing_that_is_not_clear_stops(self):
+        head = "HEAD " + "a" * 40
+        for listing in (
+            "worktree /tmp/a\nb\n%s\nbranch refs/heads/main" % head,
+            "worktree /tmp/a\n\nworktree /tmp/b\n%s\nbranch refs/heads/main" % head,
+            "worktree /tmp/a\nbranch refs/heads/x\n%s\nbranch refs/heads/main" % head,
+            "%s\nbranch refs/heads/main" % head,
+            "",
+        ):
+            with self.subTest(listing=listing), self.old_git(listing=listing):
+                self.assertIsNone(delivery._worktrees(self.root))
+
+    def test_other_listing_errors_do_not_retry(self):
+        calls = []
+
+        def fail(root, *args):
+            calls.append(args)
+            return 128, ""
+        with mock.patch.object(team, "_git", side_effect=fail):
+            self.assertIsNone(delivery._worktrees(self.root))
+        self.assertEqual(len(calls), 1)
+
+    def test_too_old_git_is_named_before_looking_at_the_base(self):
+        self.configure_team()
+        self.run_team("identity", "--select", "m1")
+        command = ("workspace", "--id", "R-11", "--branch", "R-11-delivery", "--base", "main")
+        for version in ("2.25.1", "2.29.3.windows.1", "1.8.3"):
+            with self.subTest(version=version), self.old_git(version):
+                status, result = self.run_team(*command)
+                self.assertEqual(status, 1)
+                self.assertIn(version.split(".windows")[0][:4], result["errors"][0])
+                self.assertIn("2.30", result["errors"][0])
+        for version in ("2.30.0", "2.56.0.windows.2", "2.39.5 (Apple Git-154)", "3.0.0", "unknown"):
+            with self.subTest(version=version), self.old_git(version):
+                self.assertEqual(self.run_team(*command)[1]["action"], "create")
+
+    def test_guide_states_the_minimum_git(self):
+        guide = pathlib.Path(__file__).with_name("references").joinpath("team-mode.md").read_text(encoding="utf-8")
+        self.assertIn("Git %d.%d" % delivery.MIN_GIT, guide)
 
 
 if __name__ == "__main__":

@@ -97,6 +97,10 @@ Agents always call the launcher, which picks a Python 3.8+ interpreter:
 - POSIX shells (Linux, macOS, Termux, Git Bash): `sh <skill-dir>/team.sh --root <project> validate`
 - PowerShell or cmd on Windows: `<skill-dir>\team.bat --root <project> validate`
 
+Creating the workspace of a ficha also needs Git 2.30 or later. Git before 2.36
+cannot list a worktree whose path has a line break: in that case the command stops
+without creating anything.
+
 Commands:
 
 - `validate` checks the project: `team.json`, both local files and the signals.
