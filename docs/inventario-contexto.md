@@ -128,7 +128,6 @@ Ninguna queda sin entrada: estas dicen por qué no tienen tamaño.
 | agile-product-owner | sin SKILL.md en skills/agile-product-owner del commit 08cd8a9f (el layout del repo cambió: sin SKILL.md en la ruta) |
 | code-review-excellence | sin SKILL.md en skills/code-review-excellence del commit 9c61ab24 (el layout del repo cambió: sin SKILL.md en la ruta) |
 | fastapi-templates | sin SKILL.md en skills/fastapi-templates del commit 9c61ab24 (el layout del repo cambió: sin SKILL.md en la ruta) |
-| playwright-best-practices | sin SKILL.md en skills/playwright-best-practices del commit 32a1b130 (el layout del repo cambió: sin SKILL.md en la ruta) |
 | python-testing-patterns | sin SKILL.md en skills/python-testing-patterns del commit 9c61ab24 (el layout del repo cambió: sin SKILL.md en la ruta) |
 | vercel-react-best-practices | sin SKILL.md en skills/vercel-react-best-practices del commit 1a2c79d4 (el layout del repo cambió: sin SKILL.md en la ruta) |
 

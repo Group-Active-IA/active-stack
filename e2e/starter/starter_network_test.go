@@ -30,18 +30,26 @@ import (
 )
 
 // ─────────────────────────────────────────────────────────────────
-// Task 9.2/9.3: Network test — clone real upstream, run starter add,
+// Task 9.2/9.3: Network test — clone real upstream, install the starters,
 // assert FS post-conditions.
 // ─────────────────────────────────────────────────────────────────
 
-// TestNetwork_StarterBase_RealUpstream clones the real upstream skill repo
-// (Group-Active-IA/active-skills) and runs `starter add base`, asserting FS
-// post-conditions against real content.
+// TestNetwork_Starters_RealUpstream installs backend and ux-ui, which include
+// base, from the real upstream repos and checks the resulting folders.
 //
-// Degraded real third-party skills (the 6 stale skills) are reported but not
-// required to install successfully (C-32 scope: make degradation visible,
-// not heal it).
-func TestNetwork_StarterBase_RealUpstream(t *testing.T) {
+// A third-party skill that follows "latest" may degrade: it is reported only.
+// One pinned to a commit cannot move, so it must install.
+func TestNetwork_Starters_RealUpstream(t *testing.T) {
+	for _, id := range []string{"backend", "ux-ui"} {
+		t.Run(id, func(t *testing.T) {
+			t.Parallel()
+			installStarterFromUpstream(t, id)
+		})
+	}
+}
+
+func installStarterFromUpstream(t *testing.T, starterID string) {
+	t.Helper()
 	requireGit(t)
 
 	// Load the real embedded catalog — same as production.
@@ -50,10 +58,9 @@ func TestNetwork_StarterBase_RealUpstream(t *testing.T) {
 		t.Fatalf("catalog.Load() error = %v", err)
 	}
 
-	// Resolve the "base" starter to get its harness set.
-	harnesses, err := cat.ResolveStarter("base")
+	harnesses, err := cat.ResolveStarter(starterID)
 	if err != nil {
-		t.Fatalf("ResolveStarter(\"base\") error = %v", err)
+		t.Fatalf("ResolveStarter(%q) error = %v", starterID, err)
 	}
 
 	// Collect skill-type harness IDs.
@@ -64,7 +71,7 @@ func TestNetwork_StarterBase_RealUpstream(t *testing.T) {
 		}
 	}
 	if len(skillIDs) == 0 {
-		t.Skip("no skill harnesses in starter 'base'")
+		t.Skipf("no skill harnesses in starter %q", starterID)
 	}
 
 	reg := &networkRegistry{adapter: claude.NewAdapter()}
@@ -93,12 +100,12 @@ func TestNetwork_StarterBase_RealUpstream(t *testing.T) {
 	skillsDir := claudeSkillsDir(homeDir)
 
 	// Assert FS post-conditions for each skill harness.
-	// Harnesses marked as best-effort may degrade — log them but don't fail.
+	// Best-effort harnesses that follow "latest" may degrade — log, don't fail.
 	for _, h := range harnesses {
 		if h.Type != model.HarnessSkill {
 			continue
 		}
-		if h.BestEffort {
+		if h.BestEffort && (h.Source == nil || h.Source.Ref == "latest") {
 			// Degraded real third-party skills are reported, not required to install.
 			// The output should mention their degraded state if they failed.
 			if strings.Contains(output, h.ID) && strings.Contains(output, "Degraded") {
@@ -106,7 +113,7 @@ func TestNetwork_StarterBase_RealUpstream(t *testing.T) {
 			}
 			continue
 		}
-		// Non-best-effort skills: assert SKILL.md exists.
+		// Everything else: assert SKILL.md exists.
 		assertSKILLmdExists(t, skillsDir, h.ID)
 	}
 }
