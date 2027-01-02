@@ -19,7 +19,6 @@ import (
 )
 
 const (
-	approvalLifetime   = 5 * time.Minute
 	maxQueuedApprovals = 16
 	maxApprovalText    = 32 << 10
 	maxApprovalFile    = 1 << 20

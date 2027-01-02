@@ -106,12 +106,6 @@ func TestSimultaneousApprovalsQueueInsteadOfBeingRefused(t *testing.T) {
 	}
 }
 
-func TestApprovalsWaitFiveMinutes(t *testing.T) {
-	if approvalTTL != 5*time.Minute {
-		t.Fatalf("ttl = %v", approvalTTL)
-	}
-}
-
 func TestAllowAlwaysSendsARuleOnlyForToolCalls(t *testing.T) {
 	s, p, file := fixture(t)
 	s.hooks = true

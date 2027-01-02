@@ -314,6 +314,10 @@ const (
 	KindPlan = "plan"
 )
 
+// ApprovalTTL is how long a request waits for the person before it is denied. The
+// drivers and the session share it, so the panel never shows more time than there is.
+const ApprovalTTL = 5 * time.Minute
+
 // QuestionTTLFactor stretches the approval time limit for questions: a person
 // needs longer to answer than to accept a diff.
 const QuestionTTLFactor = 13

@@ -478,7 +478,7 @@ func (m *Manager) startChatWith(request context.Context, project, agent string, 
 		}
 		c := &chat{id: id, project: project, agent: agent, agentName: name, directory: reservation.directory,
 			branch: reservation.branch, workItem: workItem, isolated: choice == DirectoryIsolated || (resumeCodex && !sameDirectory(directory, root.Name())), running: true, session: session, cancel: cancel,
-			capabilities: driver.Capabilities(), approvalTTL: approvalLifetime, approvalsSeen: make(map[string]struct{}), done: make(chan struct{}), rules: rules, rulesDir: rulesDir,
+			capabilities: driver.Capabilities(), approvalTTL: drivers.ApprovalTTL, approvalsSeen: make(map[string]struct{}), done: make(chan struct{}), rules: rules, rulesDir: rulesDir,
 			persisted: spec.Persist, hooks: spec.Hooks, agentSessionID: agentSessionID, uploads: uploads}
 		if reporting, ok := session.(drivers.ModeReportingSession); ok {
 			c.permissionMode = reporting.PermissionMode()

@@ -21,9 +21,6 @@ import (
 
 const maxMessage = 64 << 10
 
-// approvalTTL is how long a request waits for the person before it is denied.
-const approvalTTL = 5 * time.Minute
-
 // Driver defaults to conversation only. The edit verification profile is opt-in.
 type Driver struct {
 	binary             string
@@ -242,7 +239,7 @@ func (d Driver) StartWithSelection(ctx context.Context, spec drivers.SessionSpec
 	s := &conversation{
 		ctx: ctx, cancel: cancel, events: make(chan drivers.Event, 128), requests: make(chan action),
 		done: make(chan struct{}), output: make(chan wireEvent), write: make(chan any, 16),
-		edit: d.edit, directory: spec.Directory, approvalTTL: approvalTTL, hooks: spec.Hooks,
+		edit: d.edit, directory: spec.Directory, approvalTTL: drivers.ApprovalTTL, hooks: spec.Hooks,
 		model: model, effort: selection.Effort, waiters: make(map[string]chan error),
 		catalogReady: make(chan struct{}),
 		mode:         policy.mode, asksForFiles: policy.asksForFiles,
