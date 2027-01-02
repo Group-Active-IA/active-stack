@@ -144,19 +144,24 @@ func RunHeadless(params ParsedFlags, cat install.Catalog, reg install.Registry, 
 			if result.Rollback.Success {
 				fmt.Fprintln(w, "Rollback: succeeded")
 			} else {
-				fmt.Fprintf(w, "Rollback: failed (%v)\n", result.Rollback.Err)
+				fmt.Fprintln(w, "Rollback: incomplete, the message above says what was not restored")
 			}
 		}
 		return 1
 	}
 
-	// ── Print verify report ─────────────────────────────────────────────────
-	// Collect any check results from the verify hook by building an empty
-	// report (the real checks ran inside the verify-hook step). If no
-	// VerifyHookFn was wired and opts.VerifyHook is nil, print the
-	// "all passed" summary manually.
-	report := verify.BuildReport(nil) // zero checks → Ready == true
-	fmt.Fprint(w, verify.RenderReport(report))
+	// ── Say whether the install was verified ────────────────────────────────
+	// The checks ran inside the verify step, and its warnings are listed below.
+	note := "Installation completed."
+	if opts.VerifyHook != nil {
+		note = verify.BuildReport(nil).FinalNote
+		for _, ev := range degradedEvents {
+			if ev.StepID == install.VerifyStepID {
+				note = "Installation completed. The verification has warnings, listed below."
+			}
+		}
+	}
+	fmt.Fprintln(w, note)
 
 	// ── Print degraded (best-effort) summary if any (C-32) ─────────────────
 	// Exit code STAYS 0: degraded harnesses are soft failures. The summary

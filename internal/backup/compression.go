@@ -31,7 +31,8 @@ func CreateArchive(archivePath string, entries []ArchiveEntry) error {
 		return fmt.Errorf("create archive directory %q: %w", filepath.Dir(archivePath), err)
 	}
 
-	f, err := os.Create(archivePath)
+	// The files inside can hold tokens: only the user may read the copy.
+	f, err := os.OpenFile(archivePath, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
 		return fmt.Errorf("create archive file %q: %w", archivePath, err)
 	}

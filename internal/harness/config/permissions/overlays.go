@@ -200,19 +200,20 @@ func (b orderedBashBlock) MarshalJSON() ([]byte, error) {
 }
 
 // opencodePermissionShape is the top-level opencode "permission" object.
-// Fields use omitempty so unset keys don't pollute the output.
+// Fields use omitempty so unset keys don't pollute the output. They are in
+// alphabetical order, the one that installed files already have.
 type opencodePermissionShape struct {
-	Read              string           `json:"read,omitempty"`
+	Bash              orderedBashBlock `json:"bash"`
 	Edit              string           `json:"edit,omitempty"`
+	ExternalDirectory string           `json:"external_directory,omitempty"`
 	Glob              string           `json:"glob,omitempty"`
 	Grep              string           `json:"grep,omitempty"`
 	List              string           `json:"list,omitempty"`
-	Bash              orderedBashBlock `json:"bash"`
+	LSP               string           `json:"lsp,omitempty"`
+	Read              string           `json:"read,omitempty"`
 	Task              string           `json:"task,omitempty"`
-	ExternalDirectory string           `json:"external_directory,omitempty"`
 	Webfetch          string           `json:"webfetch,omitempty"`
 	Websearch         string           `json:"websearch,omitempty"`
-	LSP               string           `json:"lsp,omitempty"`
 }
 
 // composeOpencodeOverlay returns the JSON overlay bytes for opencode given a
@@ -288,10 +289,10 @@ func composeOpencodeOverlay(tier model.PermissionTier) []byte {
 			Bash: orderedBashBlock{
 				{Key: "*", Value: "ask"},
 				// Safe operations allowed.
-				{Key: "go test *", Value: "allow"},
-				{Key: "go build *", Value: "allow"},
-				{Key: "git status", Value: "allow"},
 				{Key: "git diff *", Value: "allow"},
+				{Key: "git status", Value: "allow"},
+				{Key: "go build *", Value: "allow"},
+				{Key: "go test *", Value: "allow"},
 				// Deny floor MUST be last (last-wins guarantee).
 				{Key: "rm -rf *", Value: "deny"},
 				{Key: "rm -rf /*", Value: "deny"},

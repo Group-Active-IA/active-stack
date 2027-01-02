@@ -67,7 +67,13 @@ func runSelfUpdate(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	tag := selfupdate.Check(ctx, home, buildVersion)
+	askCtx, stopAsking := context.WithTimeout(ctx, 15*time.Second)
+	defer stopAsking()
+	tag, err := selfupdate.Latest(askCtx, home, buildVersion)
+	if err != nil {
+		fmt.Fprintln(stderr, i18n.Tf(lang, "selfupdate.check_failed", err))
+		return 1
+	}
 	if tag == "" {
 		fmt.Fprintln(stdout, i18n.Tf(lang, "selfupdate.current", buildVersion))
 		return 0

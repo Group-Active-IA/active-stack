@@ -98,3 +98,31 @@ func TestSelfUpdateRejectsUnknownFlag(t *testing.T) {
 		t.Fatalf("code=%d", code)
 	}
 }
+
+// Without network the command does not know whether it is up to date.
+func TestSelfUpdateWithoutNetworkFails(t *testing.T) {
+	isolateHome(t)
+	withRelease(t, "v0.9.0", "v0.8.1")
+	selfupdate.APIBase = "http://127.0.0.1:1"
+	var out, errb bytes.Buffer
+	if code := runSelfUpdate([]string{"--yes"}, strings.NewReader(""), &out, &errb); code != 1 || out.Len() != 0 || errb.Len() == 0 {
+		t.Fatalf("code=%d out=%q err=%q", code, out.String(), errb.String())
+	}
+	errb.Reset()
+	maybeNotifyUpdate(nil, &errb)
+	if errb.Len() != 0 {
+		t.Errorf("the startup notice printed %q", errb.String())
+	}
+}
+
+// The startup notice asks once a day; the command asks every time.
+func TestSelfUpdateDoesNotTrustTheCache(t *testing.T) {
+	isolateHome(t)
+	withRelease(t, "v0.8.1", "v0.8.1")
+	maybeNotifyUpdate(nil, &bytes.Buffer{})
+	withRelease(t, "v0.9.0", "v0.8.1")
+	var out bytes.Buffer
+	if code := runSelfUpdate(nil, strings.NewReader("n\n"), &out, &bytes.Buffer{}); code != 0 || !strings.Contains(out.String(), "v0.9.0") {
+		t.Fatalf("code=%d out=%q", code, out.String())
+	}
+}

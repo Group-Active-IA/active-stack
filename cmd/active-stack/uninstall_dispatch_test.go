@@ -14,6 +14,7 @@ import (
 	"github.com/Group-Active-IA/active-stack/internal/backup"
 	"github.com/Group-Active-IA/active-stack/internal/model"
 	"github.com/Group-Active-IA/active-stack/internal/uninstall"
+	"github.com/Group-Active-IA/active-stack/internal/update"
 )
 
 // ── Fakes for dispatch tests ──────────────────────────────────────────────────
@@ -118,6 +119,29 @@ func writeManifestFile(t *testing.T) string {
 		t.Fatalf("write manifest: %v", err)
 	}
 	return path
+}
+
+// writeClaudeState records claude as installed under home.
+func writeClaudeState(t *testing.T, home string) {
+	t.Helper()
+	dir := filepath.Join(home, ".active-stack")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatalf("create state dir: %v", err)
+	}
+	state := `{"version":1,"agents":{"claude":{"mode":"lite"}}}`
+	if err := os.WriteFile(filepath.Join(dir, "installation.json"), []byte(state), 0o644); err != nil {
+		t.Fatalf("write state: %v", err)
+	}
+}
+
+func claudeRecorded(t *testing.T, home string) bool {
+	t.Helper()
+	state, err := update.LoadState(home)
+	if err != nil {
+		t.Fatalf("load state: %v", err)
+	}
+	_, ok := state.Agents[model.AgentClaude]
+	return ok
 }
 
 // ── Tests ──────────────────────────────────────────────────────────────────────
@@ -232,8 +256,15 @@ func TestUninstallDispatch_RestoreWithValidManifest(t *testing.T) {
 }
 
 // TestUninstallDispatch_RestoreWithValidManifestExecutes asserts that without
-// --dry-run the restore step actually runs (triangulation: no dry-run).
+// --dry-run the restore step actually runs (triangulation: no dry-run), and that
+// only the state under --home forgets the agent.
 func TestUninstallDispatch_RestoreWithValidManifestExecutes(t *testing.T) {
+	home, userHome := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", userHome)
+	t.Setenv("USERPROFILE", userHome)
+	writeClaudeState(t, home)
+	writeClaudeState(t, userHome)
+
 	manifestPath := writeManifestFile(t)
 	cat, reg := newDispatchFixtures()
 
@@ -247,6 +278,8 @@ func TestUninstallDispatch_RestoreWithValidManifestExecutes(t *testing.T) {
 	args := []string{
 		"--strategy", "restore",
 		"--restore-manifest", manifestPath,
+		"--home", home,
+		"--mode", "lite",
 		"--agent", "claude",
 		"--yes",
 	}
@@ -255,7 +288,15 @@ func TestUninstallDispatch_RestoreWithValidManifestExecutes(t *testing.T) {
 	if exitCode != 0 {
 		t.Errorf("restore + valid manifest must exit 0, got %d; output:\n%s", exitCode, out.String())
 	}
-	_ = restoreWasCalled // seam confirmed wired; whether called depends on pipeline
+	if !restoreWasCalled {
+		t.Error("restore step must run without --dry-run")
+	}
+	if claudeRecorded(t, home) {
+		t.Error("the state under --home must forget the uninstalled agent")
+	}
+	if !claudeRecorded(t, userHome) {
+		t.Error("the state of the user home must not change when --home is set")
+	}
 }
 
 // TestUninstallDispatch_RestoreWithoutManifestPath_ExitsNonZero asserts that

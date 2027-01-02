@@ -21,7 +21,7 @@ import (
 // install.go and internal/install/plan.go's skillStep/commandStep backupDir).
 // Those must never be listed here: they are not meaningful restore points to
 // a user, and scanning the whole backups/ dir picks them up as noise.
-var windowsBackupSlots = []string{"install", "uninstall"}
+var windowsBackupSlots = []string{backup.OriginalSlot, "install", "uninstall", backup.BeforeRestoreSlot}
 
 // windowsBackupEntry is one entry in the "windows backups list" response
 // (design D4).

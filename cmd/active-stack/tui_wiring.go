@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -17,7 +18,20 @@ import (
 // signature to (flags, writer) int.
 func buildRunUninstallCallback(cat uninstall.Catalog, reg uninstall.Registry) func(headless.ParsedUninstallFlags, io.Writer) int {
 	return func(flags headless.ParsedUninstallFlags, w io.Writer) int {
-		flags.OnSuccess = func(intent uninstall.Intent) error { return update.DropAgents(flags.HomeDir, intent.Agents) }
+		if err := headless.RequireUninstallTarget(flags.Intent); err != nil {
+			fmt.Fprintf(w, "error: %v\n", err)
+			return 1
+		}
+		// An empty home would resolve every path against the current directory.
+		if flags.HomeDir == "" {
+			home, err := os.UserHomeDir()
+			if err != nil {
+				fmt.Fprintf(w, "error: resolve home dir: %v\n", err)
+				return 1
+			}
+			flags.HomeDir = home
+		}
+		flags.OnSuccess = forgetUninstalled(&flags, reg)
 		return headless.RunHeadlessUninstall(flags, cat, reg, w)
 	}
 }

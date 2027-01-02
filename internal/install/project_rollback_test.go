@@ -52,11 +52,12 @@ func TestProjectRollback_NewDirRemovedOnRollback(t *testing.T) {
 	// Wire skill install: h1 creates the dir, h2 fails → rollback removes the dir.
 	restoreSkill := install.SetSkillInstallFn(func(_ interface{}, _ fs.FS, _ context.Context, h model.Harness, _ []skill.AgentAdapter, _, _ string) ([]skill.Result, error) {
 		if h.ID == "skill-ok" {
-			if err := os.MkdirAll(skillsDir, 0o755); err != nil {
+			dir := filepath.Join(skillsDir, h.ID)
+			if err := os.MkdirAll(dir, 0o755); err != nil {
 				return nil, err
 			}
-			// Create a file inside to verify RemoveAll handles non-empty dirs.
-			_ = os.WriteFile(filepath.Join(skillsDir, "dummy.md"), []byte("test"), 0o644)
+			// Create a file inside to verify the rollback handles non-empty dirs.
+			_ = os.WriteFile(filepath.Join(dir, "dummy.md"), []byte("test"), 0o644)
 			return nil, nil
 		}
 		failingStep = true

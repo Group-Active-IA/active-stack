@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -12,6 +13,7 @@ class RoadmapConfigureTest(unittest.TestCase):
         return subprocess.run(
             [sys.executable, "-B", str(helper), "--root", str(root), *args],
             check=check, capture_output=True, encoding="utf-8",
+            env={**os.environ, "PYTHONIOENCODING": "utf-8"},
         )
 
     def test_configure_generates_a_stable_uuid_and_keeps_assignees(self):
@@ -28,6 +30,90 @@ class RoadmapConfigureTest(unittest.TestCase):
             self.assertEqual(second["workspace_id"], "9")
             self.assertEqual(second["assignees"], {"Ana": "42"})
             self.assertEqual(second["list_id"], "456")
+
+    def saved(self, root):
+        return json.loads((root / ".active-stack" / "roadmap.json").read_text(encoding="utf-8"))
+
+    def preview(self, root, *responsibles, check=True):
+        tasks = root / "tasks.json"
+        tasks.write_text(json.dumps([
+            {"id": f"F{number}", "title": "Ficha", "responsible": name}
+            for number, name in enumerate(responsibles, 1)
+        ]), encoding="utf-8")
+        return self.run_helper(root, "preview", str(tasks), check=check)
+
+    def test_configure_maps_assignees_without_losing_the_others(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.run_helper(root, "configure", "--list-id", "1", "--assignee", "Ana=12345", "--assignee", "José = Luis=7")
+            self.assertEqual(self.saved(root)["assignees"], {"Ana": "12345", "José = Luis": "7"})
+            before = json.loads(self.preview(root, "Ana", "Eva").stdout)
+            self.assertEqual([row["assignee"] for row in before["rows"]], ["12345", None])
+            self.assertEqual([row["assignment_pending"] for row in before["rows"]], [False, True])
+
+            self.run_helper(root, "configure", "--list-id", "1", "--assignee", "Ana=99", "--assignee", "Eva=8")
+            self.assertEqual(self.saved(root)["assignees"], {"Ana": "99", "José = Luis": "7", "Eva": "8"})
+            after = json.loads(self.preview(root, "Ana", "Eva").stdout)
+            self.assertNotEqual(before["approval"], after["approval"])
+
+            self.run_helper(root, "configure", "--list-id", "1", "--remove-assignee", "Ana",
+                            "--remove-assignee", "Eva", "--remove-assignee", "José = Luis")
+            self.assertNotIn("assignees", self.saved(root))
+
+    def test_configure_rejects_bad_assignees_and_keeps_the_file(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.run_helper(root, "configure", "--list-id", "1", "--assignee", "Ana=5")
+            path = root / ".active-stack" / "roadmap.json"
+            before = path.read_bytes()
+            for options in (
+                ["--assignee", "Ana"], ["--assignee", "=5"], ["--assignee", "Ana="],
+                ["--assignee", "Ana=abc"], ["--assignee", "Ana=0"], ["--assignee", "Ana=-3"],
+                ["--assignee", "Ana=\u0665"], ["--assignee", "Ana=6", "--assignee", "Ana=7"],
+                ["--remove-assignee", "Eva"], ["--assignee", "Ana=6", "--remove-assignee", "Ana"],
+            ):
+                with self.subTest(options=options):
+                    result = self.run_helper(root, "configure", "--list-id", "2", *options, check=False)
+                    self.assertEqual(result.returncode, 1, result.stderr)
+                    self.assertNotIn("Traceback", result.stderr)
+                    self.assertEqual(path.read_bytes(), before)
+                    self.assertFalse(path.with_suffix(".json.bak").exists())
+
+    def test_a_hand_edited_account_is_reported_and_can_be_repaired(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.run_helper(root, "configure", "--list-id", "1")
+            path = root / ".active-stack" / "roadmap.json"
+            for bad in ({"Ana": "abc"}, {"Ana": {"id": 1}}, {"Ana": True}, {"Ana": None}, ["Ana"]):
+                with self.subTest(assignees=bad):
+                    path.write_text(json.dumps({**self.saved(root), "assignees": bad}), encoding="utf-8")
+                    result = self.preview(root, "Ana", check=False)
+                    self.assertEqual(result.returncode, 1, result.stderr)
+                    self.assertIn("responsable", result.stderr.lower())
+                    self.assertNotIn("Traceback", result.stderr)
+            path.write_text(json.dumps({**self.saved(root), "assignees": {"Ana": "abc", "Eva": 8}}), encoding="utf-8")
+            self.run_helper(root, "configure", "--list-id", "1", "--assignee", "Ana=5")
+            self.assertEqual(self.saved(root)["assignees"], {"Ana": "5", "Eva": "8"})
+
+    def test_skill_explains_how_to_save_the_accounts(self):
+        skill = Path(__file__).with_name("SKILL.md").read_text(encoding="utf-8")
+        section = skill.split("### Responsables en modo individual", 1)[1].split("\n## ", 1)[0]
+        self.assertIn('--assignee "<nombre>=<id>"', section)
+        self.assertIn("--remove-assignee", section)
+        self.assertLess(section.index("aprobación explícita"), section.index("Ejecutá `configure"))
+
+    def test_team_projects_do_not_map_assignees_here(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            active = root / ".active-stack"
+            active.mkdir()
+            (active / "team.json").write_text('{"size": 2, "members": [{"id": "m1"}]}', encoding="utf-8")
+            for options in (["--assignee", "m1=5"], ["--remove-assignee", "m1"]):
+                result = self.run_helper(root, "configure", "--list-id", "1", *options, check=False)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn("team.json", result.stderr)
+                self.assertFalse((active / "roadmap.json").exists())
+            self.run_helper(root, "configure", "--list-id", "1")
 
     def test_setup_requires_the_client(self):
         with tempfile.TemporaryDirectory() as temp:

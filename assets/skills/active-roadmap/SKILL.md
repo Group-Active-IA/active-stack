@@ -28,6 +28,17 @@ Para configurar un destino nuevo o cambiarlo, seguí este orden:
 2. Mostrá la Lista validada, su nombre, el workspace y los responsables conocidos, y pedí aprobación explícita para guardar.
 3. Con la aprobación, ejecutá `roadmap.py --root <proyecto> configure --list-id <lista> [--workspace-id <workspace>]`. El helper genera un UUID como `project_id` la primera vez, conserva el existente y los responsables mapeados al cambiar el destino, guarda una copia previa y no escribe credenciales.
 
+### Responsables en modo individual
+
+Para que una tarea nueva salga asignada, guardá la cuenta de ClickUp de cada responsable. Seguí este orden:
+
+1. Tomá el nombre exacto de `Responsable` en `CHANGES.md`. Buscá su cuenta con `clickup_find_member_by_name` o `clickup_resolve_assignees`.
+2. Confirmá cada cuenta con el usuario. Si la búsqueda es ambigua, no hay coincidencia o falta acceso, dejá el nombre sin cuenta. Nunca elijas por parecido.
+3. Mostrá los pares de nombre e ID y pedí aprobación explícita, junto con la del destino si también cambia.
+4. Ejecutá `configure --list-id <lista> --assignee "<nombre>=<id>"`. Repetí `--assignee` por persona. Las cuentas que no nombres se conservan. Para quitar una, usá `--remove-assignee "<nombre>"`.
+
+El ID es numérico. Una cuenta nueva vale para las tareas que se publiquen después: las vinculadas conservan su responsable de ClickUp. En un equipo estas opciones se rechazan, porque las cuentas se guardan en `team.json` con «Actualizar equipo».
+
 No escribas `.active-stack/roadmap.json` a mano ni uses el nombre del proyecto como `project_id`.
 
 En Claude Code, las herramientas pueden llegar con prefijo, como `mcp__clickup__clickup_get_list` o `mcp__claude_ai_ClickUp__clickup_get_list` cuando el usuario conectó ClickUp desde claude.ai. Usá la herramienta del MCP oficial con el mismo nombre base.

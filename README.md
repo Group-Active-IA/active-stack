@@ -151,9 +151,8 @@ go build -o active-stack ./cmd/active-stack
 
 ```bash
 active-stack install                 # TUI interactiva (Bubbletea): elegís agente y modo
-active-stack install --dry-run       # Muestra el plan de instalación, no ejecuta nada
-active-stack install --mode full     # Instalación headless (no interactiva)
-active-stack install --agent claude  # Apuntá a un agente concreto (claude, codex, opencode, antigravity)
+active-stack install --agent claude --mode full            # Instalación headless (claude, codex, opencode, antigravity)
+active-stack install --agent claude --mode full --dry-run  # Muestra el plan de esa instalación, no ejecuta nada
 active-stack install --help          # Todos los flags
 active-stack update --check          # Compara la versión del binario con la última release
 active-stack update                  # Actualiza binario y reaplica la selección instalada

@@ -68,7 +68,7 @@ Las cinco más grandes están en negrita: Skill tup-campus-navigator (60.699 B),
 | 5 | **Skill emil-design-eng** | skill | 27.123 | terceros @e8a175de |
 | 6 | Skill pwa-development | skill | 25.315 | terceros @55aabe24 |
 | 7 | Skill design-taste-frontend-v1 | skill | 21.195 | terceros @b482f7a9 |
-| 8 | Skill active-roadmap | skill | 16.909 | embebida |
+| 8 | Skill active-roadmap | skill | 17.923 | embebida |
 | 9 | Skill typescript-advanced-types | skill | 16.806 | terceros @782565f7 |
 | 10 | Skill postgresql-table-design | skill | 16.082 | terceros @782565f7 |
 | 11 | Skill tailwind-design-system | skill | 15.730 | terceros @782565f7 |
@@ -128,7 +128,6 @@ Ninguna queda sin entrada: estas dicen por qué no tienen tamaño.
 | agile-product-owner | sin SKILL.md en skills/agile-product-owner del commit 08cd8a9f (el layout del repo cambió: sin SKILL.md en la ruta) |
 | code-review-excellence | sin SKILL.md en skills/code-review-excellence del commit 9c61ab24 (el layout del repo cambió: sin SKILL.md en la ruta) |
 | fastapi-templates | sin SKILL.md en skills/fastapi-templates del commit 9c61ab24 (el layout del repo cambió: sin SKILL.md en la ruta) |
-| playwright-best-practices | sin SKILL.md en skills/playwright-best-practices del commit 32a1b130 (el layout del repo cambió: sin SKILL.md en la ruta) |
 | python-testing-patterns | sin SKILL.md en skills/python-testing-patterns del commit 9c61ab24 (el layout del repo cambió: sin SKILL.md en la ruta) |
 | vercel-react-best-practices | sin SKILL.md en skills/vercel-react-best-practices del commit 1a2c79d4 (el layout del repo cambió: sin SKILL.md en la ruta) |
 

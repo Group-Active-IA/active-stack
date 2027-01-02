@@ -382,47 +382,66 @@ func (b *byteReaderAt) ReadAt(p []byte, off int64) (int, error) {
 	return n, nil
 }
 
-func writeExecutable(r io.Reader, outPath string) error {
-	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
+// writeExecutable writes the program next to outPath and moves it into place once
+// it is complete. A program that exists counts as installed, so a download that
+// is cut must not leave half of it there.
+func writeExecutable(r io.Reader, outPath string) (err error) {
+	dir := filepath.Dir(outPath)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf("create parent dir: %w", err)
 	}
-	f, err := openTruncExecutable(outPath)
+	f, err := os.CreateTemp(dir, "."+filepath.Base(outPath)+".partial-*")
 	if err != nil {
-		return err
-	}
-	defer f.Close()
-	if _, err := io.Copy(f, r); err != nil {
 		return fmt.Errorf("write %s: %w", outPath, err)
 	}
-	return nil
+	defer func() {
+		if err != nil {
+			_ = os.Remove(f.Name())
+		}
+	}()
+	_, err = io.Copy(f, r)
+	if err == nil {
+		err = f.Sync()
+	}
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	if err == nil {
+		err = os.Chmod(f.Name(), 0o755)
+	}
+	if err != nil {
+		return fmt.Errorf("write %s: %w", outPath, err)
+	}
+	return replaceExecutable(f.Name(), outPath)
 }
 
-// openTruncExecutable opens outPath for writing, truncating any prior content.
-// If the target already exists but cannot be truncated in place — the classic
-// Windows reinstall case where the old binary is still running and therefore
-// locked ("being used by another process") — it moves the stale binary aside to
-// "<path>.old" and retries. Windows forbids truncating or deleting a running
-// .exe but DOES allow renaming it, so the old process keeps running under the
-// renamed file while the new binary lands in place. This is the standard
-// self-update pattern; on Unix the rename path is a harmless fallback.
-func openTruncExecutable(outPath string) (*os.File, error) {
-	f, err := os.OpenFile(outPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o755)
+// replaceExecutable moves the new program to outPath. If a program is already
+// there but cannot be written — the classic Windows reinstall case where the old
+// binary is still running and therefore locked ("being used by another
+// process") — it moves the stale binary aside to "<path>.old" first. Windows
+// forbids truncating or deleting a running .exe but DOES allow renaming it, so
+// the old process keeps running under the renamed file while the new binary
+// lands in place. This is the standard self-update pattern; on Unix the rename
+// path is a harmless fallback.
+func replaceExecutable(newPath, outPath string) error {
+	old, err := os.OpenFile(outPath, os.O_WRONLY, 0)
 	if err == nil {
-		return f, nil
+		_ = old.Close()
 	}
-	// Only recoverable when the file actually exists; otherwise the failure is
-	// something else (e.g. an unwritable parent dir) and we must not mask it.
-	if _, statErr := os.Stat(outPath); statErr != nil {
-		return nil, fmt.Errorf("create %s: %w", outPath, err)
-	}
+	moved := false
 	aside := outPath + ".old"
-	_ = os.Remove(aside) // clear a leftover from a prior replace; ignore if absent/locked
-	if mvErr := os.Rename(outPath, aside); mvErr != nil {
-		return nil, fmt.Errorf("create %s: %w", outPath, err)
+	if err != nil && !os.IsNotExist(err) {
+		_ = os.Remove(aside) // clear a leftover from a prior replace; ignore if absent/locked
+		if mvErr := os.Rename(outPath, aside); mvErr != nil {
+			return fmt.Errorf("create %s: %w", outPath, err)
+		}
+		moved = true
 	}
-	f, retryErr := os.OpenFile(outPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o755)
-	if retryErr != nil {
-		return nil, fmt.Errorf("create %s: %w", outPath, retryErr)
+	if err := os.Rename(newPath, outPath); err != nil {
+		if moved {
+			_ = os.Rename(aside, outPath)
+		}
+		return fmt.Errorf("create %s: %w", outPath, err)
 	}
-	return f, nil
+	return nil
 }
