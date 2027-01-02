@@ -224,7 +224,9 @@ func (c *conversation) askPerson(msg rpcMessage, n notification) {
 	c.rpcID++
 	approval.ID = "codex-" + strconv.FormatInt(c.rpcID, 10)
 	q := &question{id: approval.ID, rpcID: msg.ID, ids: ids}
-	q.timer = time.AfterFunc(45*time.Second*drivers.QuestionTTLFactor, func() {
+	ttl := approvalTTL * drivers.QuestionTTLFactor
+	approval.Deadline = time.Now().Add(ttl)
+	q.timer = time.AfterFunc(ttl, func() {
 		c.mu.Lock()
 		defer c.mu.Unlock()
 		if c.question == q {
