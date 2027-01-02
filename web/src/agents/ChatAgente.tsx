@@ -766,6 +766,10 @@ export function ChatAgente({sesion, perfil, opciones, visible, suspendida, initi
                 <span>{t("chat.conversacionCompactada")}</span>
               </p>;
             }
+            if (event.type === "edit.declined") {
+              return <Aviso key={event.sequence} tono="atencion">{event.detail
+                ? t("permiso.noMostradoArchivo", event.detail) : t("permiso.noMostrado")}</Aviso>;
+            }
             const user = event.type === "user.message";
             const seguido = indice > 0 && events[indice - 1].type === event.type;
             return <div key={event.id ?? event.sequence} className={`${styles.message} ${event.parent ? styles.subagente : ""} ${user ? styles.user : ""} ${seguido ? styles.seguido : ""}`}>

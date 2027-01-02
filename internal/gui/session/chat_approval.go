@@ -104,6 +104,7 @@ func (c *chat) trackApproval(a *drivers.Approval) (register, deny bool) {
 		return false, false
 	}
 	if len(c.approvalsSeen) >= maxApprovalIDs {
+		c.reportUnseenEdit(a)
 		return false, true
 	}
 	c.approvalsSeen[a.ID] = struct{}{}
@@ -112,11 +113,13 @@ func (c *chat) trackApproval(a *drivers.Approval) (register, deny bool) {
 		return false, true
 	}
 	if !c.capabilities.Approvals || !c.capabilities.Diff || !validApproval(c.directory, *a) {
+		c.reportUnseenEdit(a)
 		return false, true
 	}
 	if c.pending != nil {
 		// Another request is on screen: this one waits its turn instead of being refused.
 		if len(c.queue) >= maxQueuedApprovals {
+			c.reportUnseenEdit(a)
 			return false, true
 		}
 		queued := *a
@@ -125,6 +128,13 @@ func (c *chat) trackApproval(a *drivers.Approval) (register, deny bool) {
 	}
 	c.activate(a)
 	return true, false
+}
+
+// reportUnseenEdit leaves a notice of a file edit refused without showing it.
+func (c *chat) reportUnseenEdit(a *drivers.Approval) {
+	if a.Kind == drivers.KindFile {
+		c.appendEvent(drivers.Event{Type: drivers.EditDeclined, Detail: drivers.ShownPath(a.Path)})
+	}
 }
 
 // activate makes a request the one the person sees and starts its time limit.

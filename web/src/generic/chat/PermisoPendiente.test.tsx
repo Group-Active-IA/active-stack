@@ -54,3 +54,15 @@ it("distingue una petición vencida, sesión terminada y permisos amplios", () =
   expect(screen.getByText(/La sesión terminó/)).toBeDefined();
   expect(screen.getByText(/Con permisos amplios el agente puede escribir/)).toBeDefined();
 });
+
+it("avisa cuando el cambio mezcla los finales de línea y no muestra el retorno de carro", () => {
+  const expiresAt = new Date(Date.now() + 45_000).toISOString();
+  const windows = {...solicitud, expiresAt, before: "a\r\nb\r\n", after: "a\r\nX\r\n"};
+  const { rerender } = render(<ProveedorIdioma inicial="es"><PermisoPendiente solicitud={windows} decidir={vi.fn()} /></ProveedorIdioma>);
+  const vista = screen.getByLabelText("Cambios solicitados").textContent;
+  expect(vista).toContain("- a\n- b");
+  expect(vista).not.toContain("\r");
+  expect(screen.queryByText(/finales de línea/)).toBeNull();
+  rerender(<ProveedorIdioma inicial="es"><PermisoPendiente solicitud={{...windows, lineEndings: true}} decidir={vi.fn()} /></ProveedorIdioma>);
+  expect(screen.getByText(/mezcla finales de línea/)).toBeDefined();
+});

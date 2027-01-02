@@ -10,6 +10,8 @@ export interface SolicitudCambio {
   path: string;
   before?: string;
   after?: string;
+  /** El cambio mezcla finales de línea, que en la vista previa no se ven. */
+  lineEndings?: boolean;
   expiresAt: string;
 }
 
@@ -19,7 +21,7 @@ export interface DecisionCambio {
 }
 
 function lineas(text: string | undefined, prefijo: string) {
-  return text?.split("\n").map((linea) => prefijo + linea).join("\n");
+  return text?.split(/\r?\n/).map((linea) => prefijo + linea).join("\n");
 }
 
 export function PermisosAmplios() {
@@ -89,6 +91,7 @@ export function PermisoPendiente({solicitud, decidir}: {
           : !antes && <span className={styles.sinCambios}>{t("permiso.vacio")}</span>}
       </pre>
     </figure>
+    {solicitud.lineEndings && <Aviso tono="atencion">{t("permiso.finalesDeLinea")}</Aviso>}
     {Number.isFinite(vence) && <p className={styles.hora}>{t("permiso.hora")} <time dateTime={solicitud.expiresAt}>
       {new Intl.DateTimeFormat(idioma, {hour:"2-digit", minute:"2-digit", second:"2-digit"}).format(vence)}
     </time></p>}

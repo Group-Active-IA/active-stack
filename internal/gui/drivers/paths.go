@@ -1,6 +1,10 @@
 package drivers
 
-import "strings"
+import (
+	"io/fs"
+	"strings"
+	"unicode"
+)
 
 // forbiddenNames are folders and files the panel never lets an agent change, not
 // even with the person's approval: credentials and the configuration of Git and
@@ -31,6 +35,16 @@ func ForbiddenPath(rel string) bool {
 		}
 	}
 	return false
+}
+
+// ShownPath returns a path relative to the project when it is safe to show in a
+// notice, and "" when it leaves the project or hides characters.
+func ShownPath(rel string) string {
+	if !fs.ValidPath(rel) || rel == "." || len(rel) > 256 || strings.ContainsAny(rel, "\\:") ||
+		strings.ContainsFunc(rel, func(r rune) bool { return !unicode.IsPrint(r) }) {
+		return ""
+	}
+	return rel
 }
 
 // NeedsReview reports whether a change to this path must be shown to the person

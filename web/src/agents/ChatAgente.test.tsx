@@ -911,3 +911,19 @@ it.each(["disponible", "vencida", "grande", "actualizar", "enviar", "escape"])("
     vi.restoreAllMocks();
   }
 });
+
+it("deja en la conversación el aviso de una edición rechazada sin mostrarla, aunque termine el turno", async () => {
+  const events = [
+    {sequence: 1, type: "turn.started"},
+    {sequence: 2, type: "edit.declined", detail: "src/app.txt"},
+    {sequence: 3, type: "edit.declined"},
+    {sequence: 4, type: "turn.completed"},
+  ];
+  vi.stubGlobal("fetch", vi.fn(async (_: string) => Response.json({events, running: true, dropped: false})));
+  render(<ProveedorIdioma inicial="es"><ChatAgente visible suspendida={false}
+    perfil={{chat: true, approvals: true, diff: true}}
+    sesion={{kind: "chat", id: "chat", projectId: "project", agent: "codex", agentName: "Codex",
+      directory: "/project", running: true}} onSendInitial={() => {}} onStop={() => {}} /></ProveedorIdioma>);
+  expect(await screen.findByText("Se rechazó una edición de src/app.txt sin mostrártela. No se aplicó.")).toBeDefined();
+  expect(screen.getByText("Se rechazó una edición sin mostrártela. No se aplicó.")).toBeDefined();
+});

@@ -70,11 +70,13 @@ func TestRequestsRequireMatchingItemAndDenyEscalationAndDuplicates(t *testing.T)
 	wrong.TurnID = "wrong-turn"
 	c.handleRequest(native, wrong)
 	expectDecline(t, c)
+	expectNotice(t, c)
 	grant := "."
 	wrong = n
 	wrong.GrantRoot = &grant
 	c.handleRequest(native, wrong)
 	expectDecline(t, c)
+	expectNotice(t, c)
 	c.handleRequest(rpcMessage{ID: json.RawMessage("7"), Method: "item/commandExecution/requestApproval"}, n)
 	expectDecline(t, c)
 	c.handleRequest(native, n)
@@ -86,6 +88,18 @@ func TestRequestsRequireMatchingItemAndDenyEscalationAndDuplicates(t *testing.T)
 	expectDecline(t, c)
 	if err := c.Decide(ctx, approval.ID, drivers.Allow); !errors.Is(err, drivers.ErrRequestGone) {
 		t.Fatalf("duplicate left an active approval: %v", err)
+	}
+}
+
+func expectNotice(t *testing.T, c *conversation) {
+	t.Helper()
+	select {
+	case event := <-c.events:
+		if event.Type != drivers.EditDeclined {
+			t.Fatalf("expected a notice: %+v", event)
+		}
+	default:
+		t.Fatal("an unseen edit was declined without a notice")
 	}
 }
 
