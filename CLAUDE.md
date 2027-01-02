@@ -133,7 +133,7 @@ El método completo está en las [reglas](docs/reglas-para-trabajar-en-la-ui.md)
 
 - La rama de integración es `main-UI`; cada cambio usa una rama `uiNN-descripcion-UI` y un PR con al menos una aprobación de otra persona.
 - La ficha [GUI-00](knowledge-base/entrega/GUI-00.md) está cerrada para el desarrollo desde el 2026-11-30: el código de producto de la UI se escribe en ramas que salen de `main-UI`, nunca en `main`.
-- La política de sistema de diseño es `system-and-mockups`, con Figma como base. Se definió en GUI-00 el 2026-11-30.
+- La política de sistema de diseño es `system-only` desde el 2026-12-02. Se registra en `design-system/README.md`, en `main-UI`.
 
 Reglas técnicas:
 
