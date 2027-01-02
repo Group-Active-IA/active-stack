@@ -9,6 +9,10 @@ import tempfile
 
 import team
 
+# rev-parse accepts --end-of-options since 2.30.
+MIN_GIT = (2, 30)
+WORKTREE_FIELDS = {"worktree", "HEAD", "branch", "detached", "bare", "locked", "prunable"}
+
 
 def _failure(message, **details):
     return {"ok": False, "errors": [message], **details}
@@ -76,8 +80,41 @@ def identity(root, args, state):
     }
 
 
+def _old_git(root):
+    """Return an error when Git is known to be too old, or None."""
+    _, output = team._git(root, "version")
+    found = re.match(r"git version ((\d+)\.(\d+)[.\d]*)", output)
+    if found and (int(found[2]), int(found[3])) < MIN_GIT:
+        return "Git %s is too old for team workspaces. Update to Git %d.%d or later." % (
+            found[1].rstrip("."), *MIN_GIT)
+    return None
+
+
+def _worktrees_by_line(root):
+    """Read the listing of Git before 2.36, which has no -z.
+
+    A path with a line break splits its line there, so stop at anything that is
+    not a complete, known record instead of guessing which folders are in use.
+    """
+    code, listing = team._git(root, "worktree", "list", "--porcelain")
+    if code != 0:
+        return None
+    records = []
+    for record in listing.split("\n\n"):
+        lines = [line.partition(" ")[::2] for line in record.splitlines()]
+        fields = dict(lines)
+        if (not lines or lines[0][0] != "worktree" or len(fields) != len(lines)
+                or not fields.keys() <= WORKTREE_FIELDS
+                or not fields.keys() & {"HEAD", "bare"}):
+            return None
+        records.append((Path(fields["worktree"]).resolve(), fields.get("branch")))
+    return records
+
+
 def _worktrees(root):
     code, listing = team._git(root, "worktree", "list", "--porcelain", "-z")
+    if code == 129:  # usage error: this Git does not know -z
+        return _worktrees_by_line(root)
     if code != 0:
         return None
     records = []
@@ -149,6 +186,9 @@ def workspace(root, args, state):
     if (not team.FICHA_ID_RE.fullmatch(args.id)
             or not re.fullmatch(re.escape(args.id) + r"-[a-z0-9]+(?:-[a-z0-9]+)*", args.branch)):
         return _failure("Use a branch named <id>-<lowercase-slug>.")
+    error = _old_git(root)
+    if error:
+        return _failure(error)
     code, top = team._git(root, "rev-parse", "--show-toplevel")
     if code != 0 or Path(top).resolve() != root:
         return _failure("Run workspace from the root of a Git worktree.")
