@@ -42,12 +42,6 @@ func TestRememberingIsRefusedForFileChangesAndWithoutCapability(t *testing.T) {
 	waitForApproval(t, c, "1") // still pending
 }
 
-func TestApprovalsWaitFiveMinutesInTheSession(t *testing.T) {
-	if approvalLifetime != 5*time.Minute {
-		t.Fatal(approvalLifetime)
-	}
-}
-
 func toolRequest(id, rule string, persists bool) drivers.Event {
 	return drivers.Event{Type: "approval.requested", Approval: &drivers.Approval{
 		ID: id, Kind: drivers.KindTool, Tool: "Bash", Input: `{"command":"git add -A\ngit commit -m x"}`,

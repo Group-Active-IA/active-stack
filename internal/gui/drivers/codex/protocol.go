@@ -38,9 +38,6 @@ func (t *turnState) identify(id string) {
 	}
 }
 
-// approvalTTL is how long a request waits for the person before it is denied.
-const approvalTTL = 5 * time.Minute
-
 type permission struct {
 	id      string
 	rpcID   json.RawMessage
@@ -441,9 +438,9 @@ func (c *conversation) handleRequest(msg rpcMessage, n notification) {
 			c.declineUnseen(msg.ID, change)
 			return
 		}
-		preview.Deadline = time.Now().Add(approvalTTL)
+		preview.Deadline = time.Now().Add(drivers.ApprovalTTL)
 		p := &permission{id: id, rpcID: msg.ID, key: key, change: change, preview: preview}
-		p.timer = time.AfterFunc(approvalTTL, func() {
+		p.timer = time.AfterFunc(drivers.ApprovalTTL, func() {
 			c.mu.Lock()
 			defer c.mu.Unlock()
 			if c.pending == p {
