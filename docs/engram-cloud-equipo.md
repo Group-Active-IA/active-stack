@@ -54,7 +54,7 @@ El etiquetado se declara **por agente**, no en general. Vale cuando se cumplen t
 
 **Codex real en Windows, 2026-11-23:** [PP-01 a PP-04](equipo/informes/PP-codex.md) verificaron lectura con hooks confiados, guardados etiquetados, cambio de rama, worktrees y subagente (sin `--ephemeral`). **Límites DA-12:** el binario probado borra la confianza al reinstalar; hay corrección con TDD pendiente de revalidación con binario actualizado. El plugin Engram 0.1.5 bloquea el guardado por sesión Codex no registrada, incluso en una sesión nueva no efímera; causa raíz `(TBD)`. El deny de push de Codex no está entregado y un push al bare local pasó. Full instala proxy/hooks/AUTOSYNC, pero su retiro falla por markers de hooks desparejos y no devuelve los bytes originales. No se declara la garantía completa por agente. Cloud real y otros sistemas siguen `(TBD)`.
 
-`active-stack verify` lo comprueba sin escribir nada (solo con el harness instalado y solo en Claude y Codex): marcador una vez (`config:engram-cloud:<agente>`), hooks (`cloud:hooks`), `active-stack` en el `PATH` (`cloud:path`, **aviso**, no revierte), proxy registrado (`cloud:proxy`), `ENGRAM_CLOUD_AUTOSYNC` (`cloud:autosync`, aviso), confianza del hook en Codex (`cloud:trust`, aviso), OpenCode/Antigravity presentes (`cloud:unsupported`, aviso) y los archivos de `.engram/` (`cloud:project-files`). Ningún check lee ni imprime tokens. En una instalación Project no se exigen hooks, proxy ni autosync (son de nivel usuario).
+La verificación que corre al final de `active-stack install` lo comprueba sin escribir nada (solo con el harness instalado y solo en Claude y Codex): marcador una vez (`config:engram-cloud:<agente>`), hooks (`cloud:hooks`), `active-stack` en el `PATH` (`cloud:path`, **aviso**, no revierte), proxy registrado (`cloud:proxy`), `ENGRAM_CLOUD_AUTOSYNC` (`cloud:autosync`, aviso), confianza del hook en Codex (`cloud:trust`, aviso), OpenCode/Antigravity presentes (`cloud:unsupported`, aviso) y los archivos de `.engram/` (`cloud:project-files`). Ningún check lee ni imprime tokens. En una instalación Project no se exigen hooks, proxy ni autosync (son de nivel usuario).
 
 ## Cierre de ficha: promover lo durable
 
@@ -103,7 +103,7 @@ Limitaciones heredadas de Cloud (según su documentación): no hay token de solo
 3. Comprobar que el repo trae `.engram/config.json` y `.engram/active-stack.json` (los crea `active-stack memory init`).
 4. Pedir al administrador su token personal (se muestra una vez) y definir `ENGRAM_CLOUD_TOKEN` en su entorno. **Nunca en el repo.**
 5. `engram cloud config --server https://<host>` y `engram cloud enroll <repo>`.
-6. Verificar `ENGRAM_CLOUD_AUTOSYNC=1` (lo agrega el stack; `active-stack verify` lo revisa).
+6. Verificar `ENGRAM_CLOUD_AUTOSYNC=1` (lo agrega el stack; la verificación al final de `active-stack install` avisa si falta).
 7. Prueba de humo: guardar algo desde una rama y comprobar en el dashboard que aparece **etiquetado y con autor**.
 
 ## Documentación oficial consultada

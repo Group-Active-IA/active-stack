@@ -1,7 +1,7 @@
 # design-skills-harnesses Specification
 
 ## Purpose
-Declares the third-party design skills (`emil-design-eng` and the v1 taste skill) as opt-in, Full-only, Claude-only skill harnesses pinned to an exact upstream commit, so the soft dependency described by `design-mockups` can be satisfied by the installer.
+Declares the third-party design skills (`emil-design-eng` and the v1 taste skill) as skill harnesses for Claude, Codex, OpenCode and Antigravity, automatic in Full and selectable in Custom, pinned to an exact upstream commit, so the soft dependency described by `design-mockups` can be satisfied by the installer.
 
 ## Requirements
 
@@ -56,9 +56,9 @@ Both design skill harnesses SHALL be part of the Full and Custom modes and MUST 
 - **WHEN** the global (non-starter-only) harnesses are counted per mode
 - **THEN** Lite has 6, Full has 18 and Custom has 18
 
-### Requirement: Design skills are offered only for Claude
+### Requirement: Design skills are offered only for supported agents
 
-The pinned optional `emil-design-eng` and `design-taste-frontend-v1` skills SHALL be offered in Full and Custom for Claude, Codex and OpenCode, using each agent's skill directory. They SHALL remain soft dependencies of `design-mockups` and SHALL NOT appear in Lite.
+The pinned optional `emil-design-eng` and `design-taste-frontend-v1` skills SHALL be offered in Full and Custom for Claude, Codex, OpenCode and Antigravity, using each agent's skill directory. They SHALL remain soft dependencies of `design-mockups` and SHALL NOT appear in Lite.
 
 #### Scenario: OpenCode Full selection
 
@@ -70,9 +70,9 @@ The pinned optional `emil-design-eng` and `design-taste-frontend-v1` skills SHAL
 - **WHEN** the harness list is built for Claude
 - **THEN** it contains `emil-design-eng` and `design-taste-frontend-v1`
 
-#### Scenario: Not offered for other agents
+#### Scenario: Offered only for supported agents
 
-- **WHEN** the harness list is built for OpenCode or Codex
+- **WHEN** the harness list is built for OpenCode or Antigravity
 - **THEN** it contains both design skills; unsupported agents receive neither
 
 #### Scenario: Offered for Codex

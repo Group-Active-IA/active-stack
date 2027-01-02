@@ -132,7 +132,7 @@ Violarlas invalida el trabajo.
 El método completo está en las [reglas](docs/reglas-para-trabajar-en-la-ui.md). Lo esencial:
 
 - La rama de integración es `main-UI`; cada cambio usa una rama `uiNN-descripcion-UI` y un PR con al menos una aprobación de otra persona.
-- **No se escribe código de producto de la UI** hasta que se cierre la ficha [GUI-00](knowledge-base/entrega/GUI-00.md).
+- La ficha [GUI-00](knowledge-base/entrega/GUI-00.md) está cerrada para el desarrollo desde el 2026-11-30: el código de producto de la UI se escribe en ramas que salen de `main-UI`, nunca en `main`.
 - Antes del primer cambio visual se define la política de sistema de diseño en GUI-00.
 
 Reglas técnicas propuestas, a confirmar en GUI-00:

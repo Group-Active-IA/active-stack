@@ -65,13 +65,14 @@ flowchart TD
     class OPSX ok;
 ```
 
-Hay **tres tipos** de harness, y el instalador no instala "repos": instala harnesses, y cada uno declara cómo se baja/configura.
+Hay **cuatro tipos** de harness, y el instalador no instala "repos": instala harnesses, y cada uno declara cómo se baja/configura.
 
 | Tipo | Qué es | De dónde sale | Ejemplos |
 |------|--------|---------------|----------|
 | **`skill`** | `SKILL.md` + assets, cargada bajo demanda | repo propio o de terceros, se clona al instalar | `kb-creator`, `roadmap-generator`, `active-orchestrator`, `find-skill` |
 | **`config`** | Texto/archivos que configuran al agente | bundleado en el binario | `sdd-orchestrator`, `permissions` |
 | **`external`** | Binario/servicio de terceros | se instala/configura (no es nuestro) | `OpenSpec`, `Engram`, `Context7` |
+| **`command`** | Comando del agente (`.md`) | bundleado en el binario | `starter-add-command` |
 
 ---
 
@@ -191,7 +192,7 @@ El catálogo agrupa los harnesses en tres presets. Convención: un harness de Li
 
 | Modo | Qué instala | Para qué |
 |------|-------------|----------|
-| **Lite** | El **sustrato** mínimo: `openspec`, `engram`, `context7`, `sdd-orchestrator`, `permissions` | Empezar a trabajar con la metodología ya |
+| **Lite** | El **sustrato** mínimo: `openspec`, `engram`, `context7`, `sdd-orchestrator`, `permissions`. Suma `active-delivery` (Claude y Codex) y `starter-add-command` (Claude y OpenCode) | Empezar a trabajar con la metodología ya |
 | **Full** | Sustrato **+ fundación guiada**: `active-orchestrator` y sus skills, incluida la decisión visual por proyecto para Claude, Codex, OpenCode y Antigravity, las skills visuales `emil-design-eng` y `design-taste-frontend-v1` y Playwright MCP | El ecosistema completo, proyecto desde cero |
 | **Custom** | Vos elegís cada harness | Control total — con una excepción 👇 |
 
@@ -222,7 +223,7 @@ Lo que Active Stack puede instalar hoy (fuente de verdad: [`internal/catalog/har
 | **skill-creator** | skill (terceros) | full | Crea nuevas skills siguiendo la spec de Agent Skills |
 | **emil-design-eng** | skill (terceros) | full, Claude/Codex/OpenCode/Antigravity | Principios de ingeniería de diseño de Emil Kowalski (pineada a un commit) |
 | **design-taste-frontend-v1** | skill (terceros) | full, Claude/Codex/OpenCode/Antigravity | Criterio de diseño frontend (taste skill v1, pineada a un commit) |
-| **active-delivery** | skill | full, Claude/Codex | Elige ODD o SDD por unidad de trabajo, retoma ODD desde la evidencia del proyecto y, en modo equipo, identifica a la persona, muestra sus fichas y protege los worktrees |
+| **active-delivery** | skill | lite · full, Claude/Codex | Elige ODD o SDD por unidad de trabajo, retoma ODD desde la evidencia del proyecto y, en modo equipo, identifica a la persona, muestra sus fichas y protege los worktrees |
 | **active-roadmap** | skill | full, Claude/Codex | Previsualiza, publica y reconcilia las tareas de `CHANGES.md` con ClickUp, con aprobación de cada escritura |
 | **engram-cloud** | config | full, Claude/Codex | Memoria compartida en la nube: hooks de lectura, proxy que etiqueta cada guardado con su rama y autor, sincronización automática y la regla de lectura para el agente. Depende de `engram` y `sdd-orchestrator` |
 
@@ -449,9 +450,9 @@ go test ./...                          # suite completa
 
 🟢 **Activo.** Versión actual: [v0.9.3](https://github.com/Group-Active-IA/active-stack/releases/tag/v0.9.3). El núcleo del instalador (catálogo, modelo, adapters P0, backup/rollback, merge por markers, pipeline, verify y la TUI) está implementado, junto con el modo equipo, la memoria de equipo con Engram Cloud y el aviso de versión nueva. El [roadmap actual](CHANGES.md) reúne las propuestas de mejoras de OPSX y los seguimientos de etapas anteriores; las [pruebas pendientes](docs/pruebas-pendientes.md) están registradas aparte. También hay una [guía web del equipo](https://active-stack-guia-equipo.vercel.app/) y una [landing](https://active-stack-landing.vercel.app/).
 
-## Interfaz visual (en preparación)
+## Interfaz visual (en desarrollo)
 
-Hay una propuesta para sumar una interfaz visual a Active Stack. Todavía no tiene código. Para conocerla y saber cómo participar, empezá por el [índice de la interfaz](docs/gui/index.md).
+Active Stack va a sumar una interfaz visual. Su código está en la rama `main-UI` y todavía no forma parte de las versiones publicadas. Para conocerla y saber cómo participar, empezá por el [índice de la interfaz](docs/gui/index.md).
 
 ## Licencia
 
