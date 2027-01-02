@@ -71,7 +71,6 @@ func TestMovedThirdPartySkillsArePinned(t *testing.T) {
 		"agile-product-owner":         "alirezarezvani/claude-skills product-team/agile-product-owner/skills/agile-product-owner",
 		"websocket-engineer":          "Jeffallan/claude-skills plugin/skills/websocket-engineer",
 		"vercel-react-best-practices": "vercel-labs/agent-skills skills/react-best-practices",
-		"playwright-best-practices":   "currents-dev/playwright-best-practices-skill playwright-best-practices",
 	} {
 		t.Run(id, func(t *testing.T) {
 			h, ok := c.ByID(id)

@@ -403,14 +403,6 @@
       "status": "sin SKILL.md en la ruta"
     },
     {
-      "id": "playwright-best-practices",
-      "repo": "currents-dev/playwright-skills",
-      "declared_ref": "latest",
-      "path": "skills/playwright-best-practices",
-      "resolved_sha": "32a1b130d7ca1609062878dc6ae87ce153edd335",
-      "status": "sin SKILL.md en la ruta"
-    },
-    {
       "id": "pwa-development",
       "repo": "alinaqi/claude-bootstrap",
       "declared_ref": "latest",

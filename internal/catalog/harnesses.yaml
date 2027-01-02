@@ -532,16 +532,6 @@ harnesses:
     source: { repo: vercel-labs/agent-skills, ref: 18e8440f8e9eebe072fe1617bf19af957e942a97, method: clone, path: skills/react-best-practices }
     install_modes: [full]
 
-  - id: playwright-best-practices
-    name: Playwright Best Practices
-    description: { es: "Mejores prácticas de testing E2E con Playwright (currents-dev/playwright-best-practices-skill).", en: "E2E testing best practices with Playwright (currents-dev/playwright-best-practices-skill)." }
-    type: skill
-    scope: starter-only
-    third_party: true
-    best_effort: true
-    source: { repo: currents-dev/playwright-best-practices-skill, ref: 0b75b5835a87de1fdd202ba965f3bc5a27738fdf, method: clone, path: playwright-best-practices }
-    install_modes: [full]
-
   - id: pwa-development
     name: PWA Development
     description:
@@ -596,11 +586,13 @@ starters:
       - api-security-best-practices
       - multi-stage-dockerfile
 
-  # ux-ui: base + 11 harnesses de capa frontend/UX.
+  # ux-ui: base + 10 harnesses de capa frontend/UX.
+  # playwright-best-practices quedó afuera a propósito: su ejemplo de teardown corre
+  # `prisma db push --force-reset`, que borra la base configurada, y no lo advierte.
   - id: ux-ui
     name: UX/UI
-    description: { es: "Stack de frontend React con diseño, estado, formularios, WebSockets y testing E2E.", en: "React frontend stack with design, state, forms, WebSockets, and E2E testing." }
-    long_description: { es: "El starter de frontend React con diseño, estado y testing E2E. Compone la base metodológica más 11 harnesses de capa frontend—React, Zustand, formularios con React 19, dashboards CRUD, suscripciones WebSocket, PWA, tipos avanzados de TypeScript, sistema de diseño Tailwind y testing E2E con Playwright—clonados vía `active-stack starter add`. Elegilo cuando construís una interfaz React y querés los patrones de UI, estado y pruebas ya listos. Si tu proyecto es solo backend, usá `backend`.", en: "The React frontend starter with design, state, and E2E testing. It composes the methodology base plus 11 frontend-layer harnesses—React, Zustand, React 19 forms, CRUD dashboards, WebSocket subscriptions, PWA, advanced TypeScript types, a Tailwind design system, and Playwright E2E testing—cloned via `active-stack starter add`. Choose it when building a React interface and you want the UI, state, and testing patterns ready to go. If your project is backend-only, use `backend`." }
+    description: { es: "Stack de frontend React con diseño, estado, formularios y WebSockets.", en: "React frontend stack with design, state, forms, and WebSockets." }
+    long_description: { es: "El starter de frontend React con diseño y estado. Compone la base metodológica más 10 harnesses de capa frontend—React, Zustand, formularios con React 19, dashboards CRUD, suscripciones WebSocket, PWA, tipos avanzados de TypeScript y sistema de diseño Tailwind—clonados vía `active-stack starter add`. Elegilo cuando construís una interfaz React y querés los patrones de UI y estado ya listos. Si tu proyecto es solo backend, usá `backend`.", en: "The React frontend starter with design and state. It composes the methodology base plus 10 frontend-layer harnesses—React, Zustand, React 19 forms, CRUD dashboards, WebSocket subscriptions, PWA, advanced TypeScript types, and a Tailwind design system—cloned via `active-stack starter add`. Choose it when building a React interface and you want the UI and state patterns ready to go. If your project is backend-only, use `backend`." }
     includes: [base]
     harnesses:
       - vercel-react-best-practices
@@ -613,7 +605,6 @@ starters:
       - pwa-development
       - typescript-advanced-types
       - tailwind-design-system
-      - playwright-best-practices
 
   # active-ia: backend + ux-ui + monorepo-scaffold. base se deduplica automáticamente.
   - id: active-ia

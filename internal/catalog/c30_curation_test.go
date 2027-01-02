@@ -157,12 +157,12 @@ func TestC30_BackendStarter_ResolvesToBaseUnionBackendLayer(t *testing.T) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 3.4 RED — ux-ui resolves to base ∪ 11 frontend-layer harnesses, deduped
+// 3.4 RED — ux-ui resolves to base ∪ 10 frontend-layer harnesses, deduped
 // ─────────────────────────────────────────────────────────────────────────────
 
 // TestC30_UxUiStarter_ResolvesToBaseUnionFrontendLayer asserts that
 // ResolveStarter("ux-ui") returns the union of the 6 base transversals and
-// the 11 frontend-layer harnesses, each appearing exactly once.
+// the 10 frontend-layer harnesses, each appearing exactly once.
 //
 // RED: fails because "ux-ui" is a placeholder with no harnesses.
 func TestC30_UxUiStarter_ResolvesToBaseUnionFrontendLayer(t *testing.T) {
@@ -190,7 +190,6 @@ func TestC30_UxUiStarter_ResolvesToBaseUnionFrontendLayer(t *testing.T) {
 		"pwa-development",
 		"typescript-advanced-types",
 		"tailwind-design-system",
-		"playwright-best-practices",
 	}
 
 	harnesses, err := c.ResolveStarter("ux-ui")
@@ -222,10 +221,10 @@ func TestC30_UxUiStarter_ResolvesToBaseUnionFrontendLayer(t *testing.T) {
 		}
 	}
 
-	// Total count: 6 base + 11 frontend = 17.
+	// Total count: 6 base + 10 frontend = 16.
 	wantTotal := len(baseTransversals) + len(frontendLayer)
 	if len(harnesses) != wantTotal {
-		t.Errorf("ResolveStarter('ux-ui'): %d harnesses, want %d (6 base + 11 frontend)", len(harnesses), wantTotal)
+		t.Errorf("ResolveStarter('ux-ui'): %d harnesses, want %d (6 base + 10 frontend)", len(harnesses), wantTotal)
 	}
 }
 
@@ -278,7 +277,6 @@ func TestC30_ActiveIa_DeduplicatesBase(t *testing.T) {
 		"pwa-development",
 		"typescript-advanced-types",
 		"tailwind-design-system",
-		"playwright-best-practices",
 	}
 
 	harnesses, err := c.ResolveStarter("active-ia")
@@ -337,7 +335,7 @@ func TestC30_ActiveIa_DeduplicatesBase(t *testing.T) {
 		}
 	}
 
-	// Total: 6 base + 12 backend + 11 frontend + 1 monorepo-scaffold = 30.
+	// Total: 6 base + 12 backend + 10 frontend + 1 monorepo-scaffold = 29.
 	wantTotal := len(baseTransversals) + len(backendLayer) + len(frontendLayer) + 1
 	if len(harnesses) != wantTotal {
 		t.Errorf("ResolveStarter('active-ia'): %d harnesses, want %d", len(harnesses), wantTotal)
@@ -352,7 +350,7 @@ func TestC30_ActiveIa_DeduplicatesBase(t *testing.T) {
 // entries, catalog.Load() succeeds and the 4 starters (base, backend, ux-ui,
 // active-ia) are all present.
 //
-// RED: fails because "base" starter and the 30 curated harnesses are absent.
+// RED: fails because "base" starter and the 29 curated harnesses are absent.
 func TestC30_CuratedCatalog_LoadsClean(t *testing.T) {
 	c, err := Load()
 	if err != nil {
@@ -449,7 +447,7 @@ func TestC30_CuratedSkillHarnesses_OwnPointAtMonorepo(t *testing.T) {
 	}
 }
 
-// TestC30_CuratedSkillHarnesses_AllAreStarterOnly asserts that all 30 curated
+// TestC30_CuratedSkillHarnesses_AllAreStarterOnly asserts that all 29 curated
 // C-30 skills have Scope==ScopeStarterOnly (C-32 annotation requirement).
 //
 // Added in C-32: spec.md "Requirement: C-30 skills are annotated starter-only".
@@ -474,8 +472,8 @@ func TestC30_CuratedSkillHarnesses_AllAreStarterOnly(t *testing.T) {
 		"fastapi-templates", "python-testing-patterns", "postgresql-optimization",
 		"api-security-best-practices", "multi-stage-dockerfile", "redis-best-practices",
 		"websocket-engineer",
-		// terceros frontend/ux-ui (3)
-		"vercel-react-best-practices", "playwright-best-practices", "pwa-development",
+		// terceros frontend/ux-ui (2)
+		"vercel-react-best-practices", "pwa-development",
 	}
 
 	for _, id := range allCuratedIDs {
@@ -490,10 +488,10 @@ func TestC30_CuratedSkillHarnesses_AllAreStarterOnly(t *testing.T) {
 	}
 }
 
-// TestC30_CuratedSkillHarnesses_ThirdPartyAreBestEffort asserts that all 16
+// TestC30_CuratedSkillHarnesses_ThirdPartyAreBestEffort asserts that all 15
 // third-party curated skills have third_party=true AND best_effort=true.
 //
-// RED: fails because the 16 third-party curated skill harnesses do not exist yet.
+// RED: fails because the 15 third-party curated skill harnesses do not exist yet.
 func TestC30_CuratedSkillHarnesses_ThirdPartyAreBestEffort(t *testing.T) {
 	c, err := Load()
 	if err != nil {
@@ -508,7 +506,6 @@ func TestC30_CuratedSkillHarnesses_ThirdPartyAreBestEffort(t *testing.T) {
 		"multi-stage-dockerfile",
 		"systematic-debugging",
 		"test-driven-development",
-		"playwright-best-practices",
 		"receiving-code-review",
 		"code-review-excellence",
 		"vercel-react-best-practices",
