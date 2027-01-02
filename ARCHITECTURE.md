@@ -5,9 +5,11 @@
 > sustrato (harnesses), y un único orquestador de fundación deja el proyecto
 > listo para el ciclo OPSX (`explore → propose → apply → verify → archive`).
 
-Estado: **planificación**. Este documento es la fuente de verdad del diseño
-mientras arrancamos. Se construye desde cero, portando la infraestructura
-probada del active-stack actual (no reescribiéndola a ciegas).
+Estado: **implementado y publicado**. Este documento explica el diseño y sus
+decisiones. El estado actual está en el [README](README.md) y en
+[CHANGES.md](CHANGES.md); el comportamiento exigido, en `openspec/specs/`. Se
+construyó desde cero, portando la infraestructura probada del active-stack
+anterior (no reescribiéndola a ciegas).
 
 ---
 
@@ -105,7 +107,7 @@ que es la fuente de verdad de qué harnesses existen. Cada entrada declara:
 
 ```yaml
 - id: kb-creator
-  type: skill            # skill | config | external
+  type: skill            # skill | config | external | command
   source:
     repo: Group-Active-IA/kb-creator
     ref: latest          # tag/branch/commit
@@ -262,7 +264,10 @@ Claude `deny` de push a `main`. Guías: [docs/equipo.md](docs/equipo.md) y
 
 ## 6. Roadmap de construcción (incrementos)
 
-1. **Esqueleto + fundación** ← (en curso) repo, go.mod, .gitignore, este doc, openspec init.
+Es el plan inicial, conservado como historia. El trabajo actual se sigue en
+[CHANGES.md](CHANGES.md).
+
+1. **Esqueleto + fundación** repo, go.mod, .gitignore, este doc, openspec init.
 2. **Modelo + catálogo**: tipos `Harness`, parser de `harnesses.yaml`, catálogo inicial.
 3. **Port de infra**: system, filemerge, backup, planner desde el active-stack actual (limpios).
 4. **Adapters slim**: claude + opencode primero (P0), resto después.
@@ -271,7 +276,7 @@ Claude `deny` de push a `main`. Guías: [docs/equipo.md](docs/equipo.md) y
 7. **active-orchestrator como orquestador de fundación**: lazy-load del flujo §4.2.
 8. **Verify + E2E**: health checks + Docker E2E portados.
 
-Cada incremento será un **change OPSX** (dogfooding) en `openspec/` (ignorado por git).
+Los cambios que usan OPSX (dogfooding) se versionan en `openspec/`.
 
 ---
 

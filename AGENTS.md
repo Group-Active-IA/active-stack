@@ -132,10 +132,10 @@ Violarlas invalida el trabajo.
 El método completo está en las [reglas](docs/reglas-para-trabajar-en-la-ui.md). Lo esencial:
 
 - La rama de integración es `main-UI`; cada cambio usa una rama `uiNN-descripcion-UI` y un PR con al menos una aprobación de otra persona.
-- **No se escribe código de producto de la UI** hasta que se cierre la ficha [GUI-00](knowledge-base/entrega/GUI-00.md).
-- Antes del primer cambio visual se define la política de sistema de diseño en GUI-00.
+- La ficha [GUI-00](knowledge-base/entrega/GUI-00.md) está cerrada para el desarrollo desde el 2026-11-30: el código de producto de la UI se escribe en ramas que salen de `main-UI`, nunca en `main`.
+- La política de sistema de diseño es `system-only` desde el 2026-12-02. Se registra en `design-system/README.md`, en `main-UI`.
 
-Reglas técnicas propuestas, a confirmar en GUI-00:
+Reglas técnicas:
 
 - **NUNCA leer, guardar ni reenviar credenciales de un agente** → el inicio de sesión ocurre dentro del agente oficial.
 - El servidor local escucha solo en `127.0.0.1`, autentica cada pedido y valida `Origin` y `Host`. Tratalo como governance ALTO.

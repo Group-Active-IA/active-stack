@@ -1,13 +1,13 @@
 # playwright-mcp-harness Specification
 
 ## Purpose
-Defines the `playwright` external harness: it registers Microsoft's official Playwright MCP server, pinned to an exact version, as a local stdio MCP server for Claude so the agent can drive a real browser (for example, for visual verification against approved mockups).
+Defines the `playwright` external harness: it registers Microsoft's official Playwright MCP server, pinned to an exact version, as a local stdio MCP server for Claude, Codex, OpenCode and Antigravity so the agent can drive a real browser (for example, for visual verification against approved mockups).
 
 ## Requirements
 
-### Requirement: The catalog declares a Full-only, Claude-only `playwright` harness
+### Requirement: The catalog declares the `playwright` harness for supported agents
 
-The catalog SHALL offer the pinned local stdio `playwright` harness in Full and Custom for Claude, Codex and OpenCode. Lite SHALL exclude it. The harness remains a soft dependency of `design-mockups`.
+The catalog SHALL offer the pinned local stdio `playwright` harness in Full and Custom for Claude, Codex, OpenCode and Antigravity. Lite SHALL exclude it. The harness remains a soft dependency of `design-mockups`.
 
 #### Scenario: OpenCode Full selection
 
@@ -17,16 +17,16 @@ The catalog SHALL offer the pinned local stdio `playwright` harness in Full and 
 #### Scenario: Catalog resolves the harness and loads
 
 - **WHEN** the catalog loads `playwright`
-- **THEN** it is a Full-only external MCP harness supporting Claude, Codex and OpenCode with no hard dependency
+- **THEN** it is an external MCP harness, automatic only in Full, supporting Claude, Codex, OpenCode and Antigravity with no hard dependency
 
 #### Scenario: Included in Full, excluded from Lite
 
 - **WHEN** the Full and Lite lists are built
 - **THEN** Full contains `playwright` and Lite does not
 
-#### Scenario: Not offered for non-Claude agents
+#### Scenario: Offered only for supported agents
 
-- **WHEN** the agent-specific list is built for OpenCode or Codex
+- **WHEN** the agent-specific list is built for Codex, OpenCode or Antigravity
 - **THEN** it offers `playwright`, while unsupported agents do not receive it
 
 ### Requirement: The MCP server spec is local stdio and pinned to an exact version
@@ -43,9 +43,9 @@ The `playwright` harness SHALL declare a local stdio MCP server named `playwrigh
 - **WHEN** the `playwright` harness is inspected
 - **THEN** it has no remote URL and its MCP server name is `playwright`
 
-### Requirement: Installation registers the server only for Claude
+### Requirement: Installation registers the server for supported agents
 
-Installation SHALL register Playwright as a local stdio server for all three supported agents. OpenCode's `opencode.json` entry SHALL use `type: local` with a combined command array, preserving unrelated MCP entries. It SHALL NOT register an empty remote URL.
+Installation SHALL register Playwright as a local stdio server for all four supported agents. OpenCode's `opencode.json` entry SHALL use `type: local` with a combined command array, preserving unrelated MCP entries. It SHALL NOT register an empty remote URL.
 
 #### Scenario: OpenCode local MCP
 
@@ -90,13 +90,13 @@ External harnesses that declare no supported-agent list SHALL keep being install
 - **WHEN** an external MCP harness with no agent list (such as `context7`) is installed with agents `claude` and `opencode`
 - **THEN** both agents' MCP configurations receive its entry
 
-### Requirement: Post-install verification covers only Claude and skips endpoint checks
+### Requirement: Post-install verification covers supported agents and skips endpoint checks
 
-Post-install verification SHALL check a local MCP configuration entry for Claude, Codex and OpenCode and SHALL NOT run a remote endpoint check for Playwright.
+Post-install verification SHALL check a local MCP configuration entry for Claude, Codex, OpenCode and Antigravity and SHALL NOT run a remote endpoint check for Playwright.
 
-#### Scenario: Three-agent verification plan
+#### Scenario: Verification plan for every supported agent
 
-- **WHEN** verification checks are built for Claude, Codex and OpenCode
+- **WHEN** verification checks are built for Claude, Codex, OpenCode and Antigravity
 - **THEN** there is one hard MCP config check per agent and no endpoint check
 
 #### Scenario: Verify checks for a Claude and OpenCode install

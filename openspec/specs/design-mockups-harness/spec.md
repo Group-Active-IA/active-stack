@@ -1,17 +1,17 @@
 # design-mockups-harness Specification
 
 ## Purpose
-Defines the `design-mockups` config harness: an opt-in, Claude-only harness that injects into the agent's instructions file its own section describing a human-approved UI mockup design stage between `propose` and `apply`, using Claude's Artifact "Design" capability. It also fixes the Claude orchestrator workflow diagram to include `verify`.
+Defines the `design-mockups` config harness: a harness for Claude, Codex, OpenCode and Antigravity, automatic in Full and selectable in Custom, that injects into the agent's instructions file its own section describing a human-approved UI mockup design stage between `propose` and `apply`, using local HTML/CSS. It also fixes the Claude orchestrator workflow diagram to include `verify`.
 
 ## Requirements
 
 ### Requirement: The catalog declares an opt-in `design-mockups` harness
 
-The `design-mockups` config harness SHALL support Claude, Codex and OpenCode. It SHALL be selected automatically by Full, available in Custom, and absent from Lite. Its instructions SHALL use local HTML/CSS and SHALL NOT require or direct Claude Artifact Design.
+The `design-mockups` config harness SHALL support Claude, Codex, OpenCode and Antigravity. It SHALL be selected automatically by Full, available in Custom, and absent from Lite. Its instructions SHALL use local HTML/CSS and SHALL NOT require or direct Claude Artifact Design.
 
-#### Scenario: Three-agent Full install
+#### Scenario: Full install for every supported agent
 
-- **WHEN** Full is selected for Claude, Codex and OpenCode
+- **WHEN** Full is selected for Claude, Codex, OpenCode and Antigravity
 - **THEN** the plan includes `design-mockups` and the installed design section appears once in each agent's instructions file
 
 #### Scenario: OpenCode section is shared
@@ -22,16 +22,16 @@ The `design-mockups` config harness SHALL support Claude, Codex and OpenCode. It
 #### Scenario: Catalog resolves the harness and loads
 
 - **WHEN** the catalog is loaded and `design-mockups` is resolved by ID
-- **THEN** it is a `config` harness for Claude, Codex and OpenCode and depends on `sdd-orchestrator`
+- **THEN** it is a `config` harness for Claude, Codex, OpenCode and Antigravity and depends on `sdd-orchestrator`
 
-#### Scenario: Offered in Custom for Claude
+#### Scenario: Offered in Custom for supported agents
 
-- **WHEN** the Custom picker is built for Claude, Codex or OpenCode
+- **WHEN** the Custom picker is built for Claude, Codex, OpenCode or Antigravity
 - **THEN** it contains `design-mockups`
 
-#### Scenario: Not offered for non-Claude agents
+#### Scenario: Not offered for unsupported agents
 
-- **WHEN** the picker is built only for an agent outside the three supported agents
+- **WHEN** the picker is built only for an agent outside the four supported agents
 - **THEN** it does not offer `design-mockups`
 
 #### Scenario: Selecting it pulls in the orchestrator
@@ -41,7 +41,7 @@ The `design-mockups` config harness SHALL support Claude, Codex and OpenCode. It
 
 ### Requirement: Installation injects a dedicated section for each supported agent
 
-Installing `design-mockups` SHALL inject the same portable visual section into Claude, Codex and OpenCode instructions files using the existing idempotent marker and backup path. OpenCode's section SHALL be shared `AGENTS.md` guidance and SHALL NOT create a `design-mockups` primary agent in `opencode.json`. Reinstallation SHALL leave exactly one section.
+Installing `design-mockups` SHALL inject the same portable visual section into Claude, Codex, OpenCode and Antigravity instructions files using the existing idempotent marker and backup path. OpenCode's section SHALL be shared `AGENTS.md` guidance and SHALL NOT create a `design-mockups` primary agent in `opencode.json`. Reinstallation SHALL leave exactly one section.
 
 #### Scenario: OpenCode install follows SDD install
 
@@ -324,9 +324,9 @@ The default design system SHALL keep shared assets and tokens local. The README 
 - **WHEN** an approved color or typography token changes
 - **THEN** affected mockup previews are regenerated and presented for review before their implementation continues
 
-### Requirement: Visual verification is available to all three agents
+### Requirement: Visual verification is available to all supported agents
 
-The Playwright MCP harness and the two pinned optional design skills SHALL be offered to OpenCode as well as Claude and Codex. An unavailable browser SHALL cause truthful manual preview instructions, not a false claim of rendered verification.
+The Playwright MCP harness and the two pinned optional design skills SHALL be offered to Claude, Codex, OpenCode and Antigravity. An unavailable browser SHALL cause truthful manual preview instructions, not a false claim of rendered verification.
 
 #### Scenario: OpenCode has browser and design skills
 
