@@ -44,7 +44,7 @@ Both design skill harnesses SHALL declare their `ref` as a full 40-character low
 
 ### Requirement: Design skills are Full-only and opt-in
 
-Both design skill harnesses SHALL be part of the Full and Custom modes and MUST NOT be part of Lite. Adding them MUST raise the Full and Custom global harness counts from 16 to 18 and leave Lite at 6. They MUST NOT be starter-only.
+Both design skill harnesses SHALL be part of the Full and Custom modes and MUST NOT be part of Lite. They MUST account for two of the global harnesses in Full and in Custom, and for none in Lite. They MUST NOT be starter-only.
 
 #### Scenario: Mode membership
 
@@ -54,7 +54,7 @@ Both design skill harnesses SHALL be part of the Full and Custom modes and MUST 
 #### Scenario: Mode counts
 
 - **WHEN** the global (non-starter-only) harnesses are counted per mode
-- **THEN** Lite has 6, Full has 18 and Custom has 18
+- **THEN** Lite has 7, Full has 23 and Custom has 23
 
 ### Requirement: Design skills are offered only for supported agents
 
