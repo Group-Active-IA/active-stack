@@ -3,7 +3,15 @@ name: release
 # Publica el instalador Windows (WiX Burn bundle) + binarios CLI crudos en GitHub Releases.
 #
 # - Push de un tag `v*` (ej. v0.1.0)  → buildea y PUBLICA el release.
-# - workflow_dispatch                  → buildea y sube artifact de validación (NO publica).
+# - workflow_dispatch                  → buildea y sube artifact de validación (NO publica),
+#                                        aunque se elija un tag.
+#
+# `build` compila con permiso de solo lectura. `publish` es el único job que puede
+# escribir: corre solo con el push de un tag y si pasaron las pruebas de tests.yml,
+# que también corren en la corrida manual. Si una publicación falla, usá «Re-run»
+# sobre esa misma corrida: sigue contando como push del tag.
+#
+# cmd/active-stack/release_workflow_test.go comprueba estas reglas.
 #
 # El asset `ActiveStack-Setup.exe` (nombre fijo, sin versión) existe para que la URL
 # estable  releases/latest/download/ActiveStack-Setup.exe  nunca cambie entre versiones:
@@ -20,13 +28,17 @@ on:
         default: "0.1.0"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  release:
+  build:
     runs-on: windows-latest
+    outputs:
+      wix: ${{ steps.ver.outputs.wix }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-go@v5
         with:
@@ -39,24 +51,30 @@ jobs:
       - name: Derivar versión (tag v0.1.0 → WiX 0.1.0.0)
         id: ver
         shell: pwsh
+        env:
+          RAW_VERSION: ${{ github.event_name == 'push' && github.ref_name || inputs.version }}
         run: |
-          $raw = if ('${{ github.event_name }}' -eq 'workflow_dispatch') { '${{ inputs.version }}' } else { '${{ github.ref_name }}' }
-          $raw = $raw.TrimStart('v')
-          $parts = $raw.Split('.')
-          if ($parts.Count -lt 3 -or $parts.Count -gt 4) { throw "Versión inválida: '$raw' (se espera MAJOR.MINOR.PATCH[.BUILD])" }
-          while ($parts.Count -lt 4) { $parts += '0' }
-          $wix = $parts -join '.'
-          "wix=$wix" >> $env:GITHUB_OUTPUT
+          if ($env:RAW_VERSION -cnotmatch '\Av?([0-9]+(\.[0-9]+){2,3})\z') {
+            throw "Versión inválida: '$env:RAW_VERSION' (se espera MAJOR.MINOR.PATCH[.BUILD])"
+          }
+          $version = $Matches[1]
+          $wix = if ($version.Split('.').Count -eq 3) { "$version.0" } else { $version }
+          "wix=$wix", "tag=v$version" | Add-Content -Path $env:GITHUB_OUTPUT -Encoding ascii
           Write-Host "Versión WiX: $wix"
 
       - name: Build instalador Windows
         shell: pwsh
-        run: pwsh -File installer/windows/build.ps1 -InstallerVersion "${{ steps.ver.outputs.wix }}"
+        env:
+          WIX_VERSION: ${{ steps.ver.outputs.wix }}
+        run: pwsh -File installer/windows/build.ps1 -InstallerVersion "$env:WIX_VERSION"
 
       - name: Preparar assets del release
         shell: pwsh
+        env:
+          WIX_VERSION: ${{ steps.ver.outputs.wix }}
+          TAG: ${{ steps.ver.outputs.tag }}
         run: |
-          $ver = "${{ steps.ver.outputs.wix }}"
+          $ver = $env:WIX_VERSION
           $setup = "installer/windows/dist/ActiveStack-Setup-$ver.exe"
           if (-not (Test-Path $setup)) { throw "No se encontró $setup" }
 
@@ -67,7 +85,7 @@ jobs:
 
           # Binarios CLI crudos (paridad con build.sh / build.bat)
           $env:CGO_ENABLED = "0"
-          $tag = if ('${{ github.event_name }}' -eq 'workflow_dispatch') { "v${{ inputs.version }}" } else { '${{ github.ref_name }}' }
+          $tag = $env:TAG
           $env:GOOS = "windows"; $env:GOARCH = "amd64"
           go build -trimpath -ldflags "-X main.buildVersion=$tag" -o release-assets/active-stack_windows_amd64.exe ./cmd/active-stack
           if ($LASTEXITCODE -ne 0) { throw "go build windows/amd64 falló" }
@@ -86,21 +104,39 @@ jobs:
           } | Set-Content release-assets/SHA256SUMS.txt -Encoding ascii
           Get-Content release-assets/SHA256SUMS.txt
 
-      - name: Subir artifact de validación
-        if: github.event_name == 'workflow_dispatch'
+      # En una corrida manual es el resultado a validar. Con un tag, lo publica `publish`.
+      - name: Subir artifact
         uses: actions/upload-artifact@v4
         with:
           name: activestack-release-${{ steps.ver.outputs.wix }}
           path: release-assets/
+          if-no-files-found: error
+          overwrite: true
+
+  tests:
+    uses: ./.github/workflows/tests.yml
+
+  publish:
+    needs: [build, tests]
+    # Una corrida manual también puede elegir un tag: no alcanza con mirar github.ref.
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Bajar los assets compilados
+        uses: actions/download-artifact@v4
+        with:
+          name: activestack-release-${{ needs.build.outputs.wix }}
+          path: release-assets
 
       - name: Publicar GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
         run: |
-          $assets = Get-ChildItem release-assets | ForEach-Object { $_.FullName }
-          gh release create "${{ github.ref_name }}" `
-            --title "Active Stack ${{ github.ref_name }}" `
-            --generate-notes `
-            @assets
+          gh release create "$TAG" \
+            --title "Active Stack $TAG" \
+            --generate-notes \
+            release-assets/*

@@ -1,0 +1,90 @@
+name: Tests
+
+# Lista única de pruebas. La usan ci-pr.yml (cada PR) y release.yml (antes de publicar).
+# No incluye las que instalan de verdad o usan la red: dependen de servicios externos.
+#
+# cmd/active-stack/release_workflow_test.go comprueba que no falte ninguna suite.
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    name: Go (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Run Go tests
+        id: tests
+        run: go test ./...
+      - name: Run Go vet
+        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
+        run: go vet ./...
+
+  skills:
+    name: Python skills (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test active-delivery
+        id: delivery
+        working-directory: assets/skills/active-delivery
+        run: python -B -m unittest discover
+      - name: Test active-roadmap
+        if: ${{ !cancelled() && steps.delivery.outcome != 'skipped' }}
+        working-directory: assets/skills/active-roadmap
+        run: python -B -m unittest discover
+
+  smoke:
+    name: CLI smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build CLI
+        run: go build -o active-stack ./cmd/active-stack
+      - name: Run smoke tests
+        run: bash e2e/e2e_test.sh
+
+  installer-ui:
+    name: Windows installer UI
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Test Core
+        id: core
+        run: dotnet test installer/windows/ui/ActiveStack.Bootstrapper.Core.Tests
+      - name: Test Host
+        if: ${{ !cancelled() && steps.core.outcome != 'skipped' }}
+        run: dotnet test installer/windows/ui/ActiveStack.Bootstrapper.Host.Tests
