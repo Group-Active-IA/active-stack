@@ -119,17 +119,17 @@ func TestFeatureBranchIsTagged(t *testing.T) {
 // written as a slug is returned as is.
 func TestSlugTable(t *testing.T) {
 	cases := map[string]string{
-		"feature/x": "feature-x-217d2b",
-		"Feature/ABC": "feature-abc-f718f7",
-		"fix_bug": "fix-bug-77c7b7",
+		"feature/x":      "feature-x-217d2b",
+		"Feature/ABC":    "feature-abc-f718f7",
+		"fix_bug":        "fix-bug-77c7b7",
 		"release.v1.2.3": "release-v1-2-3-9985d6",
-		"mi rama nueva": "mi-rama-nueva-1ae206",
-		"feat/canción": "feat-canci-n-39ad1a",
-		"feat//x///y": "feat-x-y-202ef8",
-		"-/x/-": "x-ef41c7",
-		"R-08": "r-08-414435",
-		"feat-una": "feat-una",
-		"main": "main",
+		"mi rama nueva":  "mi-rama-nueva-1ae206",
+		"feat/canción":   "feat-canci-n-39ad1a",
+		"feat//x///y":    "feat-x-y-202ef8",
+		"-/x/-":          "x-ef41c7",
+		"R-08":           "r-08-414435",
+		"feat-una":       "feat-una",
+		"main":           "main",
 	}
 	for branch, want := range cases {
 		got, err := Slug(branch)

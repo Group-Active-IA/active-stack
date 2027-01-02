@@ -1,6 +1,7 @@
 package update_test
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -49,6 +50,61 @@ func TestDropAgentsPreventsUninstalledAgentFromReapplying(t *testing.T) {
 	}
 	if _, ok := state.Agents[model.AgentClaude]; !ok {
 		t.Fatal("unrelated claude removed")
+	}
+}
+
+func TestSaveIntentRecordsSkillsInstalledAsDependencies(t *testing.T) {
+	home := t.TempDir()
+	dir := filepath.Join(home, ".claude", "skills", "design-system")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := update.SaveIntent(home, install.Intent{Agents: []model.Agent{model.AgentClaude}, Mode: model.ModeCustom, Custom: []string{"design-mockups"}}); err != nil {
+		t.Fatal(err)
+	}
+	state, err := update.LoadState(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := state.ManagedSkills[model.AgentClaude]; len(got) != 1 || got[0] != dir {
+		t.Errorf("skills = %v, want %s", got, dir)
+	}
+}
+
+// Only recorded skills are removed by an uninstall, so the ones that a partial
+// uninstall leaves on disk have to stay recorded.
+func TestDropAgentsKeepsTheRecordOfSkillsStillInstalled(t *testing.T) {
+	home := t.TempDir()
+	left, gone := filepath.Join(home, "skills", "left"), filepath.Join(home, "skills", "gone")
+	if err := os.MkdirAll(left, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(update.State{Version: 1, ManagedSkills: map[model.Agent][]string{model.AgentClaude: {left, gone}, model.AgentCodex: {gone}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(home, ".active-stack", "installation.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := update.DropAgents(home, []model.Agent{model.AgentClaude, model.AgentCodex}); err != nil {
+		t.Fatal(err)
+	}
+	state, err := update.LoadState(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := state.ManagedSkills[model.AgentClaude]; len(got) != 1 || got[0] != left {
+		t.Errorf("claude skills = %v", got)
+	}
+	if got, ok := state.ManagedSkills[model.AgentCodex]; ok {
+		t.Errorf("codex skills = %v", got)
 	}
 }
 

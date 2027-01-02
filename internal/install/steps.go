@@ -2,6 +2,7 @@ package install
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -126,6 +127,7 @@ type skillStep struct {
 	embeddedFS fs.FS
 	runner     skillRunner
 	manifest   *backup.Manifest
+	existing   map[string]map[string]bool // content of the skill before the install, by directory
 	// bestEffort mirrors h.BestEffort: when true a Run() failure is soft
 	// (warning emitted, nil returned) so the pipeline does not abort/rollback.
 	bestEffort bool
@@ -138,6 +140,7 @@ func (s *skillStep) ID() string                     { return "skill:" + s.h.ID }
 func (s *skillStep) setManifest(m *backup.Manifest) { s.manifest = m }
 
 func (s *skillStep) Run() error {
+	s.rememberExisting()
 	skill := toSkillAdapters(s.adapters)
 	_, err := skillInstallFn(s.runner, s.embeddedFS, context.Background(), s.h, skill, s.homeDir, s.backupDir)
 	if err == nil {
@@ -167,7 +170,49 @@ func (s *skillStep) Rollback() error {
 	if s.manifest == nil {
 		return nil
 	}
-	return restoreFn(*s.manifest)
+	return errors.Join(restoreFn(*s.manifest), s.removeAdded())
+}
+
+// rememberExisting lists what each skill directory that is already there holds.
+func (s *skillStep) rememberExisting() {
+	s.existing = map[string]map[string]bool{}
+	for _, a := range s.adapters {
+		dir := filepath.Join(a.SkillsDir(s.homeDir), s.h.ID)
+		if a.SkillsDir(s.homeDir) == "" || !s.h.SupportsAgent(a.Agent()) {
+			continue
+		}
+		paths := map[string]bool{}
+		if err := filepath.WalkDir(dir, func(path string, _ fs.DirEntry, err error) error {
+			paths[path] = true
+			return err
+		}); err == nil {
+			s.existing[dir] = paths
+		}
+	}
+}
+
+// removeAdded takes out of those directories what the install added. The
+// snapshot brings back their files but does not know about the new ones.
+func (s *skillStep) removeAdded() error {
+	var errs []error
+	for dir, existing := range s.existing {
+		err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+			if err != nil || existing[path] {
+				return err
+			}
+			if err := os.RemoveAll(path); err != nil {
+				return err
+			}
+			if entry.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
+		})
+		if err != nil && !os.IsNotExist(err) {
+			errs = append(errs, fmt.Errorf("remove what the install added to %q: %w", dir, err))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -277,6 +322,9 @@ func (s *configStep) Rollback() error {
 		return nil
 	}
 	for path := range s.managedWrites {
+		if s.manifest.AlreadyRestored(path) {
+			continue // its directories can be gone: that is the restore, not an edit
+		}
 		for dir := filepath.Dir(path); dir != s.homeDir && dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
 			previous, ok := s.managedParents[dir]
 			if !ok {

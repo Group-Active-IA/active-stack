@@ -170,3 +170,28 @@ func TestRunWindowsBackupsAction_UnknownID(t *testing.T) {
 		})
 	}
 }
+
+func TestRunWindowsBackupsAction_RestoreCanBeUndone(t *testing.T) {
+	home := t.TempDir()
+	file := filepath.Join(home, "settings.json")
+	write := func(content string) {
+		t.Helper()
+		if err := os.WriteFile(file, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("old")
+	if _, err := backup.NewSnapshotter().Create(filepath.Join(home, ".active-stack", "backups", "install"), []string{file}); err != nil {
+		t.Fatal(err)
+	}
+	write("current")
+	for _, step := range []struct{ id, want string }{{"install", "old"}, {backup.BeforeRestoreSlot, "current"}} {
+		var out bytes.Buffer
+		if code := headless.RunWindowsBackupsAction(home, "restore", step.id, "", &out); code != 0 {
+			t.Fatalf("restore %s: %s", step.id, out.String())
+		}
+		if raw, err := os.ReadFile(file); err != nil || string(raw) != step.want {
+			t.Errorf("after restoring %s: %q, %v; want %q", step.id, raw, err, step.want)
+		}
+	}
+}

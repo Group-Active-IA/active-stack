@@ -80,7 +80,7 @@ func InjectPrimaryAgent(agentID, composed, instrPath, settingsPath, snapshotDir 
 		return InjectResult{}, fmt.Errorf("merge primary agent into %q: %w", settingsPath, err)
 	}
 
-	wr, err := filemerge.WriteFileAtomic(settingsPath, merged, 0o644)
+	wr, err := filemerge.WriteFileAtomic(settingsPath, merged, 0o600)
 	if err != nil {
 		return InjectResult{}, fmt.Errorf("write %q: %w", settingsPath, err)
 	}

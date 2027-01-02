@@ -252,7 +252,7 @@ func TestNoHardcodedAgentPathsInPackage(t *testing.T) {
 		Agents:   []model.Agent{model.AgentClaude},
 		Mode:     model.ModeLite,
 		Strategy: uninstall.StrategyTargeted,
-	}, buildUninstallOptions(homeDir, reg))
+	}, withManagedSkill(buildUninstallOptions(homeDir, reg), skillDir))
 	if err != nil {
 		t.Fatalf("BuildPlan() error = %v", err)
 	}

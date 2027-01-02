@@ -53,7 +53,8 @@ func (m Model) viewBackups() string {
 		manifest := m.backups.manifests[m.backups.actionTarget]
 		sb.WriteString("Restore backup:\n")
 		sb.WriteString("  " + manifest.DisplayLabel() + "\n\n")
-		sb.WriteString("This will OVERWRITE your current configuration.\n\n")
+		sb.WriteString("This will OVERWRITE your current configuration.\n")
+		sb.WriteString("The current files are saved first in backups/" + backup.BeforeRestoreSlot + ".\n\n")
 		sb.WriteString("Enter = confirm restore  Esc = cancel\n")
 		return sb.String()
 
@@ -151,11 +152,24 @@ func (m Model) handleBackupsRestoreConfirm(key tea.KeyMsg) (tea.Model, tea.Cmd) 
 	switch key.Type {
 	case tea.KeyEnter:
 		manifest := m.backups.manifests[m.backups.actionTarget]
-		svc := backup.RestoreService{}
-		if err := svc.Restore(manifest); err != nil {
+		err := backup.SaveCurrent(manifest, m.deps.BackupDir)
+		if err == nil {
+			err = backup.RestoreService{}.Restore(manifest)
+		}
+		if err != nil {
 			m.backups.lastMsg = fmt.Sprintf("Restore failed: %v", err)
 		} else {
 			m.backups.lastMsg = "Restore succeeded."
+		}
+		// The copy of the files from before the restore is now in the list.
+		if manifests, err := backup.ListManifests(m.deps.BackupDir); err == nil {
+			m.backups.manifests = manifests
+			m.Cursor = 0
+			for i := range manifests {
+				if manifests[i].ID == manifest.ID {
+					m.Cursor = i
+				}
+			}
 		}
 		m.backups.action = backupActionNone
 	case tea.KeyEsc:

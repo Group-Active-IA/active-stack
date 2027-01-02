@@ -30,7 +30,11 @@ internal sealed class InstallProgressFileTailer
             string[] lines;
             try
             {
-                lines = await File.ReadAllLinesAsync(path, cancellationToken);
+                // The engine keeps writing while this reads: sharing the file lets it,
+                // and the last piece is left for later because it may be half a line.
+                await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                using var reader = new StreamReader(stream);
+                lines = (await reader.ReadToEndAsync(cancellationToken)).Split('\n')[..^1];
             }
             catch (IOException)
             {

@@ -82,11 +82,11 @@ func TestRestoreStrategyCallsRestoreService(t *testing.T) {
 // This is the D3/D4 correctness decision from the design.
 func TestRestoreStrategySourcesInstallManifestNotFreshSnapshot(t *testing.T) {
 	snapshotCalled := false
-	_ = uninstall.SetSnapshotCreate(func(dir string, paths []string) (backup.Manifest, error) {
+	restoreSnap := uninstall.SetSnapshotCreate(func(dir string, paths []string) (backup.Manifest, error) {
 		snapshotCalled = true
 		return backup.Manifest{ID: "fresh-snap"}, nil
 	})
-	// NOTE: do NOT defer — we want to check this was NOT called for StrategyRestore.
+	defer restoreSnap()
 
 	installManifest := backup.Manifest{ID: "install-backup", Source: backup.BackupSourceInstall}
 
@@ -138,12 +138,6 @@ func TestRestoreStrategySourcesInstallManifestNotFreshSnapshot(t *testing.T) {
 	if gotManifest.ID != installManifest.ID {
 		t.Errorf("restored from manifest ID %q, want %q", gotManifest.ID, installManifest.ID)
 	}
-
-	// Restore the testseam so subsequent tests work normally.
-	uninstall.SetSnapshotCreate(func(dir string, paths []string) (backup.Manifest, error) {
-		_ = snapshotCalled
-		return backup.Manifest{}, nil
-	})
 }
 
 // TestRestoreStrategyRequiresManifest verifies that BuildPlan returns an error

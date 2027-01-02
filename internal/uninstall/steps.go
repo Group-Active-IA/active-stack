@@ -1,7 +1,6 @@
 package uninstall
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,6 +12,7 @@ import (
 	"github.com/Group-Active-IA/active-stack/internal/filemerge"
 	"github.com/Group-Active-IA/active-stack/internal/harness/command"
 	"github.com/Group-Active-IA/active-stack/internal/harness/config"
+	"github.com/Group-Active-IA/active-stack/internal/harness/proxyreg"
 	"github.com/Group-Active-IA/active-stack/internal/model"
 	"github.com/Group-Active-IA/active-stack/internal/pipeline"
 )
@@ -110,7 +110,8 @@ var primaryAgentRemovalFn = func(settingsPath, agentID string) error {
 	}
 
 	var root map[string]any
-	if err := json.Unmarshal(raw, &root); err != nil {
+	root, err = filemerge.ParseJSONObject(raw)
+	if err != nil {
 		// Malformed settings — leave it untouched rather than risk clobbering
 		// the user's file. Restore-from-snapshot remains the safety net.
 		return nil
@@ -129,11 +130,10 @@ var primaryAgentRemovalFn = func(settingsPath, agentID string) error {
 		delete(root, "agent")
 	}
 
-	encoded, err := json.MarshalIndent(root, "", "  ")
+	encoded, err := filemerge.MarshalLike(root, raw)
 	if err != nil {
 		return fmt.Errorf("marshal settings %q: %w", settingsPath, err)
 	}
-	encoded = append(encoded, '\n')
 	if _, err := filemerge.WriteFileAtomic(settingsPath, encoded, 0o644); err != nil {
 		return fmt.Errorf("write settings %q: %w", settingsPath, err)
 	}
@@ -270,7 +270,7 @@ var skillRemovalFn = func(path string) error {
 type skillRemovalStep struct {
 	h        model.Harness
 	adapters []AgentAdapter
-	homeDir  string
+	opts     Options
 	manifest *backup.Manifest
 }
 
@@ -279,7 +279,18 @@ func (s *skillRemovalStep) setManifest(m *backup.Manifest) { s.manifest = m }
 
 func (s *skillRemovalStep) Run() error {
 	for _, a := range s.adapters {
-		skillPath := filepath.Join(a.SkillsDir(s.homeDir), s.h.ID)
+		skillPath := filepath.Join(a.SkillsDir(s.opts.HomeDir), s.h.ID)
+		if !s.opts.managesSkill(a.Agent(), skillPath) {
+			if _, err := os.Lstat(skillPath); err == nil && s.opts.OnProgress != nil {
+				s.opts.OnProgress(pipeline.ProgressEvent{
+					StepID: s.ID(),
+					Stage:  pipeline.StageApply,
+					Status: pipeline.StepStatusDegraded,
+					Err:    fmt.Errorf("kept %s: it is not recorded as installed by Active Stack", skillPath),
+				})
+			}
+			continue
+		}
 		if err := skillRemovalFn(skillPath); err != nil {
 			return fmt.Errorf("skill removal for harness %q on agent %q: %w", s.h.ID, a.Agent(), err)
 		}
@@ -429,6 +440,9 @@ func (s *restoreStep) Run() error {
 		}
 		m.Entries = kept
 	}
+	if err := backup.SaveCurrent(m, filepath.Join(s.home, ".active-stack", "backups")); err != nil {
+		return err
+	}
 	return restoreFn(m)
 }
 
@@ -545,7 +559,7 @@ func (s *codexMCPRemovalStep) Run() error {
 			}
 			return fmt.Errorf("read Codex MCP config %q: %w", path, err)
 		}
-		merged, err := filemerge.RemoveTOMLSection(string(raw), "mcp_servers."+name)
+		merged, err := proxyreg.RemoveCodex(string(raw), name)
 		if err != nil {
 			return fmt.Errorf("remove Codex MCP %q: %w", name, err)
 		}

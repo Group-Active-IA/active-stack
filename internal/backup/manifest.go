@@ -19,6 +19,8 @@ const (
 	BackupSourceSync BackupSource = "sync"
 	// BackupSourceUpgrade indicates the backup was created before an upgrade run.
 	BackupSourceUpgrade BackupSource = "upgrade"
+	// BackupSourceRestore indicates the backup was created before a restore.
+	BackupSourceRestore BackupSource = "restore"
 )
 
 // Label returns a human-readable string for the BackupSource.
@@ -31,6 +33,8 @@ func (s BackupSource) Label() string {
 		return "sync"
 	case BackupSourceUpgrade:
 		return "upgrade"
+	case BackupSourceRestore:
+		return "before restore"
 	default:
 		return "unknown source"
 	}
@@ -103,7 +107,12 @@ type ManifestEntry struct {
 	// IsDir records whether the path was a directory at snapshot time.
 	// omitempty ensures backward-compatibility: old manifests without this field
 	// deserialize as IsDir=false, which is correct for file entries.
-	IsDir bool   `json:"is_dir,omitempty"`
+	IsDir bool `json:"is_dir,omitempty"`
+	// Owned marks a directory that belongs entirely to the installer, so undoing
+	// the install removes the whole tree. Without it (shared directories such as
+	// skills/, and manifests older than this field) the directory is removed only
+	// when it ends up empty: the user may have added files to it.
+	Owned bool   `json:"owned,omitempty"`
 	Mode  uint32 `json:"mode,omitempty"`
 }
 

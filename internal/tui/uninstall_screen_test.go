@@ -18,6 +18,11 @@ func TestUninstall_AgentsToMode(t *testing.T) {
 	m.prevScreen = ScreenWelcome
 
 	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	if got := updated.(Model).Screen; got != ScreenUninstallAgents {
+		t.Fatalf("Enter without agents went to %v", got)
+	}
+	updated, _ = updated.Update(tea.KeyMsg{Type: tea.KeySpace})
+	updated, _ = updated.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	state := updated.(Model)
 
 	if state.Screen != ScreenUninstallMode {

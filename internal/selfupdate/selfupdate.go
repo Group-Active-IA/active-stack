@@ -151,18 +151,34 @@ func Check(ctx context.Context, home, current string) string {
 	}
 	ctx, cancel := context.WithTimeout(ctx, Timeout)
 	defer cancel()
-	r, err := latestRelease(ctx)
+	tag, err := Latest(ctx, home, current)
 	if err != nil {
 		return ""
+	}
+	return tag
+}
+
+// Latest is Check for a person who asked: it always consults the network and
+// returns the error, because "could not ask" is not "up to date".
+func Latest(ctx context.Context, home, current string) (string, error) {
+	if _, ok := parse(current); !ok {
+		return "", nil
+	}
+	r, err := latestRelease(ctx)
+	if err != nil {
+		return "", err
+	}
+	if _, ok := parse(r.Tag); !ok {
+		return "", fmt.Errorf("the latest release has no usable version: %q", r.Tag)
 	}
 	if b, err := json.Marshal(cacheFile{CheckedAt: Now(), Latest: r.Tag}); err == nil {
 		_ = os.MkdirAll(filepath.Dir(cachePath(home)), 0o755)
 		_ = os.WriteFile(cachePath(home), b, 0o644)
 	}
 	if Newer(current, r.Tag) {
-		return r.Tag
+		return r.Tag, nil
 	}
-	return ""
+	return "", nil
 }
 
 var snapshotCreate = func(dir string, paths []string) error {

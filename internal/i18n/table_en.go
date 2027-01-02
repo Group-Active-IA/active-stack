@@ -93,9 +93,10 @@ var tableEN = map[string]string{
 	"strategy.restore.long":  "Restore rolls the machine back to the exact state captured in a pre-install backup manifest. Instead of undoing harness by harness, it reinstalls the full snapshot taken before your config was touched. It requires that manifest to be available. Choose it when you need a full rollback rather than a targeted removal; if you have no backup, use Targeted.",
 
 	// backup.source.* — localized backup source labels.
-	"backup.source.install": "install",
-	"backup.source.sync":    "sync",
-	"backup.source.upgrade": "upgrade",
+	"backup.source.before restore": "before restore",
+	"backup.source.install":        "install",
+	"backup.source.sync":           "sync",
+	"backup.source.upgrade":        "upgrade",
 
 	// memory.* — "active-stack memory branch" ([EN] Fase 4).
 	"memory.usage":                      "Usage: active-stack memory branch [--project <path>] [--json] [--lang en|es]\n       active-stack memory hook session-start|pre-read  (agent hook: event JSON on stdin)\n       active-stack memory init [--project <path>] [--name <name>] [--yes] [--json] [--lang en|es]\n       active-stack memory proxy [--project <path>] -- <engram command> [args...]  (MCP proxy that tags saves)",
@@ -122,6 +123,7 @@ var tableEN = map[string]string{
 	"selfupdate.current":                "active-stack %s is up to date.",
 	"selfupdate.confirm":                "Replace active-stack %s with %s? The SHA256 is verified and the current binary is backed up. [y/N] ",
 	"selfupdate.cancelled":              "Nothing was changed.",
+	"selfupdate.check_failed":           "Could not check whether there is a new version: %v",
 	"selfupdate.failed":                 "Could not update: %v",
 	"selfupdate.done":                   "Updated to %s. Open a new terminal to use it.",
 	"memory.init.project":               "Project: %s",

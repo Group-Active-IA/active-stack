@@ -319,11 +319,10 @@ const (
 )
 
 func tomlHeader(line string) (string, bool) {
-	t := strings.TrimSpace(line)
-	if strings.HasPrefix(t, "[") && strings.HasSuffix(t, "]") && !strings.HasPrefix(t, "[[") {
-		return strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(t, "["), "]")), true
+	if strings.HasPrefix(strings.TrimSpace(line), "[[") {
+		return "", false
 	}
-	return "", false
+	return filemerge.TOMLTableName(line)
 }
 
 func isKeyLine(line string) bool {

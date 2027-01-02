@@ -1,6 +1,10 @@
 package permissions
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"github.com/Group-Active-IA/active-stack/internal/filemerge"
+)
 
 // filemerge.MergeJSONObjects replaces arrays: an overlay `permissions.allow` or
 // `permissions.deny` would discard the entries the user already has. R-18 keeps
@@ -17,7 +21,7 @@ import "encoding/json"
 //     a user entry identical to a stack entry (for example "Read") is removed
 //     when switching to a tier that does not include it.
 //
-// A base that is not strict JSON, or whose `permissions` is not an object, is left
+// A base that is not a JSON object stops the merge that follows. One whose `permissions` is not an object, is left
 // to the existing merge (unchanged behavior).
 
 // ownedAllow is every allow entry the stack can emit in any tier.
@@ -26,8 +30,8 @@ func ownedAllow() []string { return append([]string(nil), claudeAllowList...) }
 // unionClaudeArrays returns overlay with permissions.allow/deny replaced by the
 // union described above. It never fails: on any parse problem it returns overlay.
 func unionClaudeArrays(base, overlay []byte) []byte {
-	var baseObj map[string]any
-	if err := json.Unmarshal(base, &baseObj); err != nil {
+	baseObj, err := filemerge.ParseJSONObject(base)
+	if err != nil {
 		return overlay
 	}
 	basePerms, ok := baseObj["permissions"].(map[string]any)

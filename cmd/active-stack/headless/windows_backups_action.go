@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"path/filepath"
 
 	"github.com/Group-Active-IA/active-stack/internal/backup"
 )
@@ -19,7 +20,8 @@ type windowsBackupActionResponse struct {
 // RunWindowsBackupsAction dispatches "windows backups restore|delete|rename"
 // (design D5). It locates the manifest by id among the known backup slots
 // (readWindowsBackupSlots), then acts on it using ONLY the public
-// internal/backup API: RestoreService{}.Restore, DeleteBackup, RenameBackup.
+// internal/backup API: SaveCurrent and RestoreService{}.Restore, DeleteBackup,
+// RenameBackup.
 // internal/backup is NOT modified (governance ALTO — callers only).
 func RunWindowsBackupsAction(homeDir, action, id, description string, w io.Writer) int {
 	manifest, found, err := findWindowsBackupManifest(homeDir, id)
@@ -32,6 +34,9 @@ func RunWindowsBackupsAction(homeDir, action, id, description string, w io.Write
 
 	switch action {
 	case "restore":
+		if err := backup.SaveCurrent(manifest, filepath.Join(homeDir, ".active-stack", "backups")); err != nil {
+			return encodeWindowsBackupAction(w, false, err.Error(), id)
+		}
 		if err := (backup.RestoreService{}).Restore(manifest); err != nil {
 			return encodeWindowsBackupAction(w, false, err.Error(), id)
 		}

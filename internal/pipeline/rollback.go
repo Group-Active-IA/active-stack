@@ -1,6 +1,9 @@
 package pipeline
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+)
 
 // RollbackPolicy controls whether rollback is triggered on stage failure.
 type RollbackPolicy struct {
@@ -21,42 +24,39 @@ func (p RollbackPolicy) ShouldRollback(stage Stage, err error) bool {
 	return stage == StageApply && p.OnApplyFailure
 }
 
-// ExecuteRollback iterates over succeeded Apply steps in reverse order,
-// calling Rollback() on each step that implements RollbackStep.
+// ExecuteRollback goes over the Apply steps that ran, in reverse order, and
+// calls Rollback() on each one that implements RollbackStep. The step that
+// failed is included, because it can have written part of its changes. An error
+// does not stop the rest: every step gets its chance to restore.
 // Steps that do not implement RollbackStep are silently skipped.
 func ExecuteRollback(steps []StepResult, stepIndex map[string]Step) StageResult {
 	result := StageResult{Stage: StageRollback, Success: true}
+	// Several steps can share one backup and report the same file.
+	reported := map[string]bool{}
+	var errs []error
 
 	for i := len(steps) - 1; i >= 0; i-- {
-		stepResult := steps[i]
-		if stepResult.Status != StepStatusSucceeded {
+		if steps[i].Status != StepStatusSucceeded && steps[i].Status != StepStatusFailed {
 			continue
 		}
-
-		step, ok := stepIndex[stepResult.StepID]
+		step, ok := stepIndex[steps[i].StepID].(RollbackStep)
 		if !ok {
 			continue
 		}
 
-		rollbackStep, ok := step.(RollbackStep)
-		if !ok {
-			// Not a rollback-capable step — skip without error.
-			continue
-		}
-
-		err := rollbackStep.Rollback()
-		item := StepResult{StepID: rollbackStep.ID(), Status: StepStatusRolledBack}
-		if err != nil {
+		item := StepResult{StepID: step.ID(), Status: StepStatusRolledBack}
+		if err := step.Rollback(); err != nil {
 			item.Status = StepStatusFailed
 			item.Err = err
-			result.Steps = append(result.Steps, item)
 			result.Success = false
-			result.Err = fmt.Errorf("rollback step %q: %w", rollbackStep.ID(), err)
-			return result
+			if !reported[err.Error()] {
+				reported[err.Error()] = true
+				errs = append(errs, fmt.Errorf("rollback step %q: %w", step.ID(), err))
+			}
 		}
-
 		result.Steps = append(result.Steps, item)
 	}
 
+	result.Err = errors.Join(errs...)
 	return result
 }
